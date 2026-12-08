@@ -41,11 +41,10 @@ test('single run-to-win: movement → exit → scoring → persistence', () => {
   // Mid-run save cleared — the run is over
   assertEq(g.storage.getItem('labyrinth_runsave_' + g.eval('activeProfileId')), null);
 
-  // Stash banked anything picked up en route (club excluded, cap 10)
+  // Stash banked anything picked up en route (cap 10)
   const stash = g.eval('JSON.parse(JSON.stringify(getActiveProfile().stash))');
   assert(Array.isArray(stash) && stash.length <= 10, 'stash cap respected');
   const types = stash.map(s => (typeof s === 'string' ? s : s.t));
-  assert(!types.includes('club'), 'innate club must not be banked');
 });
 
 test('ghost replay: a win records the route + maze; the ghost is the previous best', () => {

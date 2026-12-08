@@ -333,7 +333,7 @@ test('P5: dailies leave normal progression completely untouched', () => {
   g.eval('permPerks.swiftness=3;');
   g.eval('startDailyRun()');
   assertEq(g.eval('permSpeedMult()'), 1, 'perm perks active inside daily');
-  assertEq(g.eval('P.weapons.map(w=>w.type).join()'), 'club,bow', 'loaner loadout wrong');
+  assertEq(g.eval('P.weapons.map(w=>w.type).join()'), 'bow', 'loaner loadout wrong');
   assertEq(g.eval('enemies.length'), 2, 'daily should use TIER III enemy count');
   // saveRunState must refuse daily suspends
   g.eval('saveRunState(true)');

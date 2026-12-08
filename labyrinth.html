@@ -603,7 +603,7 @@ canvas{display:block}
         <p style="font-size:13px;letter-spacing:0.3px;color:#a89060;margin-bottom:12px;line-height:1.85">Player weapons <b>stun</b> the Minotaur temporarily — only the Slayer relic kills. Minotaur weapons kill the player instantly. Most weapons are single-use; the stun bows and Slayer carry several charges and reload. Stun duration is increased by the Breaker perm perk and Iron Grip shop item.</p>
         <div class="htGrid">
           <div class="htCard" data-icon="knife"><div class="ci">🗡️</div><div class="cn">KNIFE</div><div class="cd">Melee · 1.5 tile range · press F facing the Minotaur</div><div class="cs">Stuns 1.4s</div></div>
-          <div class="htCard" data-icon="club"><div class="ci">🪓</div><div class="cn">CLUB</div><div class="cd">Melee · 1.5 tile range · your innate starting weapon</div><div class="cs">Stuns 2.0s</div></div>
+          <div class="htCard" data-icon="club"><div class="ci">🪓</div><div class="cn">CLUB</div><div class="cd">Melee · 1.5 tile range · found in the maze, you start with nothing</div><div class="cs">Stuns 2.0s</div></div>
           <div class="htCard" data-icon="torch"><div class="ci">🔦</div><div class="cn">TORCH</div><div class="cd">Area of effect · 2.5 tile range · widens your fog while held</div><div class="cs">Stuns 2.4s</div></div>
           <div class="htCard" data-icon="bow"><div class="ci">🏹</div><div class="cn">BOW</div><div class="cd">Ranged projectile · fires in last-moved direction</div><div class="cs">Stuns 3.2s</div></div>
           <div class="htCard" data-icon="xbow"><div class="ci">⚔️</div><div class="cn">CROSSBOW</div><div class="cd">Ranged · longer range than bow · Precision perk extends it further</div><div class="cs">Stuns 5.0s</div></div>
@@ -649,7 +649,7 @@ canvas{display:block}
           <div class="htCard"><div class="ci">🩸</div><div class="cn">IRON SKIN</div><div class="cd">Start with 2 HP this run</div><div class="cs">120 💰</div></div>
           <div class="htCard"><div class="ci">👟</div><div class="cn">FLEET FOOT</div><div class="cd">+30% base movement speed</div><div class="cs">100 💰</div></div>
           <div class="htCard"><div class="ci">⛓️</div><div class="cn">IRON GRIP</div><div class="cd">+50% stun duration on all weapon hits</div><div class="cs">130 💰</div></div>
-          <div class="htCard"><div class="ci">⚔️</div><div class="cn">ARMORER</div><div class="cd">Spawn with an additional random weapon on top of your starting club</div><div class="cs">160 💰</div></div>
+          <div class="htCard"><div class="ci">⚔️</div><div class="cn">ARMORER</div><div class="cd">Spawn holding a random weapon instead of empty handed</div><div class="cs">160 💰</div></div>
           <div class="htCard"><div class="ci">🔴</div><div class="cn">HUNTER'S EYE</div><div class="cd">Pulsing red arrow inside your fog circle always pointing to the nearest Minotaur. Shows tile distance.</div><div class="cs">110 💰</div></div>
           <div class="htCard"><div class="ci">🕯️</div><div class="cn">LANTERN</div><div class="cd">+2 tile fog visibility radius</div><div class="cs">140 💰</div></div>
           <div class="htCard"><div class="ci">🔮</div><div class="cn">SIXTH SENSE</div><div class="cd">Enemy mines glow through the fog so you can see them before stepping on them</div><div class="cs">150 💰</div></div>
@@ -699,7 +699,7 @@ canvas{display:block}
       </div>
       <div class="htSection">
         <h3>UNLOCKABLE MODES</h3>
-        <div class="htRow"><div class="htKey" style="color:#9fc0ff">⚔ DAILY</div><div class="htDesc"><b>Daily Gauntlet</b> — one attempt per day on a maze identical for every player. Tier III, a loaner club + bow, no perks, no progression at stake. The attempt is spent the moment you enter. Copy your result and compare.</div></div>
+        <div class="htRow"><div class="htKey" style="color:#9fc0ff">⚔ DAILY</div><div class="htDesc"><b>Daily Gauntlet</b> — one attempt per day on a maze identical for every player. Tier III, a loaner bow, no perks, no progression at stake. The attempt is spent the moment you enter. Copy your result and compare.</div></div>
         <div class="htRow"><div class="htKey" style="color:#e89090">⚔ IRONMAN</div><div class="htDesc"><b>One continuous life</b> — keep escaping maze after maze with your full build, the difficulty climbing, until your <b>first death ends everything</b>. No resume, no retry. Posts to its own leaderboard. Unlocks at <b>10,000 high score</b>.</div></div>
         <div class="htRow"><div class="htKey" style="color:#9fe0c0">⏳ ENDLESS</div><div class="htDesc"><b>Endless Siege</b> — there is <b>no exit</b>. Hunters keep arriving and everything speeds up over time; supply drops of weapons and boons pull you across the maze. Camp in one spot and the siege escalates faster. Score is <b>seconds survived</b>, on its own leaderboard. Unlocks at <b>15,000 high score</b>.</div></div>
         <div class="htRow"><div class="htKey" style="color:#e8a0a0">🐂 HUNTER</div><div class="htDesc"><b>You ARE the Minotaur.</b> Run the prey down before it reaches the exit. Pick a class — each unlocks on a high-score ladder: <b>🐂 Minotaur 5k · 🦅 Scout 10k · 🦬 Bruiser 15k · 💣 Tactician 20k · 🙈 Blind One 25k</b>. The prey gets smarter the higher your best score climbs. Its own leaderboard.</div></div>
@@ -975,7 +975,7 @@ const ITEM_TYPES=['knife','club','torch','bow','xbow','mine','noisemaker','dynam
 function stashType(s){return typeof s==='string'?s:(s&&s.t);}
 function stashShots(s){return (s&&typeof s==='object'&&typeof s.sl==='number')?s.sl:null;}
 // ─── Sell values: what the merchant pays for stash items ───
-const SELL_VALUES={knife:15,torch:25,bow:30,xbow:50,mine:35,noisemaker:20,dynamite:60,stunbow:120,stunxbow:250,slayer:400,pickaxe:0,club:0};
+const SELL_VALUES={knife:15,torch:25,bow:30,xbow:50,mine:35,noisemaker:20,dynamite:60,stunbow:120,stunxbow:250,slayer:400,pickaxe:0,club:10};
 // ─── Gold piles ───
 const GOLD_DEF={name:'GOLD',icon:'💰',color:'#e8c84a'};
 const PICKAXE_ITEM_DEF={name:'PICKAXE',icon:'⛏️',color:'#b08040'};
@@ -4638,11 +4638,9 @@ function initGame(){
   };
   pendingPerks={}; // consumed — player must buy again next run
   if(typeof toggleBackpack==='function'&&backpackOpen) toggleBackpack(false);
-  // Always start with a club
-  P.weapons.push({r:-1,c:-1,type:'club',def:WEAPONS.club});
-  P.activeWeapon=P.weapons[0];
-  P.hotbar[0]=P.weapons[0];
-  if(dailyMode){ // loaner loadout — same for everyone
+  // The player starts UNARMED: no innate weapon. The first one he picks up
+  // is equipped automatically (pickup code: `if(!P.activeWeapon)`).
+  if(dailyMode){ // loaner loadout — same for everyone: one bow, no club
     const _db={r:-1,c:-1,type:'bow',def:WEAPONS.bow};
     P.weapons.push(_db);hotbarAssign(_db);
   }
@@ -4682,6 +4680,8 @@ function initGame(){
     pendingLoadout=[];
     saveProfiles();
   }
+  // Perk / loaner / stash weapons are carried at the start: hold the first one
+  if(!P.activeWeapon) P.activeWeapon=P.hotbar.find(w=>w)||null;
 
   // ── Enemy variant definitions ──
   // Each variant overrides specific stats/behaviours on the base enemy object.
@@ -6732,12 +6732,12 @@ function showOverlay(type,reason=''){
       _contractReport.push({icon:c.icon,name:c.name,ok,pay});
     }
     runContracts=[]; // consumed by this win
-    // Bank carried items into the persistent stash (club excluded — innate)
+    // Bank carried items into the persistent stash (a club is banked like any weapon)
     const _sp=getActiveProfile();
     _sp.stash=_sp.stash||[];
     var stashedN=0;
     for(const w of P.weapons){
-      if(w.type!=='club'&&_sp.stash.length<10){
+      if(_sp.stash.length<10){
         const sl=(typeof w._shotsLeft==='number'&&isFinite(w._shotsLeft))?w._shotsLeft:null;
         _sp.stash.push(sl!==null?{t:w.type,sl:sl}:w.type);
         stashedN++;

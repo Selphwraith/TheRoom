@@ -181,11 +181,11 @@ test('hotbar: 5 slots, overflow derives to backpack, removal refills', () => {
     }
   })()`);
   assertEq(g.eval('P.hotbar.filter(Boolean).length'), 5, 'hotbar capped at 5');
-  assertEq(g.eval('getBackpack().length'), 2, 'club + 6 picked = 7, 2 overflow');
-  // fire the active club (melee, no enemy in range → no consumption); instead drop via removePlayerWeapon
+  assertEq(g.eval('getBackpack().length'), 1, '6 picked, 1 overflow');
+  // drop the active weapon via removePlayerWeapon
   g.eval('P.activeWeapon=P.hotbar[0]; removePlayerWeapon()');
   assertEq(g.eval('P.hotbar.filter(Boolean).length'), 5, 'freed slot auto-refilled from backpack');
-  assertEq(g.eval('getBackpack().length'), 1);
+  assertEq(g.eval('getBackpack().length'), 0);
 });
 
 test('stun xbow: shop copy matches the 10-shot pool (AUDIT B12)', () => {

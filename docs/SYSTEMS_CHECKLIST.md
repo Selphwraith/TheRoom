@@ -8,7 +8,7 @@ Line numbers refer to `labyrinth.html`.
 | Weapon | Kind | Stun | Status |
 |---|---|---|---|
 | Knife | melee 1.5t | 1.4 s | ✅ |
-| Club | melee 1.5t (innate start) | 2.0 s | ✅ |
+| Club | melee 1.5t (found in the maze) | 2.0 s | ✅ |
 | Torch | AoE 2.5t, +2 fog while held | 2.4 s | ✅ |
 | Bow | projectile 13t | 3.2 s | ✅ |
 | Crossbow | projectile 16t | 5.0 s | ✅ |
@@ -24,7 +24,7 @@ Line numbers refer to `labyrinth.html`.
 Note 2026-07-02: the dead-code sweep removed WEAPONS[].score + key fields, the armed-minotaur AI, aim mode, and the legacy joystick tick (AUDIT A1-A3, D1-D13).
 
 Supporting: hotbar 5 slots + derived backpack ✅ (`:3373-3485`), auto-refill on consume ✅,
-stash banking on win (cap 10, club excluded) ✅, stash sell with pro-rata for partial shot
+stash banking on win (cap 10) ✅, stash sell with pro-rata for partial shot
 pools ✅ (`:4901-4924`), loadout picks max 2 ✅.
 
 ## Enemies (`VARIANTS :2575`)
@@ -87,7 +87,7 @@ enemies) · Aegis rare (30%/run): +1 HP + haste ✅.
 | The Warden Remembers | per-profile EMA fingerprint (mines/stuns/defuses/still/move/fast, decay 0.85); `wardenWeights()` counters the player's habits; run-start "THE LABYRINTH REMEMBERS…" toast; neutral in dailies and under 2 runs of history | ✅ |
 | Keyed exits | ~30% of runs after 2 wins; key far from spawn+exit or inside the vault (40% when one exists); "THIS DOOR IS SEALED AND REQUIRES A KEY"; SEALED 🔒 render; FIND THE KEY status; lock+key survive suspend/restore | ✅ |
 | Run stats + share | win/death overlays show ⏱ time, ⭐ stuns, 🗺 tiles-from-exit (death); `_shareText` + 📋 COPY RUN via clipboard with graceful fallback | ✅ |
-| Daily Gauntlet | date-seeded generation (identical maze for everyone), tier locked III, perm/shop perks neutralized, loaner club+bow, gold stays in the gauntlet, one attempt burned at start, no suspends, zero progression impact, result + share on finish | ✅ |
+| Daily Gauntlet | date-seeded generation (identical maze for everyone), tier locked III, perm/shop perks neutralized, loaner bow, gold stays in the gauntlet, one attempt burned at start, no suspends, zero progression impact, result + share on finish | ✅ |
 | Pace ghost | per-bracket best clear time on profile (`ghosts`), 👻 ±s split in status bar, NEW BEST PACE toast, neutral on restore and in dailies | ✅ |
 | Ascension (tier 6+) | at ≥25 wins on tier V, rotating per-run modifier (`totalRuns % 5`): FADING LIGHT, VEILED MINES, TWIN WARDENS, SWIFT DEATH, SEALED EXIT; banner toast, status icon, share line; never in dailies | ✅ |
 
