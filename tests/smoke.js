@@ -29,9 +29,9 @@ test('initGame: maze, player, exit, enemies all structurally valid', () => {
   // tier 1 ⇒ exactly 1 enemy, standing on a 2x2-valid tile
   assertEq(g.eval('enemies.length'), 1, 'tier 1 spawns 1 enemy');
   assert(g.eval('enemies.every(e=>wk2x2(e.r,e.c))'), 'enemies on 2x2-walkable tiles');
-  // starting loadout: innate club equipped
-  assertEq(g.eval('P.weapons.length'), 1);
-  assertEq(g.eval('P.activeWeapon.type'), 'club');
+  // starting loadout: nothing. The player begins unarmed
+  assertEq(g.eval('P.weapons.length'), 0);
+  assertEq(g.eval('P.activeWeapon'), null);
   assert(g.eval('items.length') >= 8, 'items seeded');
   assert(g.eval('powerupItems.length') >= 2, 'powerups seeded');
 });

@@ -21,7 +21,7 @@ score, and after tier 5 the difficulty curve flattens into repetition. A daily s
 the same content into *comparison and ritual*: one attempt (or best-of-3), everyone on the
 same board, reset at midnight. It's the cheapest known retention mechanic in roguelites
 (Spelunky/Slay-the-Spire dailies) and it requires zero new content — the maze generator IS
-the content. Balance: run dailies at a **fixed tier (III) with a loaner loadout** (club +
+the content. Balance: run dailies at a **fixed tier (III) with a loaner loadout** (a bow,
 one stash-free pick), ignoring the player's perm perks, so a level-40 account and a fresh
 install compete on the same terms; meta progression stays untouched in the normal mode.
 Implementation anchors: seed injection wraps `ri()`/`Math.random` (`:954`); date seed at
