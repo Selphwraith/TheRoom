@@ -63,3 +63,51 @@ test('the daily loaner is a bow only, and it is the held weapon', () => {
 });
 
 function g0() { return createGame({ seed: 307 }); }
+
+function loadoutRun(seed, stash, picks) {
+  const g = createGame({ seed });
+  g.eval(`(function(){ const p=getActiveProfile(); p.stash=${JSON.stringify(stash)}; pendingLoadout=${JSON.stringify(picks)}; })()`);
+  g.eval('initGame()');
+  return g;
+}
+
+test('carry-over: the first weapon brought from the stash is in slot 1 and held', () => {
+  for (const picks of [[0, 2], [2, 0], [1, 0]]) {
+    const stash = ['knife', 'bow', 'torch'];
+    const g = loadoutRun(310 + picks[0] * 3 + picks[1], stash, picks);
+    const want = stash[picks[0]];
+    assertEq(g.eval('P.hotbar[0]&&P.hotbar[0].type'), want, 'slot 1 after picks ' + picks);
+    assertEq(g.eval('P.activeWeapon&&P.activeWeapon.type'), want, 'held after picks ' + picks);
+    assertEq(g.eval('P.hotbar[1]&&P.hotbar[1].type'), stash[picks[1]], 'slot 2 after picks ' + picks);
+    // brought items leave the stash, the rest stay
+    const left = g.eval('JSON.parse(JSON.stringify(getActiveProfile().stash))');
+    assertEq(left.length, 1, 'one item left in the stash');
+    assertEq(left[0], stash.find((_, i) => !picks.includes(i)), 'the right one stayed');
+  }
+});
+
+test('carry-over: a spent-shot stun bow keeps its shots and is the held weapon', () => {
+  const g = loadoutRun(320, [{ t: 'stunbow', sl: 2 }], [0]);
+  assertEq(g.eval('P.activeWeapon.type'), 'stunbow');
+  assertEq(g.eval('P.activeWeapon._shotsLeft'), 2);
+});
+
+test('carry-over: an Armorer weapon takes slot 1 and the stash weapon follows it', () => {
+  const g = createGame({ seed: 321 });
+  g.eval(`(function(){ getActiveProfile().stash=['torch']; pendingLoadout=[0]; pendingPerks={extraWeapon:true}; })()`);
+  g.eval('initGame()');
+  assertEq(g.eval('P.weapons.length'), 2);
+  assert(g.eval('P.activeWeapon===P.hotbar[0]'), 'the weapon in slot 1 is the held one');
+  assertEq(g.eval('P.hotbar[1].type'), 'torch');
+});
+
+test('carry-over: a saved run that was unarmed resumes unarmed; an armed one resumes holding the same weapon', () => {
+  const g = loadoutRun(322, ['bow', 'knife'], [1, 0]);
+  g.eval('P.activeWeapon=P.hotbar[1]; saveRunState(true)');
+  g.eval('restoreRun()');
+  assertEq(g.eval('P.activeWeapon&&P.activeWeapon.type'), 'bow', 'the held weapon survives a resume');
+  const h = freshRun(323);
+  h.eval('saveRunState(true)'); h.eval('restoreRun()');
+  assertEq(h.eval('P.weapons.length'), 0);
+  assertEq(h.eval('P.activeWeapon'), null);
+});

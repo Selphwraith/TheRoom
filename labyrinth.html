@@ -4663,19 +4663,24 @@ function initGame(){
   // ── Stash loadout: bring selected items into this run (consumed from stash) ──
   if(!dailyMode&&pendingLoadout.length){
     const _lp=getActiveProfile(); _lp.stash=_lp.stash||[];
-    const takeIdx=[...pendingLoadout].sort((a,b)=>b-a); // splice high→low
-    for(const si of takeIdx){
+    // Read the picks in the order they were tapped (so the first pick lands in
+    // slot 1 and is the one held), THEN remove them from the stash high→low.
+    const _picked=[];
+    for(const si of pendingLoadout){
       const entry=_lp.stash[si];
       const t=stashType(entry);
       if(!t||!WEAPONS[t]) continue;
       const savedShots=stashShots(entry);
-      _lp.stash.splice(si,1);
       const w={r:-1,c:-1,type:t,def:WEAPONS[t]};
       if(t==='stunbow'){w._reloadTimer=0;w._shotsLeft=savedShots!==null?savedShots:3;}
       if(t==='stunxbow'){w._reloadTimer=0;w._shotsLeft=savedShots!==null?savedShots:10;}
       if(t==='slayer'){w._reloadTimer=0;w._shotsLeft=savedShots!==null?savedShots:3;}
-      P.weapons.push(w);
-      hotbarAssign(w);
+      _picked.push({si,w});
+    }
+    for(const si of [..._picked.map(x=>x.si)].sort((a,b)=>b-a)) _lp.stash.splice(si,1);
+    for(const x of _picked){
+      P.weapons.push(x.w);
+      hotbarAssign(x.w);
     }
     pendingLoadout=[];
     saveProfiles();
