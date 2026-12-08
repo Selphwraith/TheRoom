@@ -111,3 +111,14 @@ test('carry-over: a saved run that was unarmed resumes unarmed; an armed one res
   assertEq(h.eval('P.weapons.length'), 0);
   assertEq(h.eval('P.activeWeapon'), null);
 });
+
+test('Ironman: every depth starts empty handed, nothing carries over', () => {
+  const g = createGame({ seed: 330 });
+  g.eval(`(function(){ highScore=20000; syncProfileFromGame(); })()`);
+  assertEq(g.eval('startIronmanRun()'), true, 'life started');
+  g.eval(`(function(){ const w={r:-1,c:-1,type:'bow',def:WEAPONS.bow}; P.weapons.push(w); hotbarAssign(w); P.activeWeapon=w; })()`);
+  g.eval('initGame()'); // what DESCEND does
+  assertEq(g.eval('P.weapons.length'), 0, 'weapons left behind');
+  assertEq(g.eval('P.activeWeapon'), null);
+  assertEq(g.eval('P.hotbar.filter(Boolean).length'), 0);
+});
