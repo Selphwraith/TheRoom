@@ -1,0 +1,417 @@
+'use strict';
+// pixellab.test.js — the Pixellab sprite pipeline end to end:
+//   1. scripts/import-pixellab.js reads an export (zip of one PNG + one JSON)
+//      whatever its frame counts, cell size or number of facings;
+//   2. PX in labyrinth.html picks the right cell of the sheet for any animation,
+//      facing and time, and scales by the measured figure;
+//   3. the player and the Minotaurs face 8 ways (P.dir8 / E.dir8) while the
+//      4-way P.dir / E.dir that gameplay reads is left alone.
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const zlib = require('zlib');
+const { createGame } = require('./env');
+const { test, assert, assertEq, assertDeepEq } = require('./t');
+const imp = require('../scripts/import-pixellab.js');
+
+const DIRS8 = ['south', 'south-east', 'east', 'north-east', 'north', 'north-west', 'west', 'south-west'];
+const DIRS4 = ['south', 'west', 'east', 'north'];
+
+// ── tiny PNG + ZIP writers, so the test builds a real export from nothing ──
+const CRC = (() => { const t = []; for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(buf) { let c = 0xffffffff; for (let i = 0; i < buf.length; i++) c = CRC[(c ^ buf[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
+function pngChunk(type, data) {
+  const len = Buffer.alloc(4); len.writeUInt32BE(data.length);
+  const td = Buffer.concat([Buffer.from(type, 'latin1'), data]);
+  const crc = Buffer.alloc(4); crc.writeUInt32BE(crc32(td));
+  return Buffer.concat([len, td, crc]);
+}
+function makePng(w, h, rgba) {
+  const raw = Buffer.alloc((w * 4 + 1) * h);
+  for (let y = 0; y < h; y++) rgba.copy(raw, y * (w * 4 + 1) + 1, y * w * 4, (y + 1) * w * 4);
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = 6;
+  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    pngChunk('IHDR', ihdr), pngChunk('IDAT', zlib.deflateSync(raw)), pngChunk('IEND', Buffer.alloc(0))]);
+}
+function makeZip(files) { // { name: Buffer } — deflated, like a real export
+  const locals = [], central = []; let off = 0;
+  for (const [name, data] of Object.entries(files)) {
+    const nm = Buffer.from(name), comp = zlib.deflateRawSync(data), crc = crc32(data);
+    const lh = Buffer.alloc(30); lh.writeUInt32LE(0x04034b50, 0); lh.writeUInt16LE(20, 4); lh.writeUInt16LE(8, 8);
+    lh.writeUInt32LE(crc, 14); lh.writeUInt32LE(comp.length, 18); lh.writeUInt32LE(data.length, 22); lh.writeUInt16LE(nm.length, 26);
+    const ch = Buffer.alloc(46); ch.writeUInt32LE(0x02014b50, 0); ch.writeUInt16LE(20, 4); ch.writeUInt16LE(20, 6); ch.writeUInt16LE(8, 10);
+    ch.writeUInt32LE(crc, 16); ch.writeUInt32LE(comp.length, 20); ch.writeUInt32LE(data.length, 24); ch.writeUInt16LE(nm.length, 28); ch.writeUInt32LE(off, 42);
+    locals.push(lh, nm, comp); central.push(ch, nm); off += 30 + nm.length + comp.length;
+  }
+  const cd = Buffer.concat(central), end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(central.length / 2, 8); end.writeUInt16LE(central.length / 2, 10);
+  end.writeUInt32LE(cd.length, 12); end.writeUInt32LE(off, 16);
+  return Buffer.concat([...locals, cd, end]);
+}
+
+// Build a Pixellab-shaped export. anims: [{ name, frames, dirs, ref }] — ref:true
+// starts each row with a copy of the standing pose (Pixellab's reference column).
+// The figure is a box figW × figH standing on row `soles` of each cell; every
+// animation frame is nudged so no two frames are identical.
+function makeExport({ name = 'Thing', state = 'Base', cell = 40, canvas = 32, dirs = DIRS8, figW = 10, figH = 20, soles = 30, anims = [] }) {
+  const cols = Math.max(dirs.length, ...anims.map(a => a.frames + (a.ref ? 1 : 0)));
+  const rows = [{ row: 0, type: 'rotations', frame_count: dirs.length, directions: dirs }];
+  let r = 1;
+  for (const a of anims) for (const d of a.dirs || dirs) {
+    rows.push({ row: r++, type: 'animation', frame_count: a.frames + (a.ref ? 1 : 0), animation: a.name, animation_group_id: a.name, direction: d });
+  }
+  const W = cols * cell, H = r * cell, rgba = Buffer.alloc(W * H * 4);
+  const box = (cx, cy, shade, extra) => {
+    const x0 = cx * cell + ((cell - figW) >> 1), y1 = cy * cell + soles; // soles = first empty row under the figure
+    for (let y = y1 - figH; y < y1; y++) for (let x = x0; x < x0 + figW; x++) {
+      const i = (y * W + x) * 4; rgba[i] = shade; rgba[i + 1] = 80; rgba[i + 2] = 80; rgba[i + 3] = 255;
+    }
+    if (extra != null) { const i = ((y1 - figH + 2) * W + x0 + 1 + (extra % (figW - 2))) * 4; rgba[i] = 255; rgba[i + 1] = 255; rgba[i + 2] = (extra * 37) & 255; }
+  };
+  dirs.forEach((d, c) => box(c, 0, 40 + c * 20));
+  for (const row of rows.slice(1)) {
+    const a = anims.find(x => x.name === row.animation), dc = dirs.indexOf(row.direction);
+    for (let f = 0; f < row.frame_count; f++) {
+      if (a.ref && f === 0) box(0, row.row, 40 + dc * 20); else box(f, row.row, 40 + dc * 20, f + 1);
+    }
+  }
+  const meta = {
+    character: { id: 'x', name: state, prompt: 'test', size: { width: canvas, height: canvas }, directions: dirs.length, view: 'low top-down' },
+    spritesheet: { path: `${name}-${state}.png`, cell_size: { width: cell, height: cell }, sheet_size: { width: W, height: H }, columns: cols, pivot: 'cell-center', rows },
+  };
+  return makeZip({ [`${name}-${state}.png`]: makePng(W, H, rgba), [`${name}-${state}.json`]: Buffer.from(JSON.stringify(meta)) });
+}
+
+function tmp() { return fs.mkdtempSync(path.join(os.tmpdir(), 'pxtest-')); }
+function runImport(zips, config) {
+  const dir = tmp(), src = path.join(dir, 'pixellab'), out = path.join(dir, 'px');
+  fs.mkdirSync(src);
+  for (const [f, buf] of Object.entries(zips)) fs.writeFileSync(path.join(src, f), buf);
+  if (config) fs.writeFileSync(path.join(src, 'config.json'), JSON.stringify(config));
+  const res = imp.importAll({ srcDir: src, outDir: out, log: () => {} });
+  return { ...res, src, out };
+}
+
+// ═════════════════════════ 1. the importer ═════════════════════════
+
+test('importer: reads rows of any length (4, 8, 20 frames) in 8 facings', () => {
+  const { sheets, out } = runImport({
+    'Player-Base-spritesheet.zip': makeExport({ name: 'Player', anims: [
+      { name: 'Walk', frames: 8 }, { name: 'Idle', frames: 4 }, { name: 'Attack', frames: 20, dirs: ['south', 'east'] }] }),
+  });
+  const L = sheets.player;
+  assert(L, 'Player-Base-spritesheet.zip should import as "player", got ' + Object.keys(sheets));
+  assertEq(L.dirs, 8, 'facings');
+  assertDeepEq(L.cell, [40, 40], 'cell');
+  assertEq(Object.keys(L.anims.walk).length, 8, 'walk has a row for each facing');
+  assertEq(L.anims.walk.south.n, 8, 'walk frames');
+  assertEq(L.anims.idle['north-west'].n, 4, 'idle frames');
+  assertEq(L.anims.attack.east.n, 20, 'attack frames');
+  assertDeepEq(Object.keys(L.anims.attack).sort(), ['east', 'south'], 'attack only has the facings exported');
+  assertEq(L.anims.walk.south.row, 1, 'first animation row follows the rotations row');
+  assertEq(L.anims.idle.south.row, 9, 'idle rows follow the 8 walk rows');
+  assert(fs.existsSync(path.join(out, 'player.png')), 'sheet PNG copied to sprites/px/player.png');
+  assertEq(L.png, 'sprites/px/player.png', 'layout names the PNG');
+});
+
+test('importer: measures the figure and its soles, whatever the canvas size', () => {
+  const { sheets } = runImport({
+    'a.zip': makeExport({ cell: 40, canvas: 32, figW: 10, figH: 20, soles: 30 }),
+    'b.zip': makeExport({ cell: 96, canvas: 80, figW: 30, figH: 55, soles: 77 }),
+  });
+  assertDeepEq(sheets.a.fig, [10, 20], 'small figure box');
+  assertEq(sheets.a.foot, 30, 'small soles row');
+  assertDeepEq(sheets.b.fig, [30, 55], 'large figure box');
+  assertEq(sheets.b.foot, 77, 'large soles row');
+});
+
+test('importer: a 4-facing export imports with its 4 facings', () => {
+  const { sheets } = runImport({ 'scout.zip': makeExport({ dirs: DIRS4, anims: [{ name: 'walking', frames: 6 }] }) });
+  assertEq(sheets.scout.dirs, 4, 'facings');
+  assertDeepEq(Object.keys(sheets.scout.rot).sort(), ['east', 'north', 'south', 'west'], 'rotations');
+  assertEq(sheets.scout.anims.walk.west.n, 6, '"walking" is the walk');
+});
+
+test('importer: a reference column (N+1 columns, the first a copy of the standing pose) is not a frame', () => {
+  const { sheets } = runImport({ 'bruiser.zip': makeExport({ anims: [{ name: 'Walk', frames: 16, ref: true }, { name: 'Run', frames: 13 }, { name: 'Idle', frames: 7, ref: true }, { name: 'Attack', frames: 8, ref: true, dirs: ['south'] }] }) });
+  const A = sheets.bruiser.anims;
+  for (const d of DIRS8) { assertEq(A.walk[d].n, 16, d + ' walk plays 16 frames, not 17'); assertEq(A.walk[d].c0, 1, d + ' walk starts at the second column'); }
+  assertEq(A.run.south.n, 13, 'an odd row that does not start on the standing pose keeps every frame'); assertEq(A.run.south.c0, undefined);
+  assertEq(A.idle.south.n, 8, 'an even-length row keeps every frame even when it starts on the standing pose'); assertEq(A.idle.south.c0, undefined);
+  assertEq(A.attack.south.n, 8, 'attack: 9 columns with a reference is 8 frames'); assertEq(A.attack.south.c0, 1);
+  const kept = runImport({ 'bruiser.zip': makeExport({ anims: [{ name: 'Walk', frames: 16, ref: true }] }) }, { keepRef: ['bruiser'] });
+  assertEq(kept.sheets.bruiser.anims.walk.south.n, 17, 'keepRef in config turns the rule off for a sheet');
+});
+
+test('importer: file names map to game ids (states, aliases, config)', () => {
+  assertEq(imp.idFromFile('Player-Base-spritesheet.zip'), 'player');
+  assertEq(imp.idFromFile('Player-Club-spritesheet.zip'), 'player_club');
+  assertEq(imp.idFromFile('Player-Crossbow-spritesheet.zip'), 'player_xbow');
+  assertEq(imp.idFromFile('Player-Stun_Bow-spritesheet.zip'), 'player_stunbow');
+  assertEq(imp.idFromFile('Blind_One-Base-spritesheet.zip'), 'blind');
+  assertEq(imp.idFromFile('Classic_Minotaur-Idle-spritesheet.zip'), 'minotaur');
+  assertEq(imp.idFromFile('tactician.zip'), 'tactician');
+  assertEq(imp.idFromFile('Weird Name-v2.zip', { files: { 'weird name-v2': 'scout' } }), 'scout', 'config.files wins');
+  for (const id of ['player', 'player_club', 'player_xbow', 'player_stunbow', 'blind', 'minotaur', 'tactician']) assert(imp.GAME_IDS.includes(id), id + ' is an id the game draws');
+});
+
+test('importer: prompt-named rows are guessed or renamed; a spare take keeps the first row', () => {
+  const longWalk = 'The creature walks forward slowly with heavy lumbering steps';
+  const longOdd = 'Lower the horns and scrape one hoof along the ground twice';
+  const zip = makeExport({ anims: [{ name: longWalk, frames: 5, dirs: ['south'] }, { name: longOdd, frames: 7, dirs: ['south'] }, { name: 'Idle', frames: 3, dirs: ['south', 'south'] }] });
+  const a = runImport({ 'bruiser.zip': zip });
+  assertEq(a.sheets.bruiser.anims.walk.south.n, 5, 'a prompt that says "walks" is the walk');
+  assert(a.warnings.some(w => /named by its prompt/.test(w)), 'the unrecognised prompt is reported');
+  const b = runImport({ 'bruiser.zip': zip }, { rename: { bruiser: { 'lower the horns': 'windup' } }, fps: { bruiser: { walk: 9 } }, scale: { bruiser: 1.2 }, foot: { bruiser: 28 } });
+  assertEq(b.sheets.bruiser.anims.windup.south.n, 7, 'config rename by the start of the prompt');
+  assertEq(b.sheets.bruiser.anims.idle.south.row, 3, 'first take of a repeated facing plays');
+  assertEq(b.sheets.bruiser.fps.walk, 9, 'config fps'); assertEq(b.sheets.bruiser.scale, 1.2, 'config scale'); assertEq(b.sheets.bruiser.foot, 28, 'config foot wins over the measurement');
+});
+
+test('importer: sheets.js is loadable; removing a zip removes its sheet; two zips cannot share an id', () => {
+  const r = runImport({ 'player.zip': makeExport({}), 'scout.zip': makeExport({}) });
+  const sandbox = {}; require('vm').runInNewContext(fs.readFileSync(path.join(r.out, 'sheets.js'), 'utf8'), sandbox);
+  assertDeepEq(Object.keys(sandbox.PX_SHEETS).sort(), ['player', 'scout'], 'PX_SHEETS ids');
+  fs.unlinkSync(path.join(r.src, 'scout.zip'));
+  imp.importAll({ srcDir: r.src, outDir: r.out, log: () => {} });
+  assert(!fs.existsSync(path.join(r.out, 'scout.png')), 'stale PNG removed');
+  let threw = false;
+  try { runImport({ 'Player-Base-spritesheet.zip': makeExport({}), 'player.zip': makeExport({}) }); } catch (e) { threw = /both import as/.test(e.message); }
+  assert(threw, 'two zips with the same id must be refused');
+});
+
+test('repo: the committed sheets.js matches what the importer makes from pixellab/', () => {
+  const ROOT = path.join(__dirname, '..');
+  const committed = fs.readFileSync(path.join(ROOT, 'sprites', 'px', 'sheets.js'), 'utf8');
+  const out = tmp();
+  imp.importAll({ srcDir: path.join(ROOT, 'pixellab'), outDir: out, log: () => {} });
+  assertEq(fs.readFileSync(path.join(out, 'sheets.js'), 'utf8'), committed, 'run `node scripts/import-pixellab.js` and commit the result');
+  const html = fs.readFileSync(path.join(ROOT, 'labyrinth.html'), 'utf8');
+  assert(html.includes('<script src="sprites/px/sheets.js"></script>'), 'labyrinth.html loads the generated layouts');
+  assert(html.indexOf('<script src="sprites/px/sheets.js">') < html.indexOf('<script>\n'), 'layouts load before the game script');
+  const sandbox = {}; require('vm').runInNewContext(committed, sandbox);
+  for (const [id, L] of Object.entries(sandbox.PX_SHEETS)) assert(fs.existsSync(path.join(ROOT, L.png)), id + ': ' + L.png + ' is missing');
+});
+
+// ═════════════════════════ 2. the loader (PX) ═════════════════════════
+
+// import a synthetic export and register it in a headless game as if its PNG had loaded
+function gameWith(zips, config, seed = 70) {
+  const { sheets } = runImport(zips, config);
+  const g = createGame({ seed });
+  g.eval('initGame()'); g.clearEnemies();
+  g.eval(`(function(L){ for(const id of Object.keys(L)){ const e=PX.register(id,L[id]); e.img={}; e.ok=true; } })(${JSON.stringify(sheets)})`);
+  return { g, sheets };
+}
+const rect = (g, id, anim, dir, t, o) => g.eval(`JSON.parse(JSON.stringify(PX.rect(${JSON.stringify(id)},${JSON.stringify(anim)},${JSON.stringify(dir)},${t},${JSON.stringify(o || {})})))`);
+// run a draw against a recording canvas and return the drawImage arguments (minus the image)
+const drawCalls = (g, fn) => JSON.parse(g.eval(`(function(){ const calls=[]; const c={save(){},restore(){},translate(){},scale(){},drawImage(){ calls.push([].slice.call(arguments,1)); }};
+  (${fn})(c); return JSON.stringify(calls); })()`));
+
+test('PX: every frame of a row plays, in order, and loops — for 4, 8 and 20 frame rows', () => {
+  const { g } = gameWith({ 'player.zip': makeExport({ anims: [{ name: 'Walk', frames: 20 }, { name: 'Idle', frames: 4 }, { name: 'Attack', frames: 8 }] }) });
+  for (const [anim, n] of [['walk', 20], ['idle', 4], ['attack', 8]]) {
+    const dur = g.eval(`PX.duration('player','${anim}','down')`);
+    const seen = [];
+    for (let i = 0; i < n; i++) seen.push(rect(g, 'player', anim, 'down', (i + 0.5) * dur / n).frame);
+    assertDeepEq(seen, [...Array(n).keys()], anim + ' frames in order');
+    assertEq(rect(g, 'player', anim, 'down', dur * 1.01).frame, 0, anim + ' loops back to frame 0');
+    assertEq(g.eval(`PX.frames('player','${anim}','down')`), n, anim + ' frame count');
+  }
+});
+
+test('PX: a 4-frame walk and a 20-frame walk take the same time per stride', () => {
+  const { g } = gameWith({ 'player.zip': makeExport({ anims: [{ name: 'Walk', frames: 4 }] }), 'scout.zip': makeExport({ anims: [{ name: 'Walk', frames: 20 }] }) });
+  const a = g.eval(`PX.duration('player','walk','down')`), b = g.eval(`PX.duration('scout','walk','down')`);
+  assert(Math.abs(a - b) < 1e-9 && a > 0.4 && a < 1.2, `stride times differ or are off: ${a} vs ${b}`);
+});
+
+test('PX: each of the 8 facings draws its own row', () => {
+  const { g, sheets } = gameWith({ 'player.zip': makeExport({ anims: [{ name: 'Walk', frames: 6 }] }) });
+  const names = { right: 'east', 'down-right': 'south-east', down: 'south', 'down-left': 'south-west', left: 'west', 'up-left': 'north-west', up: 'north', 'up-right': 'north-east' };
+  const rows = new Set();
+  for (const [game, px] of Object.entries(names)) {
+    const r = rect(g, 'player', 'walk', game, 0);
+    assertEq(r.dir, px, game + ' facing'); assertEq(r.sy, sheets.player.anims.walk[px].row * 40, game + ' row');
+    rows.add(r.sy);
+  }
+  assertEq(rows.size, 8, 'eight different rows');
+});
+
+test('PX: a 4-facing sheet under an 8-way mover shows the up/down row on diagonals', () => {
+  const { g } = gameWith({ 'player.zip': makeExport({ dirs: DIRS4, anims: [{ name: 'Walk', frames: 6 }] }) });
+  assertEq(rect(g, 'player', 'walk', 'down-right', 0).dir, 'south');
+  assertEq(rect(g, 'player', 'walk', 'down-left', 0).dir, 'south');
+  assertEq(rect(g, 'player', 'walk', 'up-right', 0).dir, 'north');
+  assertEq(rect(g, 'player', 'walk', 'up-left', 0).dir, 'north');
+  assertEq(rect(g, 'player', 'walk', 'left', 0).dir, 'west');
+});
+
+test('PX: a missing animation falls back — idle to the standing pose, a facing to the nearest drawn', () => {
+  const { g } = gameWith({ 'player.zip': makeExport({ anims: [{ name: 'Walk', frames: 6 }, { name: 'Attack', frames: 5, dirs: ['south', 'east'] }] }) });
+  const idle = rect(g, 'player', 'idle', 'left', 0.1);
+  assertEq(idle.anim, false, 'no idle row'); assertEq(idle.sy, 0, 'standing pose row'); assertEq(idle.sx, 6 * 40, 'west is column 6 of the rotations');
+  assertEq(rect(g, 'player', 'attack', 'down-right', 0).dir, 'south', 'tie between two drawn facings prefers the front');
+  assertEq(rect(g, 'player', 'attack', 'up-right', 0).dir, 'east', 'nearest drawn facing');
+  assertEq(g.eval(`PX.frames('player','charge','down')`), 0, 'unknown animation has no frames');
+});
+
+test('PX: the reference column is skipped when drawing, and once-animations stop on the last frame', () => {
+  const { g } = gameWith({ 'player.zip': makeExport({ anims: [{ name: 'Death', frames: 16, ref: true }] }) });
+  assertEq(rect(g, 'player', 'death', 'down', 0, { once: true }).sx, 40, 'frame 0 is the second column');
+  const end = rect(g, 'player', 'death', 'down', 99, { once: true });
+  assertEq(end.frame, 15, 'holds the last frame'); assertEq(end.sx, 16 * 40, 'last frame is column 16');
+});
+
+test('PX.draw: soles land on the foot point and the figure is the asked height, for any canvas size', () => {
+  const { g } = gameWith({
+    'player.zip': makeExport({ cell: 40, canvas: 32, figW: 10, figH: 20, soles: 30, anims: [{ name: 'Walk', frames: 6 }] }),
+    'scout.zip': makeExport({ cell: 96, canvas: 80, figW: 30, figH: 55, soles: 77, anims: [{ name: 'Walk', frames: 6 }] }),
+  });
+  for (const [id, cell, figH, soles] of [['player', 40, 20, 30], ['scout', 96, 55, 77]]) {
+    const [c] = drawCalls(g, `c=>PX.draw(c,'${id}','walk','down',0,500,300,66)`);
+    const [sx, sy, sw, sh, dx, dy, dw, dh] = c;
+    const sc = 66 / figH;
+    assertEq(sw, cell, id + ' source cell'); assert(Math.abs(dw - cell * sc) < 1e-6 && Math.abs(dh - cell * sc) < 1e-6, id + ' drawn size');
+    assert(Math.abs((dy + soles * sc) - 300) <= 1, `${id}: soles at ${dy + soles * sc}, wanted 300`);
+    assert(Math.abs((dx + dw / 2) - 500) <= 1, `${id}: centred at ${dx + dw / 2}, wanted 500`);
+    assert(Math.abs(figH * sc - 66) < 1e-6, id + ' figure height on screen');
+  }
+});
+
+// ═════════════════════════ 3. in the game ═════════════════════════
+
+test('game: with no Pixellab sheets the old 4×4 sheets still draw (nothing registered by default)', () => {
+  const g = createGame({ seed: 71 }); g.eval('initGame()');
+  assertEq(g.eval('pxPlayerId()'), null, 'player'); assertEq(g.eval('enemies.length?pxEnemyId(enemies[0]):null'), null, 'enemy');
+  for (let i = 0; i < 30; i++) { g.tick(16); g.eval('drawAll()'); }
+  assertEq(g.eval('phase'), 'PLAY');
+});
+
+test('game: the player draws from the Pixellab sheet — unarmed, then the weapon sheet when one is imported', () => {
+  const { g } = gameWith({ 'Player-Base-spritesheet.zip': makeExport({ name: 'Player', anims: [{ name: 'Walk', frames: 8 }] }),
+    'Player-Bow-spritesheet.zip': makeExport({ name: 'Player', state: 'Bow', anims: [{ name: 'Walk', frames: 8 }] }) });
+  g.eval(`P.weapons=[];P.activeWeapon=null`);
+  assertEq(g.eval('pxPlayerId()'), 'player', 'unarmed');
+  g.eval(`P.activeWeapon={type:'bow',def:WEAPONS.bow}`);
+  assertEq(g.eval('pxPlayerId()'), 'player_bow', 'bow sheet imported');
+  g.eval(`P.activeWeapon={type:'club',def:WEAPONS.club}`);
+  assertEq(g.eval('pxPlayerId()'), 'player', 'no club sheet yet: the Pixellab player, not the old club sheet');
+  for (let i = 0; i < 5; i++) { g.tick(16); g.eval('drawAll()'); } // real draw path must not throw
+});
+
+test('game: each Minotaur variant draws from its own sheet id, sized by its variant multiplier', () => {
+  const zips = {}; for (const id of ['minotaur', 'bruiser', 'scout', 'blind', 'tactician']) zips[id + '.zip'] = makeExport({ cell: 96, canvas: 80, figW: 30, figH: 50, soles: 75, anims: [{ name: 'Walk', frames: 9 }] });
+  const { g } = gameWith(zips);
+  const heights = {};
+  for (const [variant, id] of [['classic', 'minotaur'], ['bruiser', 'bruiser'], ['scout', 'scout'], ['blind', 'blind'], ['tactician', 'tactician']]) {
+    const idx = g.spawnVariant(variant, { minDist: 6 }); assert(idx >= 0, 'spawn ' + variant);
+    assertEq(g.eval(`pxEnemyId(enemies[${idx}])`), id, variant + ' sheet id');
+    const calls = JSON.parse(g.eval(`(function(){ const calls=[]; const real=PX.draw; PX.draw=function(c,id,name,dir,t,fx,fy,h){ calls.push([id,h/T]); return true; };
+      try{ enemies[${idx}].anim=enemies[${idx}].anim||{frame:0,timer:0}; drawMinotaur(enemies[${idx}]); } finally { PX.draw=real; } return JSON.stringify(calls); })()`));
+    assertEq(calls.length, 1, variant + ' drew once through PX'); assertEq(calls[0][0], id, variant + ' drew its sheet');
+    heights[variant] = calls[0][1];
+  }
+  assert(heights.bruiser > heights.classic && heights.classic > heights.scout, 'bruiser > classic > scout: ' + JSON.stringify(heights));
+});
+
+test('game: the player faces all 8 ways from the keys, and P.dir stays 4-way', () => {
+  const g = createGame({ seed: 72 }); g.eval('initGame()'); g.clearEnemies();
+  const cases = [[{ d: 1 }, 'right'], [{ d: 1, s: 1 }, 'down-right'], [{ s: 1 }, 'down'], [{ s: 1, a: 1 }, 'down-left'],
+    [{ a: 1 }, 'left'], [{ a: 1, w: 1 }, 'up-left'], [{ w: 1 }, 'up'], [{ w: 1, d: 1 }, 'up-right']];
+  for (const [keys, want] of cases) {
+    g.setKeys(keys);
+    for (let i = 0; i < 12; i++) g.tick(16); // > 70 ms, so a diagonal → cardinal change has settled
+    assertEq(g.eval('getDir8Player()'), want, 'keys ' + Object.keys(keys).join('+'));
+    assert(['up', 'down', 'left', 'right'].includes(g.eval('P.dir')), 'P.dir stays 4-way, got ' + g.eval('P.dir'));
+  }
+  g.releaseKeys();
+});
+
+test('game: letting go of a diagonal one key at a time keeps the diagonal facing', () => {
+  const g = createGame({ seed: 73 }); g.eval('initGame()'); g.clearEnemies();
+  g.setKeys({ d: 1, s: 1 }); for (let i = 0; i < 10; i++) g.tick(16);
+  assertEq(g.eval('P.dir8'), 'down-right');
+  g.setKeys({ d: 1 }); g.tick(16); g.tick(16);        // one key lifts a frame or two before the other
+  g.releaseKeys(); for (let i = 0; i < 10; i++) g.tick(16);
+  assertEq(g.eval('getDir8Player()'), 'down-right', 'still facing the way it was walking');
+  g.setKeys({ d: 1 }); for (let i = 0; i < 8; i++) g.tick(16); // really turning does turn
+  assertEq(g.eval('getDir8Player()'), 'right', 'a held cardinal takes over');
+  g.releaseKeys();
+});
+
+test('game: an analog stick wobbling between two facings does not flicker', () => {
+  const g = createGame({ seed: 74 }); g.eval('initGame()'); g.clearEnemies();
+  const push = deg => g.eval(`updatePlayerDir8(Math.cos(${deg}*Math.PI/180),Math.sin(${deg}*Math.PI/180),16)`);
+  g.eval(`P.dir8='right'`);
+  const seen = new Set();
+  for (const deg of [20, 25, 21, 26, 23, 27, 19, 24]) { push(deg); seen.add(g.eval('P.dir8')); } // around the 22.5° line
+  assertEq([...seen].join(','), 'right', 'held its facing');
+  for (let i = 0; i < 8; i++) push(44);
+  assertEq(g.eval('P.dir8'), 'down-right', 'a clear diagonal does turn it');
+});
+
+test('game: a restored run faces the way the save says (dir8 follows the saved 4-way facing)', () => {
+  const g = createGame({ seed: 75 }); g.eval('initGame()'); g.clearEnemies();
+  g.setKeys({ a: 1, w: 1 }); for (let i = 0; i < 12; i++) g.tick(16); g.releaseKeys();
+  assertEq(g.eval('P.dir8'), 'up-left', 'walked up-left');
+  const dir = g.eval('P.dir');
+  g.eval('saveRunState(true)');
+  const g2 = createGame({ seed: 999, storage: g.storage });
+  g2.eval('loadProgress()'); g2.eval('restoreRun()');
+  assertEq(g2.eval('phase'), 'PLAY', 'restored into play');
+  assertEq(g2.eval('P.dir'), dir, 'saved 4-way facing restored');
+  assertEq(g2.eval('getDir8Player()'), dir, 'drawn facing starts from it');
+});
+
+test('game: Minotaurs face 8 ways — diagonal steps, and square corners turn through the diagonal', () => {
+  const g = createGame({ seed: 76 }); g.eval('initGame()'); g.clearEnemies();
+  const idx = g.spawnVariant('classic', { minDist: 6 });
+  const face = (dr, dc) => g.eval(`(function(){ const E=enemies[${idx}]; faceEnemy(E,E.r+(${dr}),E.c+(${dc})); return [E.dir,E.dir8,getDir8Enemy(E)]; })()`);
+  g.eval(`enemies[${idx}].dir8='right';enemies[${idx}].dir='right';enemies[${idx}]._turnMs=0`);
+  assertDeepEq(face(0, 1), ['right', 'right', 'right'], 'east');
+  assertDeepEq(face(1, 1).slice(0, 2), ['right', 'down-right'], 'a diagonal step faces the diagonal; E.dir stays 4-way');
+  assertDeepEq(face(-1, -1).slice(0, 2), ['left', 'up-left'], 'north-west');
+  g.eval(`enemies[${idx}].dir8='right';enemies[${idx}]._turnMs=0`);
+  const turn = face(1, 0);
+  assertEq(turn[1], 'down', 'now heading south'); assertEq(turn[2], 'down-right', 'drawn through the diagonal first');
+  g.eval(`tickAnims(100)`);
+  assertEq(g.eval(`getDir8Enemy(enemies[${idx}])`), 'down', 'then settles on the new heading');
+  g.eval(`enemies[${idx}].dir8='right';enemies[${idx}]._turnMs=0`);
+  assertEq(face(0, -1)[2], 'left', 'an about-face has no in-between');
+});
+
+test('game: a real chase keeps E.dir 4-way and E.dir8 a valid facing', () => {
+  const g = createGame({ seed: 77 }); g.eval('initGame()');
+  const names = ['right', 'down-right', 'down', 'down-left', 'left', 'up-left', 'up', 'up-right'];
+  let moved = 0;
+  for (let i = 0; i < 400 && g.eval('phase') === 'PLAY'; i++) {
+    g.tick(16);
+    for (const [d, d8, mv] of g.eval('JSON.parse(JSON.stringify(enemies.filter(e=>e.alive).map(e=>[e.dir||"down",getDir8Enemy(e),!!e.moving])))')) {
+      assert(['up', 'down', 'left', 'right'].includes(d), 'E.dir ' + d); assert(names.includes(d8), 'E.dir8 ' + d8); if (mv) moved++;
+    }
+  }
+  assert(moved > 0, 'no enemy ever moved');
+});
+
+test('game: walk plays while moving, idle while standing; a one-shot action overrides then hands back', () => {
+  const { g } = gameWith({ 'player.zip': makeExport({ anims: [{ name: 'Walk', frames: 8 }, { name: 'Idle', frames: 4 }, { name: 'Attack', frames: 6 }] }) });
+  g.eval('P.activeWeapon=null');
+  const pose = () => g.eval(`JSON.parse(JSON.stringify(pxPose('player',anim.player,getDir8Player())))`);
+  g.releaseKeys(); for (let i = 0; i < 5; i++) g.tick(16);
+  assertEq(pose().name, 'idle', 'standing');
+  g.setKeys({ d: 1 }); for (let i = 0; i < 5; i++) g.tick(16);
+  const w = pose(); assertEq(w.name, 'walk', 'moving'); assert(w.t > 0 && w.t < 0.2, 'walk clock starts when the walk starts: ' + w.t);
+  g.eval(`pxPlay(anim.player,'attack')`);
+  assertEq(pose().name, 'attack', 'one-shot overrides the walk'); assertEq(pose().once, true);
+  const dur = g.eval(`PX.duration('player','attack','right')`);
+  for (let t = 0; t < dur * 1000 + 40; t += 16) g.tick(16);
+  assertEq(pose().name, 'walk', 'and hands back when it ends');
+  g.eval(`pxPlay(anim.player,'charge')`);
+  assertEq(pose().name, 'walk', 'an action the sheet has no row for is ignored');
+  g.eval(`pxPlay(anim.player,'attack',{hold:true})`);
+  for (let t = 0; t < dur * 1000 + 200; t += 16) g.tick(16);
+  assertEq(pose().name, 'attack', 'a held action stays on its last frame until stopped');
+  g.eval('pxStop(anim.player)'); assertEq(pose().name, 'walk');
+  g.releaseKeys();
+});

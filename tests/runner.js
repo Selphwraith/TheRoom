@@ -20,6 +20,7 @@ const FILES = [
   'endless_test.js',
   'audit_fixes.test.js',
   'crash_recorder.test.js',
+  'pixellab.test.js',
 ];
 
 const filter = process.argv[2] || '';

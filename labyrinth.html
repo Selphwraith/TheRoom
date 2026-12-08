@@ -834,6 +834,7 @@ canvas{display:block}
 <button id="fireBtn">🔥</button>
 <button id="interactBtn" title="Defuse / Hide Mine (E)">🔧</button>
 
+<script src="sprites/px/sheets.js"></script>
 <script>
 'use strict';
 
@@ -2393,7 +2394,7 @@ function restoreRun(){
       }
     }
     P.spawnR=P.r;P.spawnC=P.c; // resume point is the new origin for movement gates
-    P.hp=data.p.hp;P.hpFrac=data.p.hpf||0;P.dir=data.p.dir||'down';
+    P.hp=data.p.hp;P.hpFrac=data.p.hpf||0;P.dir=data.p.dir||'down';P.dir8=P.dir;
     exitLocked=!!(data.lock&&data.lock.on); // overrides whatever initGame rolled
     P.hasExitKey=!!(data.lock&&data.lock.has);
     // Pace ghost restarts neutral on resume — the restored maze isn't the one
@@ -3353,6 +3354,9 @@ function stopAllMusic(fadeSec=1.2){
 // ═══════════════════════════════════════
 // SPRITE SYSTEM
 // ═══════════════════════════════════════
+// These are the ORIGINAL 4×4 sheets. A Pixellab export registered under the same
+// id (see PIXELLAB SHEETS below, docs/SPRITES_PIXELLAB.md) is drawn instead, with
+// any frame count and 8 facings; these stay as the fallback.
 // File names — place these in a sprites/ folder next to labyrinth.html.
 // Sheet layout (all sheets): 4 cols = walk cycle frames 0-3;
 // 4 rows = S (down), N (up), E (right), W (left). There are NO diagonal
@@ -3422,8 +3426,211 @@ const anim={
 };
 const ANIM_FPS=8; // frames per second of walk animation
 const ANIM_FRAME_MS=1000/ANIM_FPS;
+// Pixellab sheets: how tall the standing figure is on screen (in tiles) and
+// where its soles sit below the actor's anchor. Matched to the old sheets:
+// the player a little over a tile, a Minotaur about 2.7 tiles (× its variant size).
+const PX_PLAYER_H=1.1, PX_PLAYER_FOOT=0.55;
+const PX_MINO_H=2.7,   PX_MINO_FOOT=0.5;
+
+// ═══════════════════════════════════════
+// PIXELLAB SHEETS (PX) — docs/SPRITES_PIXELLAB.md
+// ═══════════════════════════════════════
+// A Pixellab spritesheet export is one PNG: row 0 is the character standing in
+// each facing (4 or 8), then one row per animation per facing, frames across.
+// scripts/import-pixellab.js turns each export into sprites/px/<id>.png plus a
+// layout in sprites/px/sheets.js (window.PX_SHEETS). Nothing here is tied to a
+// frame count, a cell size or a number of facings — the layout says what each
+// row holds. A sheet registered under a game id (player, player_club, minotaur,
+// bruiser, scout, blind, tactician) replaces the old 4×4 sheet for that id; ids
+// with no Pixellab sheet keep drawing the old sheets above.
+var PX=(function(){
+  // clockwise from east (canvas y points down)
+  const DIRS8=['east','south-east','south','south-west','west','north-west','north','north-east'];
+  const GAME={right:'east','down-right':'south-east',down:'south','down-left':'south-west',
+              left:'west','up-left':'north-west',up:'north','up-right':'north-east'};
+  const ALIAS={walk:['walk','walking','run','running'],idle:['idle','breathing-idle','breathing idle']};
+  // Default speed = one full loop in this many seconds, so a 4-frame walk and a
+  // 20-frame walk both stride at the same pace. A sheet's own fps (config) wins.
+  const CYCLE={walk:0.7,idle:1.6}, CYCLE_OTHER=0.8;
+  const PREF={south:0,north:1,east:2,west:3};
+  const reg={};
+
+  function register(id,L){
+    const e={id,L,img:null,ok:false};
+    reg[id]=e;
+    if(typeof Image!=='undefined'){
+      const im=new Image();
+      im.onload=()=>{e.img=im;e.ok=true;};
+      im.onerror=()=>{}; // silent — the old sheet or drawn shape keeps showing
+      im.src=L.png;
+    }
+    return e;
+  }
+  function loadAll(){
+    const data=(typeof window!=='undefined'&&window.PX_SHEETS)||{};
+    for(const id of Object.keys(data)) register(id,data[id]);
+  }
+  const has=id=>!!reg[id];
+  const ready=id=>!!(reg[id]&&reg[id].ok);
+
+  // a facing (game name, Pixellab name or 0-7) → index into DIRS8
+  function sector(dir){
+    if(typeof dir==='number') return ((dir%8)+8)%8;
+    const i=DIRS8.indexOf(GAME[dir]||dir);
+    return i<0?2:i;
+  }
+  // The nearest facing the row set really has. A 4-facing sheet under an
+  // 8-facing mover: a diagonal shows the up/down row (as the old sheets did).
+  function nearest(have,want){
+    let best=null,bs=1e9;
+    for(const d of Object.keys(have)){
+      const i=DIRS8.indexOf(d); if(i<0) continue;
+      const dd=Math.min((i-want+8)%8,(want-i+8)%8);
+      const sc=dd*10+(PREF[d]!==undefined?PREF[d]:4);
+      if(sc<bs){bs=sc;best=d;}
+    }
+    return best;
+  }
+  function findAnim(L,name){
+    const key=String(name).toLowerCase(),names=ALIAS[key]||[key];
+    for(const n of names) if(L.anims[n]) return L.anims[n];
+    return null;
+  }
+  function fpsOf(L,name,n){
+    const key=String(name).toLowerCase();
+    return (L.fps&&L.fps[key])||n/(CYCLE[key]||CYCLE_OTHER);
+  }
+  // how many frames the animation has in the row this facing would draw (0 = the sheet has no such animation)
+  function frames(id,name,dir){
+    const e=reg[id],a=e&&findAnim(e.L,name); if(!a) return 0;
+    const d=nearest(a,sector(dir==null?'down':dir));
+    return d?a[d].n:0;
+  }
+  // seconds one pass of the animation takes
+  function duration(id,name,dir){
+    const n=frames(id,name,dir); if(!n) return 0;
+    return n/fpsOf(reg[id].L,name,n);
+  }
+  // Which cell of the sheet to draw. Pure (no canvas) so tests can read it.
+  //   o: { fps, frame, once }  once = stop on the last frame instead of looping
+  function rect(id,name,dir,t,o){
+    const e=reg[id]; if(!e) return null;
+    o=o||{};
+    const L=e.L,cw=L.cell[0],ch=L.cell[1],want=sector(dir);
+    const a=findAnim(L,name);
+    if(a){
+      const d=nearest(a,want),row=a[d];
+      const fps=o.fps||fpsOf(L,name,row.n);
+      let f=o.frame!=null?Math.floor(o.frame):Math.floor(Math.max(0,t)*fps);
+      f=(o.once||o.frame!=null)?Math.max(0,Math.min(row.n-1,f)):f%row.n;
+      return {sx:((row.c0||0)+f)*cw,sy:row.row*ch,sw:cw,sh:ch,frame:f,n:row.n,dir:d,anim:true,bob:0};
+    }
+    // no such animation: the standing pose, with a slow one-pixel breath when idle
+    const d=nearest(L.rot,want);
+    const bob=(String(name).toLowerCase()==='idle'&&(Math.floor(Math.max(0,t)*1.4)%2)===0)?-1:0;
+    return {sx:L.rot[d]*cw,sy:0,sw:cw,sh:ch,frame:0,n:1,dir:d,anim:false,bob};
+  }
+  // Draw with the soles at (footX,footY) and the standing figure figH pixels
+  // tall on screen — scaled by the measured figure, not the canvas, so any
+  // Pixellab canvas size comes out the same size in the maze.
+  function draw(c,id,name,dir,t,footX,footY,figH,o){
+    const e=reg[id]; if(!e||!e.ok) return false;
+    const r=rect(id,name,dir,t,o); if(!r) return false;
+    o=o||{};
+    const L=e.L;
+    const sc=(figH/((L.fig&&L.fig[1])||L.char[1]))*(L.scale||1);
+    const foot=L.foot!=null?L.foot:(L.cell[1]-L.char[1])/2+L.char[1];
+    c.save();
+    c.imageSmoothingEnabled=sc<1; // crisp pixels when enlarged; smooth when shrunk so rows don't drop out
+    if(o.alpha!=null) c.globalAlpha=o.alpha;
+    c.drawImage(e.img,r.sx,r.sy,r.sw,r.sh,
+      Math.round(footX-L.cell[0]/2*sc),Math.round(footY-(foot-r.bob)*sc),L.cell[0]*sc,L.cell[1]*sc);
+    c.restore();
+    return true;
+  }
+  return {register,loadAll,has,ready,sector,nearest,frames,duration,rect,draw,DIRS8,_reg:reg};
+})();
+
+// ── Which Pixellab sheet an actor draws from (null = use the old sheets) ──
+// Once the player has a Pixellab sheet, every weapon uses the Pixellab look: the
+// weapon's own sheet if it is imported, else the unarmed sheet plus the weapon icon.
+function pxPlayerId(){
+  if(P.activeWeapon){const id='player_'+P.activeWeapon.type; if(PX.ready(id)) return id;}
+  return PX.ready('player')?'player':null;
+}
+function pxEnemyId(E){
+  const id=(E.variant&&E.variant!=='classic')?E.variant:'minotaur';
+  return PX.ready(id)?id:null;
+}
+
+// ── Per-actor animation state (a = anim.player or E.anim) ──
+// a.moving / a.pxT are kept by tickAnims. a.px = {name,t,once,hold} is a
+// one-shot or held action (swing, charge, death…) that overrides walk/idle
+// while its sheet has a row of that name: start one with pxPlay(a,'attack').
+function pxPlay(a,name,opts){
+  if(!a) return;
+  a.px={name:String(name).toLowerCase(),t:0,once:!(opts&&opts.loop),hold:!!(opts&&opts.hold)};
+}
+function pxStop(a){ if(a) a.px=null; }
+// → {name,t,once} : what to draw this frame for sheet `id`
+function pxPose(id,a,dir){
+  if(a&&a.px){
+    const dur=PX.duration(id,a.px.name,dir);
+    if(dur>0&&(!a.px.once||a.px.hold||a.px.t<dur)) return {name:a.px.name,t:a.px.t,once:a.px.once};
+    if(dur>0||!a.px.hold) a.px=null; // finished, or this sheet has no such row
+  }
+  return {name:(a&&a.moving)?'walk':'idle',t:(a&&a.pxT)||0,once:false};
+}
+function pxTick(a,moving,dt){
+  if(!!a.moving!==!!moving){a.moving=!!moving;a.pxT=0;}
+  else a.pxT=(a.pxT||0)+dt/1000;
+  if(a.px) a.px.t+=dt/1000;
+}
+
+// ── 8-way facing ──
+// P.dir / E.dir stay 4-way: gameplay (melee, blast direction, saves) reads
+// them. P.dir8 / E.dir8 are for drawing only.
+const DIR8_NAMES=['right','down-right','down','down-left','left','up-left','up','up-right'];
+function updatePlayerDir8(ix,iy,dt){
+  const ang=Math.atan2(iy,ix);
+  const cur=DIR8_NAMES.indexOf(P.dir8);
+  let want=((Math.round(ang/(Math.PI/4))%8)+8)%8;
+  if(cur>=0&&want!==cur){
+    // Analog stick wobbling on the line between two facings: stay put until
+    // it is clearly (30°) off the current one.
+    let d=ang-cur*Math.PI/4;
+    while(d>Math.PI) d-=2*Math.PI; while(d<-Math.PI) d+=2*Math.PI;
+    if(Math.abs(d)<Math.PI/6) want=cur;
+  }
+  if(cur>=0&&want!==cur&&cur%2===1){
+    const step=(want-cur+8)%8;
+    if(step===1||step===7){
+      // Diagonal → the cardinal beside it: two keys are never released on the
+      // same frame, so wait a beat or every diagonal stop would end facing sideways.
+      P._d8Wait=(P._d8Want===want?(P._d8Wait||0):0)+dt; P._d8Want=want;
+      if(P._d8Wait<70) return;
+    }
+  }
+  P._d8Wait=0; P._d8Want=-1;
+  P.dir8=DIR8_NAMES[want];
+}
+// An enemy steps (or turns to face) from its tile toward (nr,nc).
+function faceEnemy(E,nr,nc){
+  const dr=Math.sign(nr-E.r), dc=Math.sign(nc-E.c);
+  if(dr===0&&dc===0) return;
+  E.dir=nc>E.c?'right':nc<E.c?'left':nr>E.r?'down':'up';
+  const prev=DIR8_NAMES.indexOf(E.dir8||E.dir);
+  const now=((Math.round(Math.atan2(dr,dc)/(Math.PI/4))%8)+8)%8;
+  // A square corner passes through the diagonal between for a few frames, so
+  // a turn reads as a turn instead of a snap.
+  const diff=(now-prev+8)%8;
+  if(prev>=0&&(diff===2||diff===6)){ E._turnVia=DIR8_NAMES[(prev+(diff===2?1:7))%8]; E._turnMs=90; }
+  else E._turnMs=0;
+  E.dir8=DIR8_NAMES[now];
+}
 
 function loadSprites(){
+  PX.loadAll();
   for(const[key,sp] of Object.entries(SPRITE)){
     const img=new Image();
     img.onload=()=>{sp.img=img;sp.loaded=true;};
@@ -3444,26 +3651,15 @@ function loadSprites(){
   }
 }
 
-// Map the simple dir string ('right','left','up','down') that the
-// existing code already sets to the 8-way DIR_ROW key.
-// We extend direction tracking to 8-way by watching vr/vc on the player
-// and E.dir + last-step delta on enemies.
+// The facing an actor is drawn in: one of DIR8_NAMES. Old 4-row sheets map it
+// through DIR_ROW; Pixellab sheets use it directly (PX.nearest).
 function getDir8Player(){
-  const vr=P.vr, vc=P.vc;
-  if(vr===0&&vc===0) return P.dir||'down'; // idle — last facing
-  if(vr>0&&vc>0)  return 'down-right';
-  if(vr>0&&vc<0)  return 'down-left';
-  if(vr<0&&vc>0)  return 'up-right';
-  if(vr<0&&vc<0)  return 'up-left';
-  if(vr>0)  return 'down';
-  if(vr<0)  return 'up';
-  if(vc>0)  return 'right';
-  return 'left';
+  return (DIR8_NAMES.indexOf(P.dir8)>=0&&P.dir8)||P.dir||'down';
 }
 
 function getDir8Enemy(E){
-  // Enemy only tracks cardinal dir from startEnemyMove
-  return E.dir||'down';
+  if(E._turnMs>0&&E._turnVia) return E._turnVia;
+  return E.dir8||E.dir||'down';
 }
 
 // Draw a sprite frame centred on (cx,cy), scaled to fit drawSize×drawSize
@@ -3488,6 +3684,7 @@ function tickAnims(dt){
   // P.movedThisFrame is set true by movePlayer() only when there is real input AND
   // the player isn't fully blocked by walls. Works identically on PC and mobile.
   const playerMoving=!!P.movedThisFrame;
+  pxTick(anim.player,playerMoving,dt);
   if(playerMoving){
     anim.player.timer+=dt;
     if(anim.player.timer>=ANIM_FRAME_MS){
@@ -3504,6 +3701,9 @@ function tickAnims(dt){
   // Enemies — only animate when their move animation is playing
   for(const e of enemies){
     if(!e.anim) e.anim={frame:0,timer:0};
+    // an in-place mine defuse is a timed "move" that goes nowhere: it stands, it doesn't walk
+    pxTick(e.anim,e.moving&&!e._defuseTarget,dt);
+    if(e._turnMs>0) e._turnMs-=dt;
     if(e.moving){
       e.anim.timer+=dt;
       if(e.anim.timer>=ANIM_FRAME_MS){
@@ -5625,6 +5825,7 @@ function movePlayer(dt){
   // ── Update facing direction ──
   if(Math.abs(ix)>=Math.abs(iy)) P.dir=ix>0?'right':'left';
   else P.dir=iy>0?'down':'up';
+  updatePlayerDir8(ix,iy,dt);
 
   // ── Update grid cell ──
   const newGridC=Math.floor(P.rx/T);
@@ -5796,7 +5997,7 @@ function startEnemyMove(E,nr,nc){
   if(caught){
     E.sx=E.rx;E.sy=E.ry;
     E.tx=tx(nc);E.ty=ty(nr);
-    E.dir=nc>E.c?'right':nc<E.c?'left':nr>E.r?'down':'up';
+    faceEnemy(E,nr,nc);
     E.r=nr;E.c=nc;
     E.moving=true;E.moveT=0;
     if(hunterMode&&E._human){ endHunter(true,'YOU RAN IT DOWN'); return; } // capture = win
@@ -5818,14 +6019,14 @@ function startEnemyMove(E,nr,nc){
     if(vm){
       E._defuseTarget=vm;
       E._savedMoveDur=E.moveDur;                              // moveDur is per-enemy & permanent (:3036) — restore after
-      E.dir=nc>E.c?'right':nc<E.c?'left':nr>E.r?'down':'up'; // face the mine
+      faceEnemy(E,nr,nc); // face the mine
       E.sx=E.rx;E.sy=E.ry;E.tx=E.rx;E.ty=E.ry;               // hold position
       E.moving=true;E.moveT=0;E.moveDur=enemyDefuseMs(E);
       return;
     }
   }
   E.tx=tx(nc);E.ty=ty(nr);
-  E.dir=nc>E.c?'right':nc<E.c?'left':nr>E.r?'down':'up';
+  faceEnemy(E,nr,nc);
   E.r=nr;E.c=nc;
   E.sx=E.rx;E.sy=E.ry;
   E.moving=true;E.moveT=0;
@@ -7448,9 +7649,17 @@ function drawPlayer(){
   const dir8=getDir8Player();
   const row=DIR_ROW[dir8]??0;
   const frame=anim.player.frame;
-  // Try sprite first
-  const playerSp=getPlayerSprite();
-  const usedSprite=drawSprite(playerSp,row,frame,x,y,drawSize,alpha);
+  // Pixellab sheet first (any frame count, 4 or 8 facings), then the old 4×4 sheet
+  const pxId=pxPlayerId();
+  let usedSprite=false;
+  if(pxId){
+    const pose=pxPose(pxId,anim.player,dir8);
+    usedSprite=PX.draw(ctx,pxId,pose.name,dir8,pose.t,x,y+T*PX_PLAYER_FOOT,T*PX_PLAYER_H,{alpha,once:pose.once});
+  }
+  if(!usedSprite){
+    const playerSp=getPlayerSprite();
+    usedSprite=drawSprite(playerSp,row,frame,x,y,drawSize,alpha);
+  }
 
   if(!usedSprite){
     // Fallback: drawn shape — scaled to match sprite drawSize (T*1.2)
@@ -7467,8 +7676,9 @@ function drawPlayer(){
     ctx.restore();
   }
 
-  // Weapon emoji overlay — only shown when weapon-specific sprite sheet isn't loaded yet
-  if(P.activeWeapon&&!(PLAYER_WEAPON_SPRITES[P.activeWeapon.type]?.loaded)){
+  // Weapon emoji overlay — only shown when the sheet being drawn doesn't already show the weapon
+  const weaponShown=P.activeWeapon&&(pxId?pxId==='player_'+P.activeWeapon.type:!!PLAYER_WEAPON_SPRITES[P.activeWeapon.type]?.loaded);
+  if(P.activeWeapon&&!weaponShown){
     const d=dir8;
     const fs=T*.48;
     const offsets={
@@ -7545,7 +7755,14 @@ function drawMinotaur(E){
 
   // Stun tint
   const stunAlpha=E.stunned?(0.7+0.3*Math.sin(Date.now()/110)):1;
-  const usedSprite=drawSprite(varSprite,row,frame,x,y,drawSize,stunAlpha);
+  // Pixellab sheet first; soles on the bottom edge of the 2×2 footprint (anchor + T*0.5)
+  const pxId=pxEnemyId(E);
+  let usedSprite=false;
+  if(pxId){
+    const pose=pxPose(pxId,E.anim,dir8);
+    usedSprite=PX.draw(ctx,pxId,pose.name,dir8,pose.t,x,E.ry+T*PX_MINO_FOOT,T*PX_MINO_H*sizeMult,{alpha:stunAlpha,once:pose.once});
+  }
+  if(!usedSprite) usedSprite=drawSprite(varSprite,row,frame,x,y,drawSize,stunAlpha);
 
   if(!usedSprite){
     const hs=T*.56*(sizeMult||1);
@@ -7911,6 +8128,11 @@ function drawPlayerOnFog(){
   const row=DIR_ROW[dir8]??0;
   const frame=anim.player.frame;
 
+  const pxId=pxPlayerId();
+  if(pxId){
+    const pose=pxPose(pxId,anim.player,dir8);
+    if(PX.draw(fogCtx,pxId,pose.name,dir8,pose.t,x,y+T*PX_PLAYER_FOOT,T*PX_PLAYER_H,{alpha,once:pose.once})) return;
+  }
   if(SPRITE.player.loaded&&SPRITE.player.img){
     const sp=getPlayerSprite();
     const sw=sp.frameW,sh=sp.frameH;
