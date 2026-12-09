@@ -3555,8 +3555,27 @@ var PX=(function(){
 // Once the player has a Pixellab sheet, every weapon uses the Pixellab look: the
 // weapon's own sheet if it is imported, else the unarmed sheet plus the weapon icon.
 function pxPlayerId(){
+  // Setting a device down: its own sheet plays once, then hands back (see pxSet)
+  if(P.pxOver){
+    const a=anim.player.px;
+    if(a&&PX.ready(P.pxOver)&&a.t<PX.duration(P.pxOver,a.name,getDir8Player())) return P.pxOver;
+    P.pxOver=null; anim.player.px=null; // finished: hand back to the weapon's sheet
+  }
   if(P.activeWeapon){const id='player_'+P.activeWeapon.type; if(PX.ready(id)) return id;}
   return PX.ready('player')?'player':null;
+}
+// The player sets a mine / noisemaker / dynamite down: play the 'player_<type>_set'
+// sheet once at his feet (whatever its one animation is called), facing as he
+// stands. Cosmetic: nothing is locked. Walking off cuts it short. No sheet, no change.
+const PX_SET_PREF=['set','place','plant','light','lay','ignite','arm','deploy'];
+function pxSet(type){
+  const id='player_'+type+'_set';
+  if(!PX.ready(id)||!anim||!anim.player) return false;
+  const an=PX._reg[id].L.anims; const names=Object.keys(an);
+  const name=PX_SET_PREF.find(n=>an[n])||names.find(n=>n!=='walk'&&n!=='idle')||null;
+  if(!name) return false;
+  P.pxOver=id; pxPlay(anim.player,name);
+  return true;
 }
 function pxEnemyId(E){
   const id=(E.variant&&E.variant!=='classic')?E.variant:'minotaur';
@@ -3685,6 +3704,7 @@ function tickAnims(dt){
   // the player isn't fully blocked by walls. Works identically on PC and mobile.
   const playerMoving=!!P.movedThisFrame;
   pxTick(anim.player,playerMoving,dt);
+  if(playerMoving&&P.pxOver){ anim.player.px=null; P.pxOver=null; } // walked off: cut the set animation short
   if(playerMoving){
     anim.player.timer+=dt;
     if(anim.player.timer>=ANIM_FRAME_MS){
@@ -6073,6 +6093,7 @@ function playerFire(){
       const placed={r:P.r,c:P.c,owner:'player',def:w,hidden:false,
                     noiseTimeLeft:w.noiseDuration, active:true};
       traps.push(placed);
+      pxSet('noisemaker');
       removePlayerWeapon();
       playNoisemakerLoop(placed.r,placed.c);
       for(const e of enemies) e.pathStale=true;
@@ -6083,6 +6104,7 @@ function playerFire(){
       const placed={r:P.r,c:P.c,owner:'player',def:w,hidden:false,blastDir:P.dir};
       traps.push(placed);
       dynamiteFuses.push({trap:placed,fuseTimer:0,fuseNeeded});
+      pxSet('dynamite');
       removePlayerWeapon();
       playSoundAt('mine_place',0.9,0,P.r,P.c);
       showToast('🧨 DYNAMITE — DETONATES IN '+Math.round(fuseNeeded/1000)+'s',1600);
@@ -6090,6 +6112,7 @@ function playerFire(){
       const placed={r:P.r,c:P.c,owner:'player',def:w,hidden:false};
       traps.push(placed);
       _runWarden.mines++;
+      pxSet('mine');
       removePlayerWeapon();
       playSoundAt('mine_place',0.7,0,P.r,P.c);
       for(const e of enemies) e.pathStale=true;
@@ -7682,7 +7705,7 @@ function drawPlayer(){
   }
 
   // Weapon emoji overlay — only shown when the sheet being drawn doesn't already show the weapon
-  const weaponShown=P.activeWeapon&&(pxId?pxId==='player_'+P.activeWeapon.type:!!PLAYER_WEAPON_SPRITES[P.activeWeapon.type]?.loaded);
+  const weaponShown=P.activeWeapon&&(pxId?(pxId==='player_'+P.activeWeapon.type||pxId===P.pxOver):!!PLAYER_WEAPON_SPRITES[P.activeWeapon.type]?.loaded);
   if(P.activeWeapon&&!weaponShown){
     const d=dir8;
     const fs=T*.48;
