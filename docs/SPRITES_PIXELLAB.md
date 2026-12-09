@@ -80,6 +80,15 @@ sheet if it exists, otherwise the unarmed sheet with the weapon icon beside it.
   - All Minotaurs on the same canvas size share one pixel scale (the Classic's
     figure is `PX_MINO_H` tiles), then the variant's size multiplier applies.
   - Code: `pxEnemyAct`, `pxEnemyAttack`, `pxEnemyPose`, `pxEnemyFigH`.
+- **Pace**: the walk clock runs with ground speed (`pxWalkRate`: 660 ms per
+  tile is the sheet's own pace, limits 0.6 and 2.3), so feet speed up tier by
+  tier. The player's speeds up with a speed boost.
+- **Pauses** (`pxEnemyPause`, `pxPauseMs`): a Minotaur stands still for the
+  Tactician's bomb, the Blind One unfolding from the orb and the Bruiser's
+  wind-up before a charge. 500 ms at Tier I down to 250 ms at Tier V; the row
+  is fitted to the pause. He takes no new step but can still catch on touch.
+- **Punch**: a `punch` row on a Minotaur's sheet plays when he catches the
+  player by touch; `attack` stays for his weapon. No `punch` row: `attack`.
 - **Reference column**: Pixellab's animation tool exports N+1 columns (9, 13,
   17...) with the standing pose first. The importer drops that column when the
   pixels confirm it. Even-length rows play whole.

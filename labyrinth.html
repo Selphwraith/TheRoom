@@ -3649,8 +3649,14 @@ function pxEnemyAct(E,id,name,o){
   pxPlay(E.anim,name,{rate:o&&o.rate});
   return true;
 }
-function pxEnemyAttack(E){
+// touch: he caught the player by hand. A sheet with a 'punch' row plays that for a touch and
+// keeps 'attack' for its weapon (the Scout's crossbow); without one, 'attack' plays for both.
+function pxEnemyAttack(E,touch){
   const id=pxEnemyId(E); if(!id) return false;
+  if(touch&&PX.frames(id,'punch')){
+    const d=DIR8_NAMES[((Math.round(Math.atan2(P.ry-E.ry,P.rx-E.rx)/(Math.PI/4))%8)+8)%8];
+    return pxEnemyAct(E,id,'punch',{rate:PX_E_ATTACK_RATE,dir:d});
+  }
   const dir=DIR8_NAMES[((Math.round(Math.atan2(P.ry-E.ry,P.rx-E.rx)/(Math.PI/4))%8)+8)%8];
   return pxEnemyAct(E,id,'attack',{rate:PX_E_ATTACK_RATE,dir});
 }
@@ -3705,10 +3711,38 @@ function pxPose(id,a,dir){
   }
   return {name:(a&&a.moving)?'walk':'idle',t:(a&&a.pxT)||0,once:false};
 }
-function pxTick(a,moving,dt){
+// rate: how fast the walk/idle clock runs (1 = the sheet's own pace). Walkers pass their
+// ground speed so the feet keep up with the floor: see pxWalkRate.
+function pxTick(a,moving,dt,rate){
   if(!!a.moving!==!!moving){a.moving=!!moving;a.pxT=0;}
-  else a.pxT=(a.pxT||0)+dt/1000;
+  else a.pxT=(a.pxT||0)+dt/1000*(moving?(rate||1):1);
   if(a.px) a.px.t+=dt/1000*(a.px.rate||1);
+}
+
+// ── Feet keep up with the floor ──
+// A walk row is drawn for one pace. A Minotaur crosses a tile in 660 ms at Tier I and
+// 286 ms at Tier V (the Scout in 187), so the walk clock runs in step with his ground
+// speed: slower for the Bruiser, faster each tier. Capped so the legs never blur.
+const PX_WALK_REF_MS=660, PX_WALK_RATE_MIN=0.6, PX_WALK_RATE_MAX=2.3;
+function pxWalkRate(E){
+  const md=(E._savedMoveDur!=null?E._savedMoveDur:E.moveDur)||PX_WALK_REF_MS;
+  return clamp(PX_WALK_REF_MS/md,PX_WALK_RATE_MIN,PX_WALK_RATE_MAX);
+}
+// ── Brief pauses ──
+// A Minotaur stops for the actions that read better standing still: the Tactician setting
+// a bomb, the Blind One unfolding from the orb, the Bruiser winding up a charge. Half a
+// second at Tier I down to a quarter at Tier V. The animation is fitted to the pause.
+// He can still catch a player who walks into him; a stun ends the pause's use (he is stunned).
+function pxPauseMs(){ return Math.round(500-(clamp(tier||1,1,5)-1)*62.5); }
+function pxEnemyPause(E,id,name,o){
+  const ms=pxPauseMs();
+  E._pauseMs=ms;
+  if(!id||!PX.ready(id)) return ms;
+  if(!name||!PX.frames(id,name)) name=name?null:pxOnly(id);
+  if(!name) return ms;
+  const dur=PX.duration(id,name,getDir8Enemy(E))*1000;
+  pxEnemyAct(E,id,name,Object.assign({},o||{},{rate:dur/ms}));
+  return ms;
 }
 
 // ── 8-way facing ──
@@ -3808,7 +3842,7 @@ function tickAnims(dt){
   // P.movedThisFrame is set true by movePlayer() only when there is real input AND
   // the player isn't fully blocked by walls. Works identically on PC and mobile.
   const playerMoving=!!P.movedThisFrame;
-  pxTick(anim.player,playerMoving,dt);
+  pxTick(anim.player,playerMoving,dt,clamp(P._walkRate||1,PX_WALK_RATE_MIN,1.8));
   if(playerMoving&&P.pxOver&&!P.pxOverKeep){ anim.player.px=null; P.pxOver=null; P.pxOverDir=null; } // walked off: cut the set animation short
   { const h=pxPlayerHold(); // a held action's own clock, from zero each time it starts
     if(h){ anim.player.holdT=(anim.player.holdId===h)?(anim.player.holdT||0)+dt/1000:0; anim.player.holdId=h; }
@@ -3830,7 +3864,7 @@ function tickAnims(dt){
   for(const e of enemies){
     if(!e.anim) e.anim={frame:0,timer:0};
     // an in-place mine defuse is a timed "move" that goes nowhere: it stands, it doesn't walk
-    pxTick(e.anim,e.moving&&!e._defuseTarget,dt);
+    pxTick(e.anim,(e.moving&&!e._defuseTarget)||(e.state==='CHARGING'&&e._pauseMs>0),dt,pxWalkRate(e)); // (a Bruiser winding up paws the ground)
     if(e.alive===false&&e._deathT!=null) e._deathT+=dt/1000*PX_E_DEATH_RATE;
     if(e._turnMs>0) e._turnMs-=dt;
     if(e.moving){
@@ -4387,7 +4421,7 @@ function blindPhaseTick(E){
   E._phaseStart=0;
   E._phaseCDUntil=nowP+10000;
   if(landed){
-    { const _tid=pxEnemyId(E); if(_tid) pxEnemyAct(E,_tid,'teleport',{rev:true,rate:PX_E_TELEPORT_RATE}); } // he unfolds from the orb where he lands
+    { const _tid=pxEnemyId(E); pxEnemyPause(E,_tid,'teleport',{rev:true}); } // he unfolds from the orb where he lands, standing
     try{playSoundAt('stone_break',0.5,0,E.r,E.c);}catch(e){}
     E.cachedPath=astar(E.r,E.c,E.soundR,E.soundC,null,false,2)||[];
     return true;
@@ -4551,6 +4585,7 @@ function beginCharge(E){
   E.chargePath=bresenhamLine(E.r,E.c,P.r,P.c);
   E.chargeDuration=Math.min(E.chargePath.length+2, 16); // max 16 steps per charge
   E.state='CHARGING';
+  E._pauseMs=pxPauseMs(); // the wind-up: he paws the ground before he goes
   E.cachedPath=[];
   playWallSmash(E.r,E.c);
   showToast('💥 BRUISER IS CHARGING!',1200);
@@ -5417,7 +5452,7 @@ function minotaurAI(E,dt){
         mCands.sort((a,b)=>b[2]-a[2]);
         var mPick = mCands[0];
         traps.push({ r:mPick[0], c:mPick[1], owner:'enemy', def:WEAPONS.mine });
-        { const _bid=pxEnemyId(E); if(_bid) pxEnemyAct(E,_bid+'_bomb',null,{}); }
+        { const _bid=pxEnemyId(E); pxEnemyPause(E,_bid&&(_bid+'_bomb'),null); } // he stops to set it
         playSoundAt('mine_place',0.75,0,mPick[0],mPick[1]);
         E._tacMineCount++;
         E._tacLastMine = now;
@@ -5932,6 +5967,7 @@ function movePlayer(dt){
   // Normalise so diagonal isn't faster
   const len=Math.sqrt(ix*ix+iy*iy);
   const nx=ix/len, ny=iy/len;
+  P._walkRate=(hunterMode?_preySpeedMult:1)*speedMult; // his feet keep up too (tickAnims)
   const step=(PSPEED*(hunterMode?_preySpeedMult:1)*speedMult*T*dt)/1000; // pixels this frame
 
   // ── Collision per axis (slide on walls) ──
@@ -6139,7 +6175,7 @@ function startEnemyMove(E,nr,nc){
     E.moving=true;E.moveT=0;
     if(hunterMode&&E._human){ endHunter(true,'YOU RAN IT DOWN'); return; } // capture = win
     const name=(E.vDef&&E.vDef.id!=='classic')?E.vDef.name:'MINOTAUR';
-    pxEnemyAttack(E);
+    pxEnemyAttack(E,true);
     killPlayer('CAUGHT BY THE '+name);
     return;
   }
@@ -6183,7 +6219,7 @@ function startEnemyMove(E,nr,nc){
   if(caught2){
     if(hunterMode&&E._human){ endHunter(true,'YOU RAN IT DOWN'); return; } // capture = win
     const name=(E.vDef&&E.vDef.id!=='classic')?E.vDef.name:'MINOTAUR';
-    pxEnemyAttack(E);
+    pxEnemyAttack(E,true);
     killPlayer('CAUGHT BY THE '+name);
   }
 }
@@ -6413,7 +6449,7 @@ function stunEnemy(E,ms,reason){
   E._defuseTarget=null;
   if(E._savedMoveDur!=null){ E.moveDur=E._savedMoveDur; E._savedMoveDur=null; }
   const stunMult=(P.perks&&P.perks.longStun?1.5:1.0)*permStunMult();
-  E.stunned=true;
+  E.stunned=true; E._pauseMs=0;
   // Use per-enemy stun timers stored on E itself
   E.stunTimer=ms*stunMult;E.stunMax=ms*stunMult;
   E.cachedPath=[];E.pathStale=true;
@@ -7222,7 +7258,8 @@ function update(dt){
 
     // AI tick (movement decisions — only when not animating). The human-driven
     // minotaur in Hunter Mode is steered by input (humanMinotaurStep), never the AI.
-    if(!E._human&&!E.moving&&!E.stunned){
+    if(E._pauseMs>0&&!E.moving) E._pauseMs-=dt; // a brief pause for an action (pxEnemyPause): no new step yet
+    if(!E._human&&!E.moving&&!E.stunned&&!(E._pauseMs>0)){
       _enemyPathing=true;
       try{ minotaurAI(E,dt); } finally { _enemyPathing=false; }
     }
@@ -7247,7 +7284,7 @@ function update(dt){
         if(hunterMode&&E._human){ endHunter(true,'YOU RAN IT DOWN'); return; }
         const dmg=E.vDef?E.vDef.dmg:1;
         const name=(E.vDef&&E.vDef.id!=='classic')?E.vDef.name:'MINOTAUR';
-        pxEnemyAttack(E);
+        pxEnemyAttack(E,true);
         killPlayer('CAUGHT BY THE '+name,dmg);
       }
     }
