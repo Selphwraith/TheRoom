@@ -436,21 +436,41 @@ test('P6: dailies never carry ascension modifiers', () => {
 
 // ═══ Field fixes (2026-06-11 playtest report) ═══
 
-test('FIX: viewport grows toward a square on tall/narrow screens', () => {
+test('VIEW: the viewport is a square the size of the light, on the short side of any screen', () => {
   const g = createGame({ seed: 280 });
-  // baseline desktop window (1280×800) keeps the classic 21×15
-  g.eval('resizeCanvas()');
-  assertEq(g.eval('VIEW_TILES_H'), 15, 'baseline rows changed');
-  // tall desktop: spare height becomes rows, capped at square
-  g.eval('window.innerHeight=1200; resizeCanvas()');
-  assertEq(g.eval('VIEW_TILES_H'), 21, 'tall screen did not reach square');
-  assertEq(g.eval('cv.width===cv.height'), true, 'canvas not square at 21 rows');
-  // portrait phone: square viewport instead of a letterboxed strip
-  g.eval('window.innerWidth=390; window.innerHeight=844; resizeCanvas()');
-  assertEq(g.eval('VIEW_TILES_H'), 21, 'phone portrait not square');
-  assertEq(g.eval('[cv.width,cv.height].join("x")'), '378x378');
+  assertEq(g.eval('VIEW_TILES'), 16); assertEq(g.eval('FOG_OUTER_TILES*2'), 16, 'the edge of the screen is the edge of the light');
+  for (const [w, h, t] of [[1280, 800, 41], [1920, 1080, 59], [390, 844, 22], [844, 390, 18], [3840, 2160, 96]]) {
+    g.eval(`window.innerWidth=${w}; window.innerHeight=${h}; resizeCanvas()`);
+    assertEq(g.eval('T'), t, w + 'x' + h + ' tile size');
+    assertEq(g.eval('[cv.width,cv.height].join("x")'), (16 * t) + 'x' + (16 * t), w + 'x' + h + ' canvas');
+  }
   g.eval('window.innerWidth=1280; window.innerHeight=800; resizeCanvas()');
 });
+
+test('VIEW: a wider light zooms the view out so the circle still ends at the screen edge; a dimmer one does not zoom in', () => {
+  const g = createGame({ seed: 281 });
+  g.eval('initGame()'); g.clearEnemies();
+  assertEq(g.eval('viewZ'), 1); assertEq(g.eval('viewW()'), g.eval('cv.width'));
+  // torch in hand: +2 tiles of light
+  g.eval(`(function(){ const w={r:-1,c:-1,type:'torch',def:WEAPONS.torch}; P.weapons.push(w); hotbarAssign(w); P.activeWeapon=w; })()`);
+  assertEq(g.eval('fogBonus()'), 2); assertEq(g.eval('viewZTarget()'), 0.8);
+  for (let i = 0; i < 200; i++) g.tick(16);
+  assertEq(g.eval('viewZ'), 0.8, 'eased to the target');
+  assert(Math.abs(g.eval('(FOG_OUTER_TILES+fogBonus())*T*viewZ*2') - g.eval('cv.width')) < 1e-6, 'the wider circle is exactly the screen');
+  assert(Math.abs(g.eval('viewW()') - g.eval('cv.width') / 0.8) < 1e-6, 'and more of the maze is in view');
+  // the camera centres him in the zoomed view (away from the maze edge)
+  g.eval(`(function(){ P.r=Math.floor(ROWS/2); P.c=Math.floor(COLS/2); P.rx=tx(P.c); P.ry=ty(P.r); updateCamera(); camX=camTX; camY=camTY; })()`);
+  assert(Math.abs(g.eval('camTX+viewW()/2') - g.eval('P.rx')) < 1e-6, 'centred');
+  assertEq(g.eval('onScreen(P.rx+viewW()/2-1,P.ry,0)'), true, 'culling uses the zoomed view');
+  g.eval('drawAll()');
+  // darkness: a smaller circle, no zoom in
+  g.eval('P.weapons.length=0; P.hotbar=[null,null,null,null,null]; P.activeWeapon=null; P.perks.wideFog=false;');
+  assertEq(g.eval('viewZTarget()'), 1);
+  // a lantern run starts already zoomed
+  g.eval('pendingPerks={wideFog:true}; initGame()');
+  assertEq(g.eval('viewZ'), g.eval('viewZTarget()')); assert(g.eval('viewZ') < 1);
+});
+
 
 test('FIX: quit-to-title then daily — controls live, sim running', () => {
   const g = createGame({ seed: 281 });

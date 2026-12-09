@@ -123,7 +123,7 @@ projectiles → exit → enemies → player on `#cv`. Then `drawFog()` on `#fogC
 radial hole, `FOG_INNER/OUTER_TILES + fogBonus()`), player re-drawn *on the fog canvas* so
 they're never occluded, compass arrow + mine-detect markers also live on the fog canvas
 (viewport space + 4px bleed offset), `drawGlitch()` on top past 0.02 intensity.
-Camera: fixed 21×15-tile viewport (`VIEW_TILES_* :913`), lerped, clamped to maze bounds.
+Camera: a square viewport `VIEW_TILES` (16) tiles across, sized to the short side of the window, so the screen edge is the edge of the fog (`FOG_OUTER_TILES` 8). A wider light (`fogBonus() > 0`) zooms the view out at draw time (`viewZ`, `viewW()`, `viewH()`) so the circle still ends at the edge. Lerped, clamped to maze bounds.
 Feedback stack: burst shake `shk`, proximity `rumble` (cubic, distance-driven), and
 `glitchIntensity` (chromatic shift + scanline tears + grain) — all in `update()` `:5498-5521`.
 
