@@ -1,6 +1,7 @@
 'use strict';
 // danger.test.js: SOUND is distance (through walls, muffled when he cannot come soon);
-// DANGER (label, glitch, rumble) is the time a Minotaur needs to actually reach the player.
+// DANGER (label, glitch, rumble) is the number of tiles a Minotaur must WALK to reach the
+// player: 8 danger, 3 close, 12 rumble. The same at every tier, so a faster one gives less warning.
 const { createGame } = require('./env');
 const { test, assert, assertEq } = require('./t');
 
@@ -37,8 +38,8 @@ function label(g) {
 
 test('danger: a Minotaur just through a wall with a long way round is heard, muffled, and is NOT danger', () => {
   const g = scene(11, 's.d<=5&&!s.los&&s.steps>=14');
-  const sec = g.eval('reachSec(enemies[0])');
-  assert(sec > 9, 'he needs ' + sec.toFixed(1) + ' s to walk round');
+  const tiles = g.eval('reachTiles(enemies[0])');
+  assert(tiles > 12, 'he must walk ' + tiles + ' tiles round');
   assert(!/DANGER|CLOSE/.test(label(g)), 'no danger label: ' + label(g));
   assert(g.eval('glitchIntensity') < 0.01, 'no red glitch');
   const s = g.eval('JSON.parse(JSON.stringify(minoSoundTarget()))');
@@ -47,29 +48,37 @@ test('danger: a Minotaur just through a wall with a long way round is heard, muf
   assert(g.eval('md(P.r,P.c,enemies[0].r,enemies[0].c)') <= 5);
 });
 
-test('danger: the same wall does not hide a Bruiser, a Blind One attuning, or a fast Minotaur', () => {
+test('danger: the same wall does not hide a Bruiser or a Blind One attuning', () => {
   const g = scene(11, 's.d<=5&&!s.los&&s.steps>=14&&s.steps<=22');
   g.eval(`enemies[0].variant='bruiser'; enemies[0].vDef=VARIANTS.bruiser; enemies[0].moveDur=810`);
-  assert(g.eval('reachSec(enemies[0])') <= 5, 'the Bruiser comes straight through');
+  assert(g.eval('reachTiles(enemies[0])') <= 8, 'the Bruiser comes straight through');
   assert(/DANGER|CLOSE/.test(label(g)), label(g)); assertEq(g.eval('minoSoundTarget().muffled'), false);
   g.eval(`enemies[0].variant='blind'; enemies[0].vDef=VARIANTS.blind; enemies[0].moveDur=750; enemies[0]._phaseStart=0`);
-  assert(g.eval('reachSec(enemies[0])') > 5, 'the Blind One walking round is not danger');
-  g.eval('enemies[0]._phaseStart=performance.now()'); assert(g.eval('reachSec(enemies[0])') <= 5, 'attuning to phase: he is');
-  g.eval(`enemies[0].variant='classic'; enemies[0].vDef=VARIANTS.classic; enemies[0]._phaseStart=0; enemies[0].moveDur=187`);
-  const sec = g.eval('reachSec(enemies[0])');
-  assert(sec <= 5, 'at 187 ms a step the long way round is only ' + sec.toFixed(1) + ' s');
-  assert(/DANGER|CLOSE/.test(label(g)), 'so it is danger: ' + label(g));
+  assert(g.eval('reachTiles(enemies[0])') > 8, 'the Blind One walking round is not danger');
+  g.eval('enemies[0]._phaseStart=performance.now()'); assert(g.eval('reachTiles(enemies[0])') <= 8, 'attuning to phase: he is');
 });
 
-test('danger: in the open it is time, so a faster Minotaur is danger from farther away', () => {
-  const g = scene(12, 's.d>=8&&s.d<=9&&s.los&&s.steps<=s.d+1');
-  const d = g.eval('md(P.r,P.c,enemies[0].r,enemies[0].c)');
-  assert(g.eval('reachSec(enemies[0])') > 5, 'Tier I pace, ' + d + ' tiles: not yet');
-  assert(!/DANGER|CLOSE/.test(label(g)), label(g));
-  g.eval('enemies[0].moveDur=286');
-  assert(/DANGER NEARBY/.test(label(g)), 'Tier V pace, same tiles: danger. ' + label(g));
+test('danger: speed does not change the tiles, so a faster Minotaur gives less warning in seconds', () => {
+  const g = scene(11, 's.d<=5&&!s.los&&s.steps>=14');
+  g.eval('enemies[0].moveDur=187');
+  assert(!/DANGER|CLOSE/.test(label(g)), 'a very fast one the long way round is still not danger: ' + label(g));
+  const g2 = scene(12, 's.d===7&&s.los&&s.steps<=8');
+  for (const dur of [660, 286]) {
+    g2.eval('enemies[0].moveDur=' + dur);
+    assert(/DANGER NEARBY/.test(label(g2)), 'danger at the same 7 tiles at ' + dur + ' ms: ' + label(g2));
+  }
+  const warn = dur => g2.eval('DANGER_TILES') * dur / 1000;
+  assert(warn(286) < warn(660) * 0.5, 'Tier V warning ' + warn(286).toFixed(1) + ' s against Tier I ' + warn(660).toFixed(1) + ' s');
+});
+
+test('danger: in the open the label turns on at 8 tiles of walking and CLOSE at 3', () => {
+  const g = scene(12, 's.los&&s.steps===9');
+  assertEq(g.eval('reachTiles(enemies[0])'), 9);
+  assert(!/DANGER|CLOSE/.test(label(g)), '9 tiles: not yet. ' + label(g));
   assertEq(g.eval('minoSoundTarget().muffled'), false, 'line of sight: never muffled');
-  // closing in: IT IS CLOSE inside 2 s
+  const g1 = scene(12, 's.los&&s.steps===8');
+  assertEq(g1.eval('reachTiles(enemies[0])'), 8);
+  assert(/DANGER NEARBY/.test(label(g1)), '8 tiles: danger. ' + label(g1));
   const g2 = scene(12, 's.d===3&&s.los&&s.steps<=3');
   assert(/IT IS CLOSE/.test(label(g2)), label(g2));
 });
@@ -77,12 +86,12 @@ test('danger: in the open it is time, so a faster Minotaur is danger from farthe
 test('danger: a Scout with a clear shot counts in a straight line; stunned or sealed off is no danger', () => {
   const g = scene(13, 's.d>=4&&s.d<=6&&s.los');
   g.eval(`enemies[0].variant='scout'; enemies[0].vDef=VARIANTS.scout; enemies[0].moveDur=432`);
-  const walk = g.eval('reachSec(enemies[0])');
+  const walk = g.eval('reachTiles(enemies[0])');
   g.eval(`enemies[0].weapon={def:WEAPONS.xbow}`);
-  const shot = g.eval('reachSec(enemies[0])'), d = g.eval('md(P.r,P.c,enemies[0].r,enemies[0].c)');
-  assert(walk > 0 && Math.abs(shot - d * 0.432) < 1e-9, 'with the crossbow and a clear line it is the straight line: ' + shot + ' vs walking ' + walk);
-  g.eval('enemies[0].stunned=true'); assertEq(g.eval('reachSec(enemies[0])'), Infinity);
-  g.eval('enemies[0].stunned=false; enemies[0].alive=false'); assertEq(g.eval('reachSec(enemies[0])'), Infinity);
+  const shot = g.eval('reachTiles(enemies[0])'), d = g.eval('md(P.r,P.c,enemies[0].r,enemies[0].c)');
+  assert(walk > 0 && shot === d, 'with the crossbow and a clear line it is the straight line: ' + shot + ' vs walking ' + walk);
+  g.eval('enemies[0].stunned=true'); assertEq(g.eval('reachTiles(enemies[0])'), Infinity);
+  g.eval('enemies[0].stunned=false; enemies[0].alive=false'); assertEq(g.eval('reachTiles(enemies[0])'), Infinity);
 });
 
 test('sound: starts at 16 tiles (was 14) and is at full volume beside him', () => {
