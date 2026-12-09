@@ -5402,6 +5402,12 @@ function showToast(msg,dur=1400){
 // 5. Shoot on LOS — fires ranged weapons before closing to melee
 
 // Main AI tick — called each frame per enemy when not animating
+const SCOUT_LANE_MIN=3, SCOUT_LANE_MAX=6;
+function scoutHolds(E,d){
+  if(!(E.vDef&&E.vDef.id==='scout')||!(E.weapon&&E.weapon.def&&E.weapon.def.proj)) return false;
+  if(d<SCOUT_LANE_MIN||d>SCOUT_LANE_MAX) return false;
+  return hasLOS(E.r,E.c,P.r,P.c);
+}
 function minotaurAI(E,dt){
   if(!E.alive||E.moving||E.stunned) return;
   E.stateTimer=Math.max(0,E.stateTimer-dt);
@@ -5727,6 +5733,10 @@ function minotaurAI(E,dt){
     // Rule 2: has scent → pursue with intercept prediction, guaranteed reachable target
     const hasScent=E.scentR>=0&&E.scentC>=0&&!hasShadow;
     if(hasScent){
+      // SCOUT FIRING LANE: with a clear shot from 3 to 6 tiles he stands and shoots (the
+      // shot itself is fired in update()). No clear shot, or too far: he closes in as before.
+      // Closer than 3 he goes for the catch.
+      if(scoutHolds(E,dToPlayer)){ faceEnemy(E,P.r,P.c); E.cachedPath=[]; E.pathAge=999; return; }
       const playerStill=playerStillMs()>350;
       const playerMoved=P.r!==E.lastPlayerR||P.c!==E.lastPlayerC;
       const pathEmpty=E.cachedPath.length===0;
