@@ -3560,9 +3560,10 @@ function pxPlayerId(){
   // A one-shot on its own sheet (swing, shot, pickup, setting a device down): plays once, then hands back
   if(P.pxOver){
     const a=anim.player.px;
-    if(a&&PX.ready(P.pxOver)&&a.t<PX.duration(P.pxOver,a.name,getDir8Player())) return P.pxOver;
+    // (a held one, the death, stays on its last frame for good)
+    if(a&&PX.ready(P.pxOver)&&(a.hold||a.t<PX.duration(P.pxOver,a.name,getDir8Player()))) return P.pxOver;
     P.pxOver=null; P.pxOverDir=null; anim.player.px=null; // finished: back to the weapon's sheet
-  }
+  } else if(anim.player.px&&anim.player.px.hold) anim.player.px=null; // a new run: the last one's death is over
   if(P.activeWeapon){const id='player_'+P.activeWeapon.type; if(PX.ready(id)) return id;}
   return PX.ready('player')?'player':null;
 }
@@ -3570,6 +3571,7 @@ function pxPlayerId(){
 //   digging                → player_dig      (the pickaxe is drawn into the sheet)
 //   defusing / camouflaging → player_interact (the crouch)
 function pxPlayerHold(){
+  if(!P.alive) return null;
   if(digging&&PX.ready('player_dig')) return 'player_dig';
   if((defusing||hidingMine)&&PX.ready('player_interact')) return 'player_interact';
   return null;
@@ -3595,6 +3597,7 @@ function pxPlayerPose(){
 // Play one animation of sheet `id` once over the player, then hand back.
 //   name: the row to play (null = the sheet's one action row)
 //   o.rate  speed multiplier   o.dir  face this way while it plays
+//   o.hold  stay on the last frame when it ends
 //   o.keep  keep playing while he walks (a swing, a grab); without it a step cuts it short
 // Cosmetic: nothing is locked. No sheet or no such row: nothing changes, returns false.
 function pxAct(id,name,o){
@@ -3602,7 +3605,7 @@ function pxAct(id,name,o){
   if(!name||!PX.frames(id,name)) name=name?null:pxOnly(id);
   if(!name||!PX.frames(id,name)) return false;
   P.pxOver=id; P.pxOverKeep=!!(o&&o.keep); P.pxOverDir=(o&&o.dir)||null;
-  pxPlay(anim.player,name,{rate:o&&o.rate});
+  pxPlay(anim.player,name,{rate:o&&o.rate,hold:o&&o.hold});
   return true;
 }
 // The player sets a mine / noisemaker / dynamite down: the 'player_<type>_set' sheet, once, at his feet
@@ -3615,6 +3618,13 @@ function pxAttack(ang){
   return pxAct('player_'+P.activeWeapon.type,'attack',{rate:PX_ATTACK_RATE,keep:true,dir});
 }
 // Grabbing an item off the floor: the unarmed sheet's 'pickup' row
+// He dies: the unarmed sheet's 'death' row, once, and he stays down. The main loop keeps
+// drawing while it plays (see loop). → how long it takes in ms (0 = no death row, nothing changes)
+const PX_DEATH_RATE=0.5;
+function pxDeath(){
+  if(!pxAct('player','death',{rate:PX_DEATH_RATE,keep:true,hold:true})) return 0;
+  return PX.duration('player','death',getDir8Player())/PX_DEATH_RATE*1000;
+}
 function pxPickup(){ return pxAct('player','pickup',{rate:PX_PICKUP_RATE,keep:true}); }
 function pxEnemyId(E){
   const id=(E.variant&&E.variant!=='classic')?E.variant:'minotaur';
@@ -6443,7 +6453,8 @@ function killPlayer(reason,dmg=1){
   cancelDefuse();cancelHide(); // hide any active progress bars before death overlay
   P.alive=false;phase='DEAD';shk=22;rumble=0;glitchIntensity=0;
   startMusicTrack('menu');
-  setTimeout(()=>showOverlay('dead',reason),500);
+  const _deathMs=pxDeath(); // the death animation plays out before the overlay covers it
+  setTimeout(()=>showOverlay('dead',reason),_deathMs?Math.round(_deathMs+350):500);
 }
 
 // ═══════════════════════════════════════
@@ -7047,6 +7058,7 @@ function loop(ts){
   // A thrown frame must NOT kill the rAF chain — that reads as a total freeze.
   try{
     if(phase==='PLAY'){update(dt);drawAll();hbTick(ts,true);}
+    else if(phase==='DEAD'&&P&&P.pxOver){ pxTick(anim.player,false,dt); if(shk>0) shk=Math.max(0,shk-dt*0.12); drawAll(); hbTick(ts,false); } // the world is frozen; only his death plays
     else hbTick(ts,false);
   }catch(err){
     crashLog('frame',err&&err.message,err&&err.stack); // self-deduping; never throws
@@ -7482,7 +7494,7 @@ function drawAll(){
   ctx.fillStyle='#07060400';ctx.fillRect(camX,camY,cv.width,cv.height);
   drawMaze();drawTraps();drawItems();drawProjectiles();drawExit();
   for(const E of enemies) if(E.alive&&onScreen(E.rx,E.ry,T*4)) drawMinotaur(E);
-  if(P.alive) drawPlayer();
+  if(P.alive||P.pxOver) drawPlayer(); // dead with a death animation: he is drawn falling, then lying there
   ctx.restore();
   drawFog();
   if(glitchIntensity>0.02) drawGlitch();
@@ -8144,7 +8156,7 @@ function drawFog(){
   }
 
   // Draw player on top of fog so they're always visible
-  if(P.alive&&!hunterMode) drawPlayerOnFog(); // in Hunter Mode the prey obeys fog — not always shown
+  if((P.alive||P.pxOver)&&!hunterMode) drawPlayerOnFog(); // in Hunter Mode the prey obeys fog — not always shown
 
   // Hunter's Eye perk — viewport-space arrow toward nearest Minotaur
   if(P.perks&&P.perks.compass&&P.alive){

@@ -575,6 +575,34 @@ test('the imported player sheets: all 16 are present, the same size, with the ro
   for (const id of ['player', 'player_bow', 'player_club', 'player_knife', 'player_torch', 'player_xbow', 'player_stunbow', 'player_stunxbow', 'player_mine', 'player_noisemaker', 'player_dynamite'])
     assert(S[id].anims.walk && S[id].anims.idle, id + ' walk + idle');
   for (const id of ['player_bow', 'player_club', 'player_knife', 'player_torch', 'player_xbow', 'player_stunbow', 'player_stunxbow']) assert(S[id].anims.attack, id + ' attack');
-  assert(S.player.anims.pickup, 'pickup');
+  assert(S.player.anims.pickup, 'pickup'); assert(S.player.anims.death, 'death');
 });
 function g0sheets() { const p = require('path').join(__dirname, '..', 'sprites', 'px', 'sheets.js'); delete require.cache[p]; require(p); return globalThis.PX_SHEETS; }
+
+test('game: death plays the death row once, he stays down, the overlay waits for it, and a new run starts clean', () => {
+  const { g } = playerSet({ 'Player-player_base-spritesheet.zip': makeExport({ anims: [{ name: 'Walk', frames: 8 }, { name: 'Idle', frames: 8 }, { name: 'Pickup', frames: 9 }, { name: 'Death', frames: 13 }] }) });
+  arm(g, 'knife');
+  const ms = g.eval(`(function(){ const d=PX.duration('player','death','down')/PX_DEATH_RATE*1000; digging=true; killPlayer('TEST'); return d; })()`);
+  assertEq(g.eval('phase'), 'DEAD');
+  let p = poseOf(g);
+  assertEq(p.id, 'player', 'the unarmed sheet, not the knife or the pickaxe'); assertEq(p.name, 'death'); assertEq(p.once, true);
+  assert(ms > 800, 'slow enough to read: ' + ms);
+  // the main loop keeps his animation going while the world is frozen
+  const r0 = g.eval(`PX.rect('player','death','down',pxPlayerPose().t,{once:true}).frame`);
+  g.eval('var _er=enemies.map(e=>e.r+","+e.c).join(); var _ts=performance.now(); for(let i=0;i<40;i++){ _ts+=50; loop(_ts); }');
+  p = poseOf(g);
+  assertEq(p.name, 'death', 'still down after the row ended');
+  assertEq(g.eval(`PX.rect('player','death','down',pxPlayerPose().t,{once:true}).frame`), 12, 'on the last frame');
+  assert(r0 < 12, 'and it started from the first frames');
+  assertEq(g.eval('enemies.map(e=>e.r+","+e.c).join()===_er'), true, 'nothing else moved');
+  g.eval('initGame()');
+  p = poseOf(g);
+  assertEq(p.name, 'idle', 'the next run starts standing');
+});
+
+test('game: no death row, death is as before', () => {
+  const { g } = playerSet();
+  assertEq(g.eval('pxDeath()'), 0);
+  g.eval(`killPlayer('TEST')`);
+  assertEq(g.eval('phase'), 'DEAD'); assertEq(g.eval('P.pxOver||null'), null);
+});
