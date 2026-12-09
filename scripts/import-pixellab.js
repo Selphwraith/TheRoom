@@ -23,7 +23,10 @@ const ROOT = path.join(__dirname, '..');
 const WEAPON_IDS = ['club', 'knife', 'torch', 'bow', 'xbow', 'mine', 'noisemaker', 'dynamite', 'stunbow', 'stunxbow'];
 // The player setting a device down: one sheet each, played once at the moment he places it.
 const SET_IDS = ['player_mine_set', 'player_noisemaker_set', 'player_dynamite_set'];
-const GAME_IDS = ['player', ...WEAPON_IDS.map(w => 'player_' + w), ...SET_IDS, 'minotaur', 'bruiser', 'scout', 'blind', 'tactician'];
+// Action sheets: the player crouched over something (defuse, camouflage) and swinging the pickaxe at a wall.
+// Like the set sheets they hold one animation, played whatever it is called, and need no walk row.
+const ACTION_IDS = ['player_interact', 'player_dig'];
+const GAME_IDS = ['player', ...WEAPON_IDS.map(w => 'player_' + w), ...SET_IDS, ...ACTION_IDS, 'minotaur', 'bruiser', 'scout', 'blind', 'tactician'];
 
 // Other spellings of those ids, so an export can keep the name Pixellab gave it.
 const ID_ALIAS = {
@@ -33,6 +36,8 @@ const ID_ALIAS = {
   player_crossbow: 'player_xbow', player_stun_bow: 'player_stunbow',
   player_stun_crossbow: 'player_stunxbow', player_stun_xbow: 'player_stunxbow', player_stuncrossbow: 'player_stunxbow',
   player_dagger: 'player_knife', player_bell: 'player_noisemaker', player_tnt: 'player_dynamite',
+  player_pickaxe: 'player_dig', player_digging: 'player_dig', player_mining: 'player_dig',
+  player_crouch: 'player_interact', player_use: 'player_interact', player_defuse: 'player_interact',
 };
 // A Pixellab state with one of these names is the character itself, not a variant of it.
 const BASE_STATES = new Set(['base', 'idle', 'default', 'unarmed']);
@@ -137,8 +142,12 @@ function idFromFile(file, cfg) {
   const files = (cfg && cfg.files) || {};
   for (const k of Object.keys(files)) if (k.toLowerCase() === stem.toLowerCase()) return files[k];
   const parts = stem.toLowerCase().replace(/[-_ ]*spritesheet$/, '').split('-').map(slug).filter(Boolean);
+  // "Player-player_club": the state already carries the character's name, so the character part is dropped
+  for (let i = parts.length - 1; i > 0; i--) if (parts[i] === parts[i - 1] || parts[i].startsWith(parts[i - 1] + '_')) parts.splice(i - 1, 1);
   if (parts.length > 1 && BASE_STATES.has(parts[parts.length - 1])) parts.pop();
   let id = parts.join('_');
+  const bm = /^(.+)_([a-z0-9]+)$/.exec(id);                       // "player_base" written as one word
+  if (bm && BASE_STATES.has(bm[2])) id = bm[1];
   // Player-Mine-Set, Player-Dynamite-Light, Player-Noisemaker-Place ...: the 'setting it down' sheet of a device
   const m = /^(player_(?:mine|noisemaker|bell|dynamite|tnt))_(?:set|setting|place|placing|plant|planting|lay|laying|light|lighting|ignite|arm|deploy)$/.exec(id);
   if (m) id = (ID_ALIAS[m[1]] || m[1]) + '_set';
@@ -185,7 +194,7 @@ function buildLayout(id, meta, pngBuf, cfg, warn) {
   for (const row of sheet.rows) {
     if (row.type !== 'animation') continue;
     const rn = rowName(id, row.animation, cfg);
-    if (rn.unknown) warn(id + ': animation named by its prompt, kept as "' + rn.name + '". Give it a real name under rename.' + id + ' in pixellab/config.json: ' + String(row.animation).slice(0, 60));
+    if (rn.unknown && !SET_IDS.includes(id) && !ACTION_IDS.includes(id)) warn(id + ': animation named by its prompt, kept as "' + rn.name + '". Give it a real name under rename.' + id + ' in pixellab/config.json: ' + String(row.animation).slice(0, 60));
     const ent = { row: row.row, n: row.frame_count };
     if (refGroups.has(row.animation + '|' + row.frame_count)) { ent.n -= 1; ent.c0 = 1; }
     const a = anims[rn.name] || (anims[rn.name] = {});
@@ -235,7 +244,20 @@ function importAll(opts) {
     log('  ' + id.padEnd(18) + ' ' + L.dirs + ' facings, cell ' + L.cell.join('x') + ', figure ' + L.fig.join('x') + ' px  ' +
         (Object.keys(L.anims).map(a => a + ' ' + Math.max(...Object.values(L.anims[a]).map(r => r.n)) + 'f/' + Object.keys(L.anims[a]).length + 'dir').join(', ') || 'no animations (standing poses only)'));
     if (!GAME_IDS.includes(id)) warn(id + ': imported, but the game does not draw anything under this id yet. Ids in use: ' + GAME_IDS.join(', '));
-    else if (!SET_IDS.includes(id) && !L.anims.walk && !L.anims.walking && !L.anims.run) warn(id + ': no walk row, so it will slide in its standing pose when it moves');
+    else if (!SET_IDS.includes(id) && !ACTION_IDS.includes(id) && !L.anims.walk && !L.anims.walking && !L.anims.run) warn(id + ': no walk row, so it will slide in its standing pose when it moves');
+  }
+  // One character, many sheets (player, player_club, player_mine_set ...): they must all draw at the
+  // same size with the feet on the same line, but a sheet's own standing pose may be taller (a torch
+  // flame over the head) or lower (dynamite lying under the feet). So a sheet whose id extends another
+  // sheet's id, on the same Pixellab canvas, takes its figure height and foot line from that base sheet (the shortest such id: the character itself).
+  // Pixellab centres the canvas in the cell, so the foot line is carried as a distance from the centre.
+  for (const id of Object.keys(sheets)) {
+    const base = Object.keys(sheets).filter(b => id.startsWith(b + '_')).sort((x, y) => x.length - y.length)[0];
+    if (!base) continue;
+    const L = sheets[id], B = sheets[base];
+    if (L.char[0] !== B.char[0] || L.char[1] !== B.char[1]) { warn(id + ': drawn on a ' + L.char.join('x') + ' canvas but ' + base + ' is ' + B.char.join('x') + ', so it is sized by its own figure and may not match'); continue; }
+    L.base = base; L.fig = B.fig.slice();
+    if (!(cfg.foot && cfg.foot[id] != null)) L.foot = L.cell[1] / 2 + (B.foot - B.cell[1] / 2);
   }
   // drop sheets whose zip is gone
   for (const f of fs.readdirSync(outDir)) if (/\.png$/i.test(f) && !sheets[f.replace(/\.png$/i, '')]) fs.unlinkSync(path.join(outDir, f));
