@@ -5402,6 +5402,7 @@ function showToast(msg,dur=1400){
 // 5. Shoot on LOS — fires ranged weapons before closing to melee
 
 // Main AI tick — called each frame per enemy when not animating
+const BLIND_LISTEN_MS=3000;
 function minotaurAI(E,dt){
   if(!E.alive||E.moving||E.stunned) return;
   E.stateTimer=Math.max(0,E.stateTimer-dt);
@@ -5881,6 +5882,7 @@ function minotaurAI(E,dt){
       const activeNoise=traps.find(t=>t.def&&t.def.isNoisemaker&&t.active);
 
       if(activeNoise){
+        E._listenUntil=0;E._listenDone=false; // a noisemaker ends any listening
         // Noisemaker dominates — lock onto it, do NOT track player at all
         if(E.soundR!==activeNoise.r||E.soundC!==activeNoise.c){
           E.soundR=activeNoise.r;E.soundC=activeNoise.c;
@@ -5916,7 +5918,7 @@ function minotaurAI(E,dt){
             // unreachable anchor (player inside the vault) is exactly what
             // triggers the wall-phase attunement below.
             const[bsr,bsc]=nearestValid2x2(P.r,P.c);
-            E.soundR=bsr;E.soundC=bsc;
+            E.soundR=bsr;E.soundC=bsc;E._listenUntil=0;E._listenDone=false;
             E._prevPlayerR=P.r;E._prevPlayerC=P.c;
             E.cachedPath=astar(E.r,E.c,E.soundR,E.soundC,null,false,2)||[];
             // Only a REACHABLE new sound aborts a charge — a player shuffling
@@ -5941,7 +5943,16 @@ function minotaurAI(E,dt){
               if(E.cachedPath.length===0) blindPhaseTick(E); // already at the wall — attune
             } else if(soundBlocked&&blindPhaseTick(E)){
               // charging or just phased — hold position, keep the sound
+            } else if(E.soundR>=0&&!(E._listenDone)){
+              // HE LISTENS: at the place of the last sound he stands dead still for
+              // BLIND_LISTEN_MS before he gives up. He does not search and he does not
+              // step toward a silent player: standing still is still safe. Any new
+              // sound (a tile crossed, a noisemaker) ends the wait at once.
+              const nowL=performance.now();
+              if(!E._listenUntil) E._listenUntil=nowL+BLIND_LISTEN_MS;
+              if(nowL>=E._listenUntil){ E._listenUntil=0; E._listenDone=true; }
             } else if(E.soundR>=0){
+              E._listenDone=false;
               const ft=floorTiles2x2();
               if(ft.length){
                 const farTiles=ft.filter(([r,c])=>md(r,c,P.r,P.c)>=6);
@@ -5969,7 +5980,7 @@ function minotaurAI(E,dt){
     // This bypasses wk2x2 for the final approach so corners don't create dead zones
     // Blind One: only steers at close range when it has an ACTIVE sound fix —
     // a silent standing player stays invisible even at point-blank range.
-    if(E.soundR>=0){ // only steer with an ACTIVE sound fix — silence is safety
+    if(E.soundR>=0&&!E._listenUntil){ // only steer with an ACTIVE sound fix — silence is safety (and never while he stands listening)
       const pixDist=Math.hypot(E.rx-P.rx,E.ry-P.ry);
       if(pixDist<T*3.0){
         const dr=P.r-E.r, dc=P.c-E.c;
