@@ -82,6 +82,11 @@ h1{font-family:'Cinzel Decorative',serif;font-size:clamp(20px,4.5vw,40px);letter
 canvas{display:block}
 #cv{border:2px solid #3a2e1e;box-shadow:0 0 60px rgba(0,0,0,.8)}
 #fogCv{position:absolute;top:0;left:0;pointer-events:none;z-index:10;}
+/* What you accepted for this map: contracts (challenges, gold border) and shop perks (buffs, blue border) */
+#runMods{position:absolute;top:6px;left:6px;display:none;flex-direction:row;flex-wrap:wrap;align-items:flex-start;gap:3px;pointer-events:none;z-index:11;max-width:calc(100% - 12px);}
+.rmChip{display:inline-flex;align-items:center;gap:4px;background:rgba(0,0,0,.62);border:1px solid rgba(255,255,255,.18);border-radius:4px;padding:1px 6px;font-size:clamp(9px,2.4vw,11px);letter-spacing:1px;color:var(--fg);white-space:nowrap;}
+.rmChip.ch{border-color:rgba(201,168,76,.65);color:#e8d9a8;}
+.rmChip.bf{border-color:rgba(96,144,208,.65);color:#c8dcf4;}
 #weaponHUD{
   display:flex;gap:4px;align-items:center;justify-content:center;
   position:fixed;
@@ -538,6 +543,7 @@ canvas{display:block}
 <div id="wrap">
   <canvas id="cv"></canvas>
   <canvas id="fogCv"></canvas>
+  <div id="runMods"></div>
 </div>
 <div id="stunWrap">STUNNED <div id="stunBar"><div id="stunFill" style="width:100%"></div></div></div>
 <div id="toast"></div>
@@ -5330,7 +5336,26 @@ function renderBackpack(){
   });
 }
 
+// The challenges (contracts) and buffs (shop perks) accepted for this map, as small chips
+// over the top left of the playfield. Rebuilt only when the set changes.
+var _runModsKey='';
+function runModsList(){
+  const out=[];
+  (runContracts||[]).forEach(c=>out.push({k:'c:'+c.id,cls:'ch',icon:c.icon,name:c.name}));
+  if(P&&P.perks) SHOP_ITEMS.forEach(it=>{ if(P.perks[it.id]) out.push({k:'p:'+it.id,cls:'bf',icon:it.icon,name:it.name}); });
+  return out;
+}
+function renderRunMods(){
+  const el=document.getElementById('runMods'); if(!el) return;
+  const list=(typeof phase!=='undefined'&&phase==='PLAY')?runModsList():[];
+  const key=list.map(m=>m.k).join(',');
+  if(key===_runModsKey) return;
+  _runModsKey=key;
+  el.innerHTML=list.map(m=>'<span class="rmChip '+m.cls+'">'+m.icon+' '+m.name+'</span>').join('');
+  el.style.display=list.length?'flex':'none';
+}
 function updateHUD(){
+  renderRunMods();
   const hud=document.getElementById('weaponHUD');
   hud.innerHTML='';
   // Exactly 5 fixed slots — overflow lives in the backpack, never on the canvas
@@ -6133,6 +6158,7 @@ function movePlayer(dt){
       }
       if(it.type==='pickaxe'){
         P.perks.pickaxe=true; // tool for this run
+        try{renderRunMods();}catch(e){}
         items.splice(idx,1);
         showToast('⛏️ PICKAXE — HOLD INTERACT AT WALLS TO DIG',1400);
         pxPickup(); playSoundAt('pickup',0.85,0,P.r,P.c);

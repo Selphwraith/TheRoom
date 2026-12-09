@@ -58,6 +58,11 @@ items) rather than score (prestige/leaderboard), so the leaderboard meta can't b
 Implementation: a `runContracts[]` array set in `openShop()`, evaluated in
 `showOverlay('win')`; the listed hooks are all single-line taps into existing functions.
 
+HUD: the contracts and shop perks you took for this map show as small chips over the top left
+of the playfield (`#runMods`, built by `renderRunMods()` from `runContracts` and `P.perks`):
+gold border for challenges, blue for buffs. Hidden when there are none; cleared on the next map.
+Test: `tests/runmods_hud.test.js`.
+
 ---
 
 ## 3. Ghost Replay (race your best run)
