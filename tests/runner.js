@@ -22,6 +22,7 @@ const FILES = [
   'crash_recorder.test.js',
   'pixellab.test.js',
   'unarmed_start.test.js',
+  'danger.test.js',
 ];
 
 const filter = process.argv[2] || '';
