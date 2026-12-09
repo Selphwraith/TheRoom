@@ -10,6 +10,7 @@ const FILES = [
   'assets.test.js',
   'core_unit.test.js',
   'variants_test.js',
+  'ai_noise.test.js',
   'roadmap.test.js',
   'run_to_win.test.js',
   'save_restore.test.js',
@@ -24,7 +25,6 @@ const FILES = [
   'unarmed_start.test.js',
   'danger.test.js',
   'runmods_hud.test.js',
-  'ai_noise.test.js',
 ];
 
 const filter = process.argv[2] || '';
