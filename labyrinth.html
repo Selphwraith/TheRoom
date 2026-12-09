@@ -3630,6 +3630,62 @@ function pxEnemyId(E){
   const id=(E.variant&&E.variant!=='classic')?E.variant:'minotaur';
   return PX.ready(id)?id:null;
 }
+// ── Minotaur actions (all cosmetic: nothing is locked or delayed) ──
+//   attack    the variant sheet's 'attack' row, once, when he hits or shoots the player
+//   death     its 'death' row, once, when the Slayer kills him; the body stays (last frame)
+//   teleport  the Blind One's phase: the row plays FORWARD as his attunement ends, then
+//             BACKWARD where he lands
+//   <id>_charge   the Bruiser's own sheet, looped while he is CHARGING through walls
+//   <id>_bomb     the Tactician's own sheet, once, when he sets a mine
+const PX_E_ATTACK_RATE=1.5, PX_E_DEATH_RATE=0.6, PX_E_TELEPORT_RATE=1.2;
+// Play row `name` of sheet `id` once over Minotaur E (name null = the sheet's one action row).
+//   o.rate speed   o.dir face this way   o.rev play it backward
+function pxEnemyAct(E,id,name,o){
+  if(!E||!PX.ready(id)) return false;
+  if(!name||!PX.frames(id,name)) name=name?null:pxOnly(id);
+  if(!name||!PX.frames(id,name)) return false;
+  if(!E.anim) E.anim={frame:0,timer:0};
+  E.pxOver={id,dir:(o&&o.dir)||null,rev:!!(o&&o.rev)};
+  pxPlay(E.anim,name,{rate:o&&o.rate});
+  return true;
+}
+function pxEnemyAttack(E){
+  const id=pxEnemyId(E); if(!id) return false;
+  const dir=DIR8_NAMES[((Math.round(Math.atan2(P.ry-E.ry,P.rx-E.rx)/(Math.PI/4))%8)+8)%8];
+  return pxEnemyAct(E,id,'attack',{rate:PX_E_ATTACK_RATE,dir});
+}
+// What Minotaur E draws this frame → {id,name,t,once,dir}; id null = old sheets (or nothing, if dead)
+function pxEnemyPose(E){
+  const dir=getDir8Enemy(E), base=pxEnemyId(E);
+  if(!base) return {id:null,dir};
+  if(!E.anim) E.anim={frame:0,timer:0};
+  if(E.alive===false){
+    if(!PX.frames(base,'death')) return {id:null,dir};
+    return {id:base,name:'death',t:E._deathT==null?1e6:E._deathT,once:true,dir}; // a body from a resumed run just lies there
+  }
+  if(E.pxOver){
+    const a=E.anim.px, d=a&&PX.ready(E.pxOver.id)?PX.duration(E.pxOver.id,a.name,dir):0;
+    if(a&&a.t<d) return {id:E.pxOver.id,name:a.name,t:E.pxOver.rev?Math.max(0,d-a.t-1e-4):a.t,once:true,dir:E.pxOver.dir||dir};
+    E.pxOver=null; E.anim.px=null;
+  }
+  // Blind One: the last moments of his 5 s attunement, he folds into the orb
+  if(E._phaseStart&&PX.frames(base,'teleport')){
+    const left=5000-(performance.now()-E._phaseStart), ms=PX.duration(base,'teleport',dir)*1000/PX_E_TELEPORT_RATE;
+    if(left<=ms) return {id:base,name:'teleport',t:Math.max(0,ms-left)/1000*PX_E_TELEPORT_RATE,once:true,dir};
+  }
+  if(E.state==='CHARGING'&&PX.ready(base+'_charge')){
+    const id=base+'_charge', name=pxOnly(id);
+    if(name) return {id,name,t:E.anim.pxT||0,once:false,dir};
+  }
+  const pose=pxPose(base,E.anim,dir);
+  return {id:base,name:pose.name,t:pose.t,once:pose.once,dir};
+}
+// Every Minotaur is drawn at one pixel scale (the Classic's figure = PX_MINO_H tiles), so a
+// shorter one (the hunched Blind One) is not blown up to the Classic's height.
+function pxEnemyFigH(id,sizeMult){
+  const L=PX._reg[id]&&PX._reg[id].L, R=PX._reg.minotaur&&PX._reg.minotaur.L;
+  return T*PX_MINO_H*(sizeMult||1)*((L&&R&&L.char[1]===R.char[1])?L.fig[1]/R.fig[1]:1);
+}
 
 // ── Per-actor animation state (a = anim.player or E.anim) ──
 // a.moving / a.pxT are kept by tickAnims. a.px = {name,t,once,hold} is a
@@ -3775,6 +3831,7 @@ function tickAnims(dt){
     if(!e.anim) e.anim={frame:0,timer:0};
     // an in-place mine defuse is a timed "move" that goes nowhere: it stands, it doesn't walk
     pxTick(e.anim,e.moving&&!e._defuseTarget,dt);
+    if(e.alive===false&&e._deathT!=null) e._deathT+=dt/1000*PX_E_DEATH_RATE;
     if(e._turnMs>0) e._turnMs-=dt;
     if(e.moving){
       e.anim.timer+=dt;
@@ -4330,6 +4387,7 @@ function blindPhaseTick(E){
   E._phaseStart=0;
   E._phaseCDUntil=nowP+10000;
   if(landed){
+    { const _tid=pxEnemyId(E); if(_tid) pxEnemyAct(E,_tid,'teleport',{rev:true,rate:PX_E_TELEPORT_RATE}); } // he unfolds from the orb where he lands
     try{playSoundAt('stone_break',0.5,0,E.r,E.c);}catch(e){}
     E.cachedPath=astar(E.r,E.c,E.soundR,E.soundC,null,false,2)||[];
     return true;
@@ -5359,6 +5417,7 @@ function minotaurAI(E,dt){
         mCands.sort((a,b)=>b[2]-a[2]);
         var mPick = mCands[0];
         traps.push({ r:mPick[0], c:mPick[1], owner:'enemy', def:WEAPONS.mine });
+        { const _bid=pxEnemyId(E); if(_bid) pxEnemyAct(E,_bid+'_bomb',null,{}); }
         playSoundAt('mine_place',0.75,0,mPick[0],mPick[1]);
         E._tacMineCount++;
         E._tacLastMine = now;
@@ -5809,6 +5868,7 @@ function minotaurAI(E,dt){
 
     const shadowOn=activePowerups.some(a=>a.type==='shadow');
     if(!shadowOn&&E.weapon&&!E.weapon.def.proj&&!E.weapon.def.mine&&dToPlayer<=E.weapon.def.range){
+      pxEnemyAttack(E);
       killPlayer('MINOTAUR WEAPON: '+E.weapon.def.name);
       // Only expend weapon if it's not a Classic's innate club
       if(!(E.vDef&&E.vDef.id==='classic')) E.weapon=null;
@@ -6079,6 +6139,7 @@ function startEnemyMove(E,nr,nc){
     E.moving=true;E.moveT=0;
     if(hunterMode&&E._human){ endHunter(true,'YOU RAN IT DOWN'); return; } // capture = win
     const name=(E.vDef&&E.vDef.id!=='classic')?E.vDef.name:'MINOTAUR';
+    pxEnemyAttack(E);
     killPlayer('CAUGHT BY THE '+name);
     return;
   }
@@ -6122,6 +6183,7 @@ function startEnemyMove(E,nr,nc){
   if(caught2){
     if(hunterMode&&E._human){ endHunter(true,'YOU RAN IT DOWN'); return; } // capture = win
     const name=(E.vDef&&E.vDef.id!=='classic')?E.vDef.name:'MINOTAUR';
+    pxEnemyAttack(E);
     killPlayer('CAUGHT BY THE '+name);
   }
 }
@@ -6323,6 +6385,7 @@ function applySlayerHit(E){
   if(E._slayerHits>=3){
     E.alive=false;
     E.stunned=false;
+    E._deathT=0; E.pxOver=null; // his death row plays from the start, then the body stays
     // Hoard: tier-scaled gold spread over the corpse tiles
     const hoard=250+tier*100;
     const spots=[[E.r,E.c],[E.r-1,E.c],[E.r,E.c-1]].filter(([r,cc])=>inB(r,cc)&&grid[r][cc]===FLOOR);
@@ -7058,7 +7121,8 @@ function loop(ts){
   // A thrown frame must NOT kill the rAF chain — that reads as a total freeze.
   try{
     if(phase==='PLAY'){update(dt);drawAll();hbTick(ts,true);}
-    else if(phase==='DEAD'&&P&&P.pxOver){ pxTick(anim.player,false,dt); if(shk>0) shk=Math.max(0,shk-dt*0.12); drawAll(); hbTick(ts,false); } // the world is frozen; only his death plays
+    else if(phase==='DEAD'&&P&&(P.pxOver||enemies.some(e=>e.pxOver))){ pxTick(anim.player,false,dt); for(const e of enemies) if(e.pxOver&&e.anim&&e.anim.px) e.anim.px.t+=dt/1000*(e.anim.px.rate||1); // his killer finishes the swing
+      if(shk>0) shk=Math.max(0,shk-dt*0.12); drawAll(); hbTick(ts,false); } // the world is frozen; only his death plays
     else hbTick(ts,false);
   }catch(err){
     crashLog('frame',err&&err.message,err&&err.stack); // self-deduping; never throws
@@ -7142,6 +7206,7 @@ function update(dt){
         // Projectiles carry the shooter's damage — the Scout's "half damage"
         // applies to its arrows, not just its touch
         fireProjectile(E.r,E.c,P.r,P.c,'enemy',E.weapon.def,(E.vDef&&E.vDef.dmg)||1);
+        pxEnemyAttack(E);
         const isScout=E.vDef&&E.vDef.id==='scout';
         if(isScout){
           // Scout reloads — keeps weapon, fixed 2s cooldown regardless of tier
@@ -7182,6 +7247,7 @@ function update(dt){
         if(hunterMode&&E._human){ endHunter(true,'YOU RAN IT DOWN'); return; }
         const dmg=E.vDef?E.vDef.dmg:1;
         const name=(E.vDef&&E.vDef.id!=='classic')?E.vDef.name:'MINOTAUR';
+        pxEnemyAttack(E);
         killPlayer('CAUGHT BY THE '+name,dmg);
       }
     }
@@ -7493,6 +7559,7 @@ function drawAll(){
   ctx.translate(-camX+skx,-camY+sky);
   ctx.fillStyle='#07060400';ctx.fillRect(camX,camY,cv.width,cv.height);
   drawMaze();drawTraps();drawItems();drawProjectiles();drawExit();
+  for(const E of enemies) if(E.alive===false&&onScreen(E.rx,E.ry,T*4)) drawMinotaur(E); // bodies first, under the living
   for(const E of enemies) if(E.alive&&onScreen(E.rx,E.ry,T*4)) drawMinotaur(E);
   if(P.alive||P.pxOver) drawPlayer(); // dead with a death animation: he is drawn falling, then lying there
   ctx.restore();
@@ -7783,6 +7850,11 @@ function drawPlayer(){
 }
 
 function drawMinotaur(E){
+  if(E.alive===false){ // slain: only his body, if his sheet has a death row
+    const pose=pxEnemyPose(E), sm=(E.vDef&&E.vDef.drawSizeMult)||1.0;
+    if(pose.id) PX.draw(ctx,pose.id,pose.name,pose.dir,pose.t,E.rx,E.ry+T*PX_MINO_FOOT,pxEnemyFigH(pose.id,sm),{once:true});
+    return;
+  }
   const x=E.rx;
   // Blind One attuning to phase: pulsing violet ring telegraph
   if(E._phaseStart){
@@ -7828,7 +7900,8 @@ function drawMinotaur(E){
       ctx.restore();
   }
 
-  const dir8=getDir8Enemy(E);
+  const pxPoseE=pxEnemyPose(E);
+  const dir8=pxPoseE.dir;
   const row=DIR_ROW[dir8]??0;
   if(!E.anim) E.anim={frame:0,timer:0};
   const frame=E.anim.frame;
@@ -7840,11 +7913,11 @@ function drawMinotaur(E){
   // Stun tint
   const stunAlpha=E.stunned?(0.7+0.3*Math.sin(Date.now()/110)):1;
   // Pixellab sheet first; soles on the bottom edge of the 2×2 footprint (anchor + T*0.5)
-  const pxId=pxEnemyId(E);
+  const pxId=pxPoseE.id;
   let usedSprite=false;
   if(pxId){
-    const pose=pxPose(pxId,E.anim,dir8);
-    usedSprite=PX.draw(ctx,pxId,pose.name,dir8,pose.t,x,E.ry+T*PX_MINO_FOOT,T*PX_MINO_H*sizeMult,{alpha:stunAlpha,once:pose.once});
+    const pose=pxPoseE;
+    usedSprite=PX.draw(ctx,pxId,pose.name,dir8,pose.t,x,E.ry+T*PX_MINO_FOOT,pxEnemyFigH(pxId,sizeMult),{alpha:stunAlpha,once:pose.once});
   }
   if(!usedSprite) usedSprite=drawSprite(varSprite,row,frame,x,y,drawSize,stunAlpha);
 

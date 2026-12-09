@@ -3,6 +3,13 @@
   "rename": {
     "player": {
       "The man performs an exaggerated spin": "death"
+    },
+    "scout": {
+      "The Minotaur lifts its crossbow": "attack",
+      "The creature takes one shaky step": "death"
+    },
+    "tactician": {
+      "right punch": "attack"
     }
   },
   "fps": {},
