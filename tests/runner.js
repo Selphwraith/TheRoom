@@ -23,6 +23,7 @@ const FILES = [
   'pixellab.test.js',
   'unarmed_start.test.js',
   'danger.test.js',
+  'runmods_hud.test.js',
 ];
 
 const filter = process.argv[2] || '';
