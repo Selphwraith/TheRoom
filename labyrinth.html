@@ -4461,6 +4461,7 @@ function makeEnemy(spawnR,spawnC,variantId='classic'){
 // 5s charge (violet ring telegraph), then he PHASES through the wall along
 // the line to the sound. 10s cooldown. Returns true while charging/phasing
 // (caller should keep the sound target and stand still).
+const BLIND_LISTEN_MS=3000; // how long the Blind One stands listening at the last sound
 function blindPhaseTick(E){
   const nowP=performance.now();
   if(E._phaseCDUntil>nowP) return false; // on cooldown — let him give up
@@ -5402,7 +5403,6 @@ function showToast(msg,dur=1400){
 // 5. Shoot on LOS — fires ranged weapons before closing to melee
 
 // Main AI tick — called each frame per enemy when not animating
-const BLIND_LISTEN_MS=3000;
 function minotaurAI(E,dt){
   if(!E.alive||E.moving||E.stunned) return;
   E.stateTimer=Math.max(0,E.stateTimer-dt);
