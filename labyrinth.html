@@ -5748,7 +5748,7 @@ function minotaurAI(E,dt){
       }
       if(E.cachedPath.length){
         while(E.cachedPath.length&&E.cachedPath[0][0]===E.r&&E.cachedPath[0][1]===E.c)E.cachedPath.shift();
-        if(!E.cachedPath.length){E.pathAge=999;}else{
+        if(!E.cachedPath.length){E.pathAge=999;E.lastKnownR=-1;E.lastKnownC=-1;}else{ // standing on it: looked, nothing here
         const[nr,nc]=E.cachedPath.shift();
         startEnemyMove(E,nr,nc);}
       } else { E.lastKnownR=-1; E.lastKnownC=-1; }
@@ -5884,7 +5884,7 @@ function minotaurAI(E,dt){
       }
       if(E.cachedPath.length){
         while(E.cachedPath.length&&E.cachedPath[0][0]===E.r&&E.cachedPath[0][1]===E.c)E.cachedPath.shift();
-        if(!E.cachedPath.length){E.pathAge=999;}else{
+        if(!E.cachedPath.length){E.pathAge=999;E.lastKnownR=-1;E.lastKnownC=-1;}else{ // standing on it: looked, nothing here
         const[nr,nc]=E.cachedPath.shift();
         startEnemyMove(E,nr,nc);}
       } else {
@@ -6187,6 +6187,7 @@ function movePlayer(dt){
     // Enemy mine
     if(traps.some(t=>t.r===P.r&&t.c===P.c&&t.owner==='enemy')){
       playSoundAt('mine_explode',1.0,0,P.r,P.c);
+      loudNoise(P.r,P.c,NOISE_RANGE.mine);
       killPlayer('STEPPED ON A MINE');return;
     }
     // Exit — sealed doors demand the key. The Endless Siege has NO exit:
@@ -6357,7 +6358,7 @@ function startEnemyMove(E,nr,nc){
   const footprint=[[nr-1,nc-1],[nr-1,nc],[nr,nc-1],[nr,nc]];
   for(const[fr,fc] of footprint){
     const pt=traps.find(t=>t.r===fr&&t.c===fc&&t.owner==='player'&&t.def===WEAPONS.mine);
-    if(pt){traps.splice(traps.indexOf(pt),1);playSoundAt('mine_explode',0.9,0,pt.r,pt.c);stunEnemy(E,pt.def.stunMs,'MINE TRAP');break;}
+    if(pt){traps.splice(traps.indexOf(pt),1);playSoundAt('mine_explode',0.9,0,pt.r,pt.c);stunEnemy(E,pt.def.stunMs,'MINE TRAP');loudNoise(pt.r,pt.c,NOISE_RANGE.mine);break;}
   }
   // Post-move catch check with 4-corner hitbox
   let caught2=false;
@@ -6534,6 +6535,7 @@ function detonateDynamite(trap){
   if(idx>=0) traps.splice(idx,1);
   for(const e of enemies){e.pathStale=true;e.cachedPath=[];}
   playSoundAt('mine_explode',1.0,0,trap.r,trap.c);
+  loudNoise(trap.r,trap.c,NOISE_RANGE.dynamite);
   showToast('💥 DYNAMITE DETONATED',1200);
   shk=Math.max(shk,10);
 }
@@ -6588,6 +6590,20 @@ function applySlayerHit(E){
   }
 }
 
+// ── LOUD NOISE ── a blast or a wall coming down draws the sighted Minotaurs in earshot
+// who have NOT found the player yet: each walks to the noise once to look, then goes
+// back to wandering (rule 3 of the hunt: lastKnown). One who already has the scent
+// knows better and ignores it. The Blind One has his own hearing; the Tactician his plan.
+const NOISE_RANGE={mine:16,dynamite:20,dig:10};
+function loudNoise(r,c,range){
+  if(hunterMode) return;
+  for(const E of enemies){
+    if(!E.alive||E.stunned||!E.vDef||E.vDef.soundHunter||E.vDef.mineLayer) continue;
+    if(E.scentR>=0&&E.scentC>=0) continue;
+    if(md(E.r,E.c,r,c)>range) continue;
+    E.lastKnownR=r;E.lastKnownC=c;E.cachedPath=[];E._wanderTarget=null;E._noiseAt=performance.now();
+  }
+}
 function stunEnemy(E,ms,reason){
   if(!E||!E.alive) return; // guard FIRST — dead/null targets must not count (B8)
   // Achievement: stun by variant
@@ -7548,6 +7564,7 @@ function update(dt){
         // Break the wall
         if(wr>0&&wr<ROWS-1&&wc>0&&wc<COLS-1){grid[wr][wc]=FLOOR;invalidateFloorCache();}
         playSoundAt('stone_break',0.8,0.05,wr,wc);
+        loudNoise(wr,wc,NOISE_RANGE.dig);
         showToast('⛏️ WALL BROKEN',900);
         for(const e of enemies){e.pathStale=true;}
         cancelDig();

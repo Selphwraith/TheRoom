@@ -10,6 +10,7 @@ const FILES = [
   'assets.test.js',
   'core_unit.test.js',
   'variants_test.js',
+  'ai_noise.test.js',
   'roadmap.test.js',
   'run_to_win.test.js',
   'save_restore.test.js',
