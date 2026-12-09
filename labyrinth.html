@@ -3309,39 +3309,39 @@ function playWallSmash(sourceR,sourceC){
 // SOUND is distance: the nearest Minotaur is heard through walls, from SOUND_RANGE
 // tiles out. When he is behind a wall and cannot get to the player soon it is MUFFLED
 // (quieter, low-passed): he is near, but not coming.
-// DANGER (the status label, the red glitch, the screen rumble) is TIME: how many
-// seconds until a Minotaur can actually be on the player (reachSec), so a faster
-// Minotaur is dangerous from farther away, and one behind a long wall is not.
+// DANGER (the status label, the red glitch, the screen rumble) is DISTANCE ALONG HIS
+// WAY: how many tiles a Minotaur must actually walk to be on the player (reachTiles).
+// One behind a long wall is not danger. The tile count is the same at every tier, so
+// a faster Minotaur gives LESS warning in seconds (Tier I 660 ms a tile, Tier V 286).
 const SOUND_RANGE=16;        // tiles at which the Minotaur's sound starts (was 14)
 const SOUND_MUFFLE=0.55;     // volume through a wall he cannot soon get round
-const DANGER_SEC=5, CLOSE_SEC=2, RUMBLE_SEC=8, RUMBLE_SEC_SCOUT=6; // seconds of walking
-// Seconds until Minotaur E can reach the player. Infinity = he cannot (stunned, sealed off).
+const DANGER_TILES=8, CLOSE_TILES=3, RUMBLE_TILES=12, RUMBLE_TILES_SCOUT=9; // tiles of walking
+// Tiles Minotaur E must cover to reach the player. Infinity = he cannot (stunned, sealed off).
 //   Bruiser: straight line, he breaks walls.   Scout with a clear shot: straight line.
 //   Blind One attuning to phase: straight line.   Everyone else: the corridors he must walk.
-function reachSec(E){
+function reachTiles(E){
   if(!E||E.alive===false||E.stunned||!P||!P.alive) return Infinity;
-  const stepS=((E._savedMoveDur!=null?E._savedMoveDur:E.moveDur)||600)/1000;
   const d=md(P.r,P.c,E.r,E.c);
-  if(d<=2) return d*stepS;
-  if(E.vDef&&E.vDef.wallBreaker) return d*stepS;
-  if(E._phaseStart) return d*stepS;
-  if(E.weapon&&E.weapon.def&&E.weapon.def.proj&&d<=E.weapon.def.range&&hasLOS(E.r,E.c,P.r,P.c)) return d*stepS;
-  if(d*stepS>RUMBLE_SEC) return d*stepS; // too far to matter either way: skip the path search
+  if(d<=2) return d;
+  if(E.vDef&&E.vDef.wallBreaker) return d;
+  if(E._phaseStart) return d;
+  if(E.weapon&&E.weapon.def&&E.weapon.def.proj&&d<=E.weapon.def.range&&hasLOS(E.r,E.c,P.r,P.c)) return d;
+  if(d>RUMBLE_TILES) return d; // too far to matter either way (a path is never shorter): skip the search
   const a=nearestValid2x2(P.r,P.c,E.r,E.c);
   if(!a||md(a[0],a[1],P.r,P.c)>3) return Infinity; // no spot he can stand on reaches the player
-  if(a[0]===E.r&&a[1]===E.c) return d*stepS;
+  if(a[0]===E.r&&a[1]===E.c) return d;
   const path=astar(E.r,E.c,a[0],a[1],null,false,2);
   if(!path||!path.length) return Infinity;
-  return (path.length-1+Math.max(0,md(a[0],a[1],P.r,P.c)-1))*stepS;
+  return path.length-1+Math.max(0,md(a[0],a[1],P.r,P.c)-1);
 }
 // The soonest any Minotaur can arrive, refreshed a few times a second (path searches are not free)
-let _threat={at:-1e9,sec:Infinity,by:null};
+let _threat={at:-1e9,tiles:Infinity,by:null};
 function threatNow(force){
   const now=performance.now();
   if(!force&&now-_threat.at<200) return _threat;
-  let sec=Infinity,by=null;
-  for(const E of enemies){ const s=reachSec(E); if(s<sec){sec=s;by=E;} }
-  _threat={at:now,sec,by};
+  let tiles=Infinity,by=null;
+  for(const E of enemies){ const s=reachTiles(E); if(s<tiles){tiles=s;by=E;} }
+  _threat={at:now,tiles,by};
   return _threat;
 }
 // What the Minotaur's sound should be right now → {vol 0..1, muffled}
@@ -3350,15 +3350,15 @@ function minoSoundTarget(){
   if(!ne||!P) return {vol:0,muffled:false};
   const dist=md(P.r,P.c,ne.r,ne.c);
   let vol=clamp(1-(dist-2)/(SOUND_RANGE-2),0,1);
-  const muffled=vol>0&&!(ne.vDef&&ne.vDef.wallBreaker)&&!hasLOS(ne.r,ne.c,P.r,P.c)&&reachSecCached(ne)>DANGER_SEC;
+  const muffled=vol>0&&!(ne.vDef&&ne.vDef.wallBreaker)&&!hasLOS(ne.r,ne.c,P.r,P.c)&&reachTilesCached(ne)>DANGER_TILES;
   if(muffled) vol*=SOUND_MUFFLE;
   if(enemies.every(e=>!e.alive||e.stunned)) vol*=0.2;
   return {vol,muffled};
 }
-function reachSecCached(E){
+function reachTilesCached(E){
   const now=performance.now();
-  if(E._reachAt==null||now-E._reachAt>250){ E._reachAt=now; E._reachSec=reachSec(E); }
-  return E._reachSec;
+  if(E._reachAt==null||now-E._reachAt>250){ E._reachAt=now; E._reachTiles=reachTiles(E); }
+  return E._reachTiles;
 }
 function updateMinotaurProximityAudio(){
   if(!audioCtx||!minoGain) return;
@@ -7562,15 +7562,15 @@ function update(dt){
     const dist=md(P.r,P.c,ne.r,ne.c);
     const allStunned=enemies.every(e=>!e.alive||e.stunned);
     if(!allStunned){
-      // by TIME to reach him, not tiles: see SOUND vs DANGER
-      const th=threatNow(), sec=th.sec;
-      const rumbleStart=(th.by&&th.by.vDef&&th.by.vDef.id==='scout')?RUMBLE_SEC_SCOUT:RUMBLE_SEC;
-      const t2=clamp((rumbleStart-sec)/(rumbleStart-0.7),0,1);
+      // by tiles he must WALK to reach you, not straight distance: see SOUND vs DANGER
+      const th=threatNow(), tiles=th.tiles;
+      const rumbleStart=(th.by&&th.by.vDef&&th.by.vDef.id==='scout')?RUMBLE_TILES_SCOUT:RUMBLE_TILES;
+      const t2=clamp((rumbleStart-tiles)/(rumbleStart-1),0,1);
       const targetRumble=t2*t2*t2*4.5;
       const riseRate=dt*0.006, fallRate=dt*0.0018;
       if(targetRumble>rumble) rumble=Math.min(rumble+riseRate*(targetRumble-rumble)*8,targetRumble);
       else rumble=Math.max(rumble-fallRate,targetRumble);
-      const gt=clamp((DANGER_SEC-sec)/(DANGER_SEC-0.7),0,1);
+      const gt=clamp((DANGER_TILES-tiles)/(DANGER_TILES-1),0,1);
       const targetGlitch=gt*gt;
       const griseRate=dt*0.003, gfallRate=dt*0.001;
       if(targetGlitch>glitchIntensity) glitchIntensity=Math.min(glitchIntensity+griseRate*(targetGlitch-glitchIntensity)*6,targetGlitch);
@@ -7604,15 +7604,15 @@ function update(dt){
   // Status bar
   // (Hunter Mode: you are the Minotaur; the label keeps its old tile distances to the prey)
   const _hd=(hunterMode&&ne)?md(P.r,P.c,ne.r,ne.c):99;
-  const nearSec=hunterMode?(_hd<=3?CLOSE_SEC:_hd<=6?DANGER_SEC:Infinity):(P.alive&&ne)?threatNow().sec:Infinity;
+  const nearTiles=hunterMode?(_hd<=3?CLOSE_TILES:_hd<=6?DANGER_TILES:Infinity):(P.alive&&ne)?threatNow().tiles:Infinity;
   const anyStunned=enemies.some(e=>e.alive&&e.stunned);
   // (endless: skip — no exit to path toward, and the per-frame A* is pure waste there)
   const hasMineOnPath=!endlessMode&&traps.some(t=>t.owner==='enemy'&&playerExitPath()?.some(([r,c])=>r===t.r&&c===t.c));
-  const _danger=!anyStunned&&nearSec<=DANGER_SEC;
+  const _danger=!anyStunned&&nearTiles<=DANGER_TILES;
   document.getElementById('sStatus').textContent=
     anyStunned?'MINOTAUR STUNNED':
-    nearSec<=CLOSE_SEC?'⚠ IT IS CLOSE':
-    nearSec<=DANGER_SEC?'DANGER NEARBY':
+    nearTiles<=CLOSE_TILES?'⚠ IT IS CLOSE':
+    nearTiles<=DANGER_TILES?'DANGER NEARBY':
     hasMineOnPath?'⚠ PATH MINED':
     (exitLocked&&!P.hasExitKey)?'FIND THE KEY 🗝️':
     endlessMode?('⏳ SURVIVE — '+Math.max(0,Math.round((performance.now()-_runStartTs)/1000))+'s'):
