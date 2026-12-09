@@ -8,6 +8,7 @@ const t = require('./t');
 const FILES = [
   'smoke.js',
   'assets.test.js',
+  'ai_bruiser_lead.test.js',
   'core_unit.test.js',
   'variants_test.js',
   'ai_noise.test.js',

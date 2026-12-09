@@ -4703,8 +4703,21 @@ function bresenhamLine(r0,c0,r1,c1){
 }
 
 // Begin a charge — lock target, build breach line, switch state
+// Where a charge is aimed. At a player on the run it LEADS him: a tile at Tier I, up to
+// four at Tier V, along his heading for as far as he can actually keep running. A player
+// standing still, or one who has just turned, is charged where he stands.
+const CHARGE_LEAD=[0,1,2,2,3,4];
+function chargeAim(){
+  const vr=Math.sign(P.vr||0), vc=Math.sign(P.vc||0);
+  if(playerStillMs()>350||(P.momentum||0)<2||(vr!==0)===(vc!==0)) return [P.r,P.c];
+  const lead=CHARGE_LEAD[clamp(tier,1,5)];
+  let r=P.r,c=P.c;
+  for(let i=0;i<lead;i++){ if(!wk(r+vr,c+vc)) break; r+=vr;c+=vc; }
+  return [r,c];
+}
 function beginCharge(E){
-  E.chargePath=bresenhamLine(E.r,E.c,P.r,P.c);
+  const[ar,ac]=chargeAim();
+  E.chargePath=bresenhamLine(E.r,E.c,ar,ac);
   E.chargeDuration=Math.min(E.chargePath.length+2, 16); // max 16 steps per charge
   E.state='CHARGING';
   E._pauseMs=pxPauseMs(); // the wind-up: he paws the ground before he goes
