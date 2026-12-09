@@ -24,6 +24,7 @@ const FILES = [
   'unarmed_start.test.js',
   'danger.test.js',
   'runmods_hud.test.js',
+  'ai_noise.test.js',
 ];
 
 const filter = process.argv[2] || '';
