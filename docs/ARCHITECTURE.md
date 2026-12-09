@@ -90,6 +90,15 @@ Priority-ordered, each block `return`s:
 Shooting is separate from movement: in `update()` (`:5257`), any enemy with a projectile
 weapon, LOS (`hasLOS :4203`), range, and cooldown fires — in practice only the Scout.
 
+### Smarter decisions (Dec 2026, `tests/ai_smarter.test.js`)
+
+- **Cutter** (`packTarget`, role 1): of the tiles 4 to 7 steps from the player, he takes the one the chaser is farthest from by corridor (`bfsDist`). That is the player's way out.
+- **Head-off** (`getScentTarget`): walks the player's heading along the 2x2 anchor grid, round bends, to the first junction, and scores each spot by real path length and real speed (ms he arrives before the player). No spot reached in time means a tail chase.
+- **Key awareness** (`playerGoalPath`): while the exit is locked and the key is on the floor, the Warden posts on the route to the key, not the exit.
+- **Mine sense** (`huntPath`): a visible player mine costs its defuse time in his own steps, so a short detour wins and a long one does not. Hidden mines are still an ambush.
+- **Tactician**: in his hunt, standing on the nearest anchor with the player out of reach now uses `bestReachablePathToPlayer` before dynamite.
+- **No camping** (`postAllowed`, `POST_CLEAR` 6): any post (a place to wait, not the player himself) is refused within 6 tiles of the exit or of the key. A new post added anywhere must ask `postAllowed`.
+
 ## 5. Pathfinding contracts
 
 `astar(sr,sc,er,ec, avoidSet, trapPenalty, size)` (`:2480`):

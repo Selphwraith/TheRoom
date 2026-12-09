@@ -4223,6 +4223,48 @@ function repairEnemyGraph(){
 // avoidSet: Set of r*COLS+c keys to treat as impassable (used by Minotaur for mine-aware routing)
 // trapPenalty: if true, add cost for player mine tiles rather than avoid them
 // ═══════════════════════════════════════
+// What stepping onto a visible player mine costs a hunter, in steps (see huntPath: the defuse time)
+var _astarTrapCost=50;
+// A hunter's path that weighs a visible player mine by what it really costs him: the
+// time to defuse it, in his own steps. A short detour wins; a long one does not.
+function huntPath(E,tr,tc){
+  _astarTrapCost=Math.max(2,Math.ceil(enemyDefuseMs(E)/Math.max(60,E.moveDur))+1);
+  try{ return astar(E.r,E.c,tr,tc,null,true,2)||[]; } finally { _astarTrapCost=50; }
+}
+// Walking distances from one tile, out to maxD steps (single-tile walkability) → Map key→steps
+function bfsDist(sr,sc,maxD){
+  const dist=new Map(); dist.set(sr*COLS+sc,0);
+  let q=[[sr,sc]];
+  for(let d=1;d<=maxD&&q.length;d++){
+    const nq=[];
+    for(const[r,c] of q) for(const[dr,dc] of[[0,1],[0,-1],[1,0],[-1,0]]){
+      const nr=r+dr,nc=c+dc,k=nr*COLS+nc;
+      if(dist.has(k)||!wk(nr,nc)) continue;
+      dist.set(k,d); nq.push([nr,nc]);
+    }
+    q=nq;
+  }
+  return dist;
+}
+// ── NO CAMPING ── a hunter's POST (a place he goes to wait, not the player himself) is
+// never on or near the exit, or the key while it lies on the floor. Passing by is fine.
+const POST_CLEAR=6;
+function exitKeyItem(){ return (exitLocked&&P&&!P.hasExitKey)?(items.find(it=>it.type==='exitkey')||null):null; }
+function postAllowed(r,c){
+  if(md(r,c,EXIT.r,EXIT.c)<POST_CLEAR) return false;
+  const k=items.find(it=>it.type==='exitkey');
+  if(k&&md(r,c,k.r,k.c)<POST_CLEAR) return false;
+  return true;
+}
+// Where the player has to go next: the key while the exit is locked and he lacks it, else the exit
+let _goalPathCache=null,_goalPathKey='';
+function playerGoalPath(){
+  const k=exitKeyItem();
+  if(!k) return playerExitPath();
+  const key=P.r+','+P.c+','+k.r+','+k.c+','+_exitPathGen;
+  if(key!==_goalPathKey){ _goalPathKey=key; _goalPathCache=astar(P.r,P.c,k.r,k.c); }
+  return _goalPathCache;
+}
 function astar(sr,sc,er,ec,avoidSet=null,trapPenalty=false,size=1,costFn=null){
   const key=(r,c)=>r*COLS+c;
   const h=(r,c)=>md(r,c,er,ec);
@@ -4273,7 +4315,7 @@ function astar(sr,sc,er,ec,avoidSet=null,trapPenalty=false,size=1,costFn=null){
       if(trapPenalty){
         // Check all 4 cells of enemy's 2×2 footprint (centered on nr,nc corner)
         const fp=[[nr-1,nc-1],[nr-1,nc],[nr,nc-1],[nr,nc]];
-        if(fp.some(([fr,fc])=>traps.some(t=>t.r===fr&&t.c===fc&&t.owner==='player'&&!t.hidden))) cost=50;
+        if(fp.some(([fr,fc])=>traps.some(t=>t.r===fr&&t.c===fc&&t.owner==='player'&&!t.hidden))) cost=_astarTrapCost;
       }
       if(costFn) cost+=costFn(nr,nc); // optional extra cost (>=0) — the prey uses this to flee smart
       const ng=(gScore.get(best)||0)+cost;
@@ -4332,23 +4374,35 @@ function packTarget(E){
   // every role converges directly — no eternal statues at the fog edge.
   if(playerStillMs()>2500) return nearestValid2x2(P.r,P.c,E.r,E.c);
   if(role===1){
-    // CUTTER: continue the closest hunter's bearing PAST the player — far side
+    // CUTTER: stand where the player would RUN TO from the closest hunter. Of the tiles
+    // 4 to 7 steps from the player, take the one the chaser is farthest from by corridor:
+    // that is his way out, so that is where the second hunter goes.
     const h0=hunters[0];
-    const br=Math.sign(P.r-h0.r), bc=Math.sign(P.c-h0.c);
-    const cands=[[P.r+br*5,P.c+bc*5],[P.r+br*5,P.c],[P.r,P.c+bc*5],[P.r+br*4,P.c+bc*4]];
-    for(const[cr,cc] of cands){
-      const[tr,tc]=nearestValid2x2(clamp(cr,2,ROWS-3),clamp(cc,2,COLS-3),E.r,E.c);
-      if(wk2x2(tr,tc)&&md(tr,tc,P.r,P.c)<=8) return[tr,tc];
+    const dP=bfsDist(P.r,P.c,7), dH=bfsDist(h0.r,h0.c,40);
+    let best=null,bestS=-Infinity;
+    for(const[k,dp] of dP){
+      if(dp<4) continue;
+      const r=(k/COLS)|0,c=k%COLS;
+      const dh=dH.has(k)?dH.get(k):41;
+      if(dh<=dp) continue; // the chaser gets there first: not an escape
+      const sc=dh*2+dp-md(r,c,E.r,E.c)*0.5; // far from the chaser, and not a long trip for me
+      if(sc>bestS){bestS=sc;best=[r,c];}
+    }
+    if(best){
+      const[tr,tc]=nearestValid2x2(best[0],best[1],E.r,E.c);
+      // (the anchor must be AT the spot: snapping through a wall lands in another corridor)
+      if(wk2x2(tr,tc)&&md(tr,tc,best[0],best[1])<=1&&postAllowed(tr,tc)) return[tr,tc];
     }
     return nearestValid2x2(P.r,P.c,E.r,E.c);
   }
-  // WARDEN: midpoint of the player's A* route to the exit — deny the escape
-  const ep=playerExitPath()||[]; // cached — recomputed only on cell/grid change (P3)
+  // WARDEN: partway along the player's route to where he must go (the key while the exit
+  // is locked, else the exit). Never a post near the exit or the key itself: no camping.
+  const ep=playerGoalPath()||[];
   if(ep&&ep.length>6){
     const idx=Math.min(ep.length-1,Math.max(6,Math.floor(ep.length*0.45)));
     const node=ep[idx];
     const[tr,tc]=nearestValid2x2(node[0],node[1],E.r,E.c);
-    if(wk2x2(tr,tc)) return[tr,tc];
+    if(wk2x2(tr,tc)&&postAllowed(tr,tc)) return[tr,tc];
   }
   return nearestValid2x2(P.r,P.c,E.r,E.c);
 }
@@ -4571,41 +4625,42 @@ function getScentTarget(E){
     return [tr,tc];
   }
 
-  const isBruiser=E.vDef&&E.vDef.wallBreaker;
   const lookahead=Math.min(Math.floor(momentum*1.5)+3,12);
 
-  // Project along actual A* path rather than raw vector — avoids projecting through walls
-  const playerPath=astar(P.r,P.c,
-    clamp(P.r+vr*20,1,ROWS-2), clamp(P.c+vc*20,1,COLS-2));
-  const projections=[];
-  if(playerPath&&playerPath.length>2){
-    for(let d=2;d<=Math.min(lookahead,playerPath.length-1);d+=2){
-      const[pr,pc]=playerPath[d];
-      projections.push([pr,pc,d]);
-    }
-  } else {
-    // Fallback to raw projection
-    for(let d=2;d<=lookahead;d+=2){
-      const pr=clamp(P.r+vr*d,1,ROWS-2);
-      const pc=clamp(P.c+vc*d,1,COLS-2);
-      projections.push([pr,pc,d]);
+  // Walk the corridor the player is running down: straight on while he can, round a
+  // bend where there is only one way, and stop at the first JUNCTION (he must choose
+  // there, so that is where to meet him). Compare real corridor distance and real speed.
+  // (walked on the 2x2 anchor grid the hunters use: a two-wide hall is one line of anchors)
+  const walk=[]; // [r,c,playerSteps,isJunction]
+  if((vr!==0)!==(vc!==0)){ // a clean heading along one axis
+    let[r,c]=nearestValid2x2(P.r,P.c);
+    let dr=Math.sign(vr),dc=Math.sign(vc);
+    for(let st=1;st<=lookahead;st++){
+      const opts=[[dr,dc],[dc,dr],[-dc,-dr]].filter(([a,b])=>wk2x2(r+a,c+b)); // never back the way he came
+      if(!opts.length) break; // dead end
+      const ahead=opts.some(([a,b])=>a===dr&&b===dc);
+      const junction=opts.length>=2;
+      if(junction&&st>1){ walk[walk.length-1][3]=true; break; } // he must choose here
+      if(!ahead){ if(opts.length!==1) break; dr=opts[0][0];dc=opts[0][1]; } // round the bend
+      r+=dr;c+=dc;
+      walk.push([r,c,st,false]);
     }
   }
-
+  const cands=walk.filter((w,i)=>w[3]||i===walk.length-1||w[2]%3===0).slice(-4);
+  const pStep=1000/(PSPEED*(P._walkRate||1)); // ms the player takes per tile
   let bestScore=-Infinity, bestTarget=null;
-  for(const[pr,pc,playerSteps] of projections){
+  for(const[pr,pc,playerSteps,junction] of cands){
     const[tr,tc]=nearestValid2x2(pr,pc,E.r,E.c);
-    if(!wk2x2(tr,tc)) continue;
-    // Bonus for open tiles (not a dead end)
-    const openNeighbors=[[0,1],[0,-1],[1,0],[-1,0]]
-      .filter(([dr,dc])=>wk(tr+dr,tc+dc)).length;
-    const enemyDist=md(E.r,E.c,tr,tc);
-    const advantage=playerSteps-enemyDist;
-    // Heavy bonus for ARRIVING FIRST — a true head-off, not a tail chase
-    let score=advantage*10+openNeighbors*2;
-    if(advantage>=1) score+=30;
+    if(!wk2x2(tr,tc)||md(tr,tc,pr,pc)>2) continue;
+    const path=astar(E.r,E.c,tr,tc,null,false,2);
+    if(!path||!path.length) continue;
+    const lead=playerSteps*pStep-(path.length-1)*E.moveDur; // ms I arrive before him
+    let score=lead/100+(junction?6:0);
+    if(lead>=0) score+=30; // a true head-off, not a tail chase
     if(score>bestScore){bestScore=score;bestTarget=[tr,tc];}
   }
+  // No spot I reach in time: a tail chase beats a late intercept
+  if(bestTarget&&bestScore<0) bestTarget=null;
 
   // Guarantee: verify chosen target is actually pathable, fallback if not
   if(bestTarget){
@@ -5600,10 +5655,16 @@ function minotaurAI(E,dt){
     /* ---------- PHASE 2: HUNT PLAYER ---------- */
     if(E._tacState === "hunt"){
       var huntGoal = nearestValid2x2(P.r, P.c, E.r, E.c);
-      var huntPath = huntGoal ? astar(E.r, E.c, huntGoal[0], huntGoal[1], null, false, 2) : null;
-      if(huntPath && huntPath.length>1){
-        startEnemyMove(E, huntPath[1][0], huntPath[1][1]);
-      } else if(!huntPath || !huntPath.length){
+      var tacPath = huntGoal ? astar(E.r, E.c, huntGoal[0], huntGoal[1], null, false, 2) : null;
+      // Standing on the nearest anchor with the player still out of reach (a thin wall
+      // between us): look harder for a way round, as the Classic does, before blasting
+      if(tacPath && tacPath.length===1 && md(E.r,E.c,P.r,P.c)>2){
+        var tacAlt=bestReachablePathToPlayer(E);
+        tacPath = tacAlt.length>1 ? tacAlt : null;
+      }
+      if(tacPath && tacPath.length>1){
+        startEnemyMove(E, tacPath[1][0], tacPath[1][1]);
+      } else if(!tacPath || !tacPath.length){
         /* Blocked: advance toward the obstruction, or plant against it */
         tacAdvanceOrPlant(huntGoal?huntGoal[0]:P.r, huntGoal?huntGoal[1]:P.c);
       }
@@ -5741,7 +5802,7 @@ function minotaurAI(E,dt){
         if(!playerStill&&P.momentum>=2){
           // Player is moving — predictive head-off
           const[tr,tc]=getScentTarget(E);
-          newPath=astar(E.r,E.c,tr,tc,null,true,2)||[];
+          newPath=huntPath(E,tr,tc);
           if(newPath.length>0) E._wanderTarget=[tr,tc];
         }
 
@@ -5751,7 +5812,7 @@ function minotaurAI(E,dt){
           // closest hunter takes the direct line, others flank and cut the exit
           const[fr,fc]=packTarget(E);
           tgtR=fr;tgtC=fc;
-          newPath=astar(E.r,E.c,fr,fc,null,false,2)||[];
+          newPath=huntPath(E,fr,fc);
           E._wanderTarget=[fr,fc];
         }
 
