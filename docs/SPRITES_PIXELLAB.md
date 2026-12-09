@@ -59,6 +59,9 @@ sheet if it exists, otherwise the unarmed sheet with the weapon icon beside it.
     nothing. Walking does not cut it short.
   - `pickup` on the `player` sheet: once when he picks up a weapon, gold, the
     pickaxe or the key.
+  - `death` on the `player` sheet: once, at half speed (about 1.6 s), when he
+    dies. He stays down on the last frame. The world is frozen while it plays
+    and the death screen waits for it to end.
   - `player_<mine|noisemaker|dynamite>_set`: once when he places the device.
     A step cuts it short.
   - `player_dig`: loops while he digs, facing the wall.
@@ -108,6 +111,6 @@ sheet if it exists, otherwise the unarmed sheet with the weapon icon beside it.
 ## Not done yet
 
 - The Minotaurs have no Pixellab sheets yet and none of their actions (attack,
-  charge, stunned, death) are wired. The player has no hurt or death row.
+  charge, stunned, death) are wired. The player has no hurt row.
 - Minotaurs path along tile edges, so diagonal facings show on corners, on the
   Bruiser's charge and in Hunter Mode, not on straight runs.

@@ -1,6 +1,10 @@
 {
   "files": {},
-  "rename": {},
+  "rename": {
+    "player": {
+      "The man performs an exaggerated spin": "death"
+    }
+  },
   "fps": {},
   "foot": {},
   "scale": {},
