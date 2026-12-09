@@ -14,6 +14,7 @@ const FILES = [
   'ai_noise.test.js',
   'roadmap.test.js',
   'run_to_win.test.js',
+  'ai_scout_lane.test.js',
   'save_restore.test.js',
   'achievements.test.js',
   'contracts_test.js',
