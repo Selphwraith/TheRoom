@@ -246,6 +246,6 @@ read/drive state with `g.eval('P.hp')` etc. `node tests/runner.js` — ~3 s, no 
 
 ## Sound vs danger
 
-Sound is distance: `minoSoundTarget()` gives the nearest Minotaur's volume from `SOUND_RANGE` (16) tiles, straight through walls. It is muffled (quieter, low-pass `minoFilter`) when he has no line of sight and cannot arrive within `DANGER_SEC`.
+Sound is distance: `minoSoundTarget()` gives the nearest Minotaur's volume from `SOUND_RANGE` (16) tiles, straight through walls. It is muffled (quieter, low-pass `minoFilter`) when he has no line of sight and cannot arrive within `DANGER_TILES`.
 
-Danger is time: `reachSec(E)` is the seconds until E can be on the player (corridor path × his step time; straight line for the Bruiser, a Scout with a clear shot, and a Blind One attuning). `threatNow()` caches the soonest, refreshed every 200 ms. The status label (`DANGER NEARBY` at 5 s, `IT IS CLOSE` at 2 s), the red glitch and the screen rumble (8 s, Scout 6 s) all read it. Tests: `tests/danger.test.js`.
+Danger is distance along his way: `reachTiles(E)` is the tiles E must walk to stand on the player (corridor path; straight line for the Bruiser, a Scout with a clear shot, and a Blind One attuning). `threatNow()` caches the soonest, refreshed every 200 ms. The status label (`DANGER NEARBY` at 8 tiles, `IT IS CLOSE` at 3), the red glitch (8) and the screen rumble (12, Scout 9) all read it. The count is the same at every tier, so a faster Minotaur gives less warning in seconds (Tier I about 5.3 s at 8 tiles, Tier V about 2.3 s). Tests: `tests/danger.test.js`.
