@@ -5,7 +5,7 @@ player sheets. Run from the repo root after the sheets change:  python3 scripts/
 How: each weapon sheet is on the same canvas as the unarmed player sheet, so the weapon is
 whatever differs from the unarmed frame (hand pixels are filtered out). Club, torch, bow,
 stun bow, xbow and stun xbow come from their sheets; dynamite from the dynamite set sheet.
-The knife, mine and noisemaker are drawn here, and the Slayer is the stun xbow turned crimson.
+The noisemaker (a clapping monkey with cymbals) is cut from its sheet, facing front. The knife and mine are drawn here, and the Slayer is the stun xbow turned crimson.
 Needs: node, Pillow, numpy, scipy."""
 import json, subprocess, colorsys, os
 from PIL import Image
@@ -106,27 +106,6 @@ def mine():
                 px[x,y]=col+(255,)
     for (x,y) in [(2,7),(12,7),(7,2),(7,12)]: px[x,y]=(190,194,204,255)
     return im
-# NOISEMAKER: a brass bell with a ring and a clapper
-noisemaker=grid([
-"......KKKK......",
-".....K.KK.K.....",
-".....K....K.....",
-"......KKKK......",
-"......KYYK......",
-".....KYYyyK.....",
-"....KYYYyyyK....",
-"....KYYYyyyK....",
-"...KYYYYyyyyK...",
-"...KYYYYyyyyK...",
-"..KYYYYYyyyyyK..",
-"..KYYYYYyyyyyK..",
-".KOOOOOOOOOOOOK.",
-".KKKKKKKKKKKKKK.",
-"....KKKKKKKK....",
-".....KDDDDK.....",
-".....KDDDDK.....",
-"......KKKK......",
-],{'K':K,'Y':(250,206,70),'y':(190,130,24),'O':(140,92,18),'D':(120,86,30)})
 def hue_shift(im,deg):
     a=np.array(im).astype(float)/255; out=a.copy()
     for y in range(a.shape[0]):
@@ -136,7 +115,7 @@ def hue_shift(im,deg):
                 if s>0.25: h=(h+deg/360)%1; s=min(1,s*1.1)
                 out[y,x,:3]=colorsys.hsv_to_rgb(h,s,v)
     return Image.fromarray((out*255).astype('uint8'))
-icons['knife']=knife; icons['mine']=mine(); icons['noisemaker']=noisemaker
+icons['knife']=knife; icons['mine']=mine(); icons['noisemaker']=extract('player_noisemaker',0,.3,False,1)   # the wind-up monkey with its cymbals, facing front
 icons['slayer']=hue_shift(icons['stunxbow'],-190)   # the stun xbow's blue becomes crimson
 def strung(im):
     a=np.array(im); ys,xs=np.where(a[...,3]>40)
