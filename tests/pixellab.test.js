@@ -676,7 +676,7 @@ test('game: the Blind One folds into the orb as his attunement ends and unfolds,
   g.eval(`tickAnims(${ms / 2})`); const back = fr(); assert(back >= 5 && back <= 7, 'unfolding, backward: frame ' + back);
   g.eval(`tickAnims(${ms / 2 - 20})`); assert(fr() <= 1, 'nearly out');
   g.eval('tickAnims(60)'); assertEq(m.pose().name, 'idle', 'then he hunts on');
-  assert(/pxEnemyAct\(E,_tid,'teleport',\{rev:true/.test(g.eval('blindPhaseTick.toString()')), 'the phase landing triggers it');
+  assert(/pxEnemyPause\(E,_tid,'teleport',\{rev:true/.test(g.eval('blindPhaseTick.toString()')), 'the phase landing triggers it');
 });
 
 test('game: the Bruiser loops his charge sheet while charging; the Tactician plays his bomb sheet once', () => {
@@ -700,4 +700,76 @@ test('the imported Minotaur sheets: all five and both state sheets, with the row
   }
   assert(S.blind.anims.teleport, 'teleport'); assert(S.bruiser_charge.anims.charge, 'charge'); assert(S.tactician_bomb.anims.set, 'bomb');
   assertEq(S.bruiser_charge.base, 'bruiser'); assertEq(S.tactician_bomb.base, 'tactician');
+});
+
+// ── pace: feet keep up with the floor, brief pauses, the punch hook ──
+test('pace: a Minotaur\'s walk clock runs with his ground speed, capped at both ends', () => {
+  const m = minoSet(), g = m.g; m.as('classic');
+  const rate = md => g.eval(`(function(){ const E=enemies[0]; E._savedMoveDur=null; E.moveDur=${md}; return pxWalkRate(E); })()`);
+  assert(Math.abs(rate(660) - 1) < 1e-9, 'Tier I Classic: the sheet\'s own pace');
+  assert(rate(480 * 1.1) > rate(660) && rate(390 * 1.1) > rate(480 * 1.1) && rate(320 * 1.1) > rate(390 * 1.1), 'faster every tier');
+  assert(rate(891) < 1, 'the Bruiser lumbers');
+  assertEq(rate(187), g.eval('PX_WALK_RATE_MAX'), 'a Tier V Scout is capped'); assertEq(rate(5000), g.eval('PX_WALK_RATE_MIN'));
+  // the clock really advances at that rate while he walks, and at 1 while he stands
+  g.eval(`(function(){ const E=enemies[0]; E.moveDur=330; E.moving=true; E.moveT=0; tickAnims(16); E.anim.pxT=0; tickAnims(100); })()`);
+  assert(Math.abs(g.eval('enemies[0].anim.pxT') - 0.2) < 1e-6, 'twice the pace at half the step time: ' + g.eval('enemies[0].anim.pxT'));
+  g.eval(`(function(){ const E=enemies[0]; E.moving=false; tickAnims(16); E.anim.pxT=0; tickAnims(100); })()`);
+  assert(Math.abs(g.eval('enemies[0].anim.pxT') - 0.1) < 1e-6, 'idle is not sped up');
+  // a mine defuse borrows moveDur for its timer: the pace comes from his real speed
+  g.eval(`(function(){ const E=enemies[0]; E._savedMoveDur=660; E.moveDur=2400; })()`); assertEq(g.eval('pxWalkRate(enemies[0])'), 1);
+});
+
+test('pace: the player\'s feet speed up with a speed boost', () => {
+  const { g } = playerSet();
+  g.setKeys({ d: 1, s: 1 }); for (let i = 0; i < 5; i++) g.tick(16);
+  assertEq(g.eval('P._walkRate'), 1);
+  g.eval(`activePowerups.push({type:'speed',timeLeft:5000,def:POWERUPS.speed})`);
+  for (let i = 0; i < 5; i++) g.tick(16); g.releaseKeys();
+  assert(g.eval('P._walkRate') >= 1.8, 'boosted: ' + g.eval('P._walkRate'));
+});
+
+test('pace: pauses are half a second at Tier I and a quarter at Tier V, and hold the Minotaur still', () => {
+  const m = minoSet(), g = m.g;
+  const at = t => g.eval(`(function(){ tier=${t}; return pxPauseMs(); })()`);
+  assertEq(at(1), 500); assertEq(at(3), 375); assertEq(at(5), 250); assertEq(at(9), 250);
+  // Tactician: the bomb row is fitted to the pause, and he takes no step until it ends
+  g.eval('tier=1'); m.as('tactician');
+  g.eval(`(function(){ const E=enemies[0]; E.moving=false; pxEnemyPause(E,'tactician_bomb',null); })()`);
+  assertEq(g.eval('enemies[0]._pauseMs'), 500);
+  let p = m.pose(); assertEq(p.id, 'tactician_bomb');
+  const pos = g.eval('enemies[0].r+","+enemies[0].c');
+  g.eval('P.r=2;P.c=2;P.rx=tx(2);P.ry=ty(2);'); // somewhere to hunt
+  for (let i = 0; i < 28; i++) g.tick(16);
+  assertEq(g.eval('enemies[0].r+","+enemies[0].c'), pos, 'no step during the pause'); assertEq(g.eval('enemies[0].moving'), false);
+  assertEq(m.pose().id, 'tactician_bomb', 'still setting it at 450 ms');
+  for (let i = 0; i < 6; i++) g.tick(16);
+  assertEq(m.pose().id, 'tactician', 'the row ends with the pause');
+  assert(!(g.eval('enemies[0]._pauseMs') > 0), 'and he is free to move');
+  // a stun cancels the pause; no sheet still pauses
+  g.eval(`(function(){ const E=enemies[0]; pxEnemyPause(E,null,null); })()`); assertEq(g.eval('enemies[0]._pauseMs'), 500);
+  g.eval(`stunEnemy(enemies[0],1000,'TEST')`); assertEq(g.eval('enemies[0]._pauseMs'), 0);
+});
+
+test('pace: the Bruiser paws the ground before a charge; the Blind One unfolds standing', () => {
+  const m = minoSet(), g = m.g; g.eval('tier=5'); m.as('bruiser');
+  g.eval('beginCharge(enemies[0])');
+  assertEq(g.eval('enemies[0]._pauseMs'), 250); assertEq(m.pose().id, 'bruiser_charge');
+  g.eval('enemies[0].moving=false; tickAnims(16); tickAnims(100)');
+  assert(g.eval('enemies[0].anim.pxT') > 0.05, 'the charge row runs in place during the wind-up');
+  m.as('blind');
+  g.eval(`pxEnemyPause(enemies[0],'blind','teleport',{rev:true})`);
+  const fr = () => g.eval(`(function(){ const p=pxEnemyPose(enemies[0]); return p.name==='teleport'?PX.rect(p.id,p.name,p.dir,p.t,{once:true}).frame:-1; })()`);
+  assertEq(fr(), 12, 'the orb'); g.eval('tickAnims(125)'); const mid = fr(); assert(mid >= 5 && mid <= 7, 'half way at half the pause: ' + mid);
+  g.eval('tickAnims(130)'); assertEq(fr(), -1, 'out by the end of the quarter second');
+});
+
+test('pace: a touch plays a punch row when the sheet has one; the shot keeps the attack row', () => {
+  const wi = [{ name: 'Walk', frames: 8 }, { name: 'Idle', frames: 8 }, { name: 'Attack', frames: 12 }];
+  const a = gameWith({ 'Scout-Idle-spritesheet.zip': makeExport({ anims: wi }) });
+  const b = gameWith({ 'Scout-Idle-spritesheet.zip': makeExport({ anims: wi.concat([{ name: 'Punch', frames: 8 }]) }) });
+  for (const [x, touchRow] of [[a, 'attack'], [b, 'punch']]) {
+    x.g.eval(`(function(){ const E=enemies[0]; enemies.length=1; E.variant='scout'; E.vDef=VARIANTS.scout; E.alive=true; E.anim={frame:0,timer:0}; pxEnemyAttack(E,true); })()`);
+    assertEq(x.g.eval('pxEnemyPose(enemies[0]).name'), touchRow);
+    x.g.eval('pxEnemyAttack(enemies[0])'); assertEq(x.g.eval('pxEnemyPose(enemies[0]).name'), 'attack');
+  }
 });
