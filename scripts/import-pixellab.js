@@ -21,7 +21,9 @@ const ROOT = path.join(__dirname, '..');
 
 // ── The ids the game draws (labyrinth.html: pxPlayerId / pxEnemyId) ──
 const WEAPON_IDS = ['club', 'knife', 'torch', 'bow', 'xbow', 'mine', 'noisemaker', 'dynamite', 'stunbow', 'stunxbow'];
-const GAME_IDS = ['player', ...WEAPON_IDS.map(w => 'player_' + w), 'minotaur', 'bruiser', 'scout', 'blind', 'tactician'];
+// The player setting a device down: one sheet each, played once at the moment he places it.
+const SET_IDS = ['player_mine_set', 'player_noisemaker_set', 'player_dynamite_set'];
+const GAME_IDS = ['player', ...WEAPON_IDS.map(w => 'player_' + w), ...SET_IDS, 'minotaur', 'bruiser', 'scout', 'blind', 'tactician'];
 
 // Other spellings of those ids, so an export can keep the name Pixellab gave it.
 const ID_ALIAS = {
@@ -136,7 +138,10 @@ function idFromFile(file, cfg) {
   for (const k of Object.keys(files)) if (k.toLowerCase() === stem.toLowerCase()) return files[k];
   const parts = stem.toLowerCase().replace(/[-_ ]*spritesheet$/, '').split('-').map(slug).filter(Boolean);
   if (parts.length > 1 && BASE_STATES.has(parts[parts.length - 1])) parts.pop();
-  const id = parts.join('_');
+  let id = parts.join('_');
+  // Player-Mine-Set, Player-Dynamite-Light, Player-Noisemaker-Place ...: the 'setting it down' sheet of a device
+  const m = /^(player_(?:mine|noisemaker|bell|dynamite|tnt))_(?:set|setting|place|placing|plant|planting|lay|laying|light|lighting|ignite|arm|deploy)$/.exec(id);
+  if (m) id = (ID_ALIAS[m[1]] || m[1]) + '_set';
   return ID_ALIAS[id] || id;
 }
 
@@ -230,7 +235,7 @@ function importAll(opts) {
     log('  ' + id.padEnd(18) + ' ' + L.dirs + ' facings, cell ' + L.cell.join('x') + ', figure ' + L.fig.join('x') + ' px  ' +
         (Object.keys(L.anims).map(a => a + ' ' + Math.max(...Object.values(L.anims[a]).map(r => r.n)) + 'f/' + Object.keys(L.anims[a]).length + 'dir').join(', ') || 'no animations (standing poses only)'));
     if (!GAME_IDS.includes(id)) warn(id + ': imported, but the game does not draw anything under this id yet. Ids in use: ' + GAME_IDS.join(', '));
-    else if (!L.anims.walk && !L.anims.walking && !L.anims.run) warn(id + ': no walk row, so it will slide in its standing pose when it moves');
+    else if (!SET_IDS.includes(id) && !L.anims.walk && !L.anims.walking && !L.anims.run) warn(id + ': no walk row, so it will slide in its standing pose when it moves');
   }
   // drop sheets whose zip is gone
   for (const f of fs.readdirSync(outDir)) if (/\.png$/i.test(f) && !sheets[f.replace(/\.png$/i, '')]) fs.unlinkSync(path.join(outDir, f));

@@ -415,3 +415,54 @@ test('game: walk plays while moving, idle while standing; a one-shot action over
   g.eval('pxStop(anim.player)'); assertEq(pose().name, 'walk');
   g.releaseKeys();
 });
+
+// ── "setting a device down" sheets: player_mine_set, player_noisemaker_set, player_dynamite_set ──
+test('importer: set sheets are named from Pixellab file names, and need no walk row', () => {
+  for (const [file, id] of [
+    ['Player-Mine-Set-spritesheet.zip', 'player_mine_set'], ['Player-Mine_Set-spritesheet.zip', 'player_mine_set'],
+    ['Player-Dynamite-Light-spritesheet.zip', 'player_dynamite_set'], ['Player-TNT-Lighting-spritesheet.zip', 'player_dynamite_set'],
+    ['Player-Noisemaker-Place-spritesheet.zip', 'player_noisemaker_set'], ['Player-Bell-Set-spritesheet.zip', 'player_noisemaker_set'],
+    ['Player-Mine-spritesheet.zip', 'player_mine'],
+  ]) assertEq(imp.idFromFile(file), id, file);
+  const warnings = [];
+  const r = runImport({ 'Player-Mine-Set-spritesheet.zip': makeExport({ anims: [{ name: 'Place', frames: 10 }] }) });
+  assert(r.sheets.player_mine_set && r.sheets.player_mine_set.anims.place, 'imported with its animation');
+  assert(!(r.warnings || warnings).some(w => /no walk row|does not draw/.test(w)), 'no walk or unknown id warning: ' + JSON.stringify(r.warnings));
+});
+
+test('game: placing a mine plays its set sheet once, then the next weapon, whatever the row is called', () => {
+  const { g } = gameWith({
+    'player.zip': makeExport({ anims: [{ name: 'Walk', frames: 8 }, { name: 'Idle', frames: 4 }] }),
+    'Player-Mine-Set-spritesheet.zip': makeExport({ anims: [{ name: 'Crouch and bury the mine', frames: 12 }] }),
+  });
+  g.eval(`(function(){ for(const t of ['mine','knife']){ const w={r:-1,c:-1,type:t,def:WEAPONS[t]}; P.weapons.push(w); hotbarAssign(w); } P.activeWeapon=P.hotbar[0]; })()`);
+  assertEq(g.eval('pxPlayerId()'), 'player', 'before: the Pixellab player');
+  g.eval('playerFire()');
+  assertEq(g.eval('P.weapons.map(w=>w.type).join()'), 'knife', 'the mine is spent');
+  assertEq(g.eval('pxPlayerId()'), 'player_mine_set', 'the set sheet is drawn');
+  const pose = g.eval(`JSON.parse(JSON.stringify(pxPose(pxPlayerId(),anim.player,getDir8Player())))`);
+  assert(pose.once && /bury/.test(pose.name), 'one-shot on the sheet\'s only animation: ' + JSON.stringify(pose));
+  const dur = g.eval(`PX.duration('player_mine_set','${pose.name}',getDir8Player())`);
+  g.releaseKeys(); for (let t = 0; t < dur * 1000 / 2; t += 16) g.tick(16);
+  assertEq(g.eval('pxPlayerId()'), 'player_mine_set', 'still playing at half way');
+  for (let t = 0; t < dur * 1000; t += 16) g.tick(16);
+  assertEq(g.eval('pxPlayerId()'), 'player', 'and handed back when it ends');
+  assertEq(g.eval('P.pxOver'), null);
+});
+
+test('game: walking off cuts a set animation short; no set sheet, nothing changes', () => {
+  const { g } = gameWith({
+    'player.zip': makeExport({ anims: [{ name: 'Walk', frames: 8 }, { name: 'Idle', frames: 4 }] }),
+    'Player-Dynamite-Light-spritesheet.zip': makeExport({ anims: [{ name: 'Light', frames: 16 }] }),
+  });
+  g.eval(`(function(){ const w={r:-1,c:-1,type:'dynamite',def:WEAPONS.dynamite}; P.weapons.push(w); hotbarAssign(w); P.activeWeapon=w; })()`);
+  g.eval('playerFire()');
+  assertEq(g.eval('pxPlayerId()'), 'player_dynamite_set');
+  g.setKeys({ d: 1, a: 0, s: 1, w: 0 }); for (let i = 0; i < 10; i++) g.tick(16); g.releaseKeys();
+  assertEq(g.eval('pxPlayerId()'), 'player', 'moving cancels it');
+  // noisemaker with no set sheet registered: plays nothing, still placed
+  g.eval(`(function(){ const w={r:-1,c:-1,type:'noisemaker',def:WEAPONS.noisemaker}; P.weapons.push(w); hotbarAssign(w); P.activeWeapon=w; })()`);
+  g.eval('playerFire()');
+  assertEq(g.eval('pxPlayerId()'), 'player', 'no sheet, no change');
+  assertEq(g.eval(`traps.filter(t=>t.owner==='player'&&t.def.isNoisemaker).length`), 1, 'the noisemaker is still placed');
+});

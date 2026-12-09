@@ -25,6 +25,7 @@ called Base, Idle, Default or Unarmed is the character itself.
 | --- | --- |
 | `player` (nothing equipped, and any weapon with no sheet yet) | `Player-Base-spritesheet.zip` |
 | `player_club` `player_knife` `player_torch` `player_bow` `player_xbow` `player_stunbow` `player_stunxbow` `player_mine` `player_noisemaker` `player_dynamite` | `Player-Club-spritesheet.zip`, `Player-Crossbow-...`, `Player-Stun_Bow-...` |
+| `player_mine_set` `player_noisemaker_set` `player_dynamite_set` | `Player-Mine-Set-...`, `Player-Noisemaker-Place-...`, `Player-Dynamite-Light-...` (set, place, plant, lay, light, ignite, arm and deploy all mean the same). The player setting that device down: played once, whatever its one animation is called, at the moment he places it. Walking off cuts it short. No walk row needed. |
 | `minotaur` (the Classic) | `Minotaur-Base-...`, `Classic-Base-...` |
 | `bruiser` `scout` `blind` `tactician` | `Bruiser-Base-...`, `Blind_One-Base-...` |
 
