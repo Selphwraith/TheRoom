@@ -1061,27 +1061,33 @@ const wrap=document.getElementById('wrap');
 // T is calculated from a fixed tile count that fits the screen (not the full maze).
 // Camera (camX, camY) is the world-space pixel offset of the top-left corner,
 // smoothly lerped to keep the player centred.
-const VIEW_TILES_W=21; // how many tiles wide the viewport shows
-const VIEW_BASE_H=15;  // height baseline used for tile sizing (minimum rows)
-let VIEW_TILES_H=15;   // actual rows — grows toward square (21×21) when the
-                       // screen has spare height, so big fog radii
-                       // (lantern/clarity/torch) aren't clipped top and bottom
+// THE VIEW IS THE LIGHT. The viewport is a square whose side is the fog's
+// diameter (VIEW_TILES = 2 × FOG_OUTER_TILES), sized to the SHORT side of the
+// window, so on a phone or a monitor the edge of the screen is the edge of
+// what he can see. Tiles are as big as that allows: closer, and scarier.
+// A wider light (lantern perk, torch, clarity) does not spill off the screen:
+// the view zooms out (viewZ < 1) until the wider circle touches the edge again.
+// A dimmer light (darkness, fading) just shrinks the circle; no zoom in.
+const VIEW_TILES=16;   // tiles across the viewport at zoom 1 (2 × FOG_OUTER_TILES)
+let VIEW_TILES_W=VIEW_TILES, VIEW_TILES_H=VIEW_TILES; // kept for older code: always the square
+let viewZ=1;           // draw-time zoom: screen px = world px × viewZ
 let camX=0,camY=0;     // world pixel offset of viewport top-left
 let camTX=0,camTY=0;   // target camera position (lerps toward)
+// World pixels the viewport shows (grows as viewZ shrinks)
+function viewW(){return cv.width/viewZ;}
+function viewH(){return cv.height/viewZ;}
+function viewZTarget(){
+  const b=(typeof fogBonus==='function'&&P)?fogBonus():0;
+  return b>0?FOG_OUTER_TILES/(FOG_OUTER_TILES+b):1;
+}
 
 function calcTile(){
-  const mw=Math.min(window.innerWidth-24,920),mh=Math.min(window.innerHeight-130,920);
-  // Tile size guarantees the BASELINE 21×15 fits; spare height becomes rows
-  const tw=Math.floor(mw/VIEW_TILES_W);
-  const th=Math.floor(mh/VIEW_BASE_H);
-  return Math.max(18,Math.min(tw,th,48));
+  const mw=window.innerWidth-24, mh=window.innerHeight-130;
+  return Math.max(18,Math.min(Math.floor(Math.min(mw,mh)/VIEW_TILES),96));
 }
 function resizeCanvas(){
   T=calcTile();
-  // Spend spare vertical space on more visible rows, up to a square viewport
-  const availH=Math.min(window.innerHeight-130,920);
-  VIEW_TILES_H=Math.max(VIEW_BASE_H,Math.min(Math.floor(availH/T),VIEW_TILES_W));
-  const vw=VIEW_TILES_W*T, vh=VIEW_TILES_H*T;
+  const vw=VIEW_TILES*T, vh=VIEW_TILES*T;
   cv.width=vw;cv.height=vh;
   // Fog canvas is 8px larger (4px bleed each side) to prevent edge slivers
   fogCv.width=vw+8;fogCv.height=vh+8;
@@ -1092,7 +1098,7 @@ function resizeCanvas(){
 
 // Update camera target to keep player centred, clamped to maze bounds
 function updateCamera(){
-  const vw=cv.width,vh=cv.height;
+  const vw=viewW(),vh=viewH();
   const worldW=COLS*T,worldH=ROWS*T;
   // Follow the controlled actor: the player, or in Hunter Mode the human minotaur
   const cam=(hunterMode&&enemies[0])?enemies[0]:P;
@@ -2683,8 +2689,8 @@ const fogCv=document.getElementById('fogCv');
 const fogCtx=fogCv.getContext('2d');
 // Visibility radius in pixels — bright core, gradient fade to black
 // FOG_INNER: fully lit radius, FOG_OUTER: fully dark radius
-const FOG_INNER_TILES=5.5;  // tiles fully visible (expanded for larger dungeon)
-const FOG_OUTER_TILES=9.0;  // tiles fully black beyond this
+const FOG_INNER_TILES=5.0;  // tiles fully visible
+const FOG_OUTER_TILES=8.0;  // tiles fully black beyond this: also half the viewport (VIEW_TILES)
 // Smoothly lerped current radius (animates when player moves)
 let fogX=0,fogY=0; // current fog center in px (lerps toward player)
 
@@ -5075,6 +5081,7 @@ function initGame(){
   updateHUD();
   // Snap fog and camera to player start immediately
   fogX=tx(pSpawn[1])-camX;fogY=ty(pSpawn[0])-camY;
+  viewZ=viewZTarget(); // a lantern run starts already zoomed out
   updateCamera();camX=camTX;camY=camTY; // snap, no lerp
   fogX=tx(pSpawn[1])-camX;fogY=ty(pSpawn[0])-camY;
   _rand=Math.random; // generation done — gameplay RNG stays organic
@@ -7059,7 +7066,7 @@ document.addEventListener('keyup',e=>{
 cv.addEventListener('click',e=>{
   if(phase!=='PLAY'||!P.activeWeapon||!P.activeWeapon.def.proj) return;
   const rect=cv.getBoundingClientRect();
-  const mx=e.clientX-rect.left+camX,my=e.clientY-rect.top+camY;
+  const mx=(e.clientX-rect.left)*(cv.width/(rect.width||cv.width))/viewZ+camX,my=(e.clientY-rect.top)*(cv.height/(rect.height||cv.height))/viewZ+camY;
   fireProjectileAngle(P.rx,P.ry,Math.atan2(my-P.ry,mx-P.rx),'player',P.activeWeapon.def);
   pxAttack(Math.atan2(my-P.ry,mx-P.rx));
   removePlayerWeapon();
@@ -7524,6 +7531,7 @@ function update(dt){
   }
 
   // Camera — smoothly follow player, clamped to maze bounds
+  { const zt=viewZTarget(); viewZ=Math.abs(zt-viewZ)<0.002?zt:lr(viewZ,zt,1-Math.pow(0.02,dt/1000)); } // ease the zoom
   updateCamera();
   const camSpeed=1-Math.pow(0.001,dt/1000);
   camX=lr(camX,camTX,camSpeed);
@@ -7593,8 +7601,9 @@ function drawAll(){
     sky=(Math.cos(t*13.1)*0.5+Math.cos(t*27.9)*0.3+(Math.random()-.5)*0.2)*totalShk;
   }
   // Translate world by camera + shake — everything after this is in viewport space
-  ctx.translate(-camX+skx,-camY+sky);
-  ctx.fillStyle='#07060400';ctx.fillRect(camX,camY,cv.width,cv.height);
+  ctx.scale(viewZ,viewZ); // zoomed out while his light is wider than the screen
+  ctx.translate(-camX+skx/viewZ,-camY+sky/viewZ);
+  ctx.fillStyle='#07060400';ctx.fillRect(camX,camY,viewW(),viewH());
   drawMaze();drawTraps();drawItems();drawProjectiles();drawExit();
   for(const E of enemies) if(E.alive===false&&onScreen(E.rx,E.ry,T*4)) drawMinotaur(E); // bodies first, under the living
   for(const E of enemies) if(E.alive&&onScreen(E.rx,E.ry,T*4)) drawMinotaur(E);
@@ -7614,15 +7623,15 @@ const TIER_WALL_COLORS=[
 ];
 
 // Visibility test in world pixels — pad generously for glows and screen shake
-function onScreen(x,y,pad){return x>=camX-pad&&x<=camX+cv.width+pad&&y>=camY-pad&&y<=camY+cv.height+pad;}
+function onScreen(x,y,pad){return x>=camX-pad&&x<=camX+viewW()+pad&&y>=camY-pad&&y<=camY+viewH()+pad;}
 function drawMaze(){
   const ti=Math.min(Math.max(tier,1),5)-1;
   const tw=TIER_WALL_COLORS[ti]||TIER_WALL_COLORS[0]; // NaN-safe fallback
   // Cull to the camera: the maze can be 87×67 (5,829 tiles) but the viewport
   // shows at most 21×21 — painting the rest every frame was the perf ceiling
   // on phones. ±1 tile pad covers screen shake.
-  const r0=Math.max(0,Math.floor(camY/T)-1), r1=Math.min(ROWS-1,Math.ceil((camY+cv.height)/T)+1);
-  const c0=Math.max(0,Math.floor(camX/T)-1), c1=Math.min(COLS-1,Math.ceil((camX+cv.width)/T)+1);
+  const r0=Math.max(0,Math.floor(camY/T)-1), r1=Math.min(ROWS-1,Math.ceil((camY+viewH())/T)+1);
+  const c0=Math.max(0,Math.floor(camX/T)-1), c1=Math.min(COLS-1,Math.ceil((camX+viewW())/T)+1);
   for(let r=r0;r<=r1;r++){
     for(let c=c0;c<=c1;c++){
       const x=c*T,y=r*T;
@@ -8127,6 +8136,7 @@ function drawMinotaur(E){
 // and a fine grain static noise — all scale with glitchIntensity.
 // ═══════════════════════════════════════
 function drawGlitch(){
+  fogCtx.setTransform(1,0,0,1,0,0); // screen-space effect: not zoomed
   const w=fogCv.width,h=fogCv.height;
   const g=glitchIntensity;
   const t=performance.now();
@@ -8189,8 +8199,10 @@ function drawGlitch(){
 // FOG OF WAR
 // ═══════════════════════════════════════
 function drawFog(){
-  const w=fogCv.width,h=fogCv.height;
-  if(!w||!h) return;
+  if(!fogCv.width||!fogCv.height) return;
+  // Everything on the fog canvas is placed in world-sized units and scaled by the view zoom
+  fogCtx.setTransform(viewZ,0,0,viewZ,0,0);
+  const w=fogCv.width/viewZ+1,h=fogCv.height/viewZ+1;
   fogCtx.clearRect(0,0,w,h);
 
   const innerR=(FOG_INNER_TILES+fogBonus())*T;
@@ -8198,7 +8210,7 @@ function drawFog(){
   if(outerR<1) return;
 
   // Fog coords: shift by bleed offset so player centre aligns correctly
-  const bleed=4;
+  const bleed=4/viewZ;
   const fx=fogX+bleed, fy=fogY+bleed;
 
   fogCtx.fillStyle='#000';
@@ -8233,7 +8245,7 @@ function drawFog(){
   // 'shadow' prey gear (depth 6+) suppresses scent — footprints fade 8s → 3s and the
   // sighting halo 4s → 1.5s (the prey analog of the player's shadow powerup).
   if(hunterMode&&P&&P.alive){
-    const bleed=4, nowTs=performance.now();
+    const bleed=4/viewZ, nowTs=performance.now();
     const shadowGear=_preyGear.includes('shadow');
     const trailLife=shadowGear?3000:8000;
     // Faint red footprint dots at recent prey cell positions, fading out
@@ -8272,7 +8284,7 @@ function drawFog(){
   if(P.perks&&P.perks.compass&&P.alive){
     const ne=nearestEnemy();
     if(ne){
-      const bleed=4;
+      const bleed=4/viewZ;
       const pvx=P.rx-camX+bleed, pvy=P.ry-camY+bleed;
       const ang=Math.atan2(ne.ry-P.ry,ne.rx-P.rx);
       const arrowDist=FOG_INNER_TILES*T*0.72;
@@ -8297,7 +8309,7 @@ function drawFog(){
 
   // Mine detect perk — convert trap world coords to viewport+bleed space
   if(P.perks&&P.perks.mineDetect){
-    const bleed=4;
+    const bleed=4/viewZ;
     const pulse2=0.5+0.5*Math.sin(Date.now()/250);
     for(const trap of traps){
       if(trap.owner!=='enemy') continue;
@@ -8314,7 +8326,7 @@ function drawFog(){
 }
 
 function drawPlayerOnFog(){
-  const bleed=4;
+  const bleed=4/viewZ;
   const x=P.rx-camX+bleed, y=P.ry-camY+bleed;
   const drawSize=T*1.2;
   const alpha=(P.invincible&&Math.floor(Date.now()/80)%2===0)?0.35:1;
