@@ -8,6 +8,7 @@ const t = require('./t');
 const FILES = [
   'smoke.js',
   'assets.test.js',
+  'ai_bruiser_lead.test.js',
   'core_unit.test.js',
   'variants_test.js',
   'roadmap.test.js',
@@ -24,7 +25,6 @@ const FILES = [
   'unarmed_start.test.js',
   'danger.test.js',
   'runmods_hud.test.js',
-  'ai_bruiser_lead.test.js',
 ];
 
 const filter = process.argv[2] || '';
