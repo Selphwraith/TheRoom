@@ -136,3 +136,21 @@ sheet if it exists, otherwise the unarmed sheet with the weapon icon beside it.
   Minotaur defusing a mine have no animation.
 - Minotaurs path along tile edges, so diagonal facings show on corners, on the
   Bruiser's charge and in Hunter Mode, not on straight runs.
+
+## Item icons (hotbar, backpack, stash, merchant, floor items)
+
+`sprites/icons/<type>.png`, 40x40, one per weapon or device: knife, club, torch, bow,
+xbow, stunbow, stunxbow, slayer, mine, noisemaker, dynamite. `ITEM_ICON_FILES` points at
+them; `iconHTML()` gives an `<img>` (pixelated) and falls back to the emoji if a file is
+missing; `drawItems()` draws floor items with smoothing off.
+
+They are made by `python3 scripts/make_item_icons.py` (Pillow, numpy, scipy), not by hand:
+
+- Club, torch, bow, stun bow, xbow, stun xbow: each weapon sheet is on the same canvas as
+  the unarmed `player` sheet, so the weapon is what differs from the unarmed frame (hand
+  pixels filtered out). The facing used for each is in `PICK`.
+- Dynamite: cropped from the `player_dynamite_set` sheet, where it lies on the ground.
+- Knife, mine, noisemaker and the bowstring are drawn in the script (too small or hidden
+  in the sheets). The Slayer has no player sheet: it is the stun xbow turned crimson.
+- To replace one with proper art, drop a 40x40 PNG at the same path and remove that entry
+  from the script's `ORDER` so it does not overwrite it.

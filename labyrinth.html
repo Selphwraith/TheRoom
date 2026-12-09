@@ -380,7 +380,7 @@ canvas{display:block}
 .shopCard:hover:not(.bought):not(.unaffordable){background:rgba(255,255,255,.09);border-color:rgba(201,168,76,.5);}
 .shopCard.bought{border-color:rgba(80,200,80,.6);background:rgba(40,100,40,.15);cursor:default;}
 .shopCard.unaffordable{opacity:0.42;cursor:default;}
-.shopCard .sIcon{font-size:22px;margin-bottom:2px;}
+.shopCard .sIcon{font-size:22px;margin-bottom:2px;min-height:40px;display:flex;align-items:center;justify-content:center;}
 .shopCard .sName{font-size:9px;letter-spacing:2px;font-weight:700;color:var(--fg);}
 .shopCard .sDesc{font-size:8px;letter-spacing:1px;color:var(--dim);line-height:1.5;}
 .shopCard .sCost{font-size:9px;letter-spacing:2px;margin-top:4px;}
@@ -987,12 +987,15 @@ const GOLD_DEF={name:'GOLD',icon:'💰',color:'#e8c84a'};
 const PICKAXE_ITEM_DEF={name:'PICKAXE',icon:'⛏️',color:'#b08040'};
 const EXIT_KEY_DEF={name:'EXIT KEY',icon:'🗝️',color:'#f0d860'};
 // ─── Item icon PNGs: one file per type, emoji fallback until each loads ───
+// Weapon and device icons are pixel art made from the Pixellab player sheets (see
+// docs/SPRITES_PIXELLAB.md, "Item icons"): 40x40, drawn with smoothing OFF.
 const ITEM_ICON_FILES={
-  knife:'sprites/wpn_knife.png',      club:'sprites/wpn_club.png',
-  torch:'sprites/wpn_torch.png',      bow:'sprites/wpn_bow.png',
-  xbow:'sprites/wpn_xbow.png',        mine:'sprites/wpn_mine.png',
-  noisemaker:'sprites/wpn_noisemaker.png', dynamite:'sprites/wpn_dynamite.png',
-  stunbow:'sprites/wpn_stunbow.png',  stunxbow:'sprites/wpn_stunxbow.png',
+  knife:'sprites/icons/knife.png',      club:'sprites/icons/club.png',
+  torch:'sprites/icons/torch.png',      bow:'sprites/icons/bow.png',
+  xbow:'sprites/icons/xbow.png',        mine:'sprites/icons/mine.png',
+  noisemaker:'sprites/icons/noisemaker.png', dynamite:'sprites/icons/dynamite.png',
+  stunbow:'sprites/icons/stunbow.png',  stunxbow:'sprites/icons/stunxbow.png',
+  slayer:'sprites/icons/slayer.png',
   gold:'sprites/wpn_gold.png',        pickaxe:'sprites/wpn_pickaxe.png',
   speed:'sprites/pu_speed.png',       shield:'sprites/pu_shield.png',
   shadow:'sprites/pu_shadow.png',     blink:'sprites/pu_blink.png',
@@ -1015,7 +1018,7 @@ function loadItemIcons(){
 function iconHTML(type,def,sizeCss){
   const ic=ITEM_ICONS[type];
   const sz=sizeCss||'68%';
-  if(ic&&ic.loaded) return '<img src="'+ITEM_ICON_FILES[type]+'" style="width:'+sz+';height:'+sz+';object-fit:contain;pointer-events:none" draggable="false">';
+  if(ic&&ic.loaded) return '<img src="'+ITEM_ICON_FILES[type]+'" style="width:'+sz+';height:'+sz+';object-fit:contain;pointer-events:none;image-rendering:pixelated" draggable="false">';
   return def.icon;
 }
 function goldAmount(vault){
@@ -6840,7 +6843,7 @@ function openShop(preserveScroll){
     card.className='shopCard'+(bought?' bought':!afford?' unaffordable':'');
     card.style.borderColor=bought?'rgba(80,200,80,.5)':item.color+'44';
     card.innerHTML=
-      `<div class="sIcon">${item.icon}</div>`+
+      `<div class="sIcon">${(ITEM_ICONS[item.id]&&ITEM_ICONS[item.id].loaded)?iconHTML(item.id,item,'40px'):item.icon}</div>`+
       `<div class="sName">${item.name}</div>`+
       `<div class="sDesc">${item.desc}</div>`+
       `<div class="sCost" style="color:${afford||bought?'var(--gold)':'#664'}">`+
@@ -7920,7 +7923,9 @@ function drawItems(){
     ctx.fillStyle=g;ctx.fillRect(x-T*.8,y-T*.8,T*1.6,T*1.6);
     const _ic=ITEM_ICONS[it.type];
     if(_ic&&_ic.loaded){
+      const _sm=ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled=false; // pixel art stays crisp
       ctx.drawImage(_ic.img,x-T*.45,y-T*.45,T*.9,T*.9);
+      ctx.imageSmoothingEnabled=_sm;
     } else {
       ctx.font=`${T*.65}px serif`;ctx.textAlign='center';ctx.textBaseline='middle';
       ctx.fillText(it.def.icon,x,y);
