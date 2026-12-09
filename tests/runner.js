@@ -20,6 +20,7 @@ const FILES = [
   'ai_tactician_reacts.test.js',
   'contracts_test.js',
   'ironman_test.js',
+  'ai_blind_listens.test.js',
   'hunter_test.js',
   'endless_test.js',
   'audit_fixes.test.js',
