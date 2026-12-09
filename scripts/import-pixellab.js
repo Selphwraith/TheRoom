@@ -25,7 +25,8 @@ const WEAPON_IDS = ['club', 'knife', 'torch', 'bow', 'xbow', 'mine', 'noisemaker
 const SET_IDS = ['player_mine_set', 'player_noisemaker_set', 'player_dynamite_set'];
 // Action sheets: the player crouched over something (defuse, camouflage) and swinging the pickaxe at a wall.
 // Like the set sheets they hold one animation, played whatever it is called, and need no walk row.
-const ACTION_IDS = ['player_interact', 'player_dig'];
+// A Minotaur's state sheets work the same way: the Bruiser's charge and the Tactician setting his bomb.
+const ACTION_IDS = ['player_interact', 'player_dig', 'bruiser_charge', 'tactician_bomb'];
 const GAME_IDS = ['player', ...WEAPON_IDS.map(w => 'player_' + w), ...SET_IDS, ...ACTION_IDS, 'minotaur', 'bruiser', 'scout', 'blind', 'tactician'];
 
 // Other spellings of those ids, so an export can keep the name Pixellab gave it.
@@ -36,6 +37,7 @@ const ID_ALIAS = {
   player_crossbow: 'player_xbow', player_stun_bow: 'player_stunbow',
   player_stun_crossbow: 'player_stunxbow', player_stun_xbow: 'player_stunxbow', player_stuncrossbow: 'player_stunxbow',
   player_dagger: 'player_knife', player_bell: 'player_noisemaker', player_tnt: 'player_dynamite',
+  bruiser_charging: 'bruiser_charge', bruiser_rush: 'bruiser_charge', tactician_mine: 'tactician_bomb', tactician_set: 'tactician_bomb',
   player_pickaxe: 'player_dig', player_digging: 'player_dig', player_mining: 'player_dig',
   player_crouch: 'player_interact', player_use: 'player_interact', player_defuse: 'player_interact',
 };
@@ -221,7 +223,7 @@ function importAll(opts) {
   const srcDir = opts.srcDir || path.join(ROOT, 'pixellab');
   const outDir = opts.outDir || path.join(ROOT, 'sprites', 'px');
   const log = opts.log || console.log;
-  const warnings = [], warn = m => { warnings.push(m); };
+  const warnings = [], warn = m => { if (!warnings.includes(m)) warnings.push(m); }; // one line per problem, not one per facing
   let cfg = {};
   const cfgPath = path.join(srcDir, 'config.json');
   if (fs.existsSync(cfgPath)) cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));

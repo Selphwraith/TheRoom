@@ -68,6 +68,18 @@ sheet if it exists, otherwise the unarmed sheet with the weapon icon beside it.
   - `player_interact`: loops while he defuses or camouflages a mine.
   - Code: `pxAct`, `pxAttack`, `pxPickup`, `pxSet`, `pxPlayerHold`,
     `pxPlayerPose` in `labyrinth.html`.
+- **Minotaur actions** (cosmetic, same rules as the player's):
+  - `attack` on the variant's sheet: once when he catches, strikes or shoots
+    the player, facing him. If that kills the player the swing still finishes.
+  - `death`: once when the Slayer kills him; the body stays on the last frame.
+  - `teleport` on `blind`: the Blind One's phase through a wall. The row plays
+    forward as his 5 s attunement ends and backward where he lands.
+  - `bruiser_charge` (`Bruiser-Charging-...`): its one row loops while the
+    Bruiser is charging through walls.
+  - `tactician_bomb` (`Tactician-Bomb-...`): once when the Tactician sets a mine.
+  - All Minotaurs on the same canvas size share one pixel scale (the Classic's
+    figure is `PX_MINO_H` tiles), then the variant's size multiplier applies.
+  - Code: `pxEnemyAct`, `pxEnemyAttack`, `pxEnemyPose`, `pxEnemyFigH`.
 - **Reference column**: Pixellab's animation tool exports N+1 columns (9, 13,
   17...) with the standing pose first. The importer drops that column when the
   pixels confirm it. Even-length rows play whole.
@@ -110,7 +122,8 @@ sheet if it exists, otherwise the unarmed sheet with the weapon icon beside it.
 
 ## Not done yet
 
-- The Minotaurs have no Pixellab sheets yet and none of their actions (attack,
-  charge, stunned, death) are wired. The player has no hurt row.
+- No hurt row for the player and no stunned row for the Minotaurs (a stunned
+  Minotaur idles under the yellow flash). The Tactician's dynamite and a
+  Minotaur defusing a mine have no animation.
 - Minotaurs path along tile edges, so diagonal facings show on corners, on the
   Bruiser's charge and in Hunter Mode, not on straight runs.

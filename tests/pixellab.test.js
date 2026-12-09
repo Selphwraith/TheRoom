@@ -606,3 +606,98 @@ test('game: no death row, death is as before', () => {
   g.eval(`killPlayer('TEST')`);
   assertEq(g.eval('phase'), 'DEAD'); assertEq(g.eval('P.pxOver||null'), null);
 });
+
+// ── the Minotaur sheets (Dec 2026): attack, death, the Blind One's teleport, charge, bomb ──
+test('importer: Minotaur file names and state sheets; one warning per problem, not one per facing', () => {
+  for (const [file, id] of [
+    ['Blind_One-Base-spritesheet.zip', 'blind'], ['Scout-Idle-spritesheet.zip', 'scout'], ['Minotaur-Base-spritesheet.zip', 'minotaur'],
+    ['Bruiser-Charging-spritesheet.zip', 'bruiser_charge'], ['Bruiser-Charge-spritesheet.zip', 'bruiser_charge'], ['Tactician-Bomb-spritesheet.zip', 'tactician_bomb'],
+  ]) assertEq(imp.idFromFile(file), id, file);
+  const r = runImport({ 'scout.zip': makeExport({ anims: [{ name: 'Walk', frames: 4 }, { name: 'The creature takes one shaky step forward and sways', frames: 6 }] }),
+    'Bruiser-Charging-spritesheet.zip': makeExport({ anims: [{ name: 'Charge', frames: 8 }] }) });
+  assertEq(r.warnings.filter(w => /by its prompt/.test(w)).length, 1, 'one line for the prompt-named row: ' + JSON.stringify(r.warnings));
+  assert(!r.warnings.some(w => /bruiser_charge/.test(w)), 'the charge sheet is a known id and needs no walk row');
+});
+
+function minoSet() {
+  const base = extra => makeExport({ anims: [{ name: 'Walk', frames: 8 }, { name: 'Idle', frames: 8 }, { name: 'Attack', frames: 9 }, { name: 'Death', frames: 17 }].concat(extra || []) });
+  const made = gameWith({
+    'Minotaur-Base-spritesheet.zip': base(), 'Bruiser-Base-spritesheet.zip': base(), 'Tactician-Base-spritesheet.zip': base(),
+    'Blind_One-Base-spritesheet.zip': base([{ name: 'Teleport', frames: 13 }]),
+    'Bruiser-Charging-spritesheet.zip': makeExport({ anims: [{ name: 'Charge', frames: 8 }] }),
+    'Tactician-Bomb-spritesheet.zip': makeExport({ anims: [{ name: 'Set', frames: 9 }] }),
+  });
+  made.as = v => made.g.eval(`(function(){ const E=enemies[0]; enemies.length=1; E.variant='${v}'; E.vDef=VARIANTS['${v}']; E.alive=true; E.stunned=false; E.pxOver=null; E.anim={frame:0,timer:0}; E._phaseStart=0; E.state='HUNT'; })()`);
+  made.pose = () => made.g.eval('JSON.parse(JSON.stringify(pxEnemyPose(enemies[0])))');
+  return made;
+}
+
+test('game: a Minotaur that hits the player plays its attack once, facing him, and finishes it over his body', () => {
+  const m = minoSet(), g = m.g; m.as('classic');
+  g.eval(`(function(){ const E=enemies[0]; E.rx=P.rx+T*2; E.ry=P.ry; E.dir='down'; E.dir8='down'; pxEnemyAttack(E); killPlayer('TEST'); })()`);
+  let p = m.pose();
+  assertEq(p.id, 'minotaur'); assertEq(p.name, 'attack'); assertEq(p.once, true); assertEq(p.dir, 'left', 'turned to the player on his left');
+  const t0 = p.t;
+  g.eval('var _ts=performance.now(); for(let i=0;i<4;i++){ _ts+=50; loop(_ts); }');
+  assert(m.pose().name === 'attack' && m.pose().t > t0, 'the swing keeps playing while the world is frozen');
+  g.eval('for(let i=0;i<30;i++){ _ts+=50; loop(_ts); }');
+  assertEq(m.pose().name, 'idle', 'then he stands');
+});
+
+test('game: three Slayer hits play the death row once and the body stays; a resumed body just lies there', () => {
+  const m = minoSet(), g = m.g; m.as('bruiser');
+  g.eval('applySlayerHit(enemies[0]); applySlayerHit(enemies[0]);');
+  assertEq(m.pose().name, 'idle', 'two marks: still up');
+  g.eval('applySlayerHit(enemies[0])');
+  assertEq(g.eval('enemies[0].alive'), false);
+  let p = m.pose(); assertEq(p.id, 'bruiser'); assertEq(p.name, 'death'); assertEq(p.t, 0);
+  for (let i = 0; i < 20; i++) g.eval('tickAnims(50)');
+  p = m.pose(); assert(Math.abs(p.t - g.eval('PX_E_DEATH_RATE')) < 1e-6, 'plays at the death rate: ' + p.t);
+  for (let i = 0; i < 80; i++) g.eval('tickAnims(50)');
+  assertEq(g.eval(`(function(){ const p=pxEnemyPose(enemies[0]); return PX.rect(p.id,p.name,p.dir,p.t,{once:true}).frame; })()`), 16, 'held on the last frame');
+  g.eval('delete enemies[0]._deathT');
+  assertEq(g.eval(`(function(){ const p=pxEnemyPose(enemies[0]); return PX.rect(p.id,p.name,p.dir,p.t,{once:true}).frame; })()`), 16, 'no clock (resumed run): the body, not a replay');
+  g.eval('drawAll()'); // a dead Minotaur is drawn without error
+});
+
+test('game: the Blind One folds into the orb as his attunement ends and unfolds, backward, where he lands', () => {
+  const m = minoSet(), g = m.g; m.as('blind');
+  const ms = g.eval(`PX.duration('blind','teleport','down')*1000/PX_E_TELEPORT_RATE`);
+  g.eval(`enemies[0]._phaseStart=performance.now()-(5000-${ms}-500)`);
+  assertEq(m.pose().name, 'idle', 'early in the 5 s he just stands in the ring');
+  g.eval(`enemies[0]._phaseStart=performance.now()-(5000-${ms}/2)`);
+  let p = m.pose(); assertEq(p.name, 'teleport');
+  const fr = () => g.eval(`(function(){ const p=pxEnemyPose(enemies[0]); return PX.rect(p.id,p.name,p.dir,p.t,{once:true}).frame; })()`);
+  const mid = fr(); assert(mid >= 5 && mid <= 7, 'half way through the row, forward: frame ' + mid);
+  g.eval(`enemies[0]._phaseStart=performance.now()-4999`); assertEq(fr(), 12, 'the orb as he goes');
+  // landing: blindPhaseTick's own call
+  g.eval(`enemies[0]._phaseStart=0; pxEnemyAct(enemies[0],'blind','teleport',{rev:true,rate:PX_E_TELEPORT_RATE})`);
+  assertEq(fr(), 12, 'he arrives as the orb');
+  g.eval(`tickAnims(${ms / 2})`); const back = fr(); assert(back >= 5 && back <= 7, 'unfolding, backward: frame ' + back);
+  g.eval(`tickAnims(${ms / 2 - 20})`); assert(fr() <= 1, 'nearly out');
+  g.eval('tickAnims(60)'); assertEq(m.pose().name, 'idle', 'then he hunts on');
+  assert(/pxEnemyAct\(E,_tid,'teleport',\{rev:true/.test(g.eval('blindPhaseTick.toString()')), 'the phase landing triggers it');
+});
+
+test('game: the Bruiser loops his charge sheet while charging; the Tactician plays his bomb sheet once', () => {
+  const m = minoSet(), g = m.g; m.as('bruiser');
+  g.eval(`enemies[0].state='CHARGING'`);
+  let p = m.pose(); assertEq(p.id, 'bruiser_charge'); assertEq(p.name, 'charge'); assertEq(p.once, false);
+  g.eval(`enemies[0].state='HUNT'`); assertEq(m.pose().id, 'bruiser');
+  m.as('tactician');
+  assertEq(g.eval(`pxEnemyAct(enemies[0],pxEnemyId(enemies[0])+'_bomb',null,{})`), true);
+  p = m.pose(); assertEq(p.id, 'tactician_bomb'); assertEq(p.name, 'set'); assertEq(p.once, true);
+  g.eval('tickAnims(900)'); assertEq(m.pose().id, 'tactician');
+  m.as('classic'); assertEq(g.eval(`pxEnemyAct(enemies[0],pxEnemyId(enemies[0])+'_bomb',null,{})`), false, 'no such sheet: nothing happens');
+});
+
+test('the imported Minotaur sheets: all five and both state sheets, with the rows the game plays, at one scale', () => {
+  const S = g0sheets();
+  for (const id of ['minotaur', 'bruiser', 'scout', 'blind', 'tactician']) {
+    const L = S[id]; assert(L, id + ' is imported'); assertEq(L.dirs, 8);
+    for (const a of ['walk', 'idle', 'attack', 'death']) assert(L.anims[a] && Object.keys(L.anims[a]).length === 8, id + ' ' + a);
+    assertEq(L.char[1], S.minotaur.char[1], id + ' is on the same canvas, so one pixel scale');
+  }
+  assert(S.blind.anims.teleport, 'teleport'); assert(S.bruiser_charge.anims.charge, 'charge'); assert(S.tactician_bomb.anims.set, 'bomb');
+  assertEq(S.bruiser_charge.base, 'bruiser'); assertEq(S.tactician_bomb.base, 'tactician');
+});
