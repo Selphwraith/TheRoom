@@ -243,3 +243,9 @@ falloff (`:2104`).
 black-hole canvas, in-memory storage, virtual clock, seeded `Math.random`). Top-level
 `let/const` of the game script live in the context's global lexical scope, so tests
 read/drive state with `g.eval('P.hp')` etc. `node tests/runner.js` — ~3 s, no deps.
+
+## Sound vs danger
+
+Sound is distance: `minoSoundTarget()` gives the nearest Minotaur's volume from `SOUND_RANGE` (16) tiles, straight through walls. It is muffled (quieter, low-pass `minoFilter`) when he has no line of sight and cannot arrive within `DANGER_SEC`.
+
+Danger is time: `reachSec(E)` is the seconds until E can be on the player (corridor path × his step time; straight line for the Bruiser, a Scout with a clear shot, and a Blind One attuning). `threatNow()` caches the soonest, refreshed every 200 ms. The status label (`DANGER NEARBY` at 5 s, `IT IS CLOSE` at 2 s), the red glitch and the screen rumble (8 s, Scout 6 s) all read it. Tests: `tests/danger.test.js`.
