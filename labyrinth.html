@@ -2323,7 +2323,7 @@ function saveRunState(force){
          perks:{...P.perks}},
       en:enemies.map(E=>({v:E.variant||'classic',r:E.r,c:E.c,alive:E.alive!==false,st:!!E.stunned,stt:E.stunTimer||0,
                           sh:E._slayerHits||0,
-                          tacS:E._tacState||null,tacM:E._tacMineCount||0})),
+                          tacS:(E._tacChasing?'seal_exit':E._tacState)||null,tacM:E._tacMineCount||0})),
       it:items.map(i=>({r:i.r,c:i.c,t:i.type,a:i.amount||0})),
       pu:powerupItems.map(p=>({r:p.r,c:p.c,t:p.type})),
       // ALL trap kinds round-trip — noisemakers carry their remaining ring
@@ -4353,6 +4353,7 @@ function packTarget(E){
   return nearestValid2x2(P.r,P.c,E.r,E.c);
 }
 
+const TAC_REACT=5, TAC_REACT_MS=3000; // the Tactician notices a player this close, and chases this long after
 const VARIANTS={
     classic:{
       id:'classic', name:'MINOTAUR',
@@ -5402,7 +5403,6 @@ function showToast(msg,dur=1400){
 // 5. Shoot on LOS — fires ranged weapons before closing to melee
 
 // Main AI tick — called each frame per enemy when not animating
-const TAC_REACT=5, TAC_REACT_MS=3000;
 function minotaurAI(E,dt){
   if(!E.alive||E.moving||E.stunned) return;
   E.stateTimer=Math.max(0,E.stateTimer-dt);
@@ -5558,15 +5558,20 @@ function minotaurAI(E,dt){
     /* ---------- HE REACTS: a player who walks up to him while he is sealing gets hunted.
        Within TAC_REACT tiles (and not under Shadow) he drops the work and comes; he
        keeps at it until the player has been out of that range for TAC_REACT_MS, then
-       goes back to sealing. His mine timer keeps running the whole time. ---------- */
-    if(E._tacState === "seal_exit" && md(E.r,E.c,P.r,P.c)<=TAC_REACT && P.alive && !activePowerups.some(a=>a.type==='shadow')){
-      if(!(now<(E._tacChaseUntil||0))){ E._tacTarget=null; try{showToast('💣 THE TACTICIAN HAS SEEN YOU',1400);}catch(e){} }
-      E._tacChaseUntil=now+TAC_REACT_MS;
+       goes back to sealing. His mine timer keeps running the whole time.
+       While he chases, _tacState is borrowed as "hunt" (flag _tacChasing) so the hunt
+       below runs unchanged; it is handed back here on his next think. ---------- */
+    if(E._tacChasing){ if(E._tacState === "hunt") E._tacState = "seal_exit"; E._tacChasing=false; }
+    if(E._tacState === "seal_exit"){
+      if(md(E.r,E.c,P.r,P.c)<=TAC_REACT && P.alive && !activePowerups.some(a=>a.type==='shadow')){
+        if(!(now<(E._tacChaseUntil||0))){ E._tacTarget=null; try{showToast('💣 THE TACTICIAN HAS SEEN YOU',1400);}catch(e){} }
+        E._tacChaseUntil=now+TAC_REACT_MS;
+      }
+      if(now<(E._tacChaseUntil||0)){ E._tacState="hunt"; E._tacChasing=true; }
     }
-    var tacChasing = E._tacState === "seal_exit" && now<(E._tacChaseUntil||0);
 
     /* ---------- PHASE 1: SEAL EXIT ---------- */
-    if(E._tacState === "seal_exit" && !tacChasing){
+    if(E._tacState === "seal_exit"){
       /* Need a new destination? */
       if(!E._tacTarget || md(E.r,E.c,E._tacTarget[0],E._tacTarget[1])<=1){
         var sTargets = [];
@@ -5609,7 +5614,7 @@ function minotaurAI(E,dt){
     }
 
     /* ---------- PHASE 2: HUNT PLAYER ---------- */
-    if(E._tacState === "hunt" || tacChasing){
+    if(E._tacState === "hunt"){
       var huntGoal = nearestValid2x2(P.r, P.c, E.r, E.c);
       var huntPath = huntGoal ? astar(E.r, E.c, huntGoal[0], huntGoal[1], null, false, 2) : null;
       if(huntPath && huntPath.length>1){

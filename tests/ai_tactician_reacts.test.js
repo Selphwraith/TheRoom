@@ -29,7 +29,8 @@ test('I: within 5 tiles he drops the work and closes on the player', () => {
   const g = hall(602); run(g, 60);
   const ec = g.eval('enemies[0].c'); place(g, ec - 5);
   const d0 = 5; run(g, 150);
-  assertEq(g.eval('enemies[0]._tacState'), 'seal_exit', 'still his sealing phase underneath');
+  assertEq(g.eval('enemies[0]._tacChasing'), true, 'a chase, not his final hunt');
+  assert(g.eval('enemies[0]._tacMineCount') < 15);
   assert(g.eval('md(enemies[0].r,enemies[0].c,P.r,P.c)') < d0 - 1, 'he came: ' + g.eval('md(enemies[0].r,enemies[0].c,P.r,P.c)') + ' tiles');
 });
 
@@ -39,6 +40,7 @@ test('I: once the player has been gone 3 seconds he goes back to sealing; Shadow
   assert(g.eval('enemies[0]._tacChaseUntil>performance.now()'), 'chasing');
   place(g, 6); run(g, 260); // 4 s far away
   assert(!g.eval('enemies[0]._tacChaseUntil>performance.now()'), 'the chase ran out');
+  assertEq(g.eval('enemies[0]._tacState'), 'seal_exit', 'sealing again');
   const c1 = g.eval('enemies[0].c'); run(g, 500);
   assert(g.eval('enemies[0].c') >= Math.min(c1, 30), 'he is back near the exit, not walking the hall to the player');
   // Shadow: he does not notice
