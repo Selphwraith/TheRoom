@@ -466,3 +466,115 @@ test('game: walking off cuts a set animation short; no set sheet, nothing change
   assertEq(g.eval('pxPlayerId()'), 'player', 'no sheet, no change');
   assertEq(g.eval(`traps.filter(t=>t.owner==='player'&&t.def.isNoisemaker).length`), 1, 'the noisemaker is still placed');
 });
+
+// ── the real player sheets (Dec 2026): names, shared size, attack / pickup / dig / interact ──
+test('importer: "Player-player_x" file names, the base sheet, the pickaxe and the lighting sheet', () => {
+  for (const [file, id] of [
+    ['Player-player_base-spritesheet.zip', 'player'], ['Player-player_club-spritesheet.zip', 'player_club'],
+    ['Player-player_dynamite_light-spritesheet.zip', 'player_dynamite_set'], ['Player-player_mine_set-spritesheet.zip', 'player_mine_set'],
+    ['Player-player_pickaxe-spritesheet.zip', 'player_dig'], ['Player-player_interact-spritesheet.zip', 'player_interact'],
+    ['Player-player_stunxbow-spritesheet.zip', 'player_stunxbow'], ['Bruiser-bruiser_charge-spritesheet.zip', 'bruiser_charge'],
+  ]) assertEq(imp.idFromFile(file), id, file);
+  for (const id of ['player_dig', 'player_interact']) assert(imp.GAME_IDS.includes(id), id);
+});
+
+test('importer: every sheet of one character takes its size and foot line from the base sheet', () => {
+  const r = runImport({
+    'player.zip': makeExport({ cell: 40, figH: 20, soles: 30, anims: [{ name: 'Walk', frames: 4 }] }),
+    // a torch: taller standing figure, bigger cell, same canvas. Soles 6 px under the centre in both.
+    'Player-player_torch-spritesheet.zip': makeExport({ cell: 60, figH: 28, soles: 40, anims: [{ name: 'Walk', frames: 4 }] }),
+    // dynamite lying under the feet: the measured "soles" are lower than the real ones
+    'Player-player_dynamite_light-spritesheet.zip': makeExport({ cell: 48, figH: 24, soles: 38, anims: [{ name: 'Light', frames: 8 }] }),
+  });
+  const S = r.sheets;
+  assertEq(S.player.foot, 30); assertEq(S.player.fig[1], 20);
+  assertEq(S.player_torch.fig[1], 20, 'figure height comes from the base'); assertEq(S.player_torch.foot, 40, '30 + 10 px of extra cell');
+  assertEq(S.player_dynamite_set.fig[1], 20); assertEq(S.player_dynamite_set.foot, 34, 'not the 38 measured through the dynamite');
+  assertEq(S.player_torch.base, 'player');
+  assert(!r.warnings.some(w => /walk row|does not draw|by its prompt/.test(w)), JSON.stringify(r.warnings));
+});
+
+function playerSet(extra) {
+  const wi = [{ name: 'Walk', frames: 8 }, { name: 'Idle', frames: 8 }];
+  return gameWith(Object.assign({
+    'Player-player_base-spritesheet.zip': makeExport({ anims: [...wi, { name: 'Pickup', frames: 9 }] }),
+    'Player-player_bow-spritesheet.zip': makeExport({ anims: [...wi, { name: 'Attack', frames: 8 }] }),
+    'Player-player_knife-spritesheet.zip': makeExport({ anims: [...wi, { name: 'Attack', frames: 9 }] }),
+    'Player-player_mine-spritesheet.zip': makeExport({ anims: wi }),
+    'Player-player_pickaxe-spritesheet.zip': makeExport({ anims: [{ name: 'Dig', frames: 9 }] }),
+    'Player-player_interact-spritesheet.zip': makeExport({ anims: [{ name: 'Lower the upper body slightly further toward the ground', frames: 9 }] }),
+  }, extra || {}));
+}
+const arm = (g, ...types) => g.eval(`(function(){ P.weapons.length=0; P.hotbar=[null,null,null,null,null]; for(const t of ${JSON.stringify(types)}){ const w={r:-1,c:-1,type:t,def:WEAPONS[t]}; P.weapons.push(w); hotbarAssign(w); } P.activeWeapon=P.hotbar[0]; })()`);
+const poseOf = g => g.eval('JSON.parse(JSON.stringify(pxPlayerPose()))');
+
+test('game: a bow shot plays the bow sheet\'s attack, fast, facing the shot, then the next weapon', () => {
+  const { g } = playerSet();
+  arm(g, 'bow', 'knife');
+  g.eval(`P.dir='left'; P.dir8='up-left'; playerFire()`);
+  const p = poseOf(g);
+  assertEq(p.id, 'player_bow', 'the spent bow is still drawn while he looses'); assertEq(p.name, 'attack'); assertEq(p.once, true);
+  assertEq(p.dir, 'left', 'faces where the arrow goes, not the diagonal he was walking');
+  const dur = g.eval(`PX.duration('player_bow','attack','left')`), rate = g.eval('PX_ATTACK_RATE');
+  g.setKeys({ a: 1 }); for (let t = 0; t < dur * 1000 / rate * 0.6; t += 16) g.tick(16);
+  assertEq(poseOf(g).id, 'player_bow', 'walking does not cut a shot short');
+  for (let t = 0; t < dur * 1000 / rate * 0.6; t += 16) g.tick(16);
+  g.releaseKeys();
+  assertEq(poseOf(g).id, 'player_knife', 'then the next weapon in hand');
+});
+
+test('game: a melee hit swings at the enemy it hits; a miss plays nothing', () => {
+  const { g } = playerSet();
+  arm(g, 'knife');
+  g.eval('playerFire()');
+  assertEq(poseOf(g).name, 'idle', 'out of range: no swing, weapon kept'); assertEq(g.eval('P.weapons.length'), 1);
+  g.eval(`(function(){ initGame(); })()`); arm(g, 'knife');
+  g.eval(`(function(){ const e=enemies[0]; e.r=P.r-1; e.c=P.c; e.stunned=false; e.alive=true; enemies.length=1; P.dir='down'; P.dir8='down'; playerFire(); })()`);
+  const p = poseOf(g);
+  assertEq(p.id, 'player_knife'); assertEq(p.name, 'attack'); assertEq(p.dir, 'up', 'turned to the enemy above him');
+});
+
+test('game: picking an item up plays the unarmed pickup row once', () => {
+  const { g } = playerSet();
+  const next = g.eval(`(function(){ const p=astar(P.r,P.c,EXIT.r,EXIT.c); items.length=0; items.push({r:p[1][0],c:p[1][1],type:'knife',def:WEAPONS.knife}); return {dr:p[1][0]-P.r, dc:p[1][1]-P.c}; })()`);
+  const key = next.dc === 1 ? 'd' : next.dc === -1 ? 'a' : next.dr === 1 ? 's' : 'w';
+  g.setKeys({ [key]: 1 });
+  for (let i = 0; i < 120 && g.eval('P.weapons.length') === 0; i++) g.tick(16);
+  const p = poseOf(g); g.releaseKeys();
+  assertEq(p.id, 'player'); assertEq(p.name, 'pickup');
+  for (let i = 0; i < 60; i++) g.tick(16);
+  assertEq(poseOf(g).id, 'player_knife', 'then he holds what he picked up');
+});
+
+test('game: digging loops the pickaxe sheet facing the wall; defusing and camouflaging loop the crouch', () => {
+  const { g } = playerSet();
+  arm(g, 'mine');
+  g.eval(`digging=true; P.dir='right'; P.dir8='down-right'`);
+  let p = poseOf(g);
+  assertEq(p.id, 'player_dig'); assertEq(p.name, 'dig'); assertEq(p.once, false); assertEq(p.dir, 'right', 'the wall he is digging, 4-way');
+  g.eval('tickAnims(16)'); g.eval('tickAnims(500)');
+  assert(Math.abs(poseOf(g).t - 0.5) < 1e-6, 'its own clock, from zero: ' + poseOf(g).t);
+  g.eval('digging=false; hidingMine=true; tickAnims(16)');
+  p = poseOf(g);
+  assertEq(p.id, 'player_interact'); assert(/lower/.test(p.name), 'the sheet\'s one row, whatever it is called'); assertEq(p.t, 0, 'clock restarts for the new action');
+  g.eval('hidingMine=false; defusing=true'); assertEq(poseOf(g).id, 'player_interact');
+  g.eval('defusing=false'); assertEq(poseOf(g).id, 'player_mine', 'back to the weapon in hand');
+});
+
+test('the imported player sheets: all 16 are present, the same size, with the rows the game plays', () => {
+  const S = g0sheets();
+  const want = ['player', 'player_bow', 'player_club', 'player_dig', 'player_dynamite', 'player_dynamite_set', 'player_interact', 'player_knife', 'player_mine',
+    'player_mine_set', 'player_noisemaker', 'player_noisemaker_set', 'player_stunbow', 'player_stunxbow', 'player_torch', 'player_xbow'];
+  for (const id of want) {
+    const L = S[id]; assert(L, id + ' is imported');
+    assert(require('fs').existsSync(require('path').join(__dirname, '..', L.png)), L.png + ' exists');
+    assertEq(L.dirs, 8, id + ' facings'); assertEq(L.fig[1], S.player.fig[1], id + ' figure height');
+    assertEq(L.foot - L.cell[1] / 2, S.player.foot - S.player.cell[1] / 2, id + ' foot line');
+    for (const a of Object.keys(L.anims)) assertEq(Object.keys(L.anims[a]).length, 8, id + ' ' + a + ' facings');
+  }
+  for (const id of ['player', 'player_bow', 'player_club', 'player_knife', 'player_torch', 'player_xbow', 'player_stunbow', 'player_stunxbow', 'player_mine', 'player_noisemaker', 'player_dynamite'])
+    assert(S[id].anims.walk && S[id].anims.idle, id + ' walk + idle');
+  for (const id of ['player_bow', 'player_club', 'player_knife', 'player_torch', 'player_xbow', 'player_stunbow', 'player_stunxbow']) assert(S[id].anims.attack, id + ' attack');
+  assert(S.player.anims.pickup, 'pickup');
+});
+function g0sheets() { const p = require('path').join(__dirname, '..', 'sprites', 'px', 'sheets.js'); delete require.cache[p]; require(p); return globalThis.PX_SHEETS; }

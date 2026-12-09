@@ -23,7 +23,8 @@ called Base, Idle, Default or Unarmed is the character itself.
 
 | The game draws | From a ZIP named like |
 | --- | --- |
-| `player` (nothing equipped, and any weapon with no sheet yet) | `Player-Base-spritesheet.zip` |
+| `player` (nothing equipped, and any weapon with no sheet yet) | `Player-Base-spritesheet.zip`, `Player-player_base-spritesheet.zip` (a state named `player_x` under a character named Player is read as `player_x`) |
+| `player_dig` (the pickaxe swing) and `player_interact` (the crouch) | `Player-player_pickaxe-...`, `Player-Dig-...`, `Player-player_interact-...` |
 | `player_club` `player_knife` `player_torch` `player_bow` `player_xbow` `player_stunbow` `player_stunxbow` `player_mine` `player_noisemaker` `player_dynamite` | `Player-Club-spritesheet.zip`, `Player-Crossbow-...`, `Player-Stun_Bow-...` |
 | `player_mine_set` `player_noisemaker_set` `player_dynamite_set` | `Player-Mine-Set-...`, `Player-Noisemaker-Place-...`, `Player-Dynamite-Light-...` (set, place, plant, lay, light, ignite, arm and deploy all mean the same). The player setting that device down: played once, whatever its one animation is called, at the moment he places it. Walking off cuts it short. No walk row needed. |
 | `minotaur` (the Classic) | `Minotaur-Base-...`, `Classic-Base-...` |
@@ -46,6 +47,24 @@ sheet if it exists, otherwise the unarmed sheet with the weapon icon beside it.
   tiles tall and a Minotaur 2.7 tiles (× its variant size: Bruiser 1.15, Scout
   0.85), whatever canvas size was used in Pixellab. Soles sit where the old
   sheets' did.
+- **One size per character**: a sheet whose id extends another sheet's id
+  (`player_torch`, `player_mine_set` extend `player`) takes its figure height
+  and foot line from that base sheet, so a torch flame over the head or
+  dynamite under the feet does not shrink or lift the figure. Both must be on
+  the same Pixellab canvas size.
+- **Player actions** (all cosmetic: nothing is locked, a missing sheet or row
+  changes nothing):
+  - `attack` on the held weapon's sheet: once, at double speed, when he shoots
+    or lands a melee hit, facing the shot or the enemy. A melee miss plays
+    nothing. Walking does not cut it short.
+  - `pickup` on the `player` sheet: once when he picks up a weapon, gold, the
+    pickaxe or the key.
+  - `player_<mine|noisemaker|dynamite>_set`: once when he places the device.
+    A step cuts it short.
+  - `player_dig`: loops while he digs, facing the wall.
+  - `player_interact`: loops while he defuses or camouflages a mine.
+  - Code: `pxAct`, `pxAttack`, `pxPickup`, `pxSet`, `pxPlayerHold`,
+    `pxPlayerPose` in `labyrinth.html`.
 - **Reference column**: Pixellab's animation tool exports N+1 columns (9, 13,
   17...) with the standing pose first. The importer drops that column when the
   pixels confirm it. Even-length rows play whole.
@@ -88,7 +107,7 @@ sheet if it exists, otherwise the unarmed sheet with the weapon icon beside it.
 
 ## Not done yet
 
-- Nothing plays attack, charge, death or the other action rows: the hook is
-  there, the game events are not wired to it.
+- The Minotaurs have no Pixellab sheets yet and none of their actions (attack,
+  charge, stunned, death) are wired. The player has no hurt or death row.
 - Minotaurs path along tile edges, so diagonal facings show on corners, on the
   Bruiser's charge and in Hunter Mode, not on straight runs.
