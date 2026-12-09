@@ -93,3 +93,9 @@ winner. Storage cost is trivial; cap at one ghost per bracket per profile.
 Ship **1 + 3 together** (the PRNG seam built for the Daily makes ghost-on-same-maze work,
 and both are balance-neutral), then **2** as the following update once daily telemetry shows
 which contracts players actually pick.
+
+## Tutorial
+
+A skippable guided first play: five rooms (move, bow, mines, key, one Classic Minotaur) on a small
+hand-built map, offered with a headphones card the first time the start button is pressed, and always
+on the title screen. Isolated from progression; being caught restarts the room. See `docs/TUTORIAL.md`.

@@ -82,6 +82,11 @@ h1{font-family:'Cinzel Decorative',serif;font-size:clamp(20px,4.5vw,40px);letter
 canvas{display:block}
 #cv{border:2px solid #3a2e1e;box-shadow:0 0 60px rgba(0,0,0,.8)}
 #fogCv{position:absolute;top:0;left:0;pointer-events:none;z-index:10;}
+/* Tutorial banner: the current lesson, over the top of the playfield */
+#tutBar{position:absolute;top:6px;left:50%;transform:translateX(-50%);width:94%;box-sizing:border-box;display:none;flex-direction:column;align-items:center;gap:3px;background:rgba(0,0,0,.78);border:1px solid rgba(201,168,76,.6);border-radius:5px;padding:6px 8px;z-index:12;pointer-events:none;text-align:center;}
+#tutStep{font-size:8px;letter-spacing:3px;color:var(--gold);}
+#tutText{font-size:clamp(10px,2.9vw,13px);letter-spacing:1px;line-height:1.45;color:var(--fg);}
+#tutSkip{pointer-events:auto;position:absolute;top:3px;right:4px;background:transparent;border:1px solid rgba(255,255,255,.22);color:var(--dim);font-family:'Cinzel',serif;font-size:7px;letter-spacing:2px;padding:2px 6px;border-radius:3px;cursor:pointer;}
 /* What you accepted for this map: contracts (challenges, gold border) and shop perks (buffs, blue border) */
 #runMods{position:absolute;top:6px;left:6px;display:none;flex-direction:row;flex-wrap:wrap;align-items:flex-start;gap:3px;pointer-events:none;z-index:11;max-width:calc(100% - 12px);}
 .rmChip{display:inline-flex;align-items:center;gap:4px;background:rgba(0,0,0,.62);border:1px solid rgba(255,255,255,.18);border-radius:4px;padding:1px 6px;font-size:clamp(9px,2.4vw,11px);letter-spacing:1px;color:var(--fg);white-space:nowrap;}
@@ -544,6 +549,7 @@ canvas{display:block}
   <canvas id="cv"></canvas>
   <canvas id="fogCv"></canvas>
   <div id="runMods"></div>
+  <div id="tutBar"><span id="tutStep"></span><span id="tutText"></span><button id="tutSkip">SKIP</button></div>
 </div>
 <div id="stunWrap">STUNNED <div id="stunBar"><div id="stunFill" style="width:100%"></div></div></div>
 <div id="toast"></div>
@@ -1285,7 +1291,7 @@ function warnStorageFail(){
   try{showToast('⚠ SAVE FAILED — STORAGE FULL OR BLOCKED. PROGRESS MAY BE LOST.',3200);}catch(e){}
 }
 function saveProfiles(){
-  if(ironmanMode||hunterMode||endlessMode) return; // isolated modes never write profile progression
+  if(ironmanMode||hunterMode||endlessMode||tutorialMode) return; // isolated modes never write profile progression
   try{ localStorage.setItem(PROFILES_KEY,JSON.stringify(profiles)); }catch(e){warnStorageFail();}
 }
 
@@ -1359,7 +1365,7 @@ function applyProfileToGame(){
 }
 
 function syncProfileFromGame(){
-  if(ironmanMode||hunterMode||endlessMode) return; // isolated modes don't touch profile progression
+  if(ironmanMode||hunterMode||endlessMode||tutorialMode) return; // isolated modes don't touch profile progression
   const p=getActiveProfile();
   p.score=score; p.totalRuns=totalRuns;
   p.tier=tier; p.highScore=highScore;
@@ -2204,11 +2210,13 @@ function saveAchievements(){
 
 // Core: increment a counter and check for unlocks
 function achProgress(type,amount=1){
+  if(tutorialMode) return; // practice does not count
   achCounters[type]=(achCounters[type]||0)+amount;
   checkAchievements(type);
 }
 
 function achSet(type,value){
+  if(tutorialMode) return;
   achCounters[type]=Math.max(achCounters[type]||0,value);
   checkAchievements(type);
 }
@@ -2306,7 +2314,7 @@ function hasRunSave(){try{return !!localStorage.getItem(runSaveKey());}catch(e){
 function clearRunSave(){try{localStorage.removeItem(runSaveKey());}catch(e){}}
 var _lastRunSave=0;
 function saveRunState(force){
-  if(dailyMode||ironmanMode||hunterMode||endlessMode) return; // isolated modes can't be suspended — no resume
+  if(dailyMode||ironmanMode||hunterMode||endlessMode||tutorialMode) return; // isolated modes can't be suspended — no resume
   if(phase!=='PLAY'||!P||!P.hotbar) return;
   const now=performance.now();
   if(!force&&now-_lastRunSave<2500) return;
@@ -2482,7 +2490,7 @@ function clearProgress(){
 // stillness-countered Blind One.
 // ═══════════════════════════════════════
 function foldWardenStats(won){
-  if(dailyMode||ironmanMode||hunterMode||endlessMode) return; // isolated modes never touch the profile fingerprint
+  if(dailyMode||ironmanMode||hunterMode||endlessMode||tutorialMode) return; // isolated modes never touch the profile fingerprint
   try{
     const p=getActiveProfile(); if(!p) return;
     if(!p.warden||typeof p.warden!=='object') p.warden={mines:0,stuns:0,defuses:0,still:0,move:0,fast:0,n:0};
@@ -4762,6 +4770,273 @@ function nearestValid2x2(tr,tc,er,ec){
 // ═══════════════════════════════════════
 // INIT
 // ═══════════════════════════════════════
+// ═══════════════════════════════════════
+// TUTORIAL — a small hand-built map of five rooms, one lesson each, ending with one
+// Classic Minotaur. An isolated mode like the Endless Siege: it snapshots progression,
+// writes nothing to the profile, cannot be suspended, and the player cannot die for good
+// (being caught restarts the room). Skippable at any time. See docs/TUTORIAL.md.
+// ═══════════════════════════════════════
+var tutorialMode=false, _tutSnap=null, _tut=null;
+const TUT_SEEN_KEY='labyrinth_tutorial_seen';
+function tutorialSeen(){ try{return localStorage.getItem(TUT_SEEN_KEY)==='1';}catch(e){return true;} }
+function tutorialMarkSeen(){ try{localStorage.setItem(TUT_SEEN_KEY,'1');}catch(e){} }
+function tutorialBtnHTML(){
+  return `<button id="btnTutorial" style="margin-top:4px;padding:7px 20px;background:transparent;border:1px solid rgba(201,168,76,.5);color:#c9a84c;font-family:'Cinzel',serif;font-size:10px;letter-spacing:3px;cursor:pointer;border-radius:3px;">🎓 TUTORIAL</button>`;
+}
+// The first time anyone presses the start button on this device: headphones, and the offer.
+function showTutorialOffer(){
+  const ov=document.getElementById('ov'); ov.style.display='flex';
+  ov.innerHTML=
+    `<div class="rune">🎧</div>`+
+    `<h2>BEFORE YOU GO IN</h2>`+
+    `<p style="font-size:10px;letter-spacing:2px;color:var(--fg);text-align:center;max-width:280px;line-height:1.9">`+
+      `<span style="color:var(--gold)">WEAR HEADPHONES IF YOU CAN.</span><br>`+
+      `You will hear the Minotaur long before you see it, and the sound tells you where it is.</p>`+
+    `<p style="font-size:9px;letter-spacing:2px;color:var(--dim);text-align:center;max-width:280px;line-height:1.9">`+
+      `New here? The tutorial takes about three minutes and you cannot lose anything in it.</p>`+
+    `<button id="btnTutYes">🎓 PLAY THE TUTORIAL</button>`+
+    `<button id="btnTutNo" style="margin-top:6px;padding:7px 20px;background:transparent;border:1px solid rgba(255,255,255,.2);color:var(--dim);font-family:'Cinzel',serif;font-size:9px;letter-spacing:3px;cursor:pointer;border-radius:3px;">SKIP, START PLAYING</button>`;
+  wireOvButtons();
+}
+// What the title screen's start button does once the offer is out of the way
+function enterFromTitle(){
+  if(hasRunSave()) restoreRun();
+  else if(getActiveProfile()&&getActiveProfile().atMerchant) openShop();
+  else initGame();
+}
+// The map. Rects are [r0,c0,r1,c1] inclusive; gates are wall cells that open as lessons are done.
+const TUT_MAP={
+  rooms:[[19,3,22,8],[17,11,24,18],[18,21,23,27],[20,28,20,30],[17,31,24,37],[14,40,27,52]],
+  pillars:[[17,44,18,45],[17,48,18,49],[23,44,24,45],[23,48,24,49]],
+  gates:{g1:[20,9,21,10], g2:[20,19,21,20], g4:[20,38,21,39]},
+  start:[21,4], marker:[20,8],
+  bow:[20,13], dummy:[20,17],
+  mine:[20,22], enemyMine:[20,29],
+  key:[23,36],
+  r5In:[20,41], r5Bow:[19,41], r5Mine:[22,41], mino:[26,52], exit:[15,52],
+};
+const TUT_STEPS=5;
+function _tutCarve(rect,v){ for(let r=rect[0];r<=rect[2];r++) for(let c=rect[1];c<=rect[3];c++) grid[r][c]=v; }
+function _tutOpen(name){
+  _tutCarve(TUT_MAP.gates[name],FLOOR); invalidateFloorCache();
+  const g=TUT_MAP.gates[name]; try{playSoundAt('stone_break',0.6,0.05,g[0],g[1]);}catch(e){}
+}
+function _tutPutPlayer(r,c){
+  P.r=r;P.c=c;P.rx=tx(c);P.ry=ty(r);P.spawnR=r;P.spawnC=c;P.alive=true;P.hp=Math.max(1,P.hp||1);P.hpFrac=0;
+  try{updateHealthHUD();}catch(e){}
+}
+function _tutItem(type,rc){ if(!items.some(i=>i.type===type&&i.r===rc[0]&&i.c===rc[1])) items.push({r:rc[0],c:rc[1],type,def:WEAPONS[type]}); }
+function _tutHolds(type){ return !!(P.weapons&&P.weapons.some(w=>w.type===type)); }
+function _tutSay(step,text){
+  if(_tut.step===step&&_tut.text===text) return;
+  _tut.step=step;_tut.text=text;
+  const bar=document.getElementById('tutBar'); if(!bar) return;
+  bar.style.display='flex';
+  document.getElementById('tutStep').textContent='TUTORIAL '+step+'/'+TUT_STEPS;
+  document.getElementById('tutText').textContent=text;
+}
+function _tutHideBar(){ const bar=document.getElementById('tutBar'); if(bar) bar.style.display='none'; const s=document.getElementById('tutSkip'); if(s){s.textContent='SKIP';s._armed=false;} }
+function startTutorial(){
+  if(tutorialMode) return false;
+  tutorialMarkSeen();
+  _tutSnap={score,tier,totalRuns,runs,gold,highScore};
+  tutorialMode=true;
+  tier=1; totalRuns=0; score=0; runs=0; gold=0;
+  pendingPerks={};pendingLoadout=[];pendingContracts=[];runContracts=[];
+  try{document.getElementById('ov').style.display='none';}catch(e){}
+  initGame();
+  // Replace the generated maze with the hand-built one
+  for(let r=0;r<ROWS;r++) for(let c=0;c<COLS;c++) grid[r][c]=WALL;
+  for(const rm of TUT_MAP.rooms) _tutCarve(rm,FLOOR);
+  for(const p of TUT_MAP.pillars) _tutCarve(p,WALL);
+  for(const k in TUT_MAP.gates) _tutCarve(TUT_MAP.gates[k],WALL);
+  items=[];traps=[];powerupItems=[];enemies=[];projectiles=[];
+  secretDoors=[];_secretDoorCells=new Set();vaultRect=null;
+  EXIT.r=TUT_MAP.exit[0];EXIT.c=TUT_MAP.exit[1];
+  exitLocked=true;
+  P.weapons=[];P.hotbar=[null,null,null,null,null];P.activeWeapon=null;P.hasExitKey=false;P.perks={};
+  _tutPutPlayer(TUT_MAP.start[0],TUT_MAP.start[1]);
+  invalidateFloorCache();
+  _paceBest=0;
+  _tut={room:1,step:0,text:'',dummyHit:false,placed:false,noticed:false,stunned:false,caught:0,ring:TUT_MAP.marker};
+  try{updateHUD();}catch(e){}
+  _tutSay(1,isTouchDevice?'PUSH THE STICK TO WALK. GO TO THE GLOWING RING.':'WALK WITH WASD OR THE ARROW KEYS. GO TO THE GLOWING RING.');
+  return true;
+}
+function _tutRestore(){
+  if(_tutSnap){ score=_tutSnap.score;tier=_tutSnap.tier;totalRuns=_tutSnap.totalRuns;
+                runs=_tutSnap.runs;gold=_tutSnap.gold;highScore=_tutSnap.highScore; _tutSnap=null; }
+  tutorialMode=false; _tut=null; exitLocked=false;
+  _tutHideBar();
+  clearRunSave();
+}
+function abandonTutorial(){ if(tutorialMode) _tutRestore(); }
+// Skip button on the banner: the second tap skips (no confirm() dialogs in this game)
+function tutorialSkipTap(){
+  const s=document.getElementById('tutSkip');
+  if(s&&!s._armed){ s._armed=true; s.textContent='TAP AGAIN TO SKIP'; setTimeout(()=>{ if(s._armed){s._armed=false;s.textContent='SKIP';} },2500); return; }
+  tutorialLeave();
+}
+function tutorialLeave(){
+  if(!tutorialMode) return;
+  _tutRestore();
+  activePowerups=[];try{updatePowerupBar();}catch(e){}
+  try{setGameControlsActive(false);}catch(e){}
+  phase='MENU'; try{startMusicTrack('menu');}catch(e){}
+  buildTitleScreen(); document.getElementById('ov').style.display='flex';
+}
+// Caught, shot or blown up: nothing is lost. Back to the start of the room.
+function tutorialCaught(){
+  if(!tutorialMode||!_tut) return;
+  _tut.caught++;
+  try{flashHit();playSoundAt('hit_player',0.8,0.05,P.r,P.c);}catch(e){}
+  cancelDefuse();cancelHide();
+  if(_tut.room>=5){
+    _tutPutPlayer(TUT_MAP.r5In[0],TUT_MAP.r5In[1]);
+    _tutSpawnMino();
+    _tut.noticed=false;_tut.stunned=false;
+    showToast('IT CAUGHT YOU. NOTHING IS LOST HERE. TRY AGAIN.',2200);
+  } else {
+    // the only other danger is the practice mine in the passage
+    _tutPutPlayer(TUT_MAP.mine[0],TUT_MAP.mine[1]+1);
+    if(!traps.some(t=>t.owner==='enemy')) traps.push({r:TUT_MAP.enemyMine[0],c:TUT_MAP.enemyMine[1],owner:'enemy',def:WEAPONS.mine,hidden:false});
+    showToast('THAT WAS THE MINE. STAND NEXT TO IT, DO NOT STEP ON IT.',2400);
+  }
+  P.invincible=true; setTimeout(()=>{ if(P) P.invincible=false; },1200);
+}
+function _tutSpawnMino(){
+  enemies=[]; projectiles=projectiles.filter(p=>p.owner==='player');
+  const E=makeEnemy(TUT_MAP.mino[0],TUT_MAP.mino[1],'classic');
+  enemies.push(E);
+}
+function tutorialTick(){
+  if(!tutorialMode||!_tut||phase!=='PLAY'||!P.alive) return;
+  const M=TUT_MAP, t=_tut;
+  if(t.room===1){
+    if(P.c>=M.marker[1]-1){
+      t.room=2; _tutOpen('g1'); _tutItem('bow',M.bow); t.ring=M.bow;
+      showToast('YOUR LIGHT ONLY REACHES SO FAR. LISTEN FOR WHAT IT DOES NOT SHOW.',2600);
+      _tutSay(2,'YOU START WITH NOTHING. WALK OVER THE BOW TO PICK IT UP.');
+    }
+  } else if(t.room===2){
+    if(!t.dummyHit){
+      if(_tutHolds('bow')){
+        t.ring=M.dummy;
+        _tutSay(2,isTouchDevice?'FACE THE TARGET AND TAP 🔥 TO SHOOT. A BOW IS ONE SHOT.':'FACE THE TARGET AND PRESS F OR SPACE TO SHOOT. A BOW IS ONE SHOT.');
+      } else {
+        // missed: the bow comes back
+        if(!projectiles.some(p=>p.owner==='player')){ _tutItem('bow',M.bow); t.ring=M.bow; _tutSay(2,'MISSED. PICK THE BOW UP AGAIN AND FACE THE TARGET.'); }
+      }
+      const dx=tx(M.dummy[1]),dy=ty(M.dummy[0]);
+      for(let i=projectiles.length-1;i>=0;i--){
+        const p=projectiles[i]; if(p.owner!=='player') continue;
+        if((p.x-dx)*(p.x-dx)+(p.y-dy)*(p.y-dy)<T*T*0.7){ projectiles.splice(i,1); t.dummyHit=true; }
+      }
+      if(t.dummyHit){
+        try{playSoundAt('hit_minotaur',0.8,0.05,M.dummy[0],M.dummy[1]);}catch(e){}
+        t.room=3; _tutOpen('g2'); _tutItem('mine',M.mine); t.ring=M.mine;
+        traps.push({r:M.enemyMine[0],c:M.enemyMine[1],owner:'enemy',def:WEAPONS.mine,hidden:false});
+        showToast('A HIT STUNS A MINOTAUR. IT DOES NOT KILL IT.',2400);
+        _tutSay(3,'WEAPONS GO IN YOUR HOTBAR. NEXT ROOM: PICK UP THE MINE.');
+      }
+    }
+  } else if(t.room===3){
+    if(!t.placed){
+      if(traps.some(x=>x.owner==='player')){ t.placed=true; }
+      else if(_tutHolds('mine')){ t.ring=null; _tutSay(3,isTouchDevice?'TAP 🔥 TO SET THE MINE WHERE YOU STAND. A MINOTAUR THAT WALKS ON IT IS STUNNED.':'PRESS F OR SPACE TO SET THE MINE WHERE YOU STAND. A MINOTAUR THAT WALKS ON IT IS STUNNED.'); }
+      else if(!items.some(i=>i.type==='mine')){ _tutItem('mine',M.mine); t.ring=M.mine; }
+    }
+    if(t.placed){
+      if(traps.some(x=>x.owner==='enemy')){
+        t.ring=M.enemyMine;
+        _tutSay(3,'THE PURPLE MINE AHEAD IS NOT YOURS. STAND NEXT TO IT AND '+holdKey+' TO DEFUSE IT. DO NOT STEP ON IT.');
+      } else {
+        t.room=4; _tutItem('exitkey',M.key); items[items.length-1].def=EXIT_KEY_DEF; t.ring=M.key;
+        _tutSay(4,'SOME EXITS ARE SEALED. FIND THE KEY IN THE NEXT ROOM.');
+      }
+    }
+  } else if(t.room===4){
+    if(P.hasExitKey){
+      t.room=5; _tutOpen('g4'); t.ring=null;
+      _tutSay(4,'YOU HAVE THE KEY. THE DOOR AHEAD IS OPEN. THE EXIT IS BEYOND IT.');
+    }
+  } else if(t.room===5){
+    if(P.c>=M.r5In[1]){
+      // the door closes behind him and the last lesson walks in
+      t.room=6;
+      for(let r=0;r<ROWS;r++) for(let c=0;c<M.rooms[5][1];c++) grid[r][c]=WALL;
+      invalidateFloorCache();
+      P.spawnR=P.r;P.spawnC=P.c;
+      _tutSpawnMino(); _tutItem('bow',M.r5Bow); _tutItem('mine',M.r5Mine);
+      t.ring=M.exit;
+    }
+  } else if(t.room===6){
+    const E=enemies[0];
+    if(E){
+      if(E.stunned) t.stunned=true;
+      if(E.scentR>=0) t.noticed=true;
+      if(E.stunned) _tutSay(5,'STUNNED. IT WILL GET UP. RUN FOR THE EXIT IN THE FAR CORNER.');
+      else if(t.stunned) _tutSay(5,'IT IS UP AGAIN AND IT REMEMBERS YOU. GET TO THE EXIT.');
+      else if(t.noticed) _tutSay(5,'IT KNOWS WHERE YOU ARE NOW AND WILL NOT LOSE YOU. THE DOTTED LINE IS ITS PATH. SHOOT IT OR LEAD IT OVER A MINE, THEN RUN.');
+      else _tutSay(5,'A MINOTAUR. IT HAS NOT NOTICED YOU YET. IT NOTICES ANYTHING WITHIN 12 TILES, EVEN THROUGH WALLS. TAKE THE BOW AND THE MINE.');
+      // never leave him empty handed against it
+      if(!E.stunned&&!(P.weapons&&P.weapons.length)&&!traps.some(x=>x.owner==='player')&&!projectiles.some(p=>p.owner==='player')){
+        _tutItem('bow',M.r5Bow); _tutItem('mine',M.r5Mine);
+      }
+    }
+  }
+}
+// World-space extras, drawn after the exit: the objective ring, the practice target, his path
+function drawTutorial(){
+  if(!tutorialMode||!_tut) return;
+  const t=_tut, now=performance.now();
+  if(t.ring){
+    const x=tx(t.ring[1]), y=ty(t.ring[0]), pulse=0.5+0.5*Math.sin(now/260);
+    ctx.save(); ctx.strokeStyle='rgba(240,216,96,'+(0.45+0.4*pulse)+')'; ctx.lineWidth=Math.max(2,T*0.08);
+    ctx.beginPath(); ctx.arc(x,y,T*(0.5+0.12*pulse),0,Math.PI*2); ctx.stroke(); ctx.restore();
+  }
+  if(t.room===2||(t.room===3&&!t.placed)){
+    const x=tx(TUT_MAP.dummy[1]), y=ty(TUT_MAP.dummy[0]);
+    ctx.save();
+    ctx.fillStyle='#6a4a2a'; ctx.fillRect(x-T*0.06,y-T*0.1,T*0.12,T*0.55);       // post
+    for(const[rad,col] of [[0.34,'#d8c8a0'],[0.24,'#b03028'],[0.13,'#d8c8a0'],[0.05,'#b03028']]){
+      ctx.fillStyle=col; ctx.beginPath(); ctx.arc(x,y-T*0.12,T*rad,0,Math.PI*2); ctx.fill();
+    }
+    ctx.restore();
+  }
+  const E=enemies[0];
+  if(t.room===6&&E&&E.alive&&!E.stunned&&E.cachedPath&&E.cachedPath.length){
+    ctx.save(); ctx.strokeStyle=E.scentR>=0?'rgba(255,90,80,.75)':'rgba(240,216,96,.55)';
+    ctx.lineWidth=Math.max(2,T*0.07); ctx.setLineDash([T*0.18,T*0.22]); ctx.lineDashOffset=-now/40;
+    ctx.beginPath(); ctx.moveTo(E.rx-T/2,E.ry-T/2);
+    for(const[r,c] of E.cachedPath.slice(0,14)) ctx.lineTo(tx(c)-T/2,ty(r)-T/2);
+    ctx.stroke(); ctx.restore();
+  }
+}
+// He walked out. A word on the four he has not met, then back to the title.
+function tutorialFinish(){
+  if(!tutorialMode) return;
+  const caught=_tut?_tut.caught:0;
+  _tutRestore();
+  activePowerups=[];try{updatePowerupBar();}catch(e){}
+  try{setGameControlsActive(false);}catch(e){}
+  phase='MENU'; try{startMusicTrack('menu');}catch(e){}
+  const row=(n,d)=>`<div style="margin:5px 0;text-align:left"><span style="color:var(--gold);letter-spacing:2px">${n}</span><br><span style="color:var(--dim)">${d}</span></div>`;
+  const ov=document.getElementById('ov'); ov.style.display='flex';
+  ov.innerHTML=
+    `<div class="rune">🚪</div>`+
+    `<h2>YOU GOT OUT</h2>`+
+    `<p style="font-size:10px;letter-spacing:1px;color:var(--fg);text-align:center;max-width:290px;line-height:1.7">`+
+      `That was the plain Minotaur, at its slowest. It gets faster every tier, and it is not the only kind.</p>`+
+    `<div style="font-size:9px;letter-spacing:1px;max-width:290px;line-height:1.6">`+
+      row('THE SCOUT','Fast, and it shoots down long halls. Break its line of sight.')+
+      row('THE BRUISER','Slow, but it charges straight through walls. Step aside.')+
+      row('THE TACTICIAN','Lays mines on your way to the exit. Defuse them or go round.')+
+      row('THE BLIND ONE','Cannot see you. Hears every step. Stand still and it loses you.')+
+    `</div>`+
+    `<button id="btnTutDone">TO THE LABYRINTH</button>`;
+  wireOvButtons();
+}
 function initGame(){
   // Daily Gauntlet: seed generation RNG from the date so every player gets
   // the identical maze. Restored to Math.random once generation completes.
@@ -6251,6 +6526,7 @@ function movePlayer(dt){
       if(exitLocked&&!P.hasExitKey){
         showToast('🚪 THIS DOOR IS SEALED AND REQUIRES A KEY',2000);
       } else {
+        if(tutorialMode){ tutorialFinish(); return; } // the tutorial ends here, with nothing scored
         phase='WIN';startMusicTrack('menu');showOverlay('win');return;
       }
     }
@@ -6736,6 +7012,7 @@ function cancelHide(){
 // ═══════════════════════════════════════
 function killPlayer(reason,dmg=1){
   if(!P.alive) return;
+  if(tutorialMode){ if(!P.invincible) tutorialCaught(); return; } // nobody dies in the tutorial
   if(dmg<1){
     // Glancing damage (Scout): accrue fractions, deduct a full HP only when
     // they sum to one. Two glancing hits = one full HP — never more.
@@ -7105,6 +7382,7 @@ function showOverlay(type,reason=''){
   if(dailyMode){ showDailyResult(type,reason); return; } // dailies skip ALL progression
   if(ironmanMode){ if(type==='win') ironmanAdvance(); else endIronman(reason); return; } // one life
   if(endlessMode){ endEndless(reason); return; } // the siege only ends one way — tally and restore
+  if(tutorialMode){ tutorialFinish(); return; } // (not reachable in play: the exit and death are both caught earlier)
   // Between-runs marker: quitting now should CONTINUE back into the merchant
   try{const _bp=getActiveProfile();if(_bp){_bp.atMerchant=true;saveProfiles();}}catch(e){}
   activePowerups=[]; updatePowerupBar(); // buffs die with the run
@@ -7402,6 +7680,7 @@ function update(dt){
   }
   // Endless Siege director: waves, quickens, supply drops, camping penalty
   if(endlessMode&&P.alive&&phase==='PLAY') endlessTick(dt);
+  if(tutorialMode) tutorialTick();
 
   // Per-enemy: animation, stun countdown, AI
   for(const E of enemies){
@@ -7771,6 +8050,7 @@ function update(dt){
     nearTiles<=CLOSE_TILES?'⚠ IT IS CLOSE':
     nearTiles<=DANGER_TILES?'DANGER NEARBY':
     hasMineOnPath?'⚠ PATH MINED':
+    (tutorialMode&&_tut&&_tut.room<4)?'🎓 TUTORIAL':
     (exitLocked&&!P.hasExitKey)?'FIND THE KEY 🗝️':
     endlessMode?('⏳ SURVIVE — '+Math.max(0,Math.round((performance.now()-_runStartTs)/1000))+'s'):
     'FIND THE EXIT';
@@ -7821,6 +8101,7 @@ function drawAll(){
   ctx.translate(-camX+skx/viewZ,-camY+sky/viewZ);
   ctx.fillStyle='#07060400';ctx.fillRect(camX,camY,viewW(),viewH());
   drawMaze();drawTraps();drawItems();drawProjectiles();drawExit();
+  if(tutorialMode) drawTutorial();
   for(const E of enemies) if(E.alive===false&&onScreen(E.rx,E.ry,T*4)) drawMinotaur(E); // bodies first, under the living
   for(const E of enemies) if(E.alive&&onScreen(E.rx,E.ry,T*4)) drawMinotaur(E);
   if(P.alive||P.pxOver) drawPlayer(); // dead with a death animation: he is drawn falling, then lying there
@@ -8605,7 +8886,7 @@ function buildTitleScreen(){
       `<button id="btnStart">${hasRunSave()?'▶ CONTINUE RUN':'CONTINUE'}</button>`+
       `<button id="btnNewGame">NEW GAME</button>`+
       `<button id="btnHowTo" style="margin-top:6px;padding:7px 20px;background:transparent;border:1px solid rgba(201,168,76,.5);color:#c9a84c;font-family:'Cinzel',serif;font-size:10px;letter-spacing:3px;cursor:pointer;border-radius:3px;">HOW TO PLAY</button>`+
-      dailyBtnHTML()+ironmanBtnHTML()+endlessBtnHTML()+hunterBtnHTML()+diagBtnHTML()+
+      tutorialBtnHTML()+dailyBtnHTML()+ironmanBtnHTML()+endlessBtnHTML()+hunterBtnHTML()+diagBtnHTML()+
       `<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;justify-content:center;">`+
       `<button id="btnMenuProfile" style="padding:6px 14px;background:transparent;border:1px solid rgba(255,255,255,.2);color:var(--dim);font-family:'Cinzel',serif;font-size:8px;letter-spacing:2px;cursor:pointer;border-radius:3px;">👤 PROFILES</button>`+
       `<button id="btnMenuAch" style="padding:6px 14px;background:transparent;border:1px solid rgba(255,255,255,.2);color:var(--dim);font-family:'Cinzel',serif;font-size:8px;letter-spacing:2px;cursor:pointer;border-radius:3px;">🏆 ACHIEVEMENTS</button>`+
@@ -8619,7 +8900,7 @@ function buildTitleScreen(){
       `<p style="font-size:9px;letter-spacing:2px;color:var(--dim);text-align:center;max-width:260px;line-height:1.9">You are hunted by something ancient.<br>Find the exit before it finds you.</p>`+
       `<button id="btnStart">ENTER THE LABYRINTH</button>`+
       `<button id="btnHowTo" style="margin-top:4px;padding:7px 20px;background:transparent;border:1px solid rgba(201,168,76,.5);color:#c9a84c;font-family:'Cinzel',serif;font-size:10px;letter-spacing:3px;cursor:pointer;border-radius:3px;">HOW TO PLAY</button>`+
-      dailyBtnHTML()+ironmanBtnHTML()+endlessBtnHTML()+hunterBtnHTML()+diagBtnHTML();
+      tutorialBtnHTML()+dailyBtnHTML()+ironmanBtnHTML()+endlessBtnHTML()+hunterBtnHTML()+diagBtnHTML();
   }
   wireOvButtons();
 }
@@ -8840,6 +9121,9 @@ function wireOvButtons(){
     if(id==='btnDaily'){startDailyRun();return;}
     if(id==='btnIronman'){startIronmanRun();return;}
     if(id==='btnEndless'){startEndlessRun();return;}
+    if(id==='btnTutorial'||id==='btnTutYes'){startTutorial();return;}
+    if(id==='btnTutNo'){tutorialMarkSeen();newOv.style.display='none';enterFromTitle();return;}
+    if(id==='btnTutDone'){buildTitleScreen();document.getElementById('ov').style.display='flex';return;}
     if(id==='btnHunter'){openHunterSelect();return;}
     if(id==='btnDailyBack'){buildTitleScreen();document.getElementById('ov').style.display='flex';return;}
 
@@ -8854,10 +9138,10 @@ function wireOvButtons(){
       } else if(isDeath){
         initGame();
       } else {
-        // Title screen — resume a suspended run if one exists
-        if(hasRunSave()) restoreRun();
-        else if(getActiveProfile()&&getActiveProfile().atMerchant) openShop();
-        else initGame();
+        // Title screen — resume a suspended run if one exists. The very first
+        // time on this device: the headphones card and the tutorial offer first.
+        if(!tutorialSeen()){ showTutorialOffer(); return; }
+        enterFromTitle();
       }
     }
 
@@ -8919,16 +9203,20 @@ function wireOvButtons(){
     document.getElementById('pauseOv').style.display='none';
     openHowTo(()=>{document.getElementById('pauseOv').style.display='flex';});
   }
+  try{ const _ts=document.getElementById('tutSkip');
+    _ts.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();tutorialSkipTap();});
+    _ts.addEventListener('touchend',e=>{e.preventDefault();e.stopPropagation();tutorialSkipTap();},{passive:false}); }catch(e){}
   document.getElementById('pbHowTo').addEventListener('click',_ph);
   document.getElementById('pbHowTo').addEventListener('touchend',e=>{e.preventDefault();_ph();},{passive:false});
   function _pq(){
     // Capture BEFORE the abandon calls clear the flags: once they're down,
     // saveRunState()'s isolation gate no longer knows this world was a
     // hunter/ironman run and would happily persist it as a NORMAL run save.
-    const wasIsolated=hunterMode||ironmanMode||dailyMode||endlessMode;
+    const wasIsolated=hunterMode||ironmanMode||dailyMode||endlessMode||tutorialMode;
     abandonIronman(); // quitting an Ironman life abandons it (no board post) + restores progression
     abandonHunter();  // same for a Hunter run — _hmRestore() already clears the save
     abandonEndless(); // same for an Endless siege
+    abandonTutorial(); // and the tutorial: nothing to keep
     if(dailyMode){ dailyMode=false; _dailyDate=null; } // quit forfeits the daily (attempt burned at start)
     // Isolated modes can never be resumed — never leave their world on disk.
     // Normal runs: persist the current in-progress state for the CONTINUE RUN button.
