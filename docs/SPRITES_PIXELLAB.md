@@ -150,7 +150,7 @@ They are made by `python3 scripts/make_item_icons.py` (Pillow, numpy, scipy), no
   the unarmed `player` sheet, so the weapon is what differs from the unarmed frame (hand
   pixels filtered out). The facing used for each is in `PICK`.
 - Dynamite: cropped from the `player_dynamite_set` sheet, where it lies on the ground.
-- Knife, mine, noisemaker and the bowstring are drawn in the script (too small or hidden
-  in the sheets). The Slayer has no player sheet: it is the stun xbow turned crimson.
+- Noisemaker: the clapping cymbal monkey, cut from the `player_noisemaker` sheet facing front.
+- Knife, mine and the bowstring are drawn in the script (too small or hidden in the sheets). The Slayer has no player sheet: it is the stun xbow turned crimson.
 - To replace one with proper art, drop a 40x40 PNG at the same path and remove that entry
   from the script's `ORDER` so it does not overwrite it.
