@@ -86,6 +86,8 @@ canvas{display:block}
 #tutBar{position:absolute;top:6px;left:50%;transform:translateX(-50%);width:94%;box-sizing:border-box;display:none;flex-direction:column;align-items:center;gap:3px;background:rgba(0,0,0,.78);border:1px solid rgba(201,168,76,.6);border-radius:5px;padding:6px 8px;z-index:12;pointer-events:none;text-align:center;}
 #tutStep{font-size:8px;letter-spacing:3px;color:var(--gold);}
 #tutText{font-size:clamp(10px,2.9vw,13px);letter-spacing:1px;line-height:1.45;color:var(--fg);}
+#tutGo{display:none;pointer-events:auto;margin-top:4px;background:rgba(201,168,76,.18);border:1px solid var(--gold);color:var(--gold);font-family:'Cinzel',serif;font-size:clamp(10px,2.8vw,12px);letter-spacing:2px;padding:6px 14px;border-radius:4px;cursor:pointer;animation:tutPulse 1.2s ease-in-out infinite;}
+@keyframes tutPulse{0%,100%{opacity:.65}50%{opacity:1}}
 #tutSkip{pointer-events:auto;position:absolute;top:3px;right:4px;background:transparent;border:1px solid rgba(255,255,255,.22);color:var(--dim);font-family:'Cinzel',serif;font-size:7px;letter-spacing:2px;padding:2px 6px;border-radius:3px;cursor:pointer;}
 /* What you accepted for this map: contracts (challenges, gold border) and shop perks (buffs, blue border) */
 #runMods{position:absolute;top:6px;left:6px;display:none;flex-direction:row;flex-wrap:wrap;align-items:flex-start;gap:3px;pointer-events:none;z-index:11;max-width:calc(100% - 12px);}
@@ -549,7 +551,7 @@ canvas{display:block}
   <canvas id="cv"></canvas>
   <canvas id="fogCv"></canvas>
   <div id="runMods"></div>
-  <div id="tutBar"><span id="tutStep"></span><span id="tutText"></span><button id="tutSkip">SKIP</button></div>
+  <div id="tutBar"><span id="tutStep"></span><span id="tutText"></span><button id="tutSkip">SKIP</button><button id="tutGo">TAP HERE TO CONTINUE</button></div>
 </div>
 <div id="stunWrap">STUNNED <div id="stunBar"><div id="stunFill" style="width:100%"></div></div></div>
 <div id="toast"></div>
@@ -4835,7 +4837,21 @@ function _tutSay(step,text){
   document.getElementById('tutStep').textContent='TUTORIAL '+step+'/'+TUT_STEPS;
   document.getElementById('tutText').textContent=text;
 }
-function _tutHideBar(){ const bar=document.getElementById('tutBar'); if(bar) bar.style.display='none'; const s=document.getElementById('tutSkip'); if(s){s.textContent='SKIP';s._armed=false;} }
+// A lesson worth stopping for: the world (player and Minotaur) stands still until the
+// player says he has read it. Each one stops the game once, however often it shows.
+function tutorialFrozen(){ return !!(tutorialMode&&_tut&&_tut.frozen); }
+function _tutHold(key){
+  if(_tut.held[key]) return;
+  _tut.held[key]=true; _tut.frozen=true;
+  for(const k of Object.keys(KEYS)) KEYS[k]=false;
+  const b=document.getElementById('tutGo'); if(b){ b.style.display='block'; b.textContent=isTouchDevice?'TAP HERE TO CONTINUE':'PRESS ENTER TO CONTINUE'; }
+}
+function tutorialContinue(){
+  if(!tutorialFrozen()) return;
+  _tut.frozen=false;
+  const b=document.getElementById('tutGo'); if(b) b.style.display='none';
+}
+function _tutHideBar(){ const _g=document.getElementById('tutGo'); if(_g) _g.style.display='none'; const bar=document.getElementById('tutBar'); if(bar) bar.style.display='none'; const s=document.getElementById('tutSkip'); if(s){s.textContent='SKIP';s._armed=false;} }
 function startTutorial(){
   if(tutorialMode) return false;
   tutorialMarkSeen();
@@ -4858,7 +4874,7 @@ function startTutorial(){
   _tutPutPlayer(TUT_MAP.start[0],TUT_MAP.start[1]);
   invalidateFloorCache();
   _paceBest=0;
-  _tut={room:1,step:0,text:'',dummyHit:false,placed:false,noticed:false,stunned:false,caught:0,ring:TUT_MAP.marker};
+  _tut={held:{},frozen:false,room:1,step:0,text:'',dummyHit:false,placed:false,noticed:false,stunned:false,caught:0,ring:TUT_MAP.marker};
   try{updateHUD();}catch(e){}
   _tutSay(1,isTouchDevice?'PUSH THE STICK TO WALK. GO TO THE GLOWING RING.':'WALK WITH WASD OR THE ARROW KEYS. GO TO THE GLOWING RING.');
   return true;
@@ -4979,8 +4995,8 @@ function tutorialTick(){
       if(E.scentR>=0) t.noticed=true;
       if(E.stunned) _tutSay(5,'STUNNED. IT WILL GET UP. RUN FOR THE EXIT IN THE FAR CORNER.');
       else if(t.stunned) _tutSay(5,'IT IS UP AGAIN AND IT REMEMBERS YOU. GET TO THE EXIT.');
-      else if(t.noticed) _tutSay(5,'IT KNOWS WHERE YOU ARE NOW AND WILL NOT LOSE YOU. THE DOTTED LINE IS ITS PATH. SHOOT IT OR LEAD IT OVER A MINE, THEN RUN.');
-      else _tutSay(5,'A MINOTAUR. IT HAS NOT NOTICED YOU YET. IT NOTICES ANYTHING WITHIN 12 TILES, EVEN THROUGH WALLS. TAKE THE BOW AND THE MINE.');
+      else if(t.noticed){ _tutSay(5,'IT KNOWS WHERE YOU ARE NOW AND WILL NOT LOSE YOU. THE DOTTED LINE IS ITS PATH. SHOOT IT OR LEAD IT OVER A MINE, THEN RUN.'); _tutHold('noticed'); }
+      else { _tutSay(5,'A MINOTAUR. IT HAS NOT NOTICED YOU YET. IT NOTICES ANYTHING WITHIN 12 TILES, EVEN THROUGH WALLS. TAKE THE BOW AND THE MINE.'); _tutHold('intro'); }
       // never leave him empty handed against it
       if(!E.stunned&&!(P.weapons&&P.weapons.length)&&!traps.some(x=>x.owner==='player')&&!projectiles.some(p=>p.owner==='player')){
         _tutItem('bow',M.r5Bow); _tutItem('mine',M.r5Mine);
@@ -7667,7 +7683,7 @@ function loop(ts){
 
 function update(dt){
   // Backpack open = game paused (sim freeze; rendering continues)
-  if(backpackOpen||pauseOpen) return;
+  if(backpackOpen||pauseOpen||tutorialFrozen()) return; // (the tutorial stops the world while a Minotaur lesson is read)
   // Reset per-frame movement flag (set by movePlayer if player has active input)
   P.movedThisFrame=false;
   // Continuous player movement (keyboard + joystick) — sets P.movedThisFrame
@@ -9205,6 +9221,10 @@ function wireOvButtons(){
     document.getElementById('pauseOv').style.display='none';
     openHowTo(()=>{document.getElementById('pauseOv').style.display='flex';});
   }
+  try{ const _tg=document.getElementById('tutGo');
+    _tg.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();tutorialContinue();});
+    _tg.addEventListener('touchend',e=>{e.preventDefault();e.stopPropagation();tutorialContinue();},{passive:false});
+    document.addEventListener('keydown',e=>{ if(tutorialFrozen()&&(e.key==='Enter'||e.key===' ')){ e.preventDefault(); e.stopPropagation(); tutorialContinue(); } },true); }catch(e){}
   try{ const _ts=document.getElementById('tutSkip');
     _ts.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();tutorialSkipTap();});
     _ts.addEventListener('touchend',e=>{e.preventDefault();e.stopPropagation();tutorialSkipTap();},{passive:false}); }catch(e){}
