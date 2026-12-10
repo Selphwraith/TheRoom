@@ -39,6 +39,7 @@ const FILES = [
   'shop_sounds.test.js',
   'aiming.test.js',
   'variant_unlocks.test.js',
+  'hunter_no_fog.test.js',
 ];
 
 const filter = process.argv[2] || '';
