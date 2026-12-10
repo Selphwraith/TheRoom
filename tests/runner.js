@@ -36,6 +36,7 @@ const FILES = [
   'line_of_sight.test.js',
   'levelup_guard.test.js',
   'replay_heads_names.test.js',
+  'shop_sounds.test.js',
 ];
 
 const filter = process.argv[2] || '';
