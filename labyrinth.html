@@ -266,6 +266,7 @@ canvas{display:block}
 #joystickNub{width:44px;height:44px;border-radius:50%;background:rgba(201,168,76,.22);border:2px solid rgba(201,168,76,.55);position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);pointer-events:none;transition:box-shadow .15s;}
 #joystickNub.active{background:rgba(201,168,76,.38);box-shadow:0 0 14px rgba(201,168,76,.4);}
 /* Fire button — big enough to hit reliably on mobile */
+#fireBtn.aiming{box-shadow:0 0 0 3px rgba(255,236,170,.55),0 0 22px rgba(255,200,90,.55);}
 #fireBtn{
   display:none;position:fixed;bottom:22px;right:16px;
   width:80px;height:80px;border-radius:50%;
@@ -654,8 +655,8 @@ html.uiS #hideWrap,html.uiS #defuseWrap,html.uiS #digWrap{bottom:calc((var(--hbB
       </div>
       <div class="htSection">
         <h3>COMBAT — 🔥 FIRE BUTTON (F / Space)</h3>
-        <div class="htRow"><div class="htKey">F / Space / 🔥</div><div class="htDesc"><b>Weapons only.</b> Melee and AoE weapons fire instantly in the direction you last moved. Ranged weapons (bow, crossbow) fire in your facing direction. Mines are placed at your feet. This button never defuses or hides mines.</div></div>
-        <div class="htRow"><div class="htKey">Click canvas</div><div class="htDesc"><b>PC only:</b> click anywhere on the canvas to aim a ranged weapon toward that point and fire immediately.</div></div>
+        <div class="htRow"><div class="htKey">F / Space / 🔥</div><div class="htDesc"><b>Weapons only.</b> Melee and AoE weapons fire instantly in the direction you last moved. Ranged weapons (bow, crossbow) fire the way you face, in 8 directions. A dotted <b>aim line</b> shows where the shot will go and turns <b>red</b> when it would hit a Minotaur you can see. <b>On a phone:</b> tap 🔥 to shoot the way you face, or <b>hold 🔥 and drag</b> to aim anywhere, then let go to shoot (drag back to where you started to hold the shot). Mines are placed at your feet. This button never defuses or hides mines.</div></div>
+        <div class="htRow"><div class="htKey">Click / tap the map</div><div class="htDesc">Click or tap anywhere on the playfield to fire a ranged weapon toward that point. Hold first to see the aim line.</div></div>
         <div class="htRow"><div class="htKey">1 – 5</div><div class="htDesc">Equip a hotbar weapon by slot number. Slots fill in pickup order; overflow lives in the 🎒 backpack (press I). On mobile, tap any weapon slot in the HUD.</div></div>
       </div>
       <div class="htSection">
@@ -876,6 +877,7 @@ html.uiS #hideWrap,html.uiS #defuseWrap,html.uiS #digWrap{bottom:calc((var(--hbB
     <button class="pauseBtn" id="pbHowTo">HOW TO PLAY</button>
     <button class="pauseBtn" id="pbUiSize" style="display:none">UI SIZE: LARGE</button>
     <button class="pauseBtn" id="pbSight">SIGHT: WALLS BLOCK IT</button>
+    <button class="pauseBtn" id="pbAim">AIM LINE: ON</button>
     <button class="pauseBtn" id="pbQuit">QUIT TO TITLE</button>
     <button class="pauseBtn" id="pbDiag" style="font-size:9px;opacity:.75">🐞 DIAGNOSTICS</button>
     <div id="pauseNote">YOUR RUN IS SAVED AUTOMATICALLY</div>
@@ -7028,7 +7030,96 @@ function startEnemyMove(E,nr,nc){
 // ═══════════════════════════════════════
 // PLAYER WEAPON ACTIONS
 // ═══════════════════════════════════════
-function playerFire(){
+// ─── Aiming (docs/AIMING.md) ───────────────────────────────────────
+// A ranged shot goes: where the fire button is dragged (any angle), else the way he is drawn
+// facing (8 ways). The aim line shows that direction and what the shot would hit.
+const AIM_KEY='labyrinth_aim_line';
+const AIM={held:false,tid:null,sx:0,sy:0,dx:0,dy:0,out:false,wasOut:false,ptr:null};
+var _aimLineOn=null;
+function aimLineOn(){ if(_aimLineOn===null){ try{ _aimLineOn=localStorage.getItem(AIM_KEY)!=='off'; }catch(e){ _aimLineOn=true; } } return _aimLineOn; }
+function toggleAimLine(){ try{ localStorage.setItem(AIM_KEY,aimLineOn()?'off':'on'); }catch(e){} _aimLineOn=null; aimLabel(); }
+function aimLabel(){ try{ const b=document.getElementById('pbAim'); if(b) b.textContent='AIM LINE: '+(aimLineOn()?'ON':'OFF'); }catch(e){} }
+function aimDeadPx(){ return 14*((typeof _uiFit!=='undefined'&&_uiFit&&_uiFit.ui)||1); }
+function aimRanged(){ return !!(P&&P.activeWeapon&&P.activeWeapon.def&&P.activeWeapon.def.proj); }
+// The way he is drawn facing, as an angle. P.dir8 is trusted only while it agrees with the
+// 4-way P.dir (it is a drawing value and can be stale: then the 4-way facing is used).
+function aimAngle8(){
+  const d4=P.dir||'down', d8=P.dir8;
+  const d=(d8&&DIR8_NAMES.indexOf(d8)>=0&&d8.split('-').indexOf(d4)>=0)?d8:d4;
+  const i=DIR8_NAMES.indexOf(d);
+  return (i<0?2:i)*Math.PI/4;
+}
+// Where a shot fired this instant would go
+function aimAngle(){
+  if(AIM.held&&AIM.out) return Math.atan2(AIM.dy,AIM.dx);
+  if(AIM.ptr!==null) return AIM.ptr;
+  return aimAngle8();
+}
+function aimReset(){ AIM.held=false; AIM.tid=null; AIM.dx=AIM.dy=0; AIM.out=false; AIM.wasOut=false; }
+// A player's shot stops at a wall, and cannot slip diagonally between two walls that touch at a corner.
+function projBlocked(pr,pc,gr,gc){
+  if(!wk(gr,gc)) return true;
+  return gr!==pr&&gc!==pc&&!wk(pr,gc)&&!wk(gr,pc);
+}
+// The Minotaur a player's shot at (x,y) touches: any of the 4 body tiles of the 2x2 footprint
+function projEnemyAt(x,y){
+  const half=T*0.5, hitR=T*0.72; // per-tile hit radius, generous to feel fair
+  for(const E of enemies){
+    if(!E.alive||E.stunned) continue;
+    for(const br of [-half,half]) for(const bc of [-half,half]){
+      const dx=x-(E.rx+bc), dy=y-(E.ry+br);
+      if(dx*dx+dy*dy<hitR*hitR) return E;
+    }
+  }
+  return null;
+}
+function aimSeesEnemy(E){
+  if(losOn()) return losSeesBody(E.rx,E.ry,T*0.85);
+  return Math.hypot(E.rx-P.rx,E.ry-P.ry)<=FOG_OUTER_TILES*T;
+}
+// Fly the shot without firing it: the same steps and the same tests as a real projectile.
+// A Minotaur he cannot see is passed over, so the line never tells him what the dark holds.
+function aimTrace(ang,def){
+  const step=T*0.32, max=def.range*T*1.3*permRangeBonus();
+  const cs=Math.cos(ang), sn=Math.sin(ang);
+  let x=P.rx, y=P.ry, pr=Math.floor(y/T), pc=Math.floor(x/T), hit=null, wall=false;
+  for(let n=0;n<400;n++){
+    const nx=x+cs*step, ny=y+sn*step, gc=Math.floor(nx/T), gr=Math.floor(ny/T);
+    if(projBlocked(pr,pc,gr,gc)){ wall=true; break; }
+    x=nx; y=ny; pr=gr; pc=gc;
+    const E=projEnemyAt(x,y);
+    if(E&&aimSeesEnemy(E)){ hit=E; break; }
+    if(Math.hypot(x-P.rx,y-P.ry)>max) break;
+  }
+  return {x,y,hit,wall,ang};
+}
+function drawAimLine(){
+  if(!aimLineOn()||hunterMode||!P.alive||phase!=='PLAY'||!aimRanged()) return;
+  const w=P.activeWeapon, tr=aimTrace(aimAngle(),w.def);
+  const len=Math.hypot(tr.x-P.rx,tr.y-P.ry), from=T*0.7;
+  if(len<=from) return;
+  const cs=Math.cos(tr.ang), sn=Math.sin(tr.ang);
+  const aiming=(AIM.held&&AIM.out)||AIM.ptr!==null, reloading=w._reloadTimer>0;
+  const col=tr.hit?'255,72,60':'255,236,170';
+  const a=(tr.hit?0.95:(aiming?0.8:0.5))*(reloading?0.45:1);
+  ctx.save();
+  ctx.lineCap='round';
+  ctx.strokeStyle='rgba('+col+','+a+')'; ctx.fillStyle=ctx.strokeStyle;
+  ctx.lineWidth=Math.max(1.5,T*0.07)/viewZ*(tr.hit?1.4:1);
+  ctx.setLineDash([T*0.16,T*0.2]); ctx.lineDashOffset=-(performance.now()/40)%(T*0.36);
+  ctx.beginPath(); ctx.moveTo(P.rx+cs*from,P.ry+sn*from); ctx.lineTo(tr.x,tr.y); ctx.stroke();
+  ctx.setLineDash([]);
+  if(tr.hit){ // a ring on the Minotaur it would hit
+    ctx.lineWidth=Math.max(2,T*0.09)/viewZ;
+    ctx.beginPath(); ctx.arc(tr.hit.rx,tr.hit.ry,T*(1.05+0.06*Math.sin(performance.now()/120)),0,Math.PI*2); ctx.stroke();
+  } else if(tr.wall){ // a dot where it meets the wall
+    ctx.beginPath(); ctx.arc(tr.x,tr.y,T*0.11,0,Math.PI*2); ctx.fill();
+  } else { // out of range: an open ring
+    ctx.beginPath(); ctx.arc(tr.x,tr.y,T*0.16,0,Math.PI*2); ctx.stroke();
+  }
+  ctx.restore();
+}
+function playerFire(aimAng){
   if(!P.alive||phase!=='PLAY') return;
   if(!P.activeWeapon) return;
   const w=P.activeWeapon.def;
@@ -7072,17 +7163,11 @@ function playerFire(){
     return;
   }
   if(w.proj){
-    // Fire in the player's current cardinal facing direction — no diagonals
-    // (click-to-fire on the canvas aims freely; see the cv click handler)
-    let angle;
-    switch(P.dir){
-      case 'up':    angle=-Math.PI/2; break;
-      case 'down':  angle= Math.PI/2; break;
-      case 'left':  angle= Math.PI;   break;
-      case 'right': default: angle=0; break;
-    }
+    // An angle handed in (a drag from the fire button, a tap on the playfield) or the way he
+    // faces, 8 ways. See docs/AIMING.md.
+    const angle=(typeof aimAng==='number'&&isFinite(aimAng))?aimAng:aimAngle8();
     fireProjectileAngle(P.rx,P.ry,angle,'player',w);
-    pxAttack();
+    pxAttack(angle);
     playSoundAt('bow_fire',0.8,0.06,P.r,P.c);
     if(w.isStunBow||w.reloads){
       // Track shots remaining
@@ -7896,14 +7981,30 @@ document.addEventListener('keyup',e=>{
   }
 });
 
-cv.addEventListener('click',e=>{
-  if(phase!=='PLAY'||!P.activeWeapon||!P.activeWeapon.def.proj) return;
+// Tap or click the playfield: a ranged shot at that point. While the finger or button is held
+// the aim line points there. (It goes through playerFire, so reloads and shot counts apply.)
+function aimAngleAt(clientX,clientY){
   const rect=cv.getBoundingClientRect();
-  const mx=(e.clientX-rect.left)*(cv.width/(rect.width||cv.width))/viewZ+camX,my=(e.clientY-rect.top)*(cv.height/(rect.height||cv.height))/viewZ+camY;
-  fireProjectileAngle(P.rx,P.ry,Math.atan2(my-P.ry,mx-P.rx),'player',P.activeWeapon.def);
-  pxAttack(Math.atan2(my-P.ry,mx-P.rx));
-  removePlayerWeapon();
+  const mx=(clientX-rect.left)*(cv.width/(rect.width||cv.width))/viewZ+camX,my=(clientY-rect.top)*(cv.height/(rect.height||cv.height))/viewZ+camY;
+  return Math.atan2(my-P.ry,mx-P.rx);
+}
+cv.addEventListener('click',e=>{
+  AIM.ptr=null;
+  if(phase!=='PLAY'||!aimRanged()) return;
+  playerFire(aimAngleAt(e.clientX,e.clientY));
 });
+(function(){
+  const at=(x,y)=>{ AIM.ptr=(phase==='PLAY'&&aimRanged())?aimAngleAt(x,y):null; };
+  const off=()=>{ AIM.ptr=null; };
+  cv.addEventListener('mousedown',e=>at(e.clientX,e.clientY));
+  cv.addEventListener('mousemove',e=>{ if(AIM.ptr!==null) at(e.clientX,e.clientY); });
+  cv.addEventListener('mouseleave',off);
+  cv.addEventListener('touchstart',e=>{ const t=e.changedTouches[0]; if(t) at(t.clientX,t.clientY); },{passive:true});
+  cv.addEventListener('touchmove',e=>{ const t=e.changedTouches[0]; if(t&&AIM.ptr!==null) at(t.clientX,t.clientY); },{passive:true});
+  cv.addEventListener('touchend',off,{passive:true});
+  cv.addEventListener('touchcancel',off,{passive:true});
+})();
+
 
 // ─── Thumb Joystick ───────────────────
 // State is read every game loop frame — no timers, no chains
@@ -8039,12 +8140,39 @@ function cycleUiSize(){
 
 const fireBtn=document.getElementById('fireBtn');
 let fireTouched=false;
+// Melee and placed weapons act on touch. A ranged weapon acts on RELEASE: a plain tap shoots
+// the way he faces; a drag aims anywhere (the aim line follows) and letting go shoots there;
+// dragging out and back to where the thumb started calls the shot off.
+function fireTouchStart(t){
+  fireTouched=true;
+  if(phase!=='PLAY'||!aimRanged()){ playerFire(); return; }
+  aimReset(); AIM.held=true; AIM.tid=t?t.identifier:null; AIM.sx=t?t.clientX:0; AIM.sy=t?t.clientY:0;
+  fireBtn.classList.add('aiming');
+}
+function fireTouchMove(x,y){
+  if(!AIM.held) return;
+  AIM.dx=x-AIM.sx; AIM.dy=y-AIM.sy;
+  AIM.out=Math.hypot(AIM.dx,AIM.dy)>=aimDeadPx();
+  if(AIM.out) AIM.wasOut=true;
+}
+function fireTouchEnd(cancel){
+  if(!AIM.held) return;
+  const shoot=!cancel&&(AIM.out||!AIM.wasOut), ang=AIM.out?Math.atan2(AIM.dy,AIM.dx):null;
+  aimReset(); fireBtn.classList.remove('aiming');
+  if(shoot) playerFire(ang===null?undefined:ang);
+  else if(!cancel) showToast('SHOT HELD',500);
+}
+function _fireTouch(e){ for(const t of e.changedTouches) if(AIM.tid===null||t.identifier===AIM.tid) return t; return null; }
 fireBtn.addEventListener('touchstart',e=>{
-  e.preventDefault();fireTouched=true;playerFire();
+  e.preventDefault(); if(AIM.held) return; fireTouchStart(e.changedTouches[0]);
+},{passive:false});
+fireBtn.addEventListener('touchmove',e=>{
+  e.preventDefault(); const t=_fireTouch(e); if(t) fireTouchMove(t.clientX,t.clientY);
 },{passive:false});
 fireBtn.addEventListener('touchend',e=>{
-  e.preventDefault();
+  e.preventDefault(); if(_fireTouch(e)) fireTouchEnd(false);
 },{passive:false});
+fireBtn.addEventListener('touchcancel',e=>{ if(_fireTouch(e)) fireTouchEnd(true); },{passive:false});
 fireBtn.addEventListener('click',()=>{if(fireTouched){fireTouched=false;return;}playerFire();});
 
 // Interact button — defuse / hide mines only
@@ -8367,30 +8495,23 @@ function update(dt){
     pr.x+=Math.cos(pr.angle)*pr.speed;
     pr.y+=Math.sin(pr.angle)*pr.speed;
     const gc=Math.floor(pr.x/T),gr=Math.floor(pr.y/T);
-    if(!wk(gr,gc)){projectiles.splice(i,1);continue;}
+    if(pr.owner==='player'){
+      // (a player's shot may fly diagonally now: it must not slip between two walls that touch at a corner)
+      if(pr.gr===undefined){ pr.gr=Math.floor(pr.oy/T); pr.gc=Math.floor(pr.ox/T); }
+      if(projBlocked(pr.gr,pr.gc,gr,gc)){projectiles.splice(i,1);continue;}
+      pr.gr=gr; pr.gc=gc;
+    } else if(!wk(gr,gc)){projectiles.splice(i,1);continue;}
     if(pr.owner==='enemy'){
       const dx=pr.x-P.rx,dy=pr.y-P.ry;
       if(dx*dx+dy*dy<(T*.48)*(T*.48)){killPlayer('HIT BY PROJECTILE',pr.dmg||1);projectiles.splice(i,1);continue;}
     } else {
-      // Player projectile — hits any of the 4 body tiles of the 2×2 footprint
-      let hit=false;
-      for(const E of enemies){
-        if(!E.alive||E.stunned) continue;
-        const half=T*0.5;
-        const corners=[[-half,-half],[-half,half],[half,-half],[half,half]];
-        const hitR=T*0.72; // per-tile hit radius — generous to feel fair
-        let touched=false;
-        for(const[br,bc] of corners){
-          const dx=pr.x-(E.rx+bc), dy=pr.y-(E.ry+br);
-          if(dx*dx+dy*dy<hitR*hitR){touched=true;break;}
-        }
-        if(touched){
-          if(pr.def.isSlayer) applySlayerHit(E);
-          else stunEnemy(E,pr.def.stunMs,'RANGED HIT');
-          projectiles.splice(i,1);hit=true;break;
-        }
+      // Player projectile — hits any of the 4 body tiles of the 2×2 footprint (projEnemyAt)
+      const E=projEnemyAt(pr.x,pr.y);
+      if(E){
+        if(pr.def.isSlayer) applySlayerHit(E);
+        else stunEnemy(E,pr.def.stunMs,'RANGED HIT');
+        projectiles.splice(i,1);continue;
       }
-      if(hit) continue;
     }
     // Lifetime: cull when projectile travels beyond its weapon's range from spawn point
     if(Math.sqrt((pr.x-pr.ox)*(pr.x-pr.ox)+(pr.y-pr.oy)*(pr.y-pr.oy))>pr.def.range*T*1.3*(pr.rangeMult||1)) projectiles.splice(i,1);
@@ -8540,6 +8661,7 @@ function drawAll(){
   const _seeE=E=>hunterMode||losSeesBody(E.rx,E.ry,T*0.85);
   for(const E of enemies) if(E.alive===false&&onScreen(E.rx,E.ry,T*4)&&_seeE(E)) drawMinotaur(E); // bodies first, under the living
   for(const E of enemies) if(E.alive&&onScreen(E.rx,E.ry,T*4)&&_seeE(E)) drawMinotaur(E);
+  drawAimLine();
   if(P.alive||P.pxOver) drawPlayer(); // dead with a death animation: he is drawn falling, then lying there
   ctx.restore();
   drawFog();
@@ -9835,6 +9957,9 @@ function wireOvButtons(){
   try{ const _ts=document.getElementById('tutSkip');
     _ts.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();tutorialSkipTap();});
     _ts.addEventListener('touchend',e=>{e.preventDefault();e.stopPropagation();tutorialSkipTap();},{passive:false}); }catch(e){}
+  try{ const _am=document.getElementById('pbAim'); aimLabel();
+    _am.addEventListener('click',e=>{e.preventDefault();toggleAimLine();});
+    _am.addEventListener('touchend',e=>{e.preventDefault();toggleAimLine();},{passive:false}); }catch(e){}
   try{ const _sg=document.getElementById('pbSight'); losLabel();
     _sg.addEventListener('click',e=>{e.preventDefault();toggleSight();});
     _sg.addEventListener('touchend',e=>{e.preventDefault();toggleSight();},{passive:false}); }catch(e){}
