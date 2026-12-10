@@ -38,6 +38,7 @@ const FILES = [
   'replay_heads_names.test.js',
   'shop_sounds.test.js',
   'aiming.test.js',
+  'variant_unlocks.test.js',
 ];
 
 const filter = process.argv[2] || '';
