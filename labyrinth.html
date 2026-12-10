@@ -494,8 +494,16 @@ canvas{display:block}
 .luCard .luName{font-size:10px;letter-spacing:3px;color:var(--fg);font-weight:700;}
 .luCard .luEffect{font-size:8px;letter-spacing:1px;color:var(--dim);line-height:1.6;}
 .luCard .luStack{font-size:7px;letter-spacing:2px;color:rgba(201,168,76,.6);margin-top:auto;padding-top:4px;}
-#levelUpSkip{font-size:9px;letter-spacing:3px;color:var(--dim);cursor:pointer;border:none;background:none;font-family:'Cinzel',serif;padding:6px 16px;transition:color .2s;}
-#levelUpSkip:hover{color:var(--fg);}
+/* Level up: tap a card to select it, then CONFIRM. A swipe to read never picks anything. */
+#levelUpOv{overflow-y:auto;touch-action:pan-y;justify-content:safe center;padding:14px 10px 0;box-sizing:border-box;}
+.luCard.sel{border-color:var(--gold);background:rgba(201,168,76,.14);box-shadow:0 0 0 2px rgba(201,168,76,.55),0 6px 24px rgba(201,168,76,.3);transform:translateY(-3px);}
+.luCard{-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;}
+#levelUpBar{position:sticky;bottom:0;width:100%;margin-top:auto;padding:10px 0 14px;display:flex;flex-direction:column;align-items:center;gap:8px;background:#06040a;box-shadow:0 -10px 14px #06040a;}
+#levelUpGo{font-family:'Cinzel',serif;font-size:11px;letter-spacing:4px;color:var(--gold);background:rgba(201,168,76,.08);border:1.5px solid rgba(201,168,76,.5);border-radius:5px;padding:12px 26px;cursor:pointer;}
+#levelUpGo.ready{background:rgba(201,168,76,.22);border-color:var(--gold);}
+#levelUpMsg{font-size:9px;letter-spacing:2px;color:#e8a0a0;min-height:12px;text-align:center;}
+#levelUpMsg.shake{animation:luShake .35s;}
+@keyframes luShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
 .hpip.half{background:linear-gradient(90deg,var(--red) 50%,#1a0a0a 50%);border-color:rgba(255,80,80,.4);box-shadow:0 0 4px rgba(200,30,30,.4);}
 
 /* ── UI SIZE on phones (docs/UI_SCALE.md) ──────────────────────────────
@@ -519,7 +527,7 @@ html.uiS #levelUpOv,html.uiS #pausePanel,html.uiS #diagPanel{zoom:var(--uiz);}
 html.uiS #toast{white-space:normal;max-width:84%;width:max-content;top:calc((var(--mapT) + 46px)/var(--uiz));}
 /* toasts and the stun bar sit over the top of the map, not over the status bar */
 html.uiS #stunWrap{top:calc((var(--mapT) + 8px)/var(--uiz));}
-html.uiS #ov,html.uiS #levelUpOv{justify-content:safe center;overflow-y:auto;touch-action:pan-y;padding:14px 10px;box-sizing:border-box;}
+html.uiS #ov{justify-content:safe center;overflow-y:auto;touch-action:pan-y;padding:14px 10px;box-sizing:border-box;}
 html.uiS #shopGrid{grid-template-columns:repeat(auto-fill,minmax(118px,1fr));}
 html.uiS .ach-grid{grid-template-columns:repeat(auto-fill,minmax(118px,1fr));}
 html.uiS .luCard{width:118px;}
@@ -805,9 +813,9 @@ html.uiS #hideWrap,html.uiS #defuseWrap,html.uiS #digWrap{bottom:calc((var(--hbB
 <div id="levelUpOv">
   <div style="font-size:clamp(22px,4vw,36px);margin-bottom:2px">✨</div>
   <h2>LEVEL UP</h2>
-  <p class="luSub">Choose one permanent upgrade</p>
+  <p class="luSub">Tap one to select it, then confirm</p>
   <div id="levelUpCards"></div>
-  <button id="levelUpSkip">SKIP</button>
+  <div id="levelUpBar"><div id="levelUpMsg"></div><button id="levelUpGo">CONFIRM UPGRADE</button></div>
 </div>
 <div id="ov">
   <div class="rune">🏛️</div>
@@ -2699,6 +2707,7 @@ function permMaxHP(){return dailyMode?1:1+Math.floor(getPermStack('vitality')/2)
 function permHalfHP(){return dailyMode?false:(getPermStack('vitality')%2)===1;} // has a pending half
 
 // ─── Level-Up Overlay ────────────────────────────────
+let levelUpSelected=null; // the perk id tapped on the level up screen, not yet confirmed
 function openLevelUp(onDone){
   const ov=document.getElementById('levelUpOv');
   ov.scrollTop=0;
@@ -2708,6 +2717,7 @@ function openLevelUp(onDone){
 
   const cards=document.getElementById('levelUpCards');
   cards.innerHTML='';
+  const luCards=[];
 
   if(available.length===0){
     ov.style.display='none';onDone();return;
@@ -2716,7 +2726,7 @@ function openLevelUp(onDone){
   available.forEach(perk=>{
     const cur=getPermStack(perk.id);
     const card=document.createElement('div');
-    card.className='luCard';
+    card.className='luCard'; luCards.push(card);
     card.style.borderColor=perk.color+'55';
     // Special label for vitality half-hp state
     let stackLabel=`${cur}/${perk.maxStacks} stacks`;
@@ -2731,23 +2741,38 @@ function openLevelUp(onDone){
       `<div class="luName">${perk.name}</div>`+
       `<div class="luEffect">${perk.effect}</div>`+
       `<div class="luStack">${stackLabel}</div>`;
-    function pick(e){
+    // A tap selects (click only: a swipe to read or scroll never fires a click)
+    card.addEventListener('click',e=>{
       e.preventDefault();e.stopPropagation();
-      permPerks[perk.id]=(permPerks[perk.id]||0)+1;
-      // Achievement: perk stack progress
-      achSet('perk_'+perk.id, permPerks[perk.id]);
-      checkCompositeAchievements();
-      syncProfileFromGame(); saveProfiles();
-      ov.style.display='none';
-      onDone();
-    }
-    card.addEventListener('click',pick);
-    card.addEventListener('touchend',pick,{passive:false});
+      levelUpSelected=perk.id;
+      luCards.forEach(c=>c.classList.toggle('sel',c===card));
+      const go=document.getElementById('levelUpGo'); go.classList.add('ready'); go.textContent='CONFIRM: '+perk.name;
+      document.getElementById('levelUpMsg').textContent='';
+    });
     cards.appendChild(card);
   });
 
-  document.getElementById('levelUpSkip').onclick=()=>{ov.style.display='none';onDone();};
-  document.getElementById('levelUpSkip').ontouchend=e=>{e.preventDefault();ov.style.display='none';onDone();};
+  // Confirm applies the selected upgrade. With nothing selected it stays on this page and says so.
+  const go=document.getElementById('levelUpGo'), msg=document.getElementById('levelUpMsg');
+  levelUpSelected=null; go.classList.remove('ready'); go.textContent='CONFIRM UPGRADE'; msg.textContent='';
+  function confirmPick(e){
+    e.preventDefault();e.stopPropagation();
+    const perk=levelUpSelected&&available.find(p=>p.id===levelUpSelected);
+    if(!perk){
+      msg.textContent='CHOOSE AN UPGRADE FIRST';
+      msg.classList.remove('shake'); void msg.offsetWidth; msg.classList.add('shake');
+      return;
+    }
+    levelUpSelected=null;
+    permPerks[perk.id]=(permPerks[perk.id]||0)+1;
+    // Achievement: perk stack progress
+    achSet('perk_'+perk.id, permPerks[perk.id]);
+    checkCompositeAchievements();
+    syncProfileFromGame(); saveProfiles();
+    ov.style.display='none';
+    onDone();
+  }
+  go.onclick=confirmPick; // click only, as for the cards
   ov.style.display='flex';
 }
 
@@ -7717,7 +7742,8 @@ const DEAD=0.22; let JMAX=38; // JMAX: how far the nub travels (grows with the U
     // Don't intercept scrolling inside any overlay
     if(e.target.closest('#howtoBody')||e.target.closest('#shopOv')||e.target.closest('#achOv')||e.target.closest('#profileOv')||e.target.closest('#lbOv')) return;
     // at a bigger UI size the end screens and the level-up cards can be taller than the phone: let them scroll
-    if(_uiFit&&(e.target.closest('#ov')||e.target.closest('#levelUpOv'))) return;
+    if(e.target.closest('#levelUpOv')) return; // the level up cards can be taller than the phone: always scrollable
+    if(_uiFit&&e.target.closest('#ov')) return;
     e.preventDefault();
     if(JOY.tid===null) return;
     let touch=null;

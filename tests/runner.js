@@ -34,6 +34,7 @@ const FILES = [
   'tutorial.test.js',
   'lazy_assets.test.js',
   'line_of_sight.test.js',
+  'levelup_guard.test.js',
 ];
 
 const filter = process.argv[2] || '';
