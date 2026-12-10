@@ -1,0 +1,43 @@
+# Sounds
+
+Every sound the game plays, its file name, and whether a recording exists. All files are MP3
+in `sounds/`, listed in `SOUND_FILES` in `labyrinth.html`.
+
+## Stand-ins (made in code)
+
+The nine effects below have **no recording yet**. When a file is missing the loader plays a
+stand-in made in code (`SOUND_STANDIN`, `synthBuf`). To replace one, drop an MP3 at the exact
+file name: it loads on its own and wins, and nothing in the code changes. Keep each one short
+and not louder than the existing effects (the game sets the volume).
+
+| File name | When it plays | What it should sound like | Length |
+|---|---|---|---|
+| `cha_ching.mp3` | Buying a perk, selling a stash item | A cash register: drawer thunk, then a bright bell "ching" | about 0.8 s |
+| `buy_denied.mp3` | Tapping a shop card you cannot afford | A low, soft double buzz ("nope") | about 0.3 s |
+| `coin_pickup.mp3` | Gold picked up off the floor | A quick coin clink, two bright notes | about 0.3 s |
+| `powerup_pickup.mp3` | Speed, shadow, shield, blink, aegis picked up | A rising magical shimmer | about 0.5 s |
+| `equip_click.mp3` | Choosing or placing a hotbar slot, in the backpack too | A dry, small click | under 0.1 s |
+| `level_up.mp3` | Confirming an upgrade at the level up screen | A short rising chime, four notes | about 1 s |
+| `escape_win.mp3` | Reaching the exit (the Escaped screen) | A short triumphant fanfare | 1 to 2 s |
+| `player_death.mp3` | Being caught (the death screen) | A heavy thud and a falling tone, sad | about 1.3 s |
+| `achievement.mp3` | The achievement banner | Three soft rising bell notes | about 1 s |
+
+A file of the same name must be an MP3 that the browser can decode. `tests/shop_sounds.test.js`
+holds the table above to the code, and `tests/assets.test.js` allows a missing file only when
+there is a stand-in for it.
+
+## Recordings in the game
+
+`step_stone`, `step_stone2`, `step_stone3`, `minotaur_rumble`, `pickup`, `stun_hit`,
+`mine_place`, `mine_explode`, `noisemaker_ring`, `stone_break`, `wall_smash`, `bow_fire`,
+`melee_swing`, `hit_player`, `hit_minotaur`, `music_game`, `music_menu`.
+
+## Not made yet (suggested next)
+
+These have no sound at all today and nothing is wired for them:
+
+- `minotaur_alert.mp3`: a Minotaur starts chasing you (a growl)
+- `heartbeat_low.mp3`: low health (a slow heartbeat loop)
+- `blink_whoosh.mp3`: the blink powerup teleports you
+- `door_open.mp3`: a secret door or the exit opens
+- `ui_tap.mp3`: menu buttons
