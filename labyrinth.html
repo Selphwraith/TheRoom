@@ -4951,7 +4951,7 @@ function tutorialTick(){
     if(t.placed){
       if(traps.some(x=>x.owner==='enemy')){
         t.ring=M.enemyMine;
-        _tutSay(3,'THE PURPLE MINE AHEAD IS NOT YOURS. STAND NEXT TO IT AND '+holdKey+' TO DEFUSE IT. DO NOT STEP ON IT.');
+        _tutSay(3,'YOUR MINE IS PURPLE. THE RED MINE AHEAD IS NOT YOURS. STAND NEXT TO IT AND '+holdKey+' TO DEFUSE IT. DO NOT STEP ON IT.');
       } else {
         t.room=4; _tutItem('exitkey',M.key); items[items.length-1].def=EXIT_KEY_DEF; t.ring=M.key;
         _tutSay(4,'SOME EXITS ARE SEALED. FIND THE KEY IN THE NEXT ROOM.');
