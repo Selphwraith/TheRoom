@@ -29,6 +29,16 @@ A file of the same name must be an MP3 that the browser can decode. `tests/shop_
 holds the table above to the code, and `tests/assets.test.js` allows a missing file only when
 there is a stand-in for it.
 
+## Loudness
+
+Quiet recordings are brought to a set average level when they load (`SOUND_LEVEL`, `levelSound`),
+with a soft limiter, because a sound's `volume` cannot go above 1 and the footsteps were recorded
+about 10 dB under everything else with no headroom. Today only the three `step_stone` files are
+listed (target -21 dB average, about 7 dB louder than the files as they sit on disk). To make
+another sound louder or quieter, add it to `SOUND_LEVEL`; it applies to whatever file is at that
+name, so a replacement recording is levelled the same way. Player steps play at volume 0.8
+(`playStep`), Minotaur steps at 0.95 (`playMinoStep`), both fading out over 16 tiles.
+
 ## Recordings in the game
 
 `step_stone`, `step_stone2`, `step_stone3`, `minotaur_rumble`, `pickup`, `stun_hit`,

@@ -2901,6 +2901,24 @@ const MINO_STEP_KEYS=['step_stone','step_stone2','step_stone3']; // same files, 
 // The two music tracks are 7.3 MB of the 8.3 MB of sound: they wait their turn.
 const SOUND_MUSIC={music_game:1,music_menu:1};
 const _soundAsked={}; // name -> the one promise for that file (settles either way)
+// Loudness: a sound listed here is brought to this average level (dB below full scale) when it loads,
+// with a soft limiter so a quiet recording can be lifted without clipping. The footsteps were recorded
+// about 10 dB under everything else and their peaks leave no room to turn them up with volume alone.
+// Applies to whatever file is in sounds/ at the name, so a replacement recording is levelled the same way.
+const SOUND_LEVEL={step_stone:-21,step_stone2:-21,step_stone3:-21};
+const SOUND_LEVEL_MAXGAIN=6; // never lift more than about 15 dB (a near-silent file stays near-silent)
+function levelSound(name,buf){
+  const target=SOUND_LEVEL[name];
+  if(target===undefined||!buf||!buf.getChannelData) return buf;
+  try{
+    let sum=0,n=0;
+    for(let ch=0;ch<buf.numberOfChannels;ch++){ const d=buf.getChannelData(ch); for(let i=0;i<d.length;i++){ sum+=d[i]*d[i]; } n+=d.length; }
+    const rms=Math.sqrt(sum/Math.max(1,n)); if(!(rms>1e-5)) return buf;
+    const g=Math.min(SOUND_LEVEL_MAXGAIN,Math.pow(10,target/20)/rms);
+    for(let ch=0;ch<buf.numberOfChannels;ch++){ const d=buf.getChannelData(ch); for(let i=0;i<d.length;i++) d[i]=Math.tanh(d[i]*g); }
+  }catch(e){}
+  return buf;
+}
 function loadSound(name){
   if(_soundAsked[name]) return _soundAsked[name];
   const path=SOUND_FILES[name];
@@ -2909,7 +2927,7 @@ function loadSound(name){
     .then(r=>{ if(!r.ok) throw new Error('missing'); return r.arrayBuffer(); })
     .then(buf=>audioCtx.decodeAudioData(buf))
     .then(decoded=>{
-      sounds[name]=decoded;
+      sounds[name]=levelSound(name,decoded);
       if(name==='minotaur_rumble') startMinotaurLoop();
       // Auto-start whichever music track is appropriate once loaded
       if(name==='music_game'&&currentTrack==='game') startMusicTrack('game');
@@ -3511,12 +3529,12 @@ function stopNoisemakerLoop(){
 // In Hunter Mode P is the prey (not the listener), so passing P.r,P.c makes prey steps fade with distance.
 function playStep(srcR,srcC){
   const key=STEP_KEYS[stepIdx%STEP_KEYS.length]; stepIdx++;
-  playSoundAt(key,0.55,0.08,srcR,srcC,16);
+  playSoundAt(key,0.8,0.08,srcR,srcC,16);
 }
 // Heavy minotaur thud — same step files pitched to 0.62× for a beastly low rumble.
 function playMinoStep(srcR,srcC){
   const key=MINO_STEP_KEYS[minoStepIdx%MINO_STEP_KEYS.length]; minoStepIdx++;
-  playSoundAt(key,0.7,0.06,srcR,srcC,16,0.62);
+  playSoundAt(key,0.95,0.06,srcR,srcC,16,0.62);
 }
 
 // Wall smash — audible across the entire map (cubic falloff) + stereo panning
