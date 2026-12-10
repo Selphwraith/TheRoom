@@ -66,6 +66,14 @@ Test: `tests/runmods_hud.test.js`.
 ---
 
 ## 3. Ghost Replay (race your best run)
+> **As built now:** the merchant's WATCH REPLAY shows the map you just escaped: your gold
+> dot with a short trail, and the head of every Minotaur where it was at that moment
+> (`replayTrackFoes()` samples each one about every 150 ms into `_runFoes`, saved as
+> `foes:[{v,p:[[ms,r,c]…]}]` in the replay blob, capped at 8 Minotaurs and 1500 points each;
+> a full storage drops the Minotaurs and keeps the route). The pace ghost dot and the
+> best-time split are gone from the replay. An older replay with no `foes` still plays,
+> without Minotaurs. The design note below is the original idea.
+
 **Meta-loop impact: ★★★ · Balance risk: zero · Effort: ~1 day**
 
 While playing, append `[t, r, c]` to a ring buffer on every cell change (the

@@ -122,7 +122,15 @@ canvas{display:block}
   box-shadow:0 0 12px rgba(201,168,76,.5);
   background:rgba(201,168,76,.12);
 }
-.wslot .wlabel{font-size:6px;letter-spacing:1px;color:var(--dim);margin-top:1px;line-height:1;}
+.wslot .wlabel{font-size:calc(6px*var(--lf,1));letter-spacing:1px;white-space:nowrap;color:var(--dim);margin-top:1px;line-height:1;}
+/* Hotbar: the name hangs UNDER the slot (the slot itself keeps the whole icon).
+   Sized from the slot's own font size so it follows every UI size; long names are
+   shrunk in code (--lf) to stay inside the slot's width plus the gap. */
+#weaponHUD .wslot .wlabel{position:absolute;left:50%;top:calc(100% + 1px);transform:translateX(-50%);
+  margin:0;font-size:calc(.48em*var(--lf,1));letter-spacing:0;white-space:nowrap;pointer-events:none;max-width:none;
+  color:rgba(200,190,170,.8);text-shadow:0 1px 2px #000,0 0 3px #000;}
+#weaponHUD .wslot.active .wlabel{color:var(--gold);}
+#weaponHUD .wslot.empty .wlabel{display:none;}
 .wslot .wkey{position:absolute;top:2px;right:4px;font-size:7px;color:rgba(201,168,76,.6);}
 .wslot.bagBtn{border-color:rgba(140,110,60,.8);font-size:21px;}
 .wslot.bagBtn .bagCount{
@@ -135,7 +143,6 @@ canvas{display:block}
 /* Touch devices: smaller HUD slots (backpack overlay slots stay full size) */
 @media(pointer:coarse){
   #weaponHUD .wslot{width:38px;height:38px;font-size:15px;}
-  #weaponHUD .wslot .wlabel{display:none;}
 }
 /* Very narrow phones */
 @media(pointer:coarse) and (max-width:380px){
@@ -760,7 +767,7 @@ html.uiS #hideWrap,html.uiS #defuseWrap,html.uiS #digWrap{bottom:calc((var(--hbB
       <div class="htSection">
         <h3>👻 GHOST REPLAY</h3>
         <div class="htRow"><div class="htIcon">👻</div><div class="htDesc"><b>During a run:</b> after your first escape the status bar shows a 👻 split against your best clear time for the current maze size — green means you're ahead of your ghost.</div></div>
-        <div class="htRow"><div class="htIcon">▶️</div><div class="htDesc"><b>At the Merchant:</b> tick <b>👻 WATCH REPLAY</b> (top of the shop) to rewatch your last escape on its own maze, with a faint ghost dot running your best pace beside you. The split tells you, second by second, whether you beat your old self.</div></div>
+        <div class="htRow"><div class="htIcon">▶️</div><div class="htDesc"><b>At the Merchant:</b> tick <b>👻 WATCH REPLAY</b> (top of the shop) to rewatch your last escape on the map you just left: your gold dot, and the head of every Minotaur wherever it was at that moment.</div></div>
       </div>
       <div class="htSection">
         <h3>UNLOCKABLE MODES</h3>
@@ -842,10 +849,10 @@ html.uiS #hideWrap,html.uiS #defuseWrap,html.uiS #digWrap{bottom:calc((var(--hbB
   <div id="replaySection" style="display:none;margin:8px auto 4px;max-width:340px;">
     <label id="replayToggle" style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-size:11px;letter-spacing:2px;color:#cdb978;font-family:'Cinzel',serif;user-select:none;-webkit-tap-highlight-color:transparent;">
       <input type="checkbox" id="replayChk" style="width:16px;height:16px;accent-color:#c9a84c;cursor:pointer;flex-shrink:0;">
-      <span id="replayLabelText">👻 WATCH REPLAY — RACE YOUR BEST PACE</span>
+      <span id="replayLabelText">👻 WATCH REPLAY — YOUR LAST ESCAPE</span>
     </label>
     <div id="replayStage" style="display:none;margin-top:8px;">
-      <canvas id="replayCv" width="320" height="320" style="width:100%;max-width:320px;border:1px solid rgba(201,168,76,.35);border-radius:4px;background:#0a0710;display:block;margin:0 auto;"></canvas>
+      <canvas id="replayCv" width="640" height="640" style="width:100%;max-width:320px;border:1px solid rgba(201,168,76,.35);border-radius:4px;background:#0a0710;display:block;margin:0 auto;"></canvas>
       <div id="replaySplit" style="margin-top:5px;font-size:10px;letter-spacing:2px;color:#8a7a5a;text-align:center;"></div>
     </div>
   </div>
@@ -1082,6 +1089,25 @@ function iconHTML(type,def,sizeCss){
   if(ic&&ic.loaded) return '<img src="'+ITEM_ICON_FILES[type]+'" style="width:'+sz+';height:'+sz+';object-fit:contain;pointer-events:none;image-rendering:pixelated" draggable="false">';
   return def.icon;
 }
+// The head of each Minotaur kind, cut from its own front-facing sprite (scripts/make_head_icons.py).
+// Used wherever the game names a kind: the top bar roster, the hunter class cards and the replay.
+// A missing file falls back to the old emoji.
+const HEAD_FALLBACK={classic:'🐂',bruiser:'🦬',scout:'🦅',blind:'🙈',tactician:'💣'};
+const HEAD_FILES={}; for(const k of Object.keys(HEAD_FALLBACK)) HEAD_FILES[k]='sprites/icons/head_'+(k==='classic'?'minotaur':k)+'.png';
+const HEADS={}; // kind -> {img, loaded}, for canvas drawing (the replay)
+function loadHeadIcons(){
+  for(const k of Object.keys(HEAD_FILES)){
+    const img=new Image();
+    img.onload=()=>{ HEADS[k]={img:img,loaded:true}; };
+    img.onerror=()=>{};
+    img.src=HEAD_FILES[k];
+  }
+}
+function headHTML(kind,px){
+  const k=HEAD_FILES[kind]?kind:'classic';
+  const sz=px||14;
+  return '<img class="mhead" src="'+HEAD_FILES[k]+'" alt="'+HEAD_FALLBACK[k]+'" width="'+sz+'" height="'+sz+'" style="width:'+sz+'px;height:'+sz+'px;image-rendering:pixelated;vertical-align:-3px;margin:0 1px" draggable="false">';
+}
 function goldAmount(vault){
   // 20 fixed amounts, 10–500, weighted toward the lower-middle
   const steps=[10,15,20,25,30,40,50,60,70,80,90,100,125,150,175,200,250,300,400,500];
@@ -1226,14 +1252,31 @@ let P={},enemies=[];
 let EXIT={r:0,c:0};
 let exitLocked=false; // keyed-exit runs: the door is sealed until the key is found
 let _paceBest=0,_paceInitialDist=0,_paceCurDist=0; // pace ghost — race your best clear time
-// Ghost Replay — record the run's tile path so the merchant can replay it, racing a
-// ghost dot projected at your best pace. Mazes differ per run, so the ghost is a pace
-// projection onto your own route (honest for both normal and daily seeds), matching
-// the live _paceBest split semantics.
+// Ghost Replay — record the run's tile path and every Minotaur's route so the merchant can
+// replay the map you just escaped: your dot and the head of each Minotaur where it was.
 let _runPath=[];                 // [ [elapsedMs, r, c], … ] pushed on each cell change
 let _replayBlob=null;            // {grid,cols,rows,exit:[r,c],path,time,best,daily} loaded in the shop
 let _replayActive=false,_replayT0=0,_replayRAF=0;
 const REPLAY_PATH_CAP=4000;      // hard cap so a marathon run can't bloat storage
+// Where each Minotaur was, sampled about 7 times a second: [{e:enemy, v:variant, p:[[ms,r,c],…]}].
+// r,c are tile coordinates of the centre of its body, one decimal. Saved with the replay (foes:[{v,p}]).
+let _runFoes=[],_foeSampleAt=0;
+const REPLAY_FOE_CAP=1500, REPLAY_FOES_MAX=8, REPLAY_FOE_MS=150;
+function replayResetFoes(){ _runFoes=[]; _foeSampleAt=0; }
+function replayTrackFoes(){
+  if(phase!=='PLAY'||hunterMode) return;
+  const now=performance.now(); if(now-_foeSampleAt<REPLAY_FOE_MS) return; _foeSampleAt=now;
+  const t=Math.round(now-_runStartTs);
+  for(const E of enemies){
+    if(E.alive===false||!isFinite(E.rx)||!isFinite(E.ry)) continue;
+    let f=null; for(let i=0;i<_runFoes.length;i++) if(_runFoes[i].e===E){ f=_runFoes[i]; break; }
+    if(!f){ if(_runFoes.length>=REPLAY_FOES_MAX) continue; f={e:E,v:E.variant||'classic',p:[]}; _runFoes.push(f); }
+    const r=Math.round((E.ry/T-0.5)*10)/10, c=Math.round((E.rx/T-0.5)*10)/10;
+    const last=f.p[f.p.length-1];
+    if(last&&Math.abs(last[1]-r)<0.05&&Math.abs(last[2]-c)<0.05) continue; // standing still
+    if(f.p.length<REPLAY_FOE_CAP) f.p.push([t,r,c]);
+  }
+}
 let phase='MENU',lastT=0,afId=null,runs=0;
 let dailyMode=false,_dailyDate=null; // Daily Gauntlet (seeded run) state
 // Ironman — ONE continuous life (unlocked at Tier V). Reuses the global score/tier/
@@ -1910,7 +1953,7 @@ function endHunter(win,reason){
       `<p>${reason?reason+'<br>':''}`+
       `<span style="color:var(--gold)">${roundSc} pts</span> · caught in ${survived}s`+
       (savedDepth>0?`<br><span style="font-size:9px;letter-spacing:1px">DEPTH ${savedDepth+1} · TOTAL ${savedCumScore} pts</span>`:'')+
-      `<br><span style="font-size:9px;color:rgba(201,168,76,.7);letter-spacing:2px">${cls.icon} CLASS BEST: ${best}</span></p>`+
+      `<br><span style="font-size:9px;color:rgba(201,168,76,.7);letter-spacing:2px">${headHTML(cls.id,12)} CLASS BEST: ${best}</span></p>`+
       `<button id="btnHuntContinue" style="background:rgba(210,90,90,.15);border:1px solid rgba(210,90,90,.7);color:#e8a0a0;font-family:'Cinzel',serif;font-size:11px;letter-spacing:3px;padding:9px 20px;cursor:pointer;border-radius:3px;margin-bottom:0;">CONTINUE HUNT ▶ DEPTH ${savedDepth+2}</button>`+
       `<button id="btnHuntTitle" style="margin-top:6px;padding:7px 20px;background:transparent;border:1px solid rgba(255,255,255,.2);color:var(--dim);font-family:'Cinzel',serif;font-size:9px;letter-spacing:3px;cursor:pointer;border-radius:3px;">RETURN TO TITLE</button>`;
     const goReturn=()=>{ ov.style.display='none'; buildTitleScreen(); document.getElementById('ov').style.display='flex'; };
@@ -1932,7 +1975,7 @@ function endHunter(win,reason){
       `<h2>PREY ESCAPED</h2>`+
       `<p>${reason?reason+'<br>':''}The prey reached the exit.`+
       (savedDepth>0?`<br><span style="font-size:9px;letter-spacing:1px">REACHED DEPTH ${savedDepth+1}</span>`:'')+
-      `<br><span style="font-size:9px;color:rgba(201,168,76,.7);letter-spacing:2px">${cls.icon} CLASS BEST: ${best}</span></p>`+
+      `<br><span style="font-size:9px;color:rgba(201,168,76,.7);letter-spacing:2px">${headHTML(cls.id,12)} CLASS BEST: ${best}</span></p>`+
       `<button id="btnHuntTitle">RETURN TO TITLE</button>`;
     const go=()=>{ ov.style.display='none'; buildTitleScreen(); document.getElementById('ov').style.display='flex'; };
     const bt=document.getElementById('btnHuntTitle');
@@ -1989,10 +2032,10 @@ function openHunterSelect(){
   const cards=ids.map(id=>{
     const c=HUNTER_CLASSES.find(x=>x.id===id), v=VARIANTS[id];
     return `<button id="btnHunterCls_${id}" style="display:block;width:250px;margin:5px auto;padding:8px 12px;background:rgba(210,90,90,.08);border:1px solid rgba(210,90,90,.5);color:#e8dcc0;font-family:'Cinzel',serif;font-size:11px;letter-spacing:2px;cursor:pointer;border-radius:4px;text-align:left;-webkit-tap-highlight-color:transparent;">`+
-      `${c.icon} ${c.name}<br><span style="font-size:8px;color:#9a8a6a;letter-spacing:1px">${v?v.desc:''}</span></button>`;
+      `${headHTML(c.id,22)} ${c.name}<br><span style="font-size:8px;color:#9a8a6a;letter-spacing:1px">${v?v.desc:''}</span></button>`;
   }).join('');
   const locked=HUNTER_CLASSES.filter(c=>!ids.includes(c.id))
-     .map(c=>`<div style="font-size:8px;color:var(--dim);letter-spacing:2px;margin:2px">🔒 ${c.icon} ${c.name} — ${c.unlock.toLocaleString()}</div>`).join('');
+     .map(c=>`<div style="font-size:8px;color:var(--dim);letter-spacing:2px;margin:2px">🔒 ${headHTML(c.id,12)} ${c.name} — ${c.unlock.toLocaleString()}</div>`).join('');
   ov.innerHTML=
     `<div class="rune">🐂</div>`+
     `<h2>HUNTER MODE</h2>`+
@@ -4748,14 +4791,13 @@ function updateRosterDisplay(){
     const gearIcons={speed:'⚡',shadow:'🌑',shield:'🛡'};
     const gearStr=_preyGear&&_preyGear.length?' · PREY '+_preyGear.map(g=>gearIcons[g]||'?').join(''):'';
     const depthStr=hunterDepth>0?' D'+(hunterDepth+1):'';
-    el.textContent='🗡 HUNT · '+cls.icon+' '+cls.name+depthStr+gearStr;
+    el.innerHTML='🗡 HUNT · '+headHTML(cls.id,14)+' '+cls.name+depthStr+gearStr;
     el.style.color='rgba(220,80,80,0.9)';
     return;
   }
-  const icons={classic:'🐂',bruiser:'🦬',scout:'🦅',blind:'🙈',tactician:'💣'};
   const ids=enemies.filter(E=>E.alive!==false).map(E=>E.variant||'classic');
-  const rosterStr=ids.length?' '+ids.map(v=>icons[v]||icons.classic).join(''):'';
-  el.textContent='R'+totalRuns+' '+getTier().label+(activeMod?' '+activeMod.icon:'')+rosterStr;
+  const rosterStr=ids.length?' '+ids.map(v=>headHTML(v,14)).join(''):'';
+  el.innerHTML='R'+totalRuns+' '+getTier().label+(activeMod?' '+activeMod.icon:'')+rosterStr;
   el.style.color=getTier().color;
 }
 
@@ -5607,6 +5649,7 @@ function initGame(){
     _paceCurDist=_paceInitialDist;
   }
   _runPath=[[0,pSpawn[0],pSpawn[1]]]; // Ghost Replay: seed with the spawn tile
+  replayResetFoes();
 
   phase='PLAY';runs++; // local counter for display compat
   startMusicTrack('game');
@@ -5779,12 +5822,21 @@ function getBackpack(){
   return P.weapons.filter(w=>!P.hotbar.includes(w));
 }
 
-function makeSlotEl(w,keyLabel,isActive){
+// The hotbar name hangs under a slot only as wide as the slot, so a long name is drawn
+// a little smaller (the serif face is wide: about 7 letters fill a slot at full size).
+// Backpack and merchant slots are wider and use the same name at full size.
+var HOTBAR_SHORT={noisemaker:'NOISE'};
+function hotbarName(w){ return (w&&HOTBAR_SHORT[w.type])||(w&&w.def&&w.def.name)||''; }
+function hotbarNameScale(w){
+  const n=hotbarName(w).length||1;
+  return Math.max(0.55,Math.min(1,7.1/n)).toFixed(2);
+}
+function makeSlotEl(w,keyLabel,isActive,onBar){
   const el=document.createElement('div');
   el.className='wslot'+(isActive?' active':'')+(w?'':' empty');
   el.innerHTML=
     (keyLabel?`<span class="wkey">${keyLabel}</span>`:'')+
-    (w?`${iconHTML(w.type,w.def)}<span class="wlabel">${w.def.name}</span>`:'·');
+    (w?`${iconHTML(w.type,w.def)}<span class="wlabel" style="--lf:${onBar?hotbarNameScale(w):Math.min(1,8.5/w.def.name.length).toFixed(2)}">${onBar?hotbarName(w):w.def.name}</span>`:'·');
   return el;
 }
 
@@ -5861,7 +5913,7 @@ function updateHUD(){
   hud.innerHTML='';
   // Exactly 5 fixed slots — overflow lives in the backpack, never on the canvas
   P.hotbar.forEach((w,i)=>{
-    const el=makeSlotEl(w,i+1,P.activeWeapon===w&&!!w);
+    const el=makeSlotEl(w,i+1,P.activeWeapon===w&&!!w,true);
     if(w){
       function equipThis(e){
         e.preventDefault();e.stopPropagation();
@@ -7310,7 +7362,7 @@ function openShop(preserveScroll){
       wrap.style.cssText='display:flex;flex-direction:column;align-items:center;gap:3px;';
       const el=document.createElement('div');
       el.className='wslot'+(pendingLoadout.includes(si)?' selected':'');
-      el.innerHTML=`${iconHTML(t,def)}<span class="wlabel">${def.name}${shots!==null?' ('+shots+')':''}</span>`;
+      el.innerHTML=`${iconHTML(t,def)}<span class="wlabel" style="--lf:${Math.min(1,8.5/(def.name+(shots!==null?' ('+shots+')':'')).length).toFixed(2)}">${def.name}${shots!==null?' ('+shots+')':''}</span>`;
       function tapStash(e){
         e.preventDefault();e.stopPropagation();
         const ix=pendingLoadout.indexOf(si);
@@ -7423,7 +7475,7 @@ function setupReplayUI(){
     return;
   }
   chk.disabled=false; sec.style.opacity='1';
-  if(lbl) lbl.textContent='👻 WATCH REPLAY — race your best pace';
+  if(lbl) lbl.textContent='👻 WATCH REPLAY — your last escape';
   stage.style.display=chk.checked?'block':'none';
   // .onchange replaces (never stacks) across openShop re-renders
   chk.onchange=()=>{
@@ -7469,24 +7521,33 @@ function drawReplayFrame(){
   }
   const dot=(r,c,color,rad)=>{ ctx.fillStyle=color; ctx.beginPath();
     ctx.arc(ox+(c+0.5)*cell,oy+(r+0.5)*cell,rad,0,Math.PI*2); ctx.fill(); };
-  // ghost — your BEST pace projected onto this route
-  let delta=null;
-  if(B.bestSec>0){
-    const gf=clamp(te/(B.bestSec*1000),0,1), gi=clamp(Math.round(gf*last),0,last);
-    const pulse=0.45+0.3*Math.sin(performance.now()/200);
-    ctx.globalAlpha=pulse; dot(path[gi][1],path[gi][2],'#bfc8e0',Math.max(2,cell*0.7)); ctx.globalAlpha=1;
-    delta=Math.round(te/1000 - B.bestSec*(pi/Math.max(1,last))); // <0 = ahead of best
+  // the Minotaurs: each one's head where it was at this moment (older replays have none)
+  const foes=Array.isArray(B.foes)?B.foes:[];
+  ctx.imageSmoothingEnabled=false;
+  const hs=clamp(Math.round(cell*2.8),26,56);
+  for(const f of foes){
+    const p=f&&f.p; if(!p||!p.length||te<p[0][0]) continue;
+    let k=0; while(k<p.length-1 && p[k+1][0]<=te) k++;
+    let fr=p[k][1], fc=p[k][2];
+    if(k<p.length-1){
+      const a=p[k], b=p[k+1], span=Math.max(1,b[0]-a[0]), t=clamp((te-a[0])/span,0,1);
+      fr=a[1]+(b[1]-a[1])*t; fc=a[2]+(b[2]-a[2])*t;
+    }
+    const cx=ox+(fc+0.5)*cell, cy=oy+(fr+0.5)*cell, hd=HEADS[f.v]||HEADS.classic;
+    if(hd&&hd.loaded){
+      ctx.fillStyle='rgba(10,7,16,.75)'; ctx.beginPath(); ctx.arc(cx,cy,hs*0.58,0,Math.PI*2); ctx.fill();
+      ctx.drawImage(hd.img,Math.round(cx-hs/2),Math.round(cy-hs/2),hs,hs);
+    } else { ctx.fillStyle='#d04040'; ctx.beginPath(); ctx.arc(cx,cy,Math.max(3,cell*1.1),0,Math.PI*2); ctx.fill(); }
   }
-  // you — gold dot with a short fading trail
+  // you: a gold dot with a short fading trail
   ctx.globalAlpha=0.3;
-  for(let k=Math.max(0,pi-5);k<pi;k++) dot(path[k][1],path[k][2],'#c9a84c',Math.max(1.2,cell*0.4));
+  for(let k=Math.max(0,pi-8);k<pi;k++) dot(path[k][1],path[k][2],'#c9a84c',Math.max(1.2,cell*0.4));
   ctx.globalAlpha=1;
   dot(pr,pc,'#ffd86a',Math.max(2.4,cell*0.85));
   const sEl=document.getElementById('replaySplit');
   if(sEl){
-    if(delta===null){ sEl.textContent='⏱ '+B.timeSec+'s · first clear at this size — no ghost yet'; sEl.style.color='#8a7a5a'; }
-    else { sEl.textContent='⏱ '+B.timeSec+'s · best '+B.bestSec+'s · 👻 '+(delta<=0?'−':'+')+Math.abs(delta)+'s';
-           sEl.style.color=delta<=0?'#80e860':'#e06050'; }
+    sEl.textContent='⏱ '+Math.floor(te/1000)+'s / '+B.timeSec+'s'+(foes.length?'':' · no Minotaur route saved for this run');
+    sEl.style.color='#8a7a5a';
   }
 }
 
@@ -7587,17 +7648,20 @@ function showOverlay(type,reason=''){
       const _bk2='b'+Math.floor((totalRuns-1)/5);
       _gp2.ghosts=_gp2.ghosts||{};
       const _prev=_gp2.ghosts[_bk2]&&_gp2.ghosts[_bk2].time;
-      // Ghost Replay: persist this run's full route + maze; the ghost to race is the
-      // PREVIOUS best (_prev), so the merchant replay shows you vs your old best pace.
+      // Ghost Replay: persist this run's route, the Minotaurs' routes and the maze, so the
+      // merchant can replay the map you just escaped. (bestSec is kept in the blob but no longer drawn.)
       try{
         const _dur=_runPath.length?_runPath[_runPath.length-1][0]:0;
-        localStorage.setItem(replayKey(), JSON.stringify({
-          v:1,
+        const _rb={
+          v:2,
           grid:grid.map(row=>row.join('')).join('|'), cols:COLS, rows:ROWS,
           exit:[EXIT.r,EXIT.c],
           path:_runPath, durMs:_dur, timeSec:survived, bestSec:_prev||0,
-          daily:dailyMode?1:0
-        }));
+          daily:dailyMode?1:0,
+          foes:_runFoes.map(f=>({v:f.v,p:f.p}))
+        };
+        try{ localStorage.setItem(replayKey(), JSON.stringify(_rb)); }
+        catch(e1){ _rb.foes=[]; localStorage.setItem(replayKey(), JSON.stringify(_rb)); } // storage full: keep the route, drop the Minotaurs
       }catch(e){}
       if(!_prev||survived<_prev){
         _gp2.ghosts[_bk2]={time:survived};
@@ -7898,6 +7962,7 @@ function update(dt){
   pxWarmTick(); // lazy sheets: ask for what is in this maze
   if(backpackOpen||pauseOpen||tutorialFrozen()) return; // (the tutorial stops the world while a Minotaur lesson is read)
   // Reset per-frame movement flag (set by movePlayer if player has active input)
+  replayTrackFoes(); // Ghost Replay: where the Minotaurs are
   P.movedThisFrame=false;
   // Continuous player movement (keyboard + joystick) — sets P.movedThisFrame
   movePlayer(dt); // continuous movement reads JOY directly — no legacy step-tick (A2 removed)
@@ -9674,7 +9739,7 @@ try{
   window.addEventListener('pagehide',()=>saveRunState(true));
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')saveRunState(true);});
   crashBootCheck(); // did the last session die mid-run? record it (diagnostics only)
-  resizeCanvas();buildPalette();loadSprites();loadItemIcons();
+  resizeCanvas();buildPalette();loadSprites();loadItemIcons();loadHeadIcons();
   loadProgress();
   buildTitleScreen(); // sets up CONTINUE vs NEW GAME based on save
   updateHighScoreDisplay();
