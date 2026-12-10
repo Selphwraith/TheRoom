@@ -101,6 +101,7 @@ test('P2: foldWardenStats is an EMA — recent runs dominate, history fades', ()
 
 test('P2: warden stays neutral without history (n < 2)', () => {
   const g = createGame({ seed: 221 });
+  g.eval('totalRuns=40'); // a veteran: every kind is open (tests/variant_unlocks.test.js covers the climb)
   const w = g.eval('JSON.parse(JSON.stringify(wardenWeights()))');
   assertEq(JSON.stringify(w), JSON.stringify({ classic: 3, bruiser: 1, scout: 1, blind: 1, tactician: 1 }));
   assertEq(g.eval('wardenMessage()'), null);
@@ -108,6 +109,7 @@ test('P2: warden stays neutral without history (n < 2)', () => {
 
 test('P2: trapper fingerprint boosts Tacticians; statue fingerprint culls Blind Ones', () => {
   const g = createGame({ seed: 222 });
+  g.eval('totalRuns=40'); // a veteran: every kind is open (tests/variant_unlocks.test.js covers the climb)
   // trapper: ~2 mines per run over 5 effective runs
   g.eval(`getActiveProfile().warden={mines:10,stuns:0,defuses:0,still:10,move:300,fast:0,n:5}`);
   let w = g.eval('JSON.parse(JSON.stringify(wardenWeights()))');
@@ -123,6 +125,7 @@ test('P2: trapper fingerprint boosts Tacticians; statue fingerprint culls Blind 
 
 test('P2: adaptive picks measurably shift variant composition', () => {
   const g = createGame({ seed: 223 });
+  g.eval('totalRuns=40'); // a veteran: every kind is open (tests/variant_unlocks.test.js covers the climb)
   const sample = profile => {
     g.eval(`getActiveProfile().warden=${profile}`);
     g.eval('_rand=mulberry32(777)'); // deterministic sampling
@@ -619,6 +622,7 @@ test('LAUNCH FIX: leaderboard hides the redundant name line for single-name prof
 
 test('P2: multi-enemy packs still anchor on at least one classic', () => {
   const g = createGame({ seed: 225 });
+  g.eval('totalRuns=40'); // a veteran: every kind is open (tests/variant_unlocks.test.js covers the climb)
   g.eval(`getActiveProfile().warden={mines:12,stuns:12,defuses:5,still:0,move:100,fast:5,n:5}`);
   const ok = g.eval(`(function(){
     for(let i=0;i<50;i++){

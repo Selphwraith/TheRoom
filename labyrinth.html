@@ -794,7 +794,7 @@ html.uiS #hideWrap,html.uiS #defuseWrap,html.uiS #digWrap{bottom:calc((var(--hbB
         <div class="htRow"><div class="htKey" style="color:#c9a84c">TIER I</div><div class="htDesc">1 Minotaur · Slow deliberate movement · Long reaction window</div></div>
         <div class="htRow"><div class="htKey" style="color:#e08030">TIER II</div><div class="htDesc">1 Minotaur · Noticeably faster · Quicker path recalculation</div></div>
         <div class="htRow"><div class="htKey" style="color:#c04040">TIER III</div><div class="htDesc">2 Minotaurs · Approaches original speed · Coordinated hunting from two directions</div></div>
-        <div class="htRow"><div class="htKey" style="color:#a030a0">VARIANTS</div><div class="htDesc"><b>🐂 Classic</b> — armed with a club, predicts your path. &nbsp;<b>🦬 Bruiser</b> — slow, no weapons, breaks walls. &nbsp;<b>🦅 Scout</b> — fast, ranged only, half damage. &nbsp;<b>🙈 Blind One</b> — hears movement anywhere on the map; standing still loses it completely. &nbsp;<b>💣 Tactician</b> — looks like the Classic but ignores you — it's busy laying mines on your path to the exit every 10 seconds. Composition is random each run.</div></div>
+        <div class="htRow"><div class="htKey" style="color:#a030a0">VARIANTS</div><div class="htDesc"><b>🐂 Classic</b> — armed with a club, predicts your path. &nbsp;<b>🦬 Bruiser</b> — slow, no weapons, breaks walls. &nbsp;<b>🦅 Scout</b> — fast, ranged only, half damage. &nbsp;<b>🙈 Blind One</b> — hears movement anywhere on the map; standing still loses it completely. &nbsp;<b>💣 Tactician</b> — looks like the Classic but ignores you — it's busy laying mines on your path to the exit every 10 seconds. Composition is random each run. <b>They arrive one at a time:</b> only the Classic at first, the Tactician after 5 escapes, the Bruiser after 10, the Scout after 15 and the Blind One after 20 (each starts rare and becomes common over a few runs).</div></div>
         <div class="htRow"><div class="htKey" style="color:#a030a0">TIER IV</div><div class="htDesc">3 Minotaurs · Fast · Aggressive · Short shoot cooldown</div></div>
         <div class="htRow"><div class="htKey" style="color:#4080e0">TIER V</div><div class="htDesc">4 Minotaurs · Maximum speed · Near-constant pressure from multiple angles</div></div>
         <div class="htRow"><div class="htKey" style="color:#e0d0f0">ASCENSION</div><div class="htDesc">Beyond 25 wins every run carries a rotating rite — 🕯️ fading light, 🫥 veiled mines, 👥 twin wardens, ⚡ swift death, or a 🔒 sealed exit. The status bar shows the active rite's mark.</div></div>
@@ -2619,7 +2619,26 @@ function wardenSignals(){
     fastR:(W.fast||0)/n,
   };
 }
+// ─── Variants arrive one at a time (docs/VARIANT_UNLOCKS.md) ───
+// A new kind can appear after this many ESCAPES (totalRuns, the same count that raises the tier).
+// Until then only the Classic. Once a kind is open it is still a random draw: it just joins the pool,
+// at a third of its weight for its first 3 escapes, then full. The Daily Gauntlet and the Endless
+// Siege use every kind (they are not part of the climb); Ironman climbs from run 0, so it unlocks too.
+const VARIANT_UNLOCK={classic:0,tactician:5,bruiser:10,scout:15,blind:20};
+const VARIANT_RAMP=3;
+function variantsOpen(){
+  if(dailyMode||endlessMode) return null; // all
+  const o={}; for(const k of Object.keys(VARIANT_UNLOCK)){ if(totalRuns>=VARIANT_UNLOCK[k]) o[k]=VARIANT_UNLOCK[k]?Math.min(1,(1+totalRuns-VARIANT_UNLOCK[k])/(VARIANT_RAMP+1)):1; }
+  return o;
+}
 function wardenWeights(){
+  const w=wardenWeightsRaw(), open=variantsOpen();
+  if(!open) return w;
+  const out={};
+  for(const k of Object.keys(w)) if(open[k]!==undefined) out[k]=k==='classic'?w[k]:w[k]*Math.max(0.33,open[k]);
+  return out;
+}
+function wardenWeightsRaw(){
   const w={classic:3,bruiser:1,scout:1,blind:1,tactician:1};
   if(dailyMode) return w;
   const s=wardenSignals();
@@ -2631,6 +2650,19 @@ function wardenWeights(){
   if(s.stunsPR>2){w.scout+=1;w.bruiser+=0.8;}          // brawler → range + bulk
   for(const k of Object.keys(w)) w[k]=clamp(w[k],0.25,5);
   return w;
+}
+// The first time a kind turns up for a profile, say so (once, stored on the profile)
+function variantFirstMeet(ids){
+  try{
+    if(dailyMode||endlessMode||hunterMode||tutorialMode||ironmanMode) return;
+    const p=getActiveProfile(); if(!p) return;
+    p.metVariants=p.metVariants||{};
+    const fresh=ids.filter(v=>v!=='classic'&&!p.metVariants[v]);
+    if(!fresh.length) return;
+    for(const v of fresh) p.metVariants[v]=1;
+    saveProfiles();
+    const v=VARIANTS[fresh[0]]; if(v) setTimeout(()=>{ try{ showToast('NEW: THE '+v.name+' — '+v.desc,3200); }catch(e){} },900);
+  }catch(e){}
 }
 function wardenMessage(){
   if(dailyMode) return null;
@@ -5586,6 +5618,7 @@ function initGame(){
   // Count is TIER-driven (was: totalRuns/10, decoupled from tier)
   const minoCount=getTier().minos+(activeMod&&activeMod.id==='twin'?1:0);
   const variantIds=pickWardenVariants(minoCount);
+  variantFirstMeet(variantIds);
 
   // Difficulty tier scaling
   const tc=getTier();
