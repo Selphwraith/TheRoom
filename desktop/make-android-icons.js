@@ -1,5 +1,5 @@
 'use strict';
-// One-shot: splash.png centre crop → Android launcher icons at every density.
+// One-shot: splash.jpg centre crop → Android launcher icons at every density.
 // Run from desktop/ (reuses its Electron): npx electron make-android-icons.js
 // Overwrites the Capacitor template's placeholder robot icons.
 const { app, nativeImage } = require('electron');
@@ -18,7 +18,7 @@ const DENSITIES = {
 
 app.whenReady().then(() => {
   try {
-    const src = nativeImage.createFromPath(path.join(__dirname, '..', 'splash.png'));
+    const src = nativeImage.createFromPath(path.join(__dirname, '..', 'splash.jpg'));
     const { width, height } = src.getSize();
     const side = Math.min(width, height);
     const crop = src.crop({

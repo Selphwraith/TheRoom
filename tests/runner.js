@@ -32,6 +32,7 @@ const FILES = [
   'ai_smarter.test.js',
   'item_icons.test.js',
   'tutorial.test.js',
+  'lazy_assets.test.js',
 ];
 
 const filter = process.argv[2] || '';

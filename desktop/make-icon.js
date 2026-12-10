@@ -1,5 +1,5 @@
 'use strict';
-// One-shot icon builder: splash.png → centered square crop → multi-size .ico
+// One-shot icon builder: splash.jpg → centered square crop → multi-size .ico
 // Run with: npx electron make-icon.js   (uses Electron's nativeImage; no
 // native deps). Writes build/icon.ico for electron-builder.
 const { app, nativeImage } = require('electron');
@@ -8,7 +8,7 @@ const path = require('path');
 
 app.whenReady().then(async () => {
   try {
-    const src = nativeImage.createFromPath(path.join(__dirname, '..', 'splash.png'));
+    const src = nativeImage.createFromPath(path.join(__dirname, '..', 'splash.jpg'));
     const { width, height } = src.getSize();
     const side = Math.min(width, height);
     const crop = src.crop({
