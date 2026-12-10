@@ -84,13 +84,26 @@ test('tutorial: every lesson can be done with the real controls, start to exit, 
   assertEq(g.eval('P.hasExitKey'), true); assertEq(room(g), 5);
   assertEq(g.eval(`grid[${M.gates.g4[0]}][${M.gates.g4[1]}]===FLOOR`), true);
   // 5 through the door: it shuts behind him, one Classic appears far off and unaware
-  assert(walkTo(g, M.r5In[0], M.r5In[1])); settle(g);
+  walkTo(g, M.r5In[0], M.r5In[1], 300); settle(g); // (the world freezes as he steps through)
   assertEq(room(g), 6);
   assertEq(g.eval('enemies.length'), 1); assertEq(g.eval('enemies[0].variant'), 'classic');
   assert(g.eval('md(enemies[0].r,enemies[0].c,P.r,P.c)') > 12, 'out of its notice range');
   assertEq(g.eval('enemies[0].scentR'), -1);
   assertEq(g.eval(`grid[${M.gates.g4[0]}][${M.gates.g4[1]}]===WALL`), true, 'the door shut behind him');
   assert(/NOT NOTICED/.test(text(g)), text(g));
+  // the world stops while he reads it: neither he nor the Minotaur moves until he continues
+  assertEq(g.eval('tutorialFrozen()'), true, 'frozen for the first Minotaur lesson');
+  const before = g.eval('[P.rx,P.ry,enemies[0].rx,enemies[0].ry]').join();
+  g.setKeys({ d: true }); for (let i = 0; i < 120; i++) g.tick(16); g.releaseKeys();
+  assertEq(g.eval('[P.rx,P.ry,enemies[0].rx,enemies[0].ry]').join(), before, 'nothing moved');
+  g.eval('tutorialContinue()');
+  assertEq(g.eval('tutorialFrozen()'), false);
+  // and once more when it gets his scent, then never again
+  g.eval('enemies[0].scentR=P.r;enemies[0].scentC=P.c'); settle(g, 2);
+  assert(/KNOWS WHERE YOU ARE/.test(text(g)), text(g));
+  assertEq(g.eval('tutorialFrozen()'), true, 'frozen for the scent lesson');
+  g.eval('tutorialContinue()'); settle(g, 5);
+  assertEq(g.eval('tutorialFrozen()'), false, 'each lesson stops the game once');
   assert(g.eval(`items.some(i=>i.type==='bow')&&items.some(i=>i.type==='mine')`), 'a bow and a mine are laid out');
   // stun it, then leave
   g.eval(`stunEnemy(enemies[0],60000,'TEST')`); settle(g);
@@ -133,7 +146,7 @@ test('tutorial: caught by the Minotaur, he restarts the last room and the Minota
   settle(g);
   assertEq(room(g), 6);
   let caught = false;
-  for (let i = 0; i < 6000 && !caught; i++) { g.tick(16); caught = g.eval('_tut.caught') > 0; }
+  for (let i = 0; i < 6000 && !caught; i++) { g.tick(16); g.eval('tutorialContinue()'); caught = g.eval('_tut.caught') > 0; }
   assert(caught, 'standing still, he is found and caught');
   assertEq(g.eval('phase'), 'PLAY'); assertEq(g.eval('P.alive'), true);
   assertEq(g.eval('[P.r,P.c]').join(), g.eval('TUT_MAP.r5In').join(), 'back at the door');

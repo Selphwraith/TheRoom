@@ -23,7 +23,8 @@ Tests: `tests/tutorial.test.js` (played with the real movement, pickup, fire and
 | 5 | Minotaur | walk in (the door shuts behind), stun the Classic or slip past it, reach the exit | the end card |
 
 In step 5 the banner follows what the Minotaur knows: not noticed, has the scent, stunned, up
-again. A dotted line shows its path (yellow while it wanders, red once it has the scent). A
+again. The first two of those lessons freeze the world (`_tutHold`, `tutorialFrozen()`): the player
+and the Minotaur stand still until he taps CONTINUE or presses Enter, once per lesson. A dotted line shows its path (yellow while it wanders, red once it has the scent). A
 bow and a mine are laid out, and come back if the player has nothing left.
 
 The end card names the four other kinds in one line each (Scout, Bruiser, Tactician, Blind One).
