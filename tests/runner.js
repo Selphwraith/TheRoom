@@ -33,6 +33,7 @@ const FILES = [
   'item_icons.test.js',
   'tutorial.test.js',
   'lazy_assets.test.js',
+  'line_of_sight.test.js',
 ];
 
 const filter = process.argv[2] || '';

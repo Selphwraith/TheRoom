@@ -258,3 +258,6 @@ read/drive state with `g.eval('P.hp')` etc. `node tests/runner.js` — ~3 s, no 
 Sound is distance: `minoSoundTarget()` gives the nearest Minotaur's volume from `SOUND_RANGE` (16) tiles, straight through walls. It is muffled (quieter, low-pass `minoFilter`) when he has no line of sight and cannot arrive within `DANGER_TILES`.
 
 Danger is distance along his way: `reachTiles(E)` is the tiles E must walk to stand on the player (corridor path; straight line for the Bruiser, a Scout with a clear shot, and a Blind One attuning). `threatNow()` caches the soonest, refreshed every 200 ms. The status label (`DANGER NEARBY` at 8 tiles, `IT IS CLOSE` at 3), the red glitch (8) and the screen rumble (12, Scout 9) all read it. The count is the same at every tier, so a faster Minotaur gives less warning in seconds (Tier I about 5.3 s at 8 tiles, Tier V about 2.3 s). Tests: `tests/danger.test.js`.
+
+## Line of sight
+`losUpdate()` (top of `drawAll`) casts rays over the tile grid; `drawFogLOS` paints black, the remembered plan (`_seen`), then cuts the lit shape out. `losSees(x,y)` and `losSeesBody(x,y,rad)` answer "is this in sight". Anything new that is drawn over the fog canvas for a hidden thing must ask them. Full notes: `docs/LINE_OF_SIGHT.md`.

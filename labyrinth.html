@@ -504,7 +504,7 @@ canvas{display:block}
    --ui scales the thumb controls and can come out smaller than the choice
    when the space under the map is short (uiFit). The map itself, the fog and
    the art never scale. Without the class everything is exactly as before. */
-:root{--ui:1;--uiz:1;--hbS:38px;--hbB:140px;--hbR:96px;--ctl:0px;--mbT:64px;}
+:root{--ui:1;--uiz:1;--hbS:38px;--hbB:140px;--hbR:96px;--ctl:0px;--mbT:64px;--mapT:74px;}
 /* the title, status bar and map centre in the space ABOVE the thumb controls */
 html.uiS body{padding-bottom:var(--ctl);}
 html.uiS #menuBtn{top:var(--mbT);right:6px;}
@@ -516,7 +516,9 @@ html.uiS #tutBar,html.uiS #toast,html.uiS #stunWrap,
 html.uiS #hideWrap,html.uiS #defuseWrap,html.uiS #digWrap,html.uiS #achPopup,
 html.uiS #ov,html.uiS #shopOv,html.uiS #achOv,html.uiS #profileOv,html.uiS #lbOv,
 html.uiS #levelUpOv,html.uiS #pausePanel,html.uiS #diagPanel{zoom:var(--uiz);}
-html.uiS #toast{white-space:normal;max-width:84%;width:max-content;}
+html.uiS #toast{white-space:normal;max-width:84%;width:max-content;top:calc((var(--mapT) + 46px)/var(--uiz));}
+/* toasts and the stun bar sit over the top of the map, not over the status bar */
+html.uiS #stunWrap{top:calc((var(--mapT) + 8px)/var(--uiz));}
 html.uiS #ov,html.uiS #levelUpOv{justify-content:safe center;overflow-y:auto;touch-action:pan-y;padding:14px 10px;box-sizing:border-box;}
 html.uiS #shopGrid{grid-template-columns:repeat(auto-fill,minmax(118px,1fr));}
 html.uiS .ach-grid{grid-template-columns:repeat(auto-fill,minmax(118px,1fr));}
@@ -633,6 +635,7 @@ html.uiS #hideWrap,html.uiS #defuseWrap,html.uiS #digWrap{bottom:calc((var(--hbB
         <h3>MOVEMENT</h3>
         <div class="htRow"><div class="htKey">WASD / ↑↓←→</div><div class="htDesc">Move in any cardinal direction. Hold two keys at once for diagonal movement.</div></div>
         <div class="htRow"><div class="htKey">🕹️ Joystick</div><div class="htDesc">Full analog stick on mobile. Push any direction including diagonals. Speed scales with how far you push the stick.</div></div>
+        <div class="htRow"><div class="htKey">👁️ Sight</div><div class="htDesc"><b>Walls block your sight.</b> You see well for 4 tiles, then it gets darker out to 8. Anything behind a wall is hidden, Minotaurs too, so listen. Places you have been stay on screen as a dark grey plan, but not what is in them. Ironman has no such memory. The pause menu can switch back to the old round light.</div></div>
       </div>
       <div class="htSection">
         <h3>COMBAT — 🔥 FIRE BUTTON (F / Space)</h3>
@@ -658,7 +661,7 @@ html.uiS #hideWrap,html.uiS #defuseWrap,html.uiS #digWrap{bottom:calc((var(--hbB
         <div class="htGrid">
           <div class="htCard" data-icon="knife"><div class="ci">🗡️</div><div class="cn">KNIFE</div><div class="cd">Melee · 1.5 tile range · press F facing the Minotaur</div><div class="cs">Stuns 1.4s</div></div>
           <div class="htCard" data-icon="club"><div class="ci">🪓</div><div class="cn">CLUB</div><div class="cd">Melee · 1.5 tile range · found in the maze, you start with nothing</div><div class="cs">Stuns 2.0s</div></div>
-          <div class="htCard" data-icon="torch"><div class="ci">🔦</div><div class="cn">TORCH</div><div class="cd">Area of effect · 2.5 tile range · widens your fog while held</div><div class="cs">Stuns 2.4s</div></div>
+          <div class="htCard" data-icon="torch"><div class="ci">🔦</div><div class="cn">TORCH</div><div class="cd">Area of effect · 2.5 tile range · widens your light while held</div><div class="cs">Stuns 2.4s</div></div>
           <div class="htCard" data-icon="bow"><div class="ci">🏹</div><div class="cn">BOW</div><div class="cd">Ranged projectile · fires in last-moved direction</div><div class="cs">Stuns 3.2s</div></div>
           <div class="htCard" data-icon="xbow"><div class="ci">⚔️</div><div class="cn">CROSSBOW</div><div class="cd">Ranged · longer range than bow · Precision perk extends it further</div><div class="cs">Stuns 5.0s</div></div>
           <div class="htCard" data-icon="mine"><div class="ci">💣</div><div class="cn">MINE</div><div class="cd">Placed at feet with 🔥. Hold 🔧 to camouflage. Detonates on contact.</div><div class="cs">Stuns 6.0s · hidden mines ambush</div></div>
@@ -704,9 +707,9 @@ html.uiS #hideWrap,html.uiS #defuseWrap,html.uiS #digWrap{bottom:calc((var(--hbB
           <div class="htCard"><div class="ci">👟</div><div class="cn">FLEET FOOT</div><div class="cd">+30% base movement speed</div><div class="cs">100 💰</div></div>
           <div class="htCard"><div class="ci">⛓️</div><div class="cn">IRON GRIP</div><div class="cd">+50% stun duration on all weapon hits</div><div class="cs">130 💰</div></div>
           <div class="htCard"><div class="ci">⚔️</div><div class="cn">ARMORER</div><div class="cd">Spawn holding a random weapon instead of empty handed</div><div class="cs">160 💰</div></div>
-          <div class="htCard"><div class="ci">🔴</div><div class="cn">HUNTER'S EYE</div><div class="cd">Pulsing red arrow inside your fog circle always pointing to the nearest Minotaur. Shows tile distance.</div><div class="cs">110 💰</div></div>
-          <div class="htCard"><div class="ci">🕯️</div><div class="cn">LANTERN</div><div class="cd">+2 tile fog visibility radius</div><div class="cs">140 💰</div></div>
-          <div class="htCard"><div class="ci">🔮</div><div class="cn">SIXTH SENSE</div><div class="cd">Enemy mines glow through the fog so you can see them before stepping on them</div><div class="cs">150 💰</div></div>
+          <div class="htCard"><div class="ci">🔴</div><div class="cn">HUNTER'S EYE</div><div class="cd">Pulsing red arrow inside your light always pointing to the nearest Minotaur. Shows tile distance.</div><div class="cs">110 💰</div></div>
+          <div class="htCard"><div class="ci">🕯️</div><div class="cn">LANTERN</div><div class="cd">You see 2 tiles farther</div><div class="cs">140 💰</div></div>
+          <div class="htCard"><div class="ci">🔮</div><div class="cn">SIXTH SENSE</div><div class="cd">Enemy mines glow through the dark and through walls so you can see them before stepping on them</div><div class="cs">150 💰</div></div>
           <div class="htCard"><div class="ci">🧤</div><div class="cn">STEADY HANDS</div><div class="cd">Halves both defuse and camouflage time to 1 second each. Stacks with Nimble Fingers perm perk.</div><div class="cs">100 💰</div></div>
         </div>
       </div>
@@ -719,7 +722,7 @@ html.uiS #hideWrap,html.uiS #defuseWrap,html.uiS #digWrap{bottom:calc((var(--hbB
         <p style="font-size:13px;letter-spacing:0.3px;color:#a89060;margin-bottom:12px;line-height:1.85">After winning runs 3, 6, 9, 12… a level-up screen appears before the shop. Choose one perk from all available options. These are permanent — they never reset and stack across every future run. Each has a maximum stack count.</p>
         <div class="htGrid">
           <div class="htCard"><div class="ci">⚡</div><div class="cn">SWIFTNESS</div><div class="cd">+8% base movement speed per stack. Stacks with Fleet Foot shop item.</div><div class="cs">Max 3 · up to +24%</div></div>
-          <div class="htCard"><div class="ci">👁️</div><div class="cn">CLARITY</div><div class="cd">+0.5 tile fog visibility radius per stack. Stacks with Lantern shop item.</div><div class="cs">Max 3 · up to +1.5 tiles</div></div>
+          <div class="htCard"><div class="ci">👁️</div><div class="cn">CLARITY</div><div class="cd">You see 0.5 tiles farther per stack. Stacks with Lantern shop item.</div><div class="cs">Max 3 · up to +1.5 tiles</div></div>
           <div class="htCard"><div class="ci">🩸</div><div class="cn">VITALITY</div><div class="cd">+½ HP per stack. Every 2 stacks = 1 full extra starting HP. A half-filled pip in the health bar shows a pending half.</div><div class="cs">Max 4 · up to +2 full HP</div></div>
           <div class="htCard"><div class="ci">⛓️</div><div class="cn">BREAKER</div><div class="cd">+10% stun duration on all your weapon hits per stack. Stacks with Iron Grip shop item.</div><div class="cs">Max 3 · up to +30%</div></div>
           <div class="htCard"><div class="ci">🎯</div><div class="cn">PRECISION</div><div class="cd">+15% projectile range per stack. Makes bow and crossbow reach further. Stacks with Iron Grip.</div><div class="cs">Max 2 · up to +30%</div></div>
@@ -857,6 +860,7 @@ html.uiS #hideWrap,html.uiS #defuseWrap,html.uiS #digWrap{bottom:calc((var(--hbB
     <button class="pauseBtn" id="pbContinue">CONTINUE</button>
     <button class="pauseBtn" id="pbHowTo">HOW TO PLAY</button>
     <button class="pauseBtn" id="pbUiSize" style="display:none">UI SIZE: LARGE</button>
+    <button class="pauseBtn" id="pbSight">SIGHT: WALLS BLOCK IT</button>
     <button class="pauseBtn" id="pbQuit">QUIT TO TITLE</button>
     <button class="pauseBtn" id="pbDiag" style="font-size:9px;opacity:.75">🐞 DIAGNOSTICS</button>
     <div id="pauseNote">YOUR RUN IS SAVED AUTOMATICALLY</div>
@@ -1280,7 +1284,7 @@ const TIERS={
 // rotating RULE modifiers instead. Deterministic per run count — a restored
 // run re-derives the same modifier.
 const ASCENSION_MODS=[
-  {id:'fading', name:'FADING LIGHT', icon:'🕯️', desc:'the fog closes in over time'},
+  {id:'fading', name:'FADING LIGHT', icon:'🕯️', desc:'the dark closes in over time'},
   {id:'veiled', name:'VEILED MINES', icon:'🫥', desc:'enemy mines visible only within 2 tiles'},
   {id:'twin',   name:'TWIN WARDENS', icon:'👥', desc:'one additional hunter'},
   {id:'swift',  name:'SWIFT DEATH',  icon:'⚡', desc:'hunters move 15% faster'},
@@ -2368,6 +2372,7 @@ function saveRunState(force){
     const data={
       v:1, ts:Date.now(),
       grid:grid.map(row=>row.join('')).join('|'),
+      seen:losSeenString(), // what he has seen (docs/LINE_OF_SIGHT.md)
       exit:{r:EXIT.r,c:EXIT.c},
       vault:vaultRect,
       lock:{on:exitLocked,has:!!(P&&P.hasExitKey)},
@@ -2415,6 +2420,7 @@ function restoreRun(){
   runs--;     // resume, not a new run
   try{
     grid=data.grid.split('|').map(s=>s.split('').map(Number));
+    losSeenLoad(data.seen); // what he had seen (an older save: nothing, he re-learns it)
     EXIT.r=data.exit.r;EXIT.c=data.exit.c;
     vaultRect=data.vault||null;
     invalidateFloorCache();
@@ -2610,8 +2616,8 @@ const SHOP_ITEMS=[
   {id:'longStun',   name:'IRON GRIP',    icon:'⛓️', cost:130, desc:'+50% stun duration on hits',     color:'#6090d0'},
   {id:'extraWeapon',name:'ARMORER',      icon:'⚔️', cost:160, desc:'Spawn with a random weapon',     color:'#c8a050'},
   {id:'compass',    name:'HUNTER\'S EYE',icon:'🔴', cost:110, desc:'Arrow points to nearest Minotaur',color:'#e04040'},
-  {id:'wideFog',    name:'LANTERN',      icon:'🕯️', cost:140, desc:'+2 tile fog visibility',         color:'#e0a030'},
-  {id:'mineDetect', name:'SIXTH SENSE',  icon:'🔮', cost:150, desc:'Enemy mines glow through fog',   color:'#a040c0'},
+  {id:'wideFog',    name:'LANTERN',      icon:'🕯️', cost:140, desc:'See 2 tiles farther',         color:'#e0a030'},
+  {id:'mineDetect', name:'SIXTH SENSE',  icon:'🔮', cost:150, desc:'Enemy mines glow through the dark',   color:'#a040c0'},
   {id:'quickDefuse',name:'STEADY HANDS', icon:'🧤', cost:100, desc:'Defuse & hide time halved (1s each)', color:'#40a060'},
   {id:'pickaxe',    name:'PICKAXE',      icon:'⛏️', cost:200, desc:'Hold interact at a wall to dig through it — breaks after this run', color:'#b08040'},
   {id:'stunbow',    name:'STUN BOW',     icon:'🌟', cost:250,  desc:'3 shots — stuns as long as a mine, reloads every 3s', color:'#e0d020'},
@@ -2623,7 +2629,7 @@ const SHOP_ITEMS=[
 // permPerks persists across all runs.
 const PERM_PERKS=[
   {id:'swiftness', icon:'⚡', name:'SWIFTNESS',      effect:'+8% move speed',              maxStacks:3, color:'#e8d040'},
-  {id:'clarity',   icon:'👁️', name:'CLARITY',        effect:'+0.5 tile fog radius',        maxStacks:3, color:'#60c0e0'},
+  {id:'clarity',   icon:'👁️', name:'CLARITY',        effect:'See 0.5 tiles farther',        maxStacks:3, color:'#60c0e0'},
   {id:'vitality',  icon:'🩸', name:'VITALITY',       effect:'+½ HP (×2 = full HP)',        maxStacks:4, color:'#e04040'},
   {id:'breaker',   icon:'⛓️', name:'BREAKER',        effect:'+10% stun duration',          maxStacks:3, color:'#6090d0'},
   {id:'precision', icon:'🎯', name:'PRECISION',      effect:'+15% projectile range',       maxStacks:2, color:'#80d060'},
@@ -5034,7 +5040,7 @@ function tutorialTick(){
   if(t.room===1){
     if(P.c>=M.marker[1]-1){
       t.room=2; _tutOpen('g1'); _tutItem('bow',M.bow); t.ring=M.bow;
-      showToast('YOUR LIGHT ONLY REACHES SO FAR. LISTEN FOR WHAT IT DOES NOT SHOW.',2600);
+      showToast(losOn()?'WALLS HIDE WHAT IS BEHIND THEM. LISTEN FOR WHAT YOU CANNOT SEE.':'YOUR LIGHT ONLY REACHES SO FAR. LISTEN FOR WHAT IT DOES NOT SHOW.',3200);
       _tutSay(2,'YOU START WITH NOTHING. WALK OVER THE BOW TO PICK IT UP.');
     }
   } else if(t.room===2){
@@ -5169,6 +5175,7 @@ function initGame(){
   // life at tier V has earned the rites.
   activeMod=(!dailyMode&&!hunterMode&&tier>=5&&totalRuns>=25)?ASCENSION_MODS[totalRuns%ASCENSION_MODS.length]:null;
   invalidateFloorCache();
+  losReset(); // a new maze: nothing seen yet
   resizeCanvas();buildPalette();
   projectiles=[];traps=[];items=[];powerupItems=[];activePowerups=[];
   try{updatePowerupBar();}catch(e){}
@@ -7798,7 +7805,8 @@ function applyUiScale(){
     const free=(blockH>0&&blockH<H)?H-blockH-8:H*0.4;
     const f=_uiFit=uiFit(z,W,free);
     root.style.setProperty('--ctl',f.need+'px');
-    try{ root.style.setProperty('--mbT',Math.max(6,Math.round(hdr.getBoundingClientRect().top))+'px'); }catch(e){}
+    try{ root.style.setProperty('--mbT',Math.max(6,Math.round(hdr.getBoundingClientRect().top))+'px');
+         root.style.setProperty('--mapT',Math.max(40,Math.round(wrap.getBoundingClientRect().top))+'px'); }catch(e){}
     root.style.setProperty('--ui',String(f.ui));
     root.style.setProperty('--hbS',f.slot+'px');
     root.style.setProperty('--hbB',f.hbB+'px');
@@ -8284,6 +8292,7 @@ function lerpColor(a,b,t){
 function hexRgb(h){h=h||'#c9a84c';return[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)).join(',');}
 
 function drawAll(){
+  losUpdate(); // what is in sight this frame
   ctx.save();
   const totalShk=shk+rumble;
   // Shake offset
@@ -8299,8 +8308,10 @@ function drawAll(){
   ctx.fillStyle='#07060400';ctx.fillRect(camX,camY,viewW(),viewH());
   drawMaze();drawTraps();drawItems();drawProjectiles();drawExit();
   if(tutorialMode) drawTutorial();
-  for(const E of enemies) if(E.alive===false&&onScreen(E.rx,E.ry,T*4)) drawMinotaur(E); // bodies first, under the living
-  for(const E of enemies) if(E.alive&&onScreen(E.rx,E.ry,T*4)) drawMinotaur(E);
+  // A Minotaur is drawn only while part of the floor it stands on is in sight (never in Hunter Mode: he IS one)
+  const _seeE=E=>hunterMode||losSeesBody(E.rx,E.ry,T*0.85);
+  for(const E of enemies) if(E.alive===false&&onScreen(E.rx,E.ry,T*4)&&_seeE(E)) drawMinotaur(E); // bodies first, under the living
+  for(const E of enemies) if(E.alive&&onScreen(E.rx,E.ry,T*4)&&_seeE(E)) drawMinotaur(E);
   if(P.alive||P.pxOver) drawPlayer(); // dead with a death animation: he is drawn falling, then lying there
   ctx.restore();
   drawFog();
@@ -8365,8 +8376,8 @@ function drawExit(){
   const x=tx(EXIT.c),y=ty(EXIT.r);
   const p=0.7+0.3*Math.sin(Date.now()/380);
   const distToExit=md(P.r,P.c,EXIT.r,EXIT.c);
-  const innerVis=FOG_INNER_TILES+fogBonus();
-  const revealed=distToExit<=innerVis;
+  const innerVis=fogInnerTiles()+fogBonus();
+  const revealed=distToExit<=innerVis&&losSees(x,y);
   // Glow is always present (dim hint even in fog); amber while sealed
   const sealed=exitLocked&&!P.hasExitKey;
   const glowAlpha=revealed?0.65*p:0.18*p;
@@ -8893,6 +8904,190 @@ function drawGlitch(){
   fogCtx.restore();
 }
 
+
+// ═══════════════════════════════════════
+// LINE OF SIGHT (docs/LINE_OF_SIGHT.md)
+// ═══════════════════════════════════════
+// Walls block sight. He sees well for LOS_INNER_TILES, then it gets steadily
+// darker to black at FOG_OUTER_TILES (light bonuses add to both). Rays are
+// cast over the tile grid from where he stands; the lit shape is drawn small
+// and scaled up, so its edges are soft, and it is cast from five points close
+// together, so a shadow behind a corner has a real soft edge that widens with
+// distance. Places he has seen stay as a dark grey plan of walls and floor
+// (never what is in them); Ironman has no such memory. Minotaurs are drawn
+// only while some part of the floor they stand on is in sight.
+// The pause menu can switch back to the old round light (SIGHT).
+const SIGHT_KEY='labyrinth_sight';
+const LOS_INNER_TILES=4.0;      // fully lit radius with walls blocking sight (the old light: FOG_INNER_TILES)
+const LOS_RAYS=720;             // rays from where he stands (also: what is in sight, what is remembered)
+const LOS_SOFT_RAYS=360;        // rays from each of the four points around him (soft shadow edges)
+const LOS_SOFT_OFFSET=0.2;      // tiles: how far those four points are from his centre
+const LOS_MASK_PX=6;            // the lit shape is drawn at this many pixels per tile, then scaled up (soft)
+const LOS_MEM_FLOOR='#121215', LOS_MEM_WALL='#2e2e35', LOS_MEM_EXIT='#4a3c16';
+let _losOn=null;
+function losPref(){ try{ return localStorage.getItem(SIGHT_KEY)==='classic'?'classic':'los'; }catch(e){ return 'los'; } }
+function losOn(){ if(_losOn===null) _losOn=(losPref()==='los'); return _losOn; }
+function toggleSight(){
+  try{ localStorage.setItem(SIGHT_KEY,losOn()?'classic':'los'); }catch(e){}
+  _losOn=null; losLabel();
+}
+function losLabel(){
+  try{ const b=document.getElementById('pbSight'); if(b) b.textContent=losOn()?'SIGHT: WALLS BLOCK IT':'SIGHT: OLD ROUND LIGHT'; }catch(e){}
+}
+function fogInnerTiles(){ return losOn()?LOS_INNER_TILES:FOG_INNER_TILES; }
+
+// What he has seen this run: 0 never, 1 floor, 2 wall (as it was when he saw it)
+let _seen=new Uint8Array(0), _seenCols=0;
+function losReset(){ _seen=new Uint8Array(ROWS*COLS); _seenCols=COLS; _los.ok=false; }
+function losMemoryOn(){ return !ironmanMode; } // Ironman: what he cannot see now is black
+function losSeenString(){ let o=''; for(let i=0;i<_seen.length;i++) o+=_seen[i]; return o; }
+function losSeenLoad(str){
+  losReset();
+  if(typeof str!=='string'||str.length!==_seen.length) return;
+  for(let i=0;i<str.length;i++){ const v=str.charCodeAt(i)-48; _seen[i]=(v===1||v===2)?v:0; }
+}
+
+function _losSrc(n){ return {ox:0,oy:0,n,d:new Float32Array(n),hits:[],cos:null,sin:null}; }
+const _los={ok:false,ox:0,oy:0,R:0,inner:0,mx:0,my:0,m:1,
+  src:[_losSrc(LOS_RAYS),_losSrc(LOS_SOFT_RAYS),_losSrc(LOS_SOFT_RAYS),_losSrc(LOS_SOFT_RAYS),_losSrc(LOS_SOFT_RAYS)],
+  stamp:new Int32Array(0),tick:0};
+for(const s of _los.src){
+  s.cos=new Float32Array(s.n); s.sin=new Float32Array(s.n);
+  for(let i=0;i<s.n;i++){ const a=i/s.n*Math.PI*2; s.cos[i]=Math.cos(a); s.sin[i]=Math.sin(a); }
+}
+
+// One ray over the tile grid from world pixel (ox,oy) along the unit vector
+// (dx,dy), at most R long. Returns how far he sees along it: to the face of
+// the first wall, or R. `src.hits` collects each wall tile a ray stopped on
+// (once per cast), and with mark the tiles it crossed are remembered.
+function losCast(src,ox,oy,dx,dy,R,mark){
+  let c=Math.floor(ox/T), r=Math.floor(oy/T);
+  const sc=dx>0?1:-1, sr=dy>0?1:-1;
+  const adx=Math.abs(dx), ady=Math.abs(dy);
+  const tdx=adx>1e-9?T/adx:Infinity, tdy=ady>1e-9?T/ady:Infinity;
+  let tX=adx>1e-9?(dx>0?(c+1)*T-ox:ox-c*T)/adx:Infinity;
+  let tY=ady>1e-9?(dy>0?(r+1)*T-oy:oy-r*T)/ady:Infinity;
+  const markR=R*0.95;
+  for(let i=0;i<96;i++){
+    let t;
+    if(tX<tY){ t=tX; tX+=tdx; c+=sc; } else { t=tY; tY+=tdy; r+=sr; }
+    if(t>=R) return R;
+    if(r<0||c<0||r>=ROWS||c>=COLS) return t;
+    const k=r*COLS+c;
+    if(grid[r][c]===WALL){
+      if(_los.stamp[k]!==_los.tick){ _los.stamp[k]=_los.tick; src.hits.push(k); }
+      if(mark&&t<markR) _seen[k]=2;
+      return t;
+    }
+    if(mark&&t<markR) _seen[k]=1;
+  }
+  return R;
+}
+// Cast every ray. Called once a frame, before anything is drawn.
+function losUpdate(){
+  _los.ok=false;
+  if(!losOn()||!P||!grid||!grid.length) return;
+  const A=(hunterMode&&enemies[0])?enemies[0]:P;
+  const R=(FOG_OUTER_TILES+fogBonus())*T;
+  if(!(R>=1)||!isFinite(A.rx)||!isFinite(A.ry)) return;
+  if(_seen.length!==ROWS*COLS||_seenCols!==COLS) losReset();
+  if(_los.stamp.length!==ROWS*COLS) _los.stamp=new Int32Array(ROWS*COLS);
+  _los.ox=A.rx; _los.oy=A.ry; _los.R=R; _los.inner=Math.max(0,Math.min(R*0.92,(LOS_INNER_TILES+fogBonus())*T));
+  const off=LOS_SOFT_OFFSET*T;
+  const pts=[[0,0],[off,off],[-off,off],[off,-off],[-off,-off]];
+  const wallAt=(x,y)=>{ const r=Math.floor(y/T),c=Math.floor(x/T); return r<0||c<0||r>=ROWS||c>=COLS||grid[r][c]===WALL; };
+  for(let j=0;j<_los.src.length;j++){
+    const s=_los.src[j];
+    let ox=A.rx+pts[j][0], oy=A.ry+pts[j][1];
+    if(j>0&&wallAt(ox,oy)){ ox=A.rx; oy=A.ry; } // a point that would be inside a wall: use his centre
+    s.ox=ox; s.oy=oy; s.hits.length=0;
+    _los.tick=(_los.tick+1)|0; if(_los.tick===0) _los.tick=1;
+    const mark=(j===0);
+    if(mark){ const r0=Math.floor(oy/T),c0=Math.floor(ox/T); if(r0>=0&&c0>=0&&r0<ROWS&&c0<COLS) _seen[r0*COLS+c0]=grid[r0][c0]===WALL?2:1; }
+    for(let i=0;i<s.n;i++) s.d[i]=losCast(s,ox,oy,s.cos[i],s.sin[i],R,mark);
+  }
+  _los.ok=true;
+}
+// Is this world pixel in sight right now? (With the old round light: always.)
+function losSees(wx,wy){
+  if(!losOn()) return true;
+  if(!_los.ok) return false;
+  const s=_los.src[0], dx=wx-s.ox, dy=wy-s.oy, dist=Math.sqrt(dx*dx+dy*dy);
+  if(dist>_los.R) return false;
+  if(dist<1) return true;
+  let i=Math.round(Math.atan2(dy,dx)/(Math.PI*2)*s.n); i=((i%s.n)+s.n)%s.n;
+  return dist<=s.d[i]+0.5;
+}
+// Is any part of the floor a body stands on in sight? rad: half its width in pixels.
+function losSeesBody(wx,wy,rad){
+  if(!losOn()) return true;
+  if(losSees(wx,wy)) return true;
+  const q=rad*0.7;
+  return losSees(wx+rad,wy)||losSees(wx-rad,wy)||losSees(wx,wy+rad)||losSees(wx,wy-rad)||
+         losSees(wx+q,wy+q)||losSees(wx-q,wy+q)||losSees(wx+q,wy-q)||losSees(wx-q,wy-q);
+}
+// The lit shape of one cast: the sight polygon plus every wall tile a ray stopped on
+function _losTrace(c,s){
+  c.moveTo(s.ox+s.cos[0]*s.d[0],s.oy+s.sin[0]*s.d[0]);
+  for(let i=1;i<s.n;i++) c.lineTo(s.ox+s.cos[i]*s.d[i],s.oy+s.sin[i]*s.d[i]);
+  c.closePath();
+  for(const k of s.hits){ const r=(k/COLS)|0, cc=k-r*COLS; c.rect(cc*T,r*T,T,T); }
+}
+let _losMaskCv=null,_losMaskCtx=null;
+function _losRenderMask(){
+  if(!_losMaskCv){ _losMaskCv=document.createElement('canvas'); _losMaskCtx=_losMaskCv.getContext('2d'); }
+  const c=_losMaskCtx, m=LOS_MASK_PX/T, R=_los.R, pad=T*1.5;
+  const size=Math.max(8,Math.ceil((2*R+2*pad)*m));
+  if(_losMaskCv.width!==size||_losMaskCv.height!==size){ _losMaskCv.width=size; _losMaskCv.height=size; }
+  const x0=_los.ox-R-pad, y0=_los.oy-R-pad;
+  _los.mx=x0; _los.my=y0; _los.m=m;
+  c.setTransform(1,0,0,1,0,0);
+  c.globalCompositeOperation='source-over'; c.globalAlpha=1;
+  c.clearRect(0,0,size,size);
+  c.setTransform(m,0,0,m,-x0*m,-y0*m);
+  c.fillStyle='#fff';
+  c.globalCompositeOperation='lighter'; c.globalAlpha=1/_los.src.length;
+  for(const s of _los.src){ c.beginPath(); _losTrace(c,s); c.fill(); }
+  // bright to `inner`, then steadily darker to black at R
+  c.globalAlpha=1; c.globalCompositeOperation='destination-in';
+  const g=c.createRadialGradient(_los.ox,_los.oy,0,_los.ox,_los.oy,R);
+  const k=_los.inner/R;
+  g.addColorStop(0,'rgba(0,0,0,1)'); g.addColorStop(k,'rgba(0,0,0,1)');
+  g.addColorStop(k+(1-k)*0.25,'rgba(0,0,0,0.74)');
+  g.addColorStop(k+(1-k)*0.5,'rgba(0,0,0,0.48)');
+  g.addColorStop(k+(1-k)*0.75,'rgba(0,0,0,0.22)');
+  g.addColorStop(1,'rgba(0,0,0,0)');
+  c.fillStyle=g; c.fillRect(x0,y0,2*R+2*pad,2*R+2*pad);
+  c.globalCompositeOperation='source-over';
+}
+// The fog with walls blocking sight: black, the grey plan of what he has seen, then the lit shape cut out of both
+function drawFogLOS(w,h){
+  const bleed=4/viewZ;
+  fogCtx.fillStyle='#000';
+  fogCtx.fillRect(0,0,w,h);
+  if(losMemoryOn()&&_seen.length===ROWS*COLS){
+    const r0=Math.max(0,Math.floor(camY/T)-1), r1=Math.min(ROWS-1,Math.ceil((camY+viewH())/T)+1);
+    const c0=Math.max(0,Math.floor(camX/T)-1), c1=Math.min(COLS-1,Math.ceil((camX+viewW())/T)+1);
+    for(let pass=1;pass<=2;pass++){
+      fogCtx.fillStyle=pass===1?LOS_MEM_FLOOR:LOS_MEM_WALL;
+      for(let r=r0;r<=r1;r++) for(let c=c0;c<=c1;c++){
+        if(_seen[r*COLS+c]===pass) fogCtx.fillRect(c*T-camX+bleed,r*T-camY+bleed,T+0.5,T+0.5);
+      }
+    }
+    if(!endlessMode&&EXIT&&_seen[EXIT.r*COLS+EXIT.c]){
+      fogCtx.fillStyle=LOS_MEM_EXIT;
+      fogCtx.fillRect(EXIT.c*T-camX+bleed+T*0.2,EXIT.r*T-camY+bleed+T*0.2,T*0.6,T*0.6);
+    }
+  }
+  if(!_los.ok) return;
+  _losRenderMask();
+  fogCtx.save();
+  fogCtx.globalCompositeOperation='destination-out';
+  fogCtx.imageSmoothingEnabled=true;
+  fogCtx.drawImage(_losMaskCv,_los.mx-camX+bleed,_los.my-camY+bleed,_losMaskCv.width/_los.m,_losMaskCv.height/_los.m);
+  fogCtx.restore();
+}
+
 // ═══════════════════════════════════════
 // FOG OF WAR
 // ═══════════════════════════════════════
@@ -8911,6 +9106,8 @@ function drawFog(){
   const bleed=4/viewZ;
   const fx=fogX+bleed, fy=fogY+bleed;
 
+  if(losOn()) drawFogLOS(w,h); // walls block sight (docs/LINE_OF_SIGHT.md)
+  else {
   fogCtx.fillStyle='#000';
   fogCtx.fillRect(0,0,w,h);
 
@@ -8932,6 +9129,7 @@ function drawFog(){
   fogCtx.arc(fx,fy,outerR,0,Math.PI*2);
   fogCtx.fill();
   fogCtx.restore();
+  } // the old round light
 
   fogCtx.save();
   fogCtx.globalCompositeOperation='source-atop';
@@ -8985,7 +9183,7 @@ function drawFog(){
       const bleed=4/viewZ;
       const pvx=P.rx-camX+bleed, pvy=P.ry-camY+bleed;
       const ang=Math.atan2(ne.ry-P.ry,ne.rx-P.rx);
-      const arrowDist=FOG_INNER_TILES*T*0.72;
+      const arrowDist=fogInnerTiles()*T*0.72;
       const ax=pvx+Math.cos(ang)*arrowDist,ay=pvy+Math.sin(ang)*arrowDist;
       const pulse=0.55+0.45*Math.sin(Date.now()/220);
       fogCtx.save();
@@ -9409,6 +9607,9 @@ function wireOvButtons(){
   try{ const _ts=document.getElementById('tutSkip');
     _ts.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();tutorialSkipTap();});
     _ts.addEventListener('touchend',e=>{e.preventDefault();e.stopPropagation();tutorialSkipTap();},{passive:false}); }catch(e){}
+  try{ const _sg=document.getElementById('pbSight'); losLabel();
+    _sg.addEventListener('click',e=>{e.preventDefault();toggleSight();});
+    _sg.addEventListener('touchend',e=>{e.preventDefault();toggleSight();},{passive:false}); }catch(e){}
   try{ const _us=document.getElementById('pbUiSize');
     _us.addEventListener('click',e=>{e.preventDefault();cycleUiSize();});
     _us.addEventListener('touchend',e=>{e.preventDefault();cycleUiSize();},{passive:false}); }catch(e){}
