@@ -514,7 +514,8 @@ test('game: a bow shot plays the bow sheet\'s attack, fast, facing the shot, the
   g.eval(`P.dir='left'; P.dir8='up-left'; playerFire()`);
   const p = poseOf(g);
   assertEq(p.id, 'player_bow', 'the spent bow is still drawn while he looses'); assertEq(p.name, 'attack'); assertEq(p.once, true);
-  assertEq(p.dir, 'left', 'faces where the arrow goes, not the diagonal he was walking');
+  assertEq(p.dir, 'up-left', 'faces where the arrow goes: the diagonal he is drawn facing (8-way shots, docs/AIMING.md)');
+  assertEq(Math.round(g.eval('projectiles[projectiles.length-1].angle')*4/Math.PI), 5, 'and the arrow flies up-left (225 degrees)');
   const dur = g.eval(`PX.duration('player_bow','attack','left')`), rate = g.eval('PX_ATTACK_RATE');
   g.setKeys({ a: 1 }); for (let t = 0; t < dur * 1000 / rate * 0.6; t += 16) g.tick(16);
   assertEq(poseOf(g).id, 'player_bow', 'walking does not cut a shot short');

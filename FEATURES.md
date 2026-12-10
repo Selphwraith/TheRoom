@@ -119,3 +119,9 @@ Walls block sight: bright for 4 tiles, black at 8, soft shadows round corners. M
 
 ## Level up screen
 Tap an upgrade to select it, then CONFIRM. Confirming with nothing selected stays on the page and says "CHOOSE AN UPGRADE FIRST". A swipe to read never picks anything, and the whole screen scrolls at every UI size. There is no skip.
+
+---
+
+## Aiming: 8-way shots, drag to aim, aim line (built)
+Ranged shots follow the facing in 8 directions, the fire button can be dragged to aim anywhere,
+and a dotted aim line shows where the shot goes and turns red on a Minotaur in sight. See `docs/AIMING.md`.
