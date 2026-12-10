@@ -5,7 +5,7 @@ const path = require('path');
 const { createGame } = require('./env');
 const { test, assert, assertEq } = require('./t');
 
-const NEW = ['cha_ching', 'buy_denied', 'coin_pickup', 'powerup_pickup', 'equip_click', 'level_up', 'escape_win', 'player_death', 'achievement'];
+const NEW = ['cha_ching', 'buy_denied', 'coin_pickup', 'powerup_pickup', 'equip_click', 'level_up', 'escape_win', 'player_death', 'achievement', 'heartbeat_low', 'blink_whoosh', 'door_open'];
 
 function withAudio(g) {
   g.eval(`globalThis._made={}; audioCtx={sampleRate:44100,
@@ -27,10 +27,11 @@ test('sounds: each stand-in is a sane clip (finite, audible, not clipping, not t
   const g = createGame({ seed: 2 });
   withAudio(g);
   for (const n of NEW) {
-    const st = JSON.parse(g.eval(`(function(){ const b=SOUND_STANDIN.${n}(); const d=b.getChannelData(0); let pk=0,bad=0; for(const v of d){ if(!isFinite(v)) bad++; pk=Math.max(pk,Math.abs(v)); }
+    const st = JSON.parse(g.eval(`(function(){ const b=SOUND_STANDIN.${n}(); const d=b.getChannelData(0); let pk=0,bad=0,clip=0; for(const v of d){ if(!isFinite(v)) bad++; pk=Math.max(pk,Math.abs(v)); if(Math.abs(v)>=0.999) clip++; }
       let tail=0; const k=Math.floor(0.01*b.sampleRate); for(let i=d.length-k;i<d.length;i++) tail=Math.max(tail,Math.abs(d[i]));
-      return JSON.stringify({pk,bad,dur:b.duration,tail}); })()`));
+      return JSON.stringify({pk,bad,clip,dur:b.duration,tail}); })()`));
     assertEq(st.bad, 0, `${n} has no NaN`);
+    assert(st.clip < 5, `${n} does not clip (${st.clip} samples at full scale)`);
     assert(st.pk >= 0.3 && st.pk <= 1, `${n} peak ${st.pk.toFixed(2)} is audible and not clipped hard`);
     assert(st.dur >= 0.05 && st.dur <= 2, `${n} lasts ${st.dur.toFixed(2)}s`);
     assert(st.tail < 0.05, `${n} ends quietly (${st.tail.toFixed(3)}) so it does not click`);
@@ -78,4 +79,39 @@ test('sounds: the win and the death each have their own sound', () => {
   assertEq(played(g)[0], 'escape_win');
   g.eval(`_played.length=0; initGame(); try{ showOverlay('dead','x'); }catch(e){}`);
   assertEq(played(g)[0], 'player_death');
+});
+
+test('sounds: the heartbeat plays only while one hit from death after being hurt, about once a second', () => {
+  const g = createGame({ seed: 7 });
+  g.eval(`initGame(); phase='PLAY'; hunterMode=false;`);
+  spy(g);
+  g.eval(`P.hp=1; heartbeatTick(16);`);
+  assertEq(played(g).length, 0, 'a base 1 HP player is always one hit from death: silent');
+  g.eval(`P.perks.extraHP=true; P.hp=2; heartbeatTick(16);`);
+  assertEq(played(g).length, 0, 'healthy: silent');
+  g.eval(`P.hp=1; _hbLeft=0; heartbeatTick(16);`);
+  assertEq(played(g).join(), 'heartbeat_low', 'wounded: beats');
+  g.eval(`for(let i=0;i<30;i++) heartbeatTick(16);`);
+  assertEq(played(g).length, 1, 'not again within the beat');
+  g.eval(`for(let i=0;i<40;i++) heartbeatTick(16);`);
+  assertEq(played(g).length, 2, 'and again about a second later');
+  g.eval(`P.hp=2; heartbeatTick(16); P.hp=1; heartbeatTick(16);`);
+  assertEq(played(g).length, 3, 'healed then hurt again: beats at once');
+  g.eval(`P.alive=false; _hbLeft=0; heartbeatTick(16);`);
+  assertEq(played(g).length, 3, 'dead: silent');
+});
+
+test('sounds: blink whooshes, a secret door grinds open, taking the exit key opens the exit', () => {
+  const g = createGame({ seed: 8 });
+  g.eval(`initGame(); phase='PLAY';`);
+  spy(g);
+  g.eval(`applyPowerup('blink');`);
+  assert(played(g).includes('blink_whoosh'), 'blink');
+  g.eval(`globalThis._at=[]; playSoundAt=function(n){ _at.push(n); };
+    openSecretDoor({cells:[[5,5],[5,6],[6,5],[6,6]],open:false});`);
+  assertEq(g.eval('_at.join()'), 'door_open');
+  g.eval(`_played.length=0; exitDoorUnlockSound();`);
+  assertEq(played(g).length, 0, 'a moment after the key chime, not at once');
+  g.clock.advance(400);
+  assertEq(played(g).join(), 'door_open');
 });
