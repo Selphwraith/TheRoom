@@ -72,7 +72,7 @@ test('tutorial: every lesson can be done with the real controls, start to exit, 
   assertEq(g.eval('P.activeWeapon&&P.activeWeapon.type'), 'mine');
   assert(walkTo(g, M.mine[0], M.mine[1] + 2)); g.eval('playerFire()'); settle(g);
   assert(g.eval(`traps.some(t=>t.owner==='player')`), 'his mine is down');
-  assert(/DEFUSE/.test(text(g)), text(g));
+  assert(/DEFUSE/.test(text(g)) && /RED MINE/.test(text(g)), text(g));
   assert(walkTo(g, M.enemyMine[0], M.enemyMine[1] - 1), 'beside the practice mine'); settle(g);
   g.eval('tryStartDefuse()'); g.setKeys({ e: true });
   for (let i = 0; i < 400 && g.eval(`traps.some(t=>t.owner==='enemy')`); i++) g.tick(16);
