@@ -58,6 +58,8 @@ test('tutorial: every lesson can be done with the real controls, start to exit, 
   assert(walkTo(g, M.marker[0], M.marker[1]), 'reached the ring'); settle(g);
   assertEq(room(g), 2); assertEq(g.eval(`grid[${M.gates.g1[0]}][${M.gates.g1[1]}]===FLOOR`), true);
   // 2 pick the bow up (it is equipped), face the target, shoot it
+  settle(g, 30);
+  assert(/WALK OVER THE BOW/.test(text(g)) && !/MISSED/.test(text(g)), 'before he has the bow the lesson does not say missed: ' + text(g));
   assert(walkTo(g, M.bow[0], M.bow[1])); settle(g);
   assertEq(g.eval('P.activeWeapon&&P.activeWeapon.type'), 'bow', 'the first weapon is equipped');
   assert(/SHOOT/.test(text(g)), text(g));

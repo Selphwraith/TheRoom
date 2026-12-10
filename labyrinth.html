@@ -4921,11 +4921,13 @@ function tutorialTick(){
   } else if(t.room===2){
     if(!t.dummyHit){
       if(_tutHolds('bow')){
+        t.hadBow=true;
         t.ring=M.dummy;
         _tutSay(2,isTouchDevice?'FACE THE TARGET AND TAP 🔥 TO SHOOT. A BOW IS ONE SHOT.':'FACE THE TARGET AND PRESS F OR SPACE TO SHOOT. A BOW IS ONE SHOT.');
       } else {
         // missed: the bow comes back
-        if(!projectiles.some(p=>p.owner==='player')){ _tutItem('bow',M.bow); t.ring=M.bow; _tutSay(2,'MISSED. PICK THE BOW UP AGAIN AND FACE THE TARGET.'); }
+        // (only once he has had it and shot: before the first pickup the lesson text stays)
+        if(t.hadBow&&!projectiles.some(p=>p.owner==='player')){ _tutItem('bow',M.bow); t.ring=M.bow; _tutSay(2,'MISSED. PICK THE BOW UP AGAIN AND FACE THE TARGET.'); }
       }
       const dx=tx(M.dummy[1]),dy=ty(M.dummy[0]);
       for(let i=projectiles.length-1;i>=0;i--){
