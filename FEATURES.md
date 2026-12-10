@@ -108,3 +108,6 @@ The title screen downloads about 1.4 MB instead of about 19 MB. Minotaur and wea
 
 ## Line of sight
 Walls block sight: bright for 4 tiles, black at 8, soft shadows round corners. Minotaurs, items and mines behind a wall are hidden. Seen places stay as a dark grey plan (not in Ironman). Pause menu SIGHT switches back to the old round light. See `docs/LINE_OF_SIGHT.md`.
+
+## Level up screen
+Tap an upgrade to select it, then CONFIRM. Confirming with nothing selected stays on the page and says "CHOOSE AN UPGRADE FIRST". A swipe to read never picks anything, and the whole screen scrolls at every UI size. There is no skip.
