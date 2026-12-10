@@ -8,7 +8,7 @@ file: open `labyrinth.html` in a browser. No build system, no dependencies.
 | Path | What |
 |---|---|
 | `labyrinth.html` | the entire game (CSS + DOM + ~5,100 lines of JS) |
-| `sprites/`, `sounds/`, `splash.png` | optional assets — the game silently falls back to drawn shapes / silence |
+| `sprites/`, `sounds/`, `splash.jpg` | optional assets — the game silently falls back to drawn shapes / silence |
 | `tests/` | headless Node test harness — `node tests/runner.js` (no deps, Node ≥ 18, ~3 s) |
 | `AUDIT.md` | code audit: bugs, dead code, perf items, doc drift (IDs cross-referenced from tests) |
 | `FEATURES.md` | proposed features (logic/UI only) with design notes |

@@ -154,3 +154,6 @@ They are made by `python3 scripts/make_item_icons.py` (Pillow, numpy, scipy), no
 - Knife, mine and the bowstring are drawn in the script (too small or hidden in the sheets). The Slayer has no player sheet: it is the stun xbow turned crimson.
 - To replace one with proper art, drop a 40x40 PNG at the same path and remove that entry
   from the script's `ORDER` so it does not overwrite it.
+
+## After an import: WebP
+Run `python3 scripts/make_webp.py` after `import-pixellab.js`. It writes a lossless `.webp` beside each sheet (a third of the size); the game loads that first and the sheets are fetched lazily (`docs/LAZY_LOADING.md`). A test fails if a WebP is older than its PNG.

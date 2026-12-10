@@ -497,11 +497,51 @@ canvas{display:block}
 #levelUpSkip{font-size:9px;letter-spacing:3px;color:var(--dim);cursor:pointer;border:none;background:none;font-family:'Cinzel',serif;padding:6px 16px;transition:color .2s;}
 #levelUpSkip:hover{color:var(--fg);}
 .hpip.half{background:linear-gradient(90deg,var(--red) 50%,#1a0a0a 50%);border-color:rgba(255,80,80,.4);box-shadow:0 0 4px rgba(200,30,30,.4);}
+
+/* ── UI SIZE on phones (docs/UI_SCALE.md) ──────────────────────────────
+   html.uiS is set by applyUiScale() on touch devices when the size is above
+   Normal. --uiz scales text, chips and menus (the player's choice, as is);
+   --ui scales the thumb controls and can come out smaller than the choice
+   when the space under the map is short (uiFit). The map itself, the fog and
+   the art never scale. Without the class everything is exactly as before. */
+:root{--ui:1;--uiz:1;--hbS:38px;--hbB:140px;--hbR:96px;--ctl:0px;--mbT:64px;}
+/* the title, status bar and map centre in the space ABOVE the thumb controls */
+html.uiS body{padding-bottom:var(--ctl);}
+html.uiS #menuBtn{top:var(--mbT);right:6px;}
+html.uiS h1{letter-spacing:5px;}
+/* the status bar and the chips over the map stop growing at 1.25: past that they eat the map */
+html.uiS #statusbar,html.uiS #runMods{zoom:min(var(--uiz),1.25);}
+html.uiS #hdr{min-height:calc(34px*var(--uiz) + 4px);align-items:center;margin-bottom:2px;}
+html.uiS #tutBar,html.uiS #toast,html.uiS #stunWrap,
+html.uiS #hideWrap,html.uiS #defuseWrap,html.uiS #digWrap,html.uiS #achPopup,
+html.uiS #ov,html.uiS #shopOv,html.uiS #achOv,html.uiS #profileOv,html.uiS #lbOv,
+html.uiS #levelUpOv,html.uiS #pausePanel,html.uiS #diagPanel{zoom:var(--uiz);}
+html.uiS #toast{white-space:normal;max-width:84%;width:max-content;}
+html.uiS #ov,html.uiS #levelUpOv{justify-content:safe center;overflow-y:auto;touch-action:pan-y;padding:14px 10px;box-sizing:border-box;}
+html.uiS #shopGrid{grid-template-columns:repeat(auto-fill,minmax(118px,1fr));}
+html.uiS .ach-grid{grid-template-columns:repeat(auto-fill,minmax(118px,1fr));}
+html.uiS .luCard{width:118px;}
+@media(max-width:380px){html.uiS #hdr::before,html.uiS #hdr::after{display:none;}}
+html.uiS #bpHint{font-size:calc(9px*var(--uiz));}
+html.uiS #bpEmpty,html.uiS #bpClose{font-size:calc(10px*var(--uiz));}
+html.uiS #menuBtn{width:calc(34px*var(--uiz));height:calc(34px*var(--uiz));font-size:calc(16px*var(--uiz));}
+html.uiS #joystickBase{width:calc(110px*var(--ui));height:calc(110px*var(--ui));}
+html.uiS #joystickNub{width:calc(44px*var(--ui));height:calc(44px*var(--ui));}
+html.uiS #fireBtn{width:calc(80px*var(--ui));height:calc(80px*var(--ui));font-size:calc(30px*var(--ui));}
+html.uiS #interactBtn{width:calc(64px*var(--ui));height:calc(64px*var(--ui));font-size:calc(22px*var(--ui));bottom:calc(34px + 80px*var(--ui));}
+html.uiS #weaponHUD{bottom:var(--hbB);left:8px;right:var(--hbR);gap:4px;}
+html.uiS #weaponHUD .wslot{width:var(--hbS);height:var(--hbS);font-size:calc(var(--hbS)*.4);}
+html.uiS #weaponHUD .wslot .wkey{font-size:calc(var(--hbS)*.2);}
+html.uiS #weaponHUD .wslot.bagBtn{font-size:calc(var(--hbS)*.45);}
+html.uiS #weaponHUD .bagCount{font-size:calc(var(--hbS)*.24);min-width:calc(var(--hbS)*.4);height:calc(var(--hbS)*.4);line-height:calc(var(--hbS)*.4);}
+html.uiS #powerupBar{left:calc(40px + 110px*var(--ui));right:calc(24px + 80px*var(--ui));}
+html.uiS .puTimer{width:44px;}
+html.uiS #hideWrap,html.uiS #defuseWrap,html.uiS #digWrap{bottom:calc((var(--hbB) + var(--hbS) + 10px)/var(--uiz));}
 </style>
 </head>
 <body>
 <div id="splashOv" style="display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:clamp(40px,10vh,80px);">
-  <img src="splash.png" alt="The Labyrinth" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;display:block;z-index:0;pointer-events:none;">
+  <img src="splash.jpg" alt="The Labyrinth" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;display:block;z-index:0;pointer-events:none;">
   <div style="position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:16px;width:100%;max-width:320px;">
     <div class="splashTap" id="splashTapHint">TAP TO BEGIN</div>
     <div id="splashButtons" style="display:flex;flex-direction:column;align-items:center;gap:12px;width:100%;"></div>
@@ -816,6 +856,7 @@ canvas{display:block}
     <h3>⏸ PAUSED</h3>
     <button class="pauseBtn" id="pbContinue">CONTINUE</button>
     <button class="pauseBtn" id="pbHowTo">HOW TO PLAY</button>
+    <button class="pauseBtn" id="pbUiSize" style="display:none">UI SIZE: LARGE</button>
     <button class="pauseBtn" id="pbQuit">QUIT TO TITLE</button>
     <button class="pauseBtn" id="pbDiag" style="font-size:9px;opacity:.75">🐞 DIAGNOSTICS</button>
     <div id="pauseNote">YOUR RUN IS SAVED AUTOMATICALLY</div>
@@ -1110,6 +1151,7 @@ function resizeCanvas(){
   fogCv.width=vw+8;fogCv.height=vh+8;
   fogCv.style.left='-4px';fogCv.style.top='-4px';
   wrap.style.width=vw+'px';
+  try{ if(typeof applyUiScale==='function') applyUiScale(); }catch(e){}
   if(phase==='PLAY') drawAll();
 }
 
@@ -2768,24 +2810,37 @@ const STEP_KEYS=['step_stone','step_stone2','step_stone3'];
 let minoStepIdx=0;
 const MINO_STEP_KEYS=['step_stone','step_stone2','step_stone3']; // same files, pitched down in playMinoStep
 
+// The two music tracks are 7.3 MB of the 8.3 MB of sound: they wait their turn.
+const SOUND_MUSIC={music_game:1,music_menu:1};
+const _soundAsked={}; // name -> the one promise for that file (settles either way)
+function loadSound(name){
+  if(_soundAsked[name]) return _soundAsked[name];
+  const path=SOUND_FILES[name];
+  if(!audioCtx||!path) return Promise.resolve();
+  return _soundAsked[name]=fetch(path)
+    .then(r=>{ if(!r.ok) throw new Error('missing'); return r.arrayBuffer(); })
+    .then(buf=>audioCtx.decodeAudioData(buf))
+    .then(decoded=>{
+      sounds[name]=decoded;
+      if(name==='minotaur_rumble') startMinotaurLoop();
+      // Auto-start whichever music track is appropriate once loaded
+      if(name==='music_game'&&currentTrack==='game') startMusicTrack('game');
+      if(name==='music_menu'&&currentTrack==='menu') startMusicTrack('menu');
+    })
+    .catch(()=>{});
+}
 function initAudio(){
   if(audioCtx) return;
   try{
     audioCtx=new(window.AudioContext||window.webkitAudioContext)();
-    // Load all sounds
-    for(const[name,path] of Object.entries(SOUND_FILES)){
-      fetch(path)
-        .then(r=>{ if(!r.ok) throw new Error('missing'); return r.arrayBuffer(); })
-        .then(buf=>audioCtx.decodeAudioData(buf))
-        .then(decoded=>{
-          sounds[name]=decoded;
-          if(name==='minotaur_rumble') startMinotaurLoop();
-          // Auto-start whichever music track is appropriate once loaded
-          if(name==='music_game'&&currentTrack==='game') startMusicTrack('game');
-          if(name==='music_menu'&&currentTrack==='menu') startMusicTrack('menu');
-        })
-        .catch(()=>{});
-    }
+    // Staged loading (docs/LAZY_LOADING.md): the small effects first (about
+    // 1.4 MB in all), then only the music track that is wanted now. The other
+    // track is fetched when it is first played (startMusicTrack), so the menu
+    // never pays for the run's music and a run never waits behind the menu's.
+    const fx=Object.keys(SOUND_FILES).filter(n=>!SOUND_MUSIC[n]);
+    Promise.all(fx.map(loadSound)).then(()=>{
+      if(currentTrack) loadSound(currentTrack==='game'?'music_game':'music_menu');
+    });
     // Minotaur proximity gain
     minoGain=audioCtx.createGain();
     minoGain.gain.value=0;
@@ -3397,12 +3452,13 @@ function startMusicTrack(track){
   const otherGain=track==='game'?musicMenuGain:musicGameGain;
   let srcRef=track==='game'?musicGameSrc:musicMenuSrc;
 
-  if(!sounds[key]) return; // not loaded yet — will auto-start when loaded
-
-  // Fade out the other track
+  // Fade out the other track (even while this one is still downloading, so
+  // the menu music does not play on into a run)
   if(otherGain&&audioCtx){
     otherGain.gain.setTargetAtTime(0, audioCtx.currentTime, MUSIC_FADE_MS/1000/3);
   }
+
+  if(!sounds[key]){ loadSound(key); return; } // not loaded yet: ask for it now, it auto-starts when it lands
 
   // If this track is already playing, just fade it back in
   if(srcRef){
@@ -3478,8 +3534,10 @@ const PLAYER_WEAPON_SPRITES={
 function getPlayerSprite(){
   if(P.activeWeapon){
     const ws=PLAYER_WEAPON_SPRITES[P.activeWeapon.type];
+    askOldSheet(ws,'player_'+P.activeWeapon.type);
     if(ws&&ws.loaded) return ws;
   }
+  askOldSheet(SPRITE.player,'player');
   return SPRITE.player; // fallback — unarmed or weapon sheet not loaded yet
 }
 const SPRITE_VARIANTS={
@@ -3535,23 +3593,37 @@ var PX=(function(){
   const PREF={south:0,north:1,east:2,west:3};
   const reg={};
 
+  // LAZY (docs/LAZY_LOADING.md): registering a sheet only records its layout.
+  // The picture is downloaded the first time something asks ready(id) or
+  // want(id): a Minotaur kind when it is in the maze, a weapon sheet when the
+  // weapon is. The lossless .webp (scripts/make_webp.py, a third of the bytes)
+  // is tried first, then the .png, so a fresh import works before the script runs.
   function register(id,L){
-    const e={id,L,img:null,ok:false};
+    const e={id,L,img:null,ok:false,asked:false,err:false};
     reg[id]=e;
-    if(typeof Image!=='undefined'){
+    return e;
+  }
+  function want(id){
+    const e=reg[id];
+    if(!e||e.asked||e.ok||typeof Image==='undefined') return;
+    e.asked=true; asked.push(id);
+    const urls=[String(e.L.png).replace(/\.png$/i,'.webp'),e.L.png].filter((u,i,a)=>a.indexOf(u)===i);
+    (function next(i){
+      if(i>=urls.length){ e.err=true; return; } // silent: the old sheet or drawn shape keeps showing
       const im=new Image();
       im.onload=()=>{e.img=im;e.ok=true;};
-      im.onerror=()=>{}; // silent — the old sheet or drawn shape keeps showing
-      im.src=L.png;
-    }
-    return e;
+      im.onerror=()=>next(i+1);
+      im.src=urls[i];
+    })(0);
   }
   function loadAll(){
     const data=(typeof window!=='undefined'&&window.PX_SHEETS)||{};
     for(const id of Object.keys(data)) register(id,data[id]);
   }
+  const asked=[]; // ids asked for, in order (diagnostics and tests)
   const has=id=>!!reg[id];
-  const ready=id=>!!(reg[id]&&reg[id].ok);
+  const failed=id=>!!(reg[id]&&reg[id].err);
+  const ready=id=>{ const e=reg[id]; if(!e) return false; if(!e.ok&&!e.asked) want(id); return e.ok; };
 
   // a facing (game name, Pixellab name or 0-7) → index into DIRS8
   function sector(dir){
@@ -3628,7 +3700,7 @@ var PX=(function(){
     c.restore();
     return true;
   }
-  return {register,loadAll,has,ready,sector,nearest,frames,duration,rect,draw,DIRS8,_reg:reg};
+  return {register,loadAll,want,failed,asked,has,ready,sector,nearest,frames,duration,rect,draw,DIRS8,_reg:reg};
 })();
 
 // ── Which Pixellab sheet an actor draws from (null = use the old sheets) ──
@@ -3867,26 +3939,57 @@ function faceEnemy(E,nr,nc){
   E.dir8=DIR8_NAMES[now];
 }
 
+// LAZY (docs/LAZY_LOADING.md). Boot downloads two pictures: the player and the
+// basic Minotaur. Everything else comes when it turns up (pxWarmRun at the
+// start of a run, PX.ready as a net under it).
 function loadSprites(){
   PX.loadAll();
-  for(const[key,sp] of Object.entries(SPRITE)){
-    const img=new Image();
-    img.onload=()=>{sp.img=img;sp.loaded=true;};
-    img.onerror=()=>{}; // silent fallback
-    img.src=sp.file;
-  }
-  for(const[key,sp] of Object.entries(SPRITE_VARIANTS)){
-    const img=new Image();
-    img.onload=()=>{sp.img=img;sp.loaded=true;};
-    img.onerror=()=>{};
-    img.src=sp.file;
-  }
-  for(const[key,sp] of Object.entries(PLAYER_WEAPON_SPRITES)){
-    const img=new Image();
-    img.onload=()=>{sp.img=img;sp.loaded=true;};
-    img.onerror=()=>{};
-    img.src=sp.file;
-  }
+  PX.want('player');
+  PX.want('minotaur');
+}
+// The old 4×4 sheets are only a stand-in for an id with no Pixellab sheet (or
+// one whose download failed), so they are fetched only then.
+function askOldSheet(sp,pxId){
+  if(!sp||sp._asked||typeof Image==='undefined') return;
+  if(PX.has(pxId)&&!PX.failed(pxId)) return;
+  sp._asked=true;
+  const img=new Image();
+  img.onload=()=>{sp.img=img;sp.loaded=true;};
+  img.onerror=()=>{}; // silent fallback to the drawn shape
+  img.src=sp.file;
+}
+// Which Pixellab sheets a kind of thing needs beyond its own id
+const PX_ENEMY_EXTRA={bruiser:['bruiser_charge'],tactician:['tactician_bomb']};
+const PX_WEAPON_EXTRA={mine:['player_mine_set'],noisemaker:['player_noisemaker_set'],dynamite:['player_dynamite_set'],pickaxe:['player_dig']};
+function pxWantWeapon(type){
+  if(!type) return;
+  PX.want('player_'+type);
+  for(const x of (PX_WEAPON_EXTRA[type]||[])) PX.want(x);
+}
+// Called about once a second while a run is live (new run, restored run,
+// tutorial, a Minotaur that joins later): ask for the sheets of what is
+// actually in the maze. Minotaurs first, they are the big ones. Cheap: a
+// sheet already asked for returns at once.
+let _pxWarmAt=0;
+function pxWarmTick(){
+  const n=Date.now(); if(n-_pxWarmAt<1000) return;
+  _pxWarmAt=n; pxWarmRun();
+}
+function pxWarmRun(){
+  try{
+    PX.want('player');
+    for(const E of (enemies||[])){
+      const id=(E.variant&&E.variant!=='classic')?E.variant:'minotaur';
+      PX.want(id);
+      for(const x of (PX_ENEMY_EXTRA[id]||[])) PX.want(x);
+    }
+    PX.want('player_interact');
+    if(P){
+      if(P.activeWeapon) pxWantWeapon(P.activeWeapon.type);
+      for(const w of (P.weapons||[])) if(w) pxWantWeapon(w.type);
+    }
+    for(const it of (items||[])) if(it&&!it.collected) pxWantWeapon(it.type);
+  }catch(e){}
 }
 
 // The facing an actor is drawn in: one of DIR8_NAMES. Old 4-row sheets map it
@@ -7520,7 +7623,7 @@ function showOverlay(type,reason=''){
       `<button id="btnStart">TRY AGAIN</button>`+
       `<button id="btnShopDeath" style="margin-top:4px;padding:7px 20px;background:transparent;border:1px solid var(--gold);color:var(--gold);font-family:'Cinzel',serif;font-size:10px;letter-spacing:3px;cursor:pointer;">VISIT MERCHANT</button>`+
       `<button id="btnHowToDeath" style="margin-top:4px;padding:5px 16px;background:transparent;border:1px solid rgba(201,168,76,.5);color:#c9a84c;font-family:'Cinzel',serif;font-size:9px;letter-spacing:3px;cursor:pointer;">HOW TO PLAY</button>`+
-      `<div style="display:flex;gap:8px;margin-top:8px;justify-content:center;">`+
+      `<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;justify-content:center;">`+
       `<button id="btnDeathAch" style="padding:5px 12px;background:transparent;border:1px solid rgba(255,255,255,.2);color:var(--dim);font-family:'Cinzel',serif;font-size:8px;letter-spacing:2px;cursor:pointer;border-radius:3px;">🏆 ACHIEVEMENTS</button>`+
       `<button id="btnDeathLb" style="padding:5px 12px;background:transparent;border:1px solid rgba(255,255,255,.2);color:var(--dim);font-family:'Cinzel',serif;font-size:8px;letter-spacing:2px;cursor:pointer;border-radius:3px;">🏅 LEADERBOARD</button>`+
       `<button id="btnShare" style="padding:5px 12px;background:transparent;border:1px solid rgba(255,255,255,.2);color:var(--dim);font-family:'Cinzel',serif;font-size:8px;letter-spacing:2px;cursor:pointer;border-radius:3px;">📋 COPY RUN</button>`+
@@ -7582,7 +7685,7 @@ cv.addEventListener('click',e=>{
 // ─── Thumb Joystick ───────────────────
 // State is read every game loop frame — no timers, no chains
 const JOY={tid:null,bx:0,by:0,dx:0,dy:0,active:false};
-const DEAD=0.22, JMAX=38;
+const DEAD=0.22; let JMAX=38; // JMAX: how far the nub travels (grows with the UI size)
 (function(){
   const base=document.getElementById('joystickBase');
   const nub =document.getElementById('joystickNub');
@@ -7606,6 +7709,8 @@ const DEAD=0.22, JMAX=38;
   document.addEventListener('touchmove',e=>{
     // Don't intercept scrolling inside any overlay
     if(e.target.closest('#howtoBody')||e.target.closest('#shopOv')||e.target.closest('#achOv')||e.target.closest('#profileOv')||e.target.closest('#lbOv')) return;
+    // at a bigger UI size the end screens and the level-up cards can be taller than the phone: let them scroll
+    if(_uiFit&&(e.target.closest('#ov')||e.target.closest('#levelUpOv'))) return;
     e.preventDefault();
     if(JOY.tid===null) return;
     let touch=null;
@@ -7633,6 +7738,79 @@ const DEAD=0.22, JMAX=38;
   document.addEventListener('touchend',   onEnd,{passive:false});
   document.addEventListener('touchcancel',onEnd,{passive:false});
 })();
+
+
+// ═══════════════════════════════════════
+// UI SIZE on phones (docs/UI_SCALE.md)
+// ═══════════════════════════════════════
+// Normal is the layout as it always was. Large (the default on a touch device)
+// and Extra Large make the text, chips, menus and thumb controls bigger. The
+// map, fog and art are never scaled. The choice is kept per device.
+const UI_SIZES=['normal','large','xl'];
+const UI_SCALES={normal:1,large:1.25,xl:1.4};
+const UI_SIZE_NAMES={normal:'NORMAL',large:'LARGE',xl:'EXTRA LARGE'};
+const UI_SIZE_KEY='labyrinth_ui_size';
+function uiSizePref(){
+  try{ const v=localStorage.getItem(UI_SIZE_KEY); if(UI_SCALES[v]) return v; }catch(e){}
+  return 'large';
+}
+// PURE. How big the thumb controls can be: `want` is the chosen scale, W the
+// screen width, free the height between the bottom of the map and the bottom
+// of the screen. Tries the chosen scale, then smaller in steps, never under 1.
+//   stack:true  = the hotbar runs the full width above both control clusters
+//   stack:false = the hotbar sits above the joystick, left of the fire column (as at Normal)
+function uiFit(want,W,free){
+  const GAPS=5*4;
+  let best=null;
+  for(let u=want;u>1.001;u=Math.round((u-0.05)*100)/100){
+    const top=Math.max(24+110*u,34+144*u); // top of the joystick / of the interact button
+    const sA=Math.min(Math.round(38*u*1.1),Math.floor((W-16-GAPS)/6));
+    const A=(sA>=40&&top+8+sA+6<=free)?{ui:u,stack:true,slot:sA,hbB:Math.round(top+8),hbR:8,need:Math.round(top+8+sA+6)}:null;
+    const hbR=Math.round(16+80*u+8), hbB=Math.round(24+110*u+6);
+    const sB=Math.min(Math.round(38*u),Math.floor((W-8-hbR-GAPS)/6));
+    const B=(sB>=38&&Math.max(hbB+sB,top)+6<=free)?{ui:u,stack:false,slot:sB,hbB,hbR,need:Math.round(Math.max(hbB+sB,top)+6)}:null;
+    // the best mix of big thumb controls and big hotbar slots wins
+    for(const c of [A,B]) if(c){ c.score=c.ui+c.slot/38; if(!best||c.score>best.score+1e-9) best=c; }
+  }
+  if(best) return best;
+  // Nothing bigger fits: the controls stay as they were, and the block moves up
+  // as far as it can so the thumbs cover as little of the map as possible.
+  const s1=Math.max(28,Math.min(38,Math.floor((W-8-96-GAPS)/6)));
+  return {ui:1,stack:false,slot:s1,hbB:140,hbR:96,need:Math.max(0,Math.min(Math.floor(free),140+s1+6))};
+}
+let _uiFit=null;
+function applyUiScale(){
+  try{
+    const root=document.documentElement;
+    const pref=isTouchDevice?uiSizePref():'normal';
+    const z=UI_SCALES[pref]||1;
+    const b=document.getElementById('pbUiSize');
+    if(b){ b.style.display=isTouchDevice?'':'none'; b.textContent='UI SIZE: '+UI_SIZE_NAMES[pref]; }
+    if(z<=1){ root.classList.remove('uiS'); JMAX=38; _uiFit=null; return; }
+    root.classList.add('uiS');
+    root.style.setProperty('--uiz',String(z));
+    // Text first (a taller status bar makes the block taller), then: how much
+    // height is left once the title, status bar and map are on screen? The
+    // controls get that, and the block centres in the space above them.
+    const H=window.innerHeight, W=window.innerWidth;
+    const hdr=document.getElementById('hdr');
+    let blockH=0; try{ blockH=wrap.getBoundingClientRect().bottom-hdr.getBoundingClientRect().top; }catch(e){}
+    const free=(blockH>0&&blockH<H)?H-blockH-8:H*0.4;
+    const f=_uiFit=uiFit(z,W,free);
+    root.style.setProperty('--ctl',f.need+'px');
+    try{ root.style.setProperty('--mbT',Math.max(6,Math.round(hdr.getBoundingClientRect().top))+'px'); }catch(e){}
+    root.style.setProperty('--ui',String(f.ui));
+    root.style.setProperty('--hbS',f.slot+'px');
+    root.style.setProperty('--hbB',f.hbB+'px');
+    root.style.setProperty('--hbR',f.hbR+'px');
+    JMAX=Math.round(38*f.ui);
+  }catch(e){}
+}
+function cycleUiSize(){
+  const i=UI_SIZES.indexOf(uiSizePref());
+  try{ localStorage.setItem(UI_SIZE_KEY,UI_SIZES[(i+1)%UI_SIZES.length]); }catch(e){}
+  applyUiScale();
+}
 
 const fireBtn=document.getElementById('fireBtn');
 let fireTouched=false;
@@ -7683,6 +7861,7 @@ function loop(ts){
 
 function update(dt){
   // Backpack open = game paused (sim freeze; rendering continues)
+  pxWarmTick(); // lazy sheets: ask for what is in this maze
   if(backpackOpen||pauseOpen||tutorialFrozen()) return; // (the tutorial stops the world while a Minotaur lesson is read)
   // Reset per-frame movement flag (set by movePlayer if player has active input)
   P.movedThisFrame=false;
@@ -8470,6 +8649,8 @@ function drawMinotaur(E){
   const frame=E.anim.frame;
 
   // Choose correct sprite sheet for this variant
+  askOldSheet(SPRITE.minotaur,'minotaur');
+  if(E.variant&&E.variant!=='classic') askOldSheet(SPRITE_VARIANTS[E.variant],E.variant);
   const varSprite=(E.variant&&E.variant!=='classic'&&SPRITE_VARIANTS[E.variant]?.loaded)
     ?SPRITE_VARIANTS[E.variant]:SPRITE.minotaur;
 
@@ -9228,6 +9409,9 @@ function wireOvButtons(){
   try{ const _ts=document.getElementById('tutSkip');
     _ts.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();tutorialSkipTap();});
     _ts.addEventListener('touchend',e=>{e.preventDefault();e.stopPropagation();tutorialSkipTap();},{passive:false}); }catch(e){}
+  try{ const _us=document.getElementById('pbUiSize');
+    _us.addEventListener('click',e=>{e.preventDefault();cycleUiSize();});
+    _us.addEventListener('touchend',e=>{e.preventDefault();cycleUiSize();},{passive:false}); }catch(e){}
   document.getElementById('pbHowTo').addEventListener('click',_ph);
   document.getElementById('pbHowTo').addEventListener('touchend',e=>{e.preventDefault();_ph();},{passive:false});
   function _pq(){

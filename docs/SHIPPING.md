@@ -2,7 +2,7 @@
 
 `labyrinth.html` stays the single source of truth. Both apps wrap the exact same
 bundle, assembled by `node scripts/build-www.js <target>` (game → `index.html`
-+ `sounds/` + `sprites/` + `splash.png`). **Always rebuild the bundle before
++ `sounds/` + `sprites/` + `splash.jpg`). **Always rebuild the bundle before
 packaging** — the npm scripts below do it automatically.
 
 ---
@@ -74,7 +74,7 @@ open it; allow "install unknown apps" when prompted. Or with USB debugging:
 3. Store listing needs: short + full description, at least 2 screenshots
    (`tests/shots/` are real captures; take phone screenshots from the sideloaded
    build for portrait shots), a 512×512 icon and 1024×500 feature graphic
-   (crop from `splash.png`), a privacy-policy URL (the game collects nothing and
+   (crop from `splash.jpg`), a privacy-policy URL (the game collects nothing and
    stores saves locally — a one-paragraph page hosted anywhere satisfies it),
    and the content-rating questionnaire (fantasy violence → likely Everyone 10+).
 4. **Version bumps:** every upload needs `versionCode` +1 (and a human

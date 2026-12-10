@@ -1,7 +1,7 @@
 'use strict';
 // Assembles the deployable web bundle from the single-file source of truth.
 //   node scripts/build-www.js <targetDir> [...moreTargetDirs]
-// labyrinth.html → index.html, plus sounds/, sprites/, splash.png.
+// labyrinth.html → index.html, plus sounds/, sprites/, splash.jpg.
 // Both the Electron wrapper (desktop/www) and the Capacitor wrapper
 // (mobile/www) consume the output — labyrinth.html stays the only source.
 const fs = require('fs');
@@ -28,7 +28,7 @@ for (const t of targets) {
   fs.rmSync(out, { recursive: true, force: true });
   fs.mkdirSync(out, { recursive: true });
   fs.copyFileSync(path.join(ROOT, 'labyrinth.html'), path.join(out, 'index.html'));
-  fs.copyFileSync(path.join(ROOT, 'splash.png'), path.join(out, 'splash.png'));
+  fs.copyFileSync(path.join(ROOT, 'splash.jpg'), path.join(out, 'splash.jpg'));
   copyDir(path.join(ROOT, 'sounds'), path.join(out, 'sounds'));
   copyDir(path.join(ROOT, 'sprites'), path.join(out, 'sprites'));
   console.log('built', out);

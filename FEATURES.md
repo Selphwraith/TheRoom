@@ -99,3 +99,9 @@ which contracts players actually pick.
 A skippable guided first play: five rooms (move, bow, mines, key, one Classic Minotaur) on a small
 hand-built map, offered with a headphones card the first time the start button is pressed, and always
 on the title screen. Isolated from progression; being caught restarts the room. See `docs/TUTORIAL.md`.
+
+## UI size on phones
+Pause menu, UI SIZE: Normal, Large (default on touch), Extra Large. Text, menus and thumb controls grow; the map and art do not. See `docs/UI_SCALE.md`.
+
+## Lazy loading
+The title screen downloads about 1.4 MB instead of about 19 MB. Minotaur and weapon sheets, and each music track, are fetched when they first turn up. See `docs/LAZY_LOADING.md`.
