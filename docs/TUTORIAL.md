@@ -44,3 +44,6 @@ The end card names the four other kinds in one line each (Scout, Bruiser, Tactic
 
 - First-time tips inside real runs (first danger label, first locked exit, first enemy mine).
 - Sound captions for players who cannot hear the game.
+
+## Sight
+The tutorial uses the line of sight like a normal run. The room 2 toast now reads "WALLS HIDE WHAT IS BEHIND THEM. LISTEN FOR WHAT YOU CANNOT SEE." (the old line shows with the old round light).
