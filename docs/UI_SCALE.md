@@ -20,3 +20,11 @@ Exactly the old layout: the `html.uiS` class is off and none of the rules apply.
 ## Code
 
 CSS block "UI SIZE on phones" at the end of the style sheet; `uiSizePref`, `uiFit`, `applyUiScale` (called from `resizeCanvas`), `cycleUiSize`; `JMAX` (joystick travel) follows `--ui`. Tests: `tests/lazy_assets.test.js`.
+
+## Item names under the hotbar
+The name of each item hangs under its hotbar slot (`#weaponHUD .wslot .wlabel`, absolute,
+sized from the slot's own font size so it follows every UI size). A long name is drawn a little
+smaller (`hotbarNameScale`, floor 55%) and `NOISEMAKER` is shortened to `NOISE` on the bar only
+(`HOTBAR_SHORT`); the full name stays in the backpack, the merchant stash and the status bar.
+Backpack and merchant slot names shrink a little for the longest names (`--lf`) so they stay inside the slot.
+Test: `tests/replay_heads_names.test.js`.

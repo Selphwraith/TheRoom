@@ -155,5 +155,14 @@ They are made by `python3 scripts/make_item_icons.py` (Pillow, numpy, scipy), no
 - To replace one with proper art, drop a 40x40 PNG at the same path and remove that entry
   from the script's `ORDER` so it does not overwrite it.
 
+## Minotaur heads
+
+`sprites/icons/head_minotaur.png` (the classic), `head_bruiser`, `head_scout`, `head_blind`,
+`head_tactician`: 32x32, the head of each kind, cut from its own front-facing idle frame by
+`python3 scripts/make_head_icons.py` (run it again after an import, then `scripts/make_webp.py`
+is not needed for these). `headHTML(kind,px)` gives the `<img>` (pixelated, emoji in `alt`);
+`HEADS[kind]` holds the loaded image for canvas drawing. They stand in for the old emoji in
+the top bar roster, the Hunter class cards and the replay.
+
 ## After an import: WebP
 Run `python3 scripts/make_webp.py` after `import-pixellab.js`. It writes a lossless `.webp` beside each sheet (a third of the size); the game loads that first and the sheets are fetched lazily (`docs/LAZY_LOADING.md`). A test fails if a WebP is older than its PNG.
