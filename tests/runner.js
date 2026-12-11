@@ -44,6 +44,7 @@ const FILES = [
   'sound_cutoff.test.js',
   'trap_rooms.test.js',
   'arrow_wall.test.js',
+  'blades.test.js',
 ];
 
 const filter = process.argv[2] || '';

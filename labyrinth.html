@@ -2911,6 +2911,8 @@ const SOUND_FILES={
   door_open:       'sounds/door_open.mp3',       // a heavy stone door grinds open (secret doors, the exit when the key is taken)
   arrow_shot:      'sounds/arrow_shot.mp3',      // an arrow trap fires: a bowstring snap and a hiss
   plate_click:     'sounds/plate_click.mp3',     // a trap plate sinks under your foot
+  blade_clack:     'sounds/blade_clack.mp3',     // a blade trap's tell: the slot clacks just before the swing
+  blade_swing:     'sounds/blade_swing.mp3',     // a blade slides across the hallway
   // Music
   music_game:      'sounds/music_game.mp3',
   music_menu:      'sounds/music_menu.mp3',
@@ -3058,6 +3060,15 @@ SOUND_STANDIN.arrow_shot=()=>{
 };
 SOUND_STANDIN.plate_click=()=>synthBuf(0.3,t=>
   _note(t,0,95,38,0.7)+_noise(t,0,150,0.25)+_note(t,0.07,720,40,0.35));       // a low thunk, then a small metal click
+SOUND_STANDIN.blade_clack=()=>synthBuf(0.22,t=>
+  _note(t,0,1650,38,0.32)+_note(t,0,2480,50,0.2)+_noise(t,0,170,0.28)+_note(t,0.05,980,45,0.26)+_noise(t,0.05,200,0.14)); // a double metal tick
+SOUND_STANDIN.blade_swing=()=>{
+  const lp=_lpNoise();
+  return synthBuf(0.42,t=>{
+    const env=Math.sin(Math.PI*Math.min(1,t/0.3))*(t<0.3?1:0);               // a whoosh that rises and falls
+    return lp(0.05+0.55*env)*2.4*env*0.4+_bell(t,0.11,2100,9,0.13)+_note(t,0.11,300,22,0.22); // and a ring as the steel passes
+  });
+};
 function useStandIn(name){
   try{
     if(sounds[name]||!SOUND_STANDIN[name]||!audioCtx) return;
@@ -5494,6 +5505,21 @@ function trapArmed(room){
 function _trapRectDist(r,c,r0,c0,r1,c1){
   return Math.max(0,r0-r,r-r1)+Math.max(0,c0-c,c-c1);
 }
+function _trapWideDoorsPossible(kind,r0,c0,r1,c1){
+  const fl=(r,c)=>inB(r,c)&&grid[r][c]===FLOOR;
+  let n=false,s=false,w=false,e=false;
+  for(let c=c0;c<c1;c++){
+    if(!n&&fl(r0-2,c)&&fl(r0-2,c+1)&&fl(r0-3,c)&&fl(r0-3,c+1)) n=true;
+    if(!s&&fl(r1+2,c)&&fl(r1+2,c+1)&&fl(r1+3,c)&&fl(r1+3,c+1)) s=true;
+  }
+  for(let r=r0;r<r1;r++){
+    if(!w&&fl(r,c0-2)&&fl(r+1,c0-2)&&fl(r,c0-3)&&fl(r+1,c0-3)) w=true;
+    if(!e&&fl(r,c1+2)&&fl(r+1,c1+2)&&fl(r,c1+3)&&fl(r+1,c1+3)) e=true;
+  }
+  if(kind.job!=='shortcut') return n||s||w||e;
+  if(kind.longAxis) return (c1-c0>=r1-r0)?(w&&e):(n&&s);
+  return (n&&s)||(w&&e);
+}
 // Try to stamp one room of this kind at a random spot. Reverts the grid and returns null if the
 // spot breaks a rule. Every draw is ri/_rand, so a seeded (Daily) maze is the same for everyone.
 function tryStampTrapRoom(kind,pSpawn,exitR,exitC){
@@ -5507,6 +5533,10 @@ function tryStampTrapRoom(kind,pSpawn,exitR,exitC){
   if(vaultRect&&!(r1+4<vaultRect.r0||r0-4>vaultRect.r1||c1+4<vaultRect.c0||c0-4>vaultRect.c1)) return null;
   for(const t of trapRooms) if(!(r1+5<t.r0||r0-5>t.r1||c1+5<t.c0||c0-5>t.c1)) return null;
   for(const d of secretDoors) for(const[dr,dc] of d.cells) if(_trapRectDist(dr,dc,r0,c0,r1,c1)<4) return null;
+  // A kind with wide doors needs floor to open onto at both ends. That can be read off the grid as it is
+  // (the cells outside the ring are not touched by the stamp), so a hopeless spot is turned down cheaply,
+  // before the expensive flood fills below.
+  if((kind.job==='shortcut'||kind.doorWide)&&!_trapWideDoorsPossible(kind,r0,c0,r1,c1)) return null;
   const snap=grid.map(row=>row.slice());
   const fail=()=>{ grid=snap; return null; };
   // Everything is measured with the rooms already placed shut: no room may ever become the only way
@@ -5571,6 +5601,10 @@ function tryStampTrapRoom(kind,pSpawn,exitR,exitC){
     const pairs=[];
     if(sides.n.length&&sides.s.length) pairs.push(['n','s']);
     if(sides.w.length&&sides.e.length) pairs.push(['w','e']);
+    if(kind.longAxis){ // a hallway: the doors are at its two ends, never in its long walls
+      const keep=W>=H?'w':'n';
+      for(let i=pairs.length-1;i>=0;i--) if(pairs[i][0]!==keep) pairs.splice(i,1);
+    }
     if(!pairs.length) return fail();
     const pr=pick(pairs), a=pick(sides[pr[0]]), b=pick(sides[pr[1]]);
     // a shortcut must be worth taking: the way round (ring still sealed) has to be long
@@ -5611,7 +5645,8 @@ function stampTrapRooms(pSpawn,exitR,exitC){
     const order=[id].concat(ids.filter(k=>k!==id));
     let ok=false;
     for(const k of order){
-      for(let att=0;att<60&&!ok;att++) ok=!!tryStampTrapRoom(TRAP_KINDS[k],pSpawn,exitR,exitC);
+      const wideKind=TRAP_KINDS[k].job==='shortcut'||TRAP_KINDS[k].doorWide;
+      for(let att=0;att<(wideKind?400:60)&&!ok;att++) ok=!!tryStampTrapRoom(TRAP_KINDS[k],pSpawn,exitR,exitC); // a spot a wide door cannot use is turned down cheaply, so wide kinds look harder
       if(ok) break;
     }
   }
@@ -5860,6 +5895,114 @@ registerTrapKind({id:'arrow_wall',name:'ARROW WALL',desc:'DON\'T STEP ON THE PLA
   size:function(){ return ri(0,1)?[5,7]:[7,5]; },unlock:8,minTier:2,minoCost:4,minoSlow:0.8,
   armed:function(){ return true; },
   build:arrowWallBuild,update:arrowWallUpdate,draw:arrowWallDraw});
+
+// ═══════════════════════════════════════
+// TRAP KIND: HALLWAY OF BLADES (docs/TRAP_ROOMS_DESIGN.md section 4 and 16)
+// A shortcut room: a hallway two tiles wide (so a Minotaur fits) with a door at each end. Blades sit in
+// slots in the long wall, one every other tile, and slide across the whole hallway in a rhythm. The tiles
+// between the blades are safe, so you hop from gap to gap on the beat. The beat per blade is
+//   open (safe)  ->  tell (the slot glows and clacks)  ->  swing out  ->  hold  ->  back.
+// The blades run on their own clock all the time, so the rhythm can be learned from outside the door.
+// The Minotaur is never hurt: the blades only ever cut the player.
+// ═══════════════════════════════════════
+function bladeTimes(){
+  const t=dailyMode?3:Math.min(tier,5);
+  return {open:Math.max(1000,1900-150*t),tell:Math.max(520,740-50*t),out:110,hold:190,back:140}; // the tell is never under half a second
+}
+function bladeCycle(st){ return st.open+st.tell+st.out+st.hold+st.back; }
+// Where a blade is in its beat: the phase name, and how far out it is (0 hidden, 1 across the hallway).
+function bladePhase(st,t){
+  if(t<st.open) return {ph:'open',ext:0,tf:0};
+  t-=st.open; if(t<st.tell) return {ph:'tell',ext:0,tf:t/st.tell};
+  t-=st.tell; if(t<st.out){ const u=t/st.out; return {ph:'out',ext:u*u*(3-2*u),tf:1}; }
+  t-=st.out;  if(t<st.hold) return {ph:'hold',ext:1,tf:1};
+  t-=st.hold; const u=Math.min(1,t/st.back); return {ph:'back',ext:1-u*u*(3-2*u),tf:1};
+}
+function bladesBuild(room){
+  const H=room.r1-room.r0+1, W=room.c1-room.c0+1;
+  const axis=W>H?'h':'v', L=Math.max(H,W);
+  const st=Object.assign({axis,blades:[],noiseCd:0},bladeTimes());
+  const cyc=bladeCycle(st), step=[0.2,0.33,0.5][ri(0,2)];
+  let side=ri(0,1), i=0;
+  for(let k=1;k<=L-2;k+=2,i++){ // one blade every other tile, so the tiles between are always safe
+    st.blades.push({k,side,t:((i*step)%1)*cyc});
+    side=1-side;
+  }
+  room.st=st; room.objs=[];
+}
+// The blade's cell in the ring where its slot sits, and the line it travels.
+function bladeGeom(room,b){
+  if(room.st.axis==='h'){
+    const c=room.c0+b.k;
+    return {slotR:b.side?room.r1+1:room.r0-1,slotC:c,cx:c*T+T/2,len:(room.r1-room.r0+1)*T};
+  }
+  const r=room.r0+b.k;
+  return {slotR:r,slotC:b.side?room.c1+1:room.c0-1,cy:r*T+T/2,len:(room.c1-room.c0+1)*T};
+}
+function bladesUpdate(room,dt){
+  const st=room.st; if(!st||!st.blades) return;
+  dt=Math.min(dt,50);   // a long frame (a tab switch) never skips a blade past its tell
+  const cyc=bladeCycle(st);
+  const near=P&&P.alive&&_trapRectDist(P.r,P.c,room.r0,room.c0,room.r1,room.c1)<=1; // in the hallway or at its door
+  st.noiseCd=Math.max(0,(st.noiseCd||0)-dt);
+  for(const b of st.blades){
+    const was=bladePhase(st,b.t).ph;
+    b.t=(b.t+dt)%cyc;
+    const now=bladePhase(st,b.t), g=bladeGeom(room,b);
+    if(now.ph!==was){
+      if(now.ph==='tell'){ try{ playSoundAt('blade_clack',0.8,0.04,g.slotR,g.slotC,14); }catch(e){} }
+      else if(now.ph==='out'){
+        try{ playSoundAt('blade_swing',0.85,0.05,g.slotR,g.slotC,14); }catch(e){}
+        // a swing is loud only while somebody is in the hallway, and at most one noise every 2.4 s
+        if(near&&st.noiseCd<=0){ st.noiseCd=2400; trapNoise(room,g.slotR,g.slotC,0.7); }
+      }
+    }
+    // the cut: the blade's swept part (its tip a little generous to the player) against the player's centre
+    if(now.ext>0.02&&P&&P.alive&&!P.invincible&&phase==='PLAY'){
+      const h=st.axis==='h';
+      const across=h?Math.abs(P.rx-g.cx):Math.abs(P.ry-g.cy);          // distance to the blade's line
+      const along=h?P.ry:P.rx;                                          // where the player is along the blade
+      const lo=(h?room.r0:room.c0)*T, hi=lo+g.len, reach=now.ext*g.len;
+      const tip=b.side?hi-reach:lo+reach;
+      const inside=along>lo-T*0.25&&along<hi+T*0.25;
+      const cut=b.side?along>tip-T*0.1:along<tip+T*0.1;
+      if(across<T*0.5&&inside&&cut) trapHurt(room,'CUT DOWN BY A BLADE TRAP');
+    }
+  }
+}
+function bladesDraw(room){
+  const st=room.st; if(!st||!st.blades) return;
+  const h=st.axis==='h', now=performance.now();
+  for(const b of st.blades){
+    const g=bladeGeom(room,b), p=bladePhase(st,b.t), tell=p.ph==='tell';
+    const lo=(h?room.r0:room.c0)*T;
+    // the groove the blade runs in, so the lane is always visible; amber while it is about to swing
+    ctx.fillStyle=tell?'rgba(255,170,70,'+(0.14+0.12*p.tf)+')':'rgba(110,110,120,0.13)';
+    if(h) ctx.fillRect(g.cx-T*0.2,lo,T*0.4,g.len); else ctx.fillRect(lo,g.cy-T*0.2,g.len,T*0.4);
+    // the slot in the ring wall
+    const sx=g.slotC*T, sy=g.slotR*T;
+    ctx.fillStyle=tell?'rgba(255,200,90,'+(0.6+0.35*Math.sin(now/40))+')':'rgba(8,6,6,0.9)';
+    if(h) ctx.fillRect(sx+T*0.3,b.side?sy:sy+T*0.45,T*0.4,T*0.55); else ctx.fillRect(b.side?sx:sx+T*0.45,sy+T*0.3,T*0.55,T*0.4);
+    // the blade, drawn as a bar along +x from its slot and turned to point across the hallway
+    const reach=p.ext*g.len+(tell?(0.06+0.16*p.tf)*T*(1+0.3*Math.sin(now/30)):0); // a tell shows the tip trembling out of the slot
+    if(reach<=1) continue;
+    const ox=h?g.cx:(b.side?(room.c1+1)*T:room.c0*T), oy=h?(b.side?(room.r1+1)*T:room.r0*T):g.cy;
+    const ang=h?(b.side?-Math.PI/2:Math.PI/2):(b.side?Math.PI:0);
+    ctx.save(); ctx.translate(ox,oy); ctx.rotate(ang);
+    const hw=T*0.17;
+    ctx.fillStyle='#9aa3ae'; ctx.fillRect(-T*0.25,-hw,reach+T*0.25,hw*2);
+    ctx.fillStyle='#dfe7ef'; ctx.fillRect(-T*0.25,-hw,reach+T*0.25,hw*0.7);          // the bright edge
+    ctx.fillStyle='#c9d1db'; // saw teeth along the cutting side
+    for(let x=T*0.1;x<reach-T*0.1;x+=T*0.22){ ctx.beginPath(); ctx.moveTo(x,hw); ctx.lineTo(x+T*0.11,hw+T*0.1); ctx.lineTo(x+T*0.22,hw); ctx.fill(); }
+    ctx.beginPath(); ctx.moveTo(reach,-hw); ctx.lineTo(reach+T*0.14,0); ctx.lineTo(reach,hw); ctx.fill();
+    ctx.restore();
+  }
+}
+registerTrapKind({id:'blades',name:'HALLWAY OF BLADES',desc:'CROSS BETWEEN THE SWINGS',job:'shortcut',
+  size:function(){ const L=ri(0,1)?7:9; return ri(0,1)?[2,L]:[L,2]; },
+  longAxis:true,unlock:12,minTier:2,minoCost:3,minoSlow:0.85,
+  armed:function(){ return true; },
+  build:bladesBuild,update:bladesUpdate,draw:bladesDraw});
 
 // The loot of treasure trap rooms (docs/TRAP_ROOMS_DESIGN.md 14.1): the vault is the only weapon room, so this pool
 // has gold (richer than the vault's) and a rare Aegis and nothing that is a weapon. A kind names its prize tiles in
