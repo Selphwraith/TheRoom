@@ -1,6 +1,6 @@
 # Trap Rooms
 
-Status: **steps 1 to 5 are built** (framework, arrow wall, hallway of blades, pitfall, rolling stone, spiked hinge door, fire vents). They can appear from 8, 12, 16, 20, 24 and 28 escapes, Tier II up. To look at rooms on a phone, add `?trapdemo=1` (every kind, unlocks ignored) or `?trapdemo=<kind id>` (`arrow_wall`, `blades`, `pitfall`, `rolling_stone`, `hinge_door`, `fire_vents`; that kind only) to the address. See sections 13, 15 to 20.
+Status: **steps 1 to 5 and the first puzzle room are built** (framework, arrow wall, hallway of blades, pitfall, rolling stone, spiked hinge door, fire vents, statue room). They can appear from 8, 12, 16, 20, 24, 28 and 32 escapes, Tier II up. To look at rooms on a phone, add `?trapdemo=1` (every kind, unlocks ignored) or `?trapdemo=<kind id>` (`arrow_wall`, `blades`, `pitfall`, `rolling_stone`, `hinge_door`, `fire_vents`, `statues`; that kind only) to the address. See sections 13, 15 to 21.
 
 The idea: later in the climb, some mazes get a special room stamped in, a dungeon trap room, the way the treasure
 vault is stamped in today. Blades, a rolling stone, pits, arrows, fire, a gas room that seals itself and wants a
@@ -164,7 +164,7 @@ interaction to open were added. All three are in section 14.
 | 3. Hallway of blades (**built**) | Rhythm blades, tiers. A shortcut room, see section 16 | Sonnet |
 | 4. Pitfall and rolling stone (**built**) | Cracks, fall and climb out; the boulder run and the niches. See sections 17 and 18 | Sonnet |
 | 5. Spiked hinge door and fire vents (**built**) | Swinging door; the vent pattern and the light. See section 20 | Sonnet |
-| 6. Puzzle rooms | Sealing door, gas meter, interact, then the statue puzzle first and the rest one by one | Fable for the first, Sonnet after |
+| 6. Puzzle rooms (**the first is built**) | Sealing door, gas meter, interact and the statue puzzle are in, see section 21. The other puzzles follow one by one | Fable for the first, Sonnet after |
 | 6b. Interaction doors | Hold-to-open door, see section 14 | Sonnet |
 | 6c. Guarded vault | A trap room in front of the vault door, see section 14 | Fable (it touches vault, key and contract rules) |
 | 7. Contracts, achievements | New entries | Sonnet |
@@ -421,4 +421,43 @@ Kind id `fire_vents` (never rename). A **treasure room**, 5 by 7 or 7 by 5, one 
 - `kind.lights(room)` (optional) and `drawTrapLights(bleed)`, called from `drawFog` after the fog is cut. Another kind that glows can use it.
 - The Daily maze changes with this step.
 - Tests: `tests/hinge_door.test.js`, `tests/fire_vents.test.js`. Six kinds together soaked in 24 mazes (72 rooms, 900 ticks each, with drawing): 0 errors.
+
+## 21. As built: the Statue Room, the first puzzle room (step 6)
+
+Kind id `statues` (never rename). A **treasure room**, 5 by 7 or 7 by 5, one door **one tile wide**. Opens after **32 escapes**, Tier II up.
+
+### 21.1 The puzzle
+
+- **Statues:** three on Tier II, four from Tier III. Each stands on a pedestal, carries a sign (sun gold, moon blue, star white, eye green, all different in one room) and faces north, east, south or west. A bold pointer in the sign's colour shows the facing.
+- **The clue:** two signs with arrows pointing at each other. It is carved on a plaque on the first tile inside the door, and shown large at the bottom of the screen as soon as you stand in the room, with the words "THE DOOR WILL SEAL BEHIND YOU". So the clue can be read before you commit.
+- **Sealing:** one step past the plaque the door slams (a full trap noise, so a Minotaur may come and wait outside), the doorway turns to stone and the **gas meter** starts under the clue.
+- **Turning:** stand beside a statue and press interact (E, or the wrench on a phone). One press is a quarter turn clockwise, 0.3 s. It is a press, not a hold: with up to six turns to make, a hold was too slow on a phone. The statue a press would turn has a pulsing ring. Between two statues the one you face is chosen.
+- **Solved** when the two statues on the plaque face each other. The door opens, the gas stops, the room is cleared and stays open for good. The other statues are there to mislead and turning them does nothing.
+- **Built backwards, so always solvable:** the pair is placed in one row or column with nothing between, then both are turned to a wrong facing. Two to six presses solve it (tested with the real button over 30 mazes).
+- **The gas:** `statueGasMs()`, `max(20000, 34000 - 3000 * tier)` ms: 28 s on Tier II, 25 on III, 22 on IV, 20 from V. The Daily uses 25 s. A green haze thickens as it runs down, a warning sounds under a third, the bar turns red. When it runs out the gas takes **one hit point** ("CHOKED ON THE GAS") and the meter starts again from half, so a player with hit points to spare can still finish. An invincible player is spared that hit.
+- **Prize:** five tiles of gold along the far wall (the shared `placeTrapRoomLoot`: 1.3 times a vault pile each, a 12 percent Aegis, never a weapon). About 215 gold, the richest room so far. It can be taken before or after solving.
+
+### 21.2 Where it departs from the first design
+
+- **The Minotaur cannot come in.** Section 5 said puzzle rooms would have 2 wide doors. With a sealing door that could shut a Minotaur in with you, which is not a fair death. The door is one tile wide, like the vault, and the Minotaur waits outside. The slam is what calls it.
+- **A press, not a hold** (above).
+
+### 21.3 Framework additions (for the next puzzles)
+
+- `kind.fortress`: the ring and everything inside hold against the pickaxe ("THIS STONE WILL NOT BREAK"), dynamite and a Bruiser's charge (the charge ends at the ring, and he does not charge again for 4 s or while you stand in a fortress). `trapWallLocked(r, c)` is asked by every place that turns wall into floor during play. **A new place that breaks walls must ask it.**
+- `kind.interact(room)`: `playerInteract` asks the room first (`trapInteract`); true means the press was used.
+- `kind.hud(room, context, width, height)`: drawn over the fog in screen pixels (`drawTrapHud`), for a clue and a meter.
+- `kind.seeThrough(room)`: solid cells that sight passes over (`_trapGlass`, read by `losCast`). A pedestal is a wall to feet and not to eyes, so the room is not full of shadows.
+- A sealed room with nobody inside (a blink out) opens and resets its meter.
+
+### 21.4 The rest
+
+- **Pedestals** stand only where the row and column inside the room are both odd, so each is a pillar with floor on all four sides and no tile can be cut off (tested).
+- **Saved:** every statue's facing, the meter, solved, and the sealed door (the framework's `sealed`).
+- **Sounds:** `statue_turn.mp3`, `gas_hiss.mp3`, `puzzle_solved.mp3`, plus `door_slam` and `door_open`. Code made stand-ins.
+- **Art:** drawn in code for now. Pixellab statues can replace `statuesDraw`'s figure later through `TrapArt`.
+- **Tuning knobs:** `statueGasMs`, `statueCount`, `STATUE_TURN_MS`, the half refill and the 0.3 warning in `statuesUpdate`, five prize tiles.
+- **Placement:** in 25 mazes per tier with only this kind open, 39 to 46 of 50 rooms were placed. Seven kinds together soaked in 28 mazes (84 rooms): 0 errors.
+- **Not done:** the tap-to-enlarge plaque (the screen panel does that job), the other five puzzles, a contract or achievement for it. The gas does not harm a Minotaur (none can be inside).
+- Tests: `tests/statues.test.js`. The Daily maze changes with this step.
 

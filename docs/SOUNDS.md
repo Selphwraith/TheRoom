@@ -35,6 +35,9 @@ and not louder than the existing effects (the game sets the volume).
 | `door_slam.mp3` | A spiked door reaches the far wall (heard by distance and side) | A heavy wooden thud and a short rattle of iron | about 0.6 s |
 | `vent_hiss.mp3` | A fire vent's tell: gas hisses under the grate (heard by distance and side) | A hiss that builds and stops short | about 0.7 s |
 | `fire_roar.mp3` | A fire vent bursts into flame (heard by distance and side) | A sudden low roar with a few crackles, tailing off | about 1 s |
+| `statue_turn.mp3` | You turn a statue a quarter turn in a puzzle room | Stone grinding on stone, ending in a knock as it seats | about 0.4 s |
+| `gas_hiss.mp3` | A puzzle room seals and gas pours in; again as a warning when the meter is low | A valve opening and a long hiss that tails away | about 1.3 s |
+| `puzzle_solved.mp3` | A puzzle room is solved and its door opens | Four bright bell notes rising | about 1.2 s |
 
 A file of the same name must be an MP3 that the browser can decode. `tests/shop_sounds.test.js`
 holds the table above to the code, and `tests/assets.test.js` allows a missing file only when
