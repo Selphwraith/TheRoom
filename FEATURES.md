@@ -40,11 +40,11 @@ on the win screen:
 | Contract | Checked with | Payout |
 |---|---|---|
 | "Pacifist" — win without stunning | `achProgress('stun_*')` hook in `stunEnemy` | ×1.6 gold |
-| "Bomb disposal" — defuse 2 enemy mines | defuse completion (`:5377-5381`) | +120 |
-| "Tomb raider" — enter the vault, then escape | `vaultRect` containment test on cell change | +150 |
+| "Bomb disposal" — defuse 2 enemy mines | defuse completion (`:5377-5381`) | +60 |
+| "Tomb raider" — enter the vault, then escape | `vaultRect` containment test on cell change | +80 |
 | "Sprinter" — win under 90 s of `_runMoveTime` | existing counter (`:897`) | ×1.4 gold |
 | "Darkness" — fog radius −2 this run | negative `fogBonus()` term | ×1.5 gold |
-| "Loud" — carry no noisemaker, never stand still >3 s | `playerStillMs()` (`:2534`) | +100 |
+| "Loud" — carry no noisemaker, never stand still >3 s | `playerStillMs()` (`:2534`) | +50 |
 
 **Design note.** The merchant is currently a *stat vendor* — optimal play is "buy Iron Skin
 + Fleet Foot, ignore the rest," and gold accumulates without decisions. Contracts make the
@@ -128,3 +128,6 @@ and a dotted aim line shows where the shot goes and turns red on a Minotaur in s
 
 ## Minotaur heads instead of emoji
 Hunter Mode screens (class select, Prey caught, boon pick, Devoured), the Hunt toasts, the menu Hunter button, the how-to text and the Stun achievements show the Minotaur head pictures (`sprites/icons/head_*.png`) instead of the bull, bison, eagle, monkey and bomb emoji. `showToastHead(kind,msg)` is a toast that leads with a head; `fillHowToHeads()` fills the `data-head` spans in the how-to. Test: `tests/hunter_head_icons.test.js`.
+
+## Gold and the end of a map
+Gold piles are 5 to 150 (about 210 a map, was about 700) and the flat contract payouts are 60, 80 and 50. See `docs/GOLD.md`. Reaching the exit cuts every sound of the map at once (rumble, noisemaker ring, heartbeat, steps), then the menu music starts. See `docs/SOUNDS.md`.

@@ -761,9 +761,9 @@ html.uiS #hideWrap,html.uiS #defuseWrap,html.uiS #digWrap{bottom:calc((var(--hbB
         <div class="htRow"><div class="htIcon">☮️</div><div class="htDesc"><b>Pacifist</b> — escape without stunning anything · <b>×1.6 gold</b></div></div>
         <div class="htRow"><div class="htIcon">⏱️</div><div class="htDesc"><b>Sprinter</b> — escape with under 90s of movement · <b>×1.4 gold</b></div></div>
         <div class="htRow"><div class="htIcon">🌑</div><div class="htDesc"><b>Darkness</b> — your sight is cut by 2 tiles all run · <b>×1.5 gold</b></div></div>
-        <div class="htRow"><div class="htIcon">🧰</div><div class="htDesc"><b>Bomb Disposal</b> — defuse 2 enemy mines · <b>+120</b></div></div>
-        <div class="htRow"><div class="htIcon">⚰️</div><div class="htDesc"><b>Tomb Raider</b> — enter the treasure vault, then escape · <b>+150</b></div></div>
-        <div class="htRow"><div class="htIcon">📢</div><div class="htDesc"><b>Loud</b> — carry no noisemaker and never stand still over 3s · <b>+100</b></div></div>
+        <div class="htRow"><div class="htIcon">🧰</div><div class="htDesc"><b>Bomb Disposal</b> — defuse 2 enemy mines · <b>+60</b></div></div>
+        <div class="htRow"><div class="htIcon">⚰️</div><div class="htDesc"><b>Tomb Raider</b> — enter the treasure vault, then escape · <b>+80</b></div></div>
+        <div class="htRow"><div class="htIcon">📢</div><div class="htDesc"><b>Loud</b> — carry no noisemaker and never stand still over 3s · <b>+50</b></div></div>
       </div>
       <div class="htSection">
         <h3>👻 GHOST REPLAY</h3>
@@ -1115,8 +1115,8 @@ function headHTML(kind,px){
   return '<img class="mhead" src="'+HEAD_FILES[k]+'" alt="'+HEAD_FALLBACK[k]+'" width="'+sz+'" height="'+sz+'" style="width:'+sz+'px;height:'+sz+'px;image-rendering:pixelated;vertical-align:-3px;margin:0 1px" draggable="false">';
 }
 function goldAmount(vault){
-  // 20 fixed amounts, 10–500, weighted toward the lower-middle
-  const steps=[10,15,20,25,30,40,50,60,70,80,90,100,125,150,175,200,250,300,400,500];
+  // 20 fixed amounts, 5–150, weighted toward the lower-middle (a pile used to be 10 to 500: far too rich, docs/GOLD.md)
+  const steps=[5,5,10,10,10,15,15,20,20,25,25,30,35,40,50,60,75,90,120,150];
   const t=Math.pow(_rand(),vault?1.15:1.8); // vault gold skews richer
   return steps[Math.min(steps.length-1,Math.floor(t*steps.length))];
 }
@@ -2755,9 +2755,9 @@ const CONTRACTS=[
   {id:'pacifist',  icon:'☮️',  name:'PACIFIST',      desc:'Escape without stunning a single Minotaur',   mult:1.6, check:()=>_runWarden.stuns===0},
   {id:'sprinter',  icon:'⏱️',  name:'SPRINTER',      desc:'Escape with under 90s of movement',           mult:1.4, check:()=>_runMoveTime<90},
   {id:'darkness',  icon:'🌑',  name:'DARKNESS',      desc:'Your sight is cut by 2 tiles the whole run',   mult:1.5, modifier:true, check:()=>true},
-  {id:'bombsquad', icon:'🧰',  name:'BOMB DISPOSAL', desc:'Defuse 2 enemy mines before you escape',       flat:120, check:()=>_runWarden.defuses>=2},
-  {id:'tombraider',icon:'⚰️',  name:'TOMB RAIDER',   desc:'Enter the treasure vault, then escape alive',  flat:150, check:()=>_runEnteredVault},
-  {id:'loud',      icon:'📢',  name:'LOUD',          desc:'Carry no noisemaker; never stand still over 3s',flat:100, check:()=>!_runCarriedNoisemaker&&_runMaxStillMs<=3000},
+  {id:'bombsquad', icon:'🧰',  name:'BOMB DISPOSAL', desc:'Defuse 2 enemy mines before you escape',       flat:60, check:()=>_runWarden.defuses>=2},
+  {id:'tombraider',icon:'⚰️',  name:'TOMB RAIDER',   desc:'Enter the treasure vault, then escape alive',  flat:80, check:()=>_runEnteredVault},
+  {id:'loud',      icon:'📢',  name:'LOUD',          desc:'Carry no noisemaker; never stand still over 3s',flat:50, check:()=>!_runCarriedNoisemaker&&_runMaxStillMs<=3000},
 ];
 function contractById(id){return CONTRACTS.find(c=>c.id===id)||null;}
 var vaultRect=null;    // treasure vault bounds for current maze (or null)
@@ -3082,6 +3082,25 @@ function initAudio(){
   }catch(e){}
 }
 
+// Every one-shot source is remembered while it plays, so the end of a map can cut them (docs/SOUNDS.md).
+var _liveSrc=new Set();
+function trackSrc(src,g){
+  try{ src._g=g; _liveSrc.add(src); src.onended=()=>{ _liveSrc.delete(src); }; }catch(e){}
+}
+// Cut what belongs to the map that just ended: the rumble, a ringing noisemaker, the heartbeat.
+// cutShots also fades out every sound still playing (steps, thuds, a far wall smash).
+function silenceRunSounds(cutShots){
+  if(!audioCtx) return;
+  const now=audioCtx.currentTime;
+  try{ if(minoGain){ minoGain.gain.cancelScheduledValues(now); minoGain.gain.setTargetAtTime(0,now,0.05); } }catch(e){}
+  try{ stopNoisemakerLoop(); }catch(e){}
+  _hbLeft=0;
+  if(!cutShots) return;
+  for(const src of Array.from(_liveSrc)){
+    try{ if(src._g){ src._g.gain.cancelScheduledValues(now); src._g.gain.setTargetAtTime(0,now,0.02); } src.stop(now+0.12); }catch(e){}
+  }
+  _liveSrc.clear();
+}
 function startMinotaurLoop(){
   if(!audioCtx||!sounds.minotaur_rumble||minoSource) return;
   minoSource=audioCtx.createBufferSource();
@@ -3102,6 +3121,7 @@ function playSound(name,volume=1,pitchVariance=0){
     const g=audioCtx.createGain();
     g.gain.value=clamp(volume,0,1);
     src.connect(g);g.connect(audioCtx.destination);
+    trackSrc(src,g);
     src.start(0);
   }catch(e){}
 }
@@ -3139,6 +3159,7 @@ function playSoundAt(name,vol,pitchVar,srcR,srcC,maxDist=20,basePitch=1.0){
     } else {
       g.connect(audioCtx.destination);
     }
+    trackSrc(src,g);
     src.start(0);
   }catch(e){}
 }
@@ -3597,7 +3618,7 @@ function playWallSmash(sourceR,sourceC){
       panner.pan.value=pan;
       g.connect(panner);panner.connect(audioCtx.destination);
     } else { g.connect(audioCtx.destination); }
-    src.start();
+    trackSrc(src,g); src.start();
   }catch(e){}
 }
 
@@ -6892,7 +6913,7 @@ function movePlayer(dt){
         showToast('🚪 THIS DOOR IS SEALED AND REQUIRES A KEY',2000);
       } else {
         if(tutorialMode){ tutorialFinish(); return; } // the tutorial ends here, with nothing scored
-        phase='WIN';startMusicTrack('menu');showOverlay('win');return;
+        phase='WIN';silenceRunSounds(true);startMusicTrack('menu');showOverlay('win');return;
       }
     }
     // Item pickup — prey is an AI actor in Hunter Mode; items pass through it
@@ -8241,6 +8262,7 @@ interactBtn.addEventListener('click',()=>{if(interactTouched){interactTouched=fa
 // ═══════════════════════════════════════
 // GAME LOOP
 // ═══════════════════════════════════════
+var _runSilenced=false; // the map's loops were already cut after it ended
 function loop(ts){
   const dt=Math.min(ts-lastT,80);lastT=ts;
   // A thrown frame must NOT kill the rAF chain — that reads as a total freeze.
@@ -8248,7 +8270,8 @@ function loop(ts){
     if(phase==='PLAY'){update(dt);drawAll();hbTick(ts,true);}
     else if(phase==='DEAD'&&P&&(P.pxOver||enemies.some(e=>e.pxOver))){ pxTick(anim.player,false,dt); for(const e of enemies) if(e.pxOver&&e.anim&&e.anim.px) e.anim.px.t+=dt/1000*(e.anim.px.rate||1); // his killer finishes the swing
       if(shk>0) shk=Math.max(0,shk-dt*0.12); drawAll(); hbTick(ts,false); } // the world is frozen; only his death plays
-    else hbTick(ts,false);
+    else { if(!_runSilenced){ _runSilenced=true; silenceRunSounds(false); } hbTick(ts,false); }
+    if(phase==='PLAY') _runSilenced=false;
   }catch(err){
     crashLog('frame',err&&err.message,err&&err.stack); // self-deduping; never throws
     if(!loop._lastErr||ts-loop._lastErr>1000){loop._lastErr=ts;console.error('frame error:',err);}

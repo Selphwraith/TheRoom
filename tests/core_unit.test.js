@@ -103,10 +103,10 @@ test('wk2x2 footprint is (r-1..r, c-1..c)', () => {
   assertEq(ok, true);
 });
 
-test('goldAmount: always one of the 20 fixed steps, 10..500', () => {
+test('goldAmount: always one of the 20 fixed steps, 5..150', () => {
   const g = createGame({ seed: 15 });
   const bad = g.eval(`(function(){
-    const steps=new Set([10,15,20,25,30,40,50,60,70,80,90,100,125,150,175,200,250,300,400,500]);
+    const steps=new Set([5,5,10,10,10,15,15,20,20,25,25,30,35,40,50,60,75,90,120,150]);
     for(let i=0;i<500;i++){
       const a=goldAmount(i%2===0);
       if(!steps.has(a)) return a;
