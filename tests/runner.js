@@ -43,6 +43,7 @@ const FILES = [
   'hunter_head_icons.test.js',
   'sound_cutoff.test.js',
   'trap_rooms.test.js',
+  'arrow_wall.test.js',
 ];
 
 const filter = process.argv[2] || '';

@@ -1,6 +1,6 @@
 # Trap Rooms
 
-Status: **step 1 (the framework) is built. No trap kind is built yet, so no room appears in play.** See section 13 for what exists. To look at an empty test chamber on a phone, add `?trapdemo=1` to the address.
+Status: **steps 1 (framework) and 2 (arrow wall) are built.** The Arrow Wall can appear from 8 escapes, Tier II up. To look at rooms on a phone, add `?trapdemo=1` (every kind, unlocks ignored) or `?trapdemo=arrow_wall` (that kind only) to the address. See sections 13 and 15.
 
 The idea: later in the climb, some mazes get a special room stamped in, a dungeon trap room, the way the treasure
 vault is stamped in today. Blades, a rolling stone, pits, arrows, fire, a gas room that seals itself and wants a
@@ -160,7 +160,7 @@ interaction to open were added. All three are in section 14.
 | Step | Contents | Model |
 |---|---|---|
 | 1. Framework (**built**) | Room stamp, the never mandatory guard, unlock ladder, first meeting toast, room state in the run save, room shell drawing, sealing doors, Minotaur cost and slow, `NOISE_RANGE.trap`, tests. Each trap's own stand-in art and sounds come with that trap. | Fable (large and risky) |
-| 2. Arrow wall | Plates, projectile reuse, the tell | Sonnet |
+| 2. Arrow wall (**built**) | Plates, the tell, arrows, prize loot. Arrows are the room's own, not the projectile code | Sonnet |
 | 3. Hallway of blades | Rhythm blades, tiers | Sonnet |
 | 4. Pitfall and rolling stone | Cracks, fall and climb out; the boulder run and the niches | Sonnet |
 | 5. Spiked hinge door and fire vents | Swinging door; the vent pattern and the light | Sonnet |
@@ -275,4 +275,27 @@ mine (HOLD E, or HOLD wrench on a phone). The door is a wall tile until opened.
 Step 2 (the arrow wall) goes ahead as planned and does not need any of this. Step 6b (interaction doors) goes before the puzzle
 rooms, because the puzzle rooms need a door that opens when solved. Step 6c (guarded vault) comes after at least three trap
 kinds exist, so the guard has something to be.
+
+## 15. As built: the Arrow Wall (step 2)
+
+Kind id `arrow_wall` (never rename). A treasure room, 5 by 7 or 7 by 5, one narrow door. Opens after **8 escapes**, Tier II and up.
+
+- **The floor:** every tile that is not on the safe path is a plate with a 65 percent chance, the rest is bare floor. Each plate is drawn
+  as an outlined square with a chevron for the way its arrows fly. The room is built backwards: a random staircase of plate-free
+  tiles runs from the first tile inside the door to the three prize tiles, so **there is always a way in and out without a plate**.
+- **Stepping on a plate:** a click, the slit in the wall at the end of its lane glows and the lane lights up. After the **tell** one arrow flies the
+  whole row or column. The tell is `max(520, 780 - 60 * tier)` ms (660 on Tier II down to 520 from Tier V). Never under half a second.
+- **Arrow:** about 9.5 tiles a second, one hit point (a hit goes through `trapHurt`), stopped by nothing but leaving the room.
+  A step to the side is enough. An invincible player is missed.
+- **Reload:** a fired plate is dead for 2.6 s (drawn dim), then live again. Standing on a reloading plate does nothing.
+- **Noise:** every volley calls `trapNoise` at the trap range (14), so a Minotaur may come. The click is quiet.
+- **Minotaur:** plates only react to the player. The room costs a Minotaur 4 extra path cost a tile and slows it to 0.8 inside (it picks the long way round more often).
+- **Prize:** three tiles on the far side. Gold at 1.3 times a vault pile (`TRAP_LOOT_GOLD_MULT`, about 130 for the room) or a 12 percent Aegis, never two Aegis, **never a weapon**
+  (`trapLootPick`, `placeTrapRoomLoot`, the one place treasure rooms get loot; a later kind only names its prize tiles in `room.st.prize`).
+  Placed after the vault's loot in `initGame`. Taking all three marks the room `cleared`. The plates stay live, so the way out is no safer.
+- **Saved:** plates (timers included) and arrows in flight live in `room.st`, so a suspended run brings them back.
+- **Sounds:** `arrow_shot.mp3` and `plate_click.mp3`, with code made stand-ins (see `docs/SOUNDS.md`).
+- **Tuning knobs:** `ARROW_REARM_MS`, `arrowTellMs`, `arrowSpeed`, the 0.35 bare floor chance in `arrowWallBuild`, `TRAP_LOOT_GOLD_MULT`.
+- Tests: `tests/arrow_wall.test.js`. The framework tests (`tests/trap_rooms.test.js`) remove the real kinds so they test the framework alone.
+- The Daily maze changes with this step, since the Daily uses every kind its tier allows.
 

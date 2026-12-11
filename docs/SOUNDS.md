@@ -24,6 +24,8 @@ and not louder than the existing effects (the game sets the volume).
 | `heartbeat_low.mp3` | Repeats about once a second while you are on your last HP after being hurt (not for a player who only ever has 1 HP) | One "lub-dub" heartbeat, low and dull | about 0.5 s |
 | `blink_whoosh.mp3` | The blink powerup teleports you | A fast airy whoosh rising, ending in a sparkle | about 0.6 s |
 | `door_open.mp3` | A secret door opens (heard by distance and side), and the exit grinds open when you take the exit key | Heavy stone dragging, ending in a thud | about 1.2 s |
+| `arrow_shot.mp3` | An arrow trap fires (heard by distance and side) | A bowstring snap, then a short hiss of the shaft | about 0.45 s |
+| `plate_click.mp3` | You step on a trap plate | A low thunk and a small metal click | about 0.3 s |
 
 A file of the same name must be an MP3 that the browser can decode. `tests/shop_sounds.test.js`
 holds the table above to the code, and `tests/assets.test.js` allows a missing file only when
