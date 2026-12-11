@@ -41,6 +41,6 @@ All in `labyrinth.html`, block "LINE OF SIGHT" above `drawFog`.
 
 ## Not built
 
-- Daily, Endless and Hunter use the new sight like everything else; no per mode switch.
+- Daily and Endless use the new sight like everything else. **Hunter Mode has no fog at all**: the Minotaur is the hunter, so `drawFog` paints nothing and `losSees`/`losSeesBody` answer true while `hunterMode` is on (test `tests/hunter_no_fog.test.js`).
 - A Minotaur half round a corner is drawn whole; the fog hides the part over dark floor.
 - The fade and the greys have only been judged in a desktop browser at phone size.

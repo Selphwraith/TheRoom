@@ -8760,7 +8760,7 @@ function drawExit(){
   const p=0.7+0.3*Math.sin(Date.now()/380);
   const distToExit=md(P.r,P.c,EXIT.r,EXIT.c);
   const innerVis=fogInnerTiles()+fogBonus();
-  const revealed=distToExit<=innerVis&&losSees(x,y);
+  const revealed=hunterMode||(distToExit<=innerVis&&losSees(x,y));
   // Glow is always present (dim hint even in fog); amber while sealed
   const sealed=exitLocked&&!P.hasExitKey;
   const glowAlpha=revealed?0.65*p:0.18*p;
@@ -9393,7 +9393,7 @@ function losUpdate(){
 }
 // Is this world pixel in sight right now? (With the old round light: always.)
 function losSees(wx,wy){
-  if(!losOn()) return true;
+  if(!losOn()||hunterMode) return true;
   if(!_los.ok) return false;
   const s=_los.src[0], dx=wx-s.ox, dy=wy-s.oy, dist=Math.sqrt(dx*dx+dy*dy);
   if(dist>_los.R) return false;
@@ -9481,6 +9481,7 @@ function drawFog(){
   const w=fogCv.width/viewZ+1,h=fogCv.height/viewZ+1;
   fogCtx.clearRect(0,0,w,h);
 
+  if(hunterMode) return; // the Minotaur is the hunter: no fog, the whole maze and the prey are in sight
   const innerR=(FOG_INNER_TILES+fogBonus())*T;
   const outerR=(FOG_OUTER_TILES+fogBonus())*T;
   if(outerR<1) return;
@@ -9557,7 +9558,7 @@ function drawFog(){
   }
 
   // Draw player on top of fog so they're always visible
-  if((P.alive||P.pxOver)&&!hunterMode) drawPlayerOnFog(); // in Hunter Mode the prey obeys fog — not always shown
+  if((P.alive||P.pxOver)&&!hunterMode) drawPlayerOnFog(); // Hunter Mode: no fog, so the prey is drawn by drawPlayer() with everything else
 
   // Hunter's Eye perk — viewport-space arrow toward nearest Minotaur
   if(P.perks&&P.perks.compass&&P.alive){
