@@ -47,6 +47,7 @@ const FILES = [
   'blades.test.js',
   'pitfall.test.js',
   'rolling_stone.test.js',
+  'trap_art.test.js',
 ];
 
 const filter = process.argv[2] || '';
