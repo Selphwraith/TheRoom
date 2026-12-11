@@ -1,6 +1,6 @@
-# Trap Rooms (design, nothing built yet)
+# Trap Rooms
 
-Status: **design only. No code changes until Alex says "go".**
+Status: **step 1 (the framework) is built. No trap kind is built yet, so no room appears in play.** See section 13 for what exists. To look at an empty test chamber on a phone, add `?trapdemo=1` to the address.
 
 The idea: later in the climb, some mazes get a special room stamped in, a dungeon trap room, the way the treasure
 vault is stamped in today. Blades, a rolling stone, pits, arrows, fire, a gas room that seals itself and wants a
@@ -155,7 +155,7 @@ is remembered on the profile (`metTraps`). Daily uses every kind that the Daily 
 
 | Step | Contents | Model |
 |---|---|---|
-| 1. Framework | Template stamp, connectivity guard, unlock ladder, first meeting toast, room state in the run save, code stand-in art and sounds, `NOISE_RANGE.trap`, tests | Fable (large and risky) |
+| 1. Framework (**built**) | Room stamp, the never mandatory guard, unlock ladder, first meeting toast, room state in the run save, room shell drawing, sealing doors, Minotaur cost and slow, `NOISE_RANGE.trap`, tests. Each trap's own stand-in art and sounds come with that trap. | Fable (large and risky) |
 | 2. Arrow wall | Plates, projectile reuse, the tell | Sonnet |
 | 3. Hallway of blades | Rhythm blades, tiers | Sonnet |
 | 4. Pitfall and rolling stone | Cracks, fall and climb out; the boulder run and the niches | Sonnet |
@@ -172,3 +172,42 @@ is remembered on the profile (`metTraps`). Daily uses every kind that the Daily 
 - A new place that makes noise calls `loudNoise` through one helper, never by hand.
 - Loops that walk `traps` already assume mines (`t.def===WEAPONS.mine`, bug B6). Rooms use their own array, `trapRooms`.
 - Run `node tests/runner.js`, register new tests there, update `FEATURES.md` and this doc in the same commit.
+
+## 13. As built: the framework (step 1)
+
+All in `labyrinth.html`, the block headed `TRAP ROOMS: the framework`, just above `initGame`. Tests: `tests/trap_rooms.test.js`.
+
+**Adding a trap is one call**, `registerTrapKind({...})`:
+
+| Field | Meaning |
+|---|---|
+| `id`, `name`, `desc` | The id is saved in runs and on the profile, so **never rename it**. Name and desc are the first meeting toast. |
+| `job` | `'treasure'` (one door, 1 wide unless `doorWide`) or `'shortcut'` (two doors on opposite sides, each 2 wide). |
+| `size` | `[rows, cols]` of the inside, or a function returning that (use `ri` in it). |
+| `unlock`, `minTier`, `weight` | Escapes before it can appear (default 0), lowest tier (default 2), draw weight (default 1). |
+| `minoCost`, `minoSlow` | Extra path cost per cell for a Minotaur while the room is armed (default 6) and its walking speed inside (default 0.6). |
+| `build(room)` | Place the trap: push plain data into `room.objs`, set `room.st`, may wall cells inside. Use `ri`/`_rand` only. |
+| `onEnter(room)`, `onLeave(room)`, `update(room, dt)`, `draw(room)` | Hooks. `draw` is in world space, over the floor and under items. |
+| `armed(room)` | Optional. Default: armed until `room.cleared`. |
+| `save(room)`, `load(room, data)` | Optional extra save data. `room.objs` and `room.st` are saved for you, so keep them plain data. |
+
+A room is `{id, kind, job, r0, c0, r1, c1, doors:[{cells, out, side, open}], objs, st, entered, cleared, sealed, sprung, hurt}`.
+
+Helpers a kind uses: `trapNoise(room, r, c, scale)` (the only way a room makes noise), `trapHurt(room, reason)` (one hit point),
+`trapRoomSeal(room, true|false)` (refuses while someone stands in a doorway), `trapRoomClear(room)` (disarms and reopens),
+`trapRoomAt(r, c)`, `trapInside(room, r, c)`.
+
+**Placement** (`stampTrapRooms`, called in `initGame` right after the exit is chosen):
+- Count: none on Tier I, one on II and III, two from IV, one more when the maze is 79 or more columns wide (cap 3).
+- Keep-outs: 10 tiles from the spawn and the exit, clear of the vault, other rooms and secret doors.
+- **Never mandatory**: measured with every room's doors shut, the spawn still reaches the exit, the vault and every other
+  room's doorstep, and at most 12 dead-end cells are lost. So every item and the key can be reached without entering a room.
+- A shortcut is only placed where the way round is at least 24 steps and 2.5 times the way through.
+- The maze's own items, powerups, the key and the Minotaur spawns never land in a room. The kind places the prize.
+- `repairEnemyGraph` never breaches a room's ring.
+- With no kind open there is **no random draw**, so mazes are exactly as before (tested). The Daily changes on the day the first kind ships.
+
+**Not handled yet (for later steps):** a Bruiser charge, Tactician dynamite and the player's pickaxe can break into a room
+through its ring, as they can with the vault. A sealed puzzle room (step 6) will need its ring and shut doors made unbreakable.
+Rooms are not marked on any map. `trapdemo` chambers never appear in the Daily.
+

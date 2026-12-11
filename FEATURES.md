@@ -131,3 +131,6 @@ Hunter Mode screens (class select, Prey caught, boon pick, Devoured), the Hunt t
 
 ## Gold and the end of a map
 Gold piles are 5 to 150 (about 210 a map, was about 700) and the flat contract payouts are 60, 80 and 50. See `docs/GOLD.md`. Reaching the exit cuts every sound of the map at once (rumble, noisemaker ring, heartbeat, steps), then the menu music starts. See `docs/SOUNDS.md`.
+
+## Trap rooms (framework only)
+The machinery for dungeon trap rooms is in (`registerTrapKind`, `stampTrapRooms`, `trapRooms`), with no trap kind yet, so nothing appears in play. `?trapdemo=1` in the address shows empty test chambers. See `docs/TRAP_ROOMS_DESIGN.md` section 13. Test: `tests/trap_rooms.test.js`.
