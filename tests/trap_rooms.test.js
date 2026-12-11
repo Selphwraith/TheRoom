@@ -3,20 +3,24 @@
 const { createGame, makeStorage } = require('./env');
 const { test, assert, assertEq } = require('./t');
 
+// The real kinds (arrow_wall...) are removed here so these tests exercise the framework alone with test kinds.
+const CLEAN = `for(const k of Object.keys(TRAP_KINDS)) if(!TRAP_KINDS[k].dev) delete TRAP_KINDS[k];`;
+function fresh(opts) { const g = createGame(opts); g.eval(CLEAN); return g; }
+
 const KIND_T = `registerTrapKind({id:'t_treasure',name:'TEST HOARD',desc:'A TEST',job:'treasure',size:[5,6],unlock:0,minTier:2,
   build:function(room){ room.objs.push({t:'plate',r:room.r0+1,c:room.c0+1}); room.st.n=0; }});`;
 const KIND_S = `registerTrapKind({id:'t_short',name:'TEST PASSAGE',job:'shortcut',size:[5,7],unlock:0,minTier:2});`;
 
 function game(seed, kinds, tier, extra) {
-  const g = createGame({ seed });
+  const g = fresh({ seed });
   g.eval(`${kinds || ''}; tier=${tier || 3}; totalRuns=30; ${extra || ''}; initGame();`);
   return g;
 }
 const rooms = g => JSON.parse(g.eval('JSON.stringify(trapRooms)'));
 
 test('trap rooms: with no kind open the maze is exactly what it was', () => {
-  const a = createGame({ seed: 501 }); a.eval('tier=4; totalRuns=30; initGame();');
-  const b = createGame({ seed: 501 }); b.eval('tier=4; totalRuns=30; stampTrapRooms=function(){ return false; }; initGame();');
+  const a = fresh({ seed: 501 }); a.eval('tier=4; totalRuns=30; initGame();');
+  const b = fresh({ seed: 501 }); b.eval('tier=4; totalRuns=30; stampTrapRooms=function(){ return false; }; initGame();');
   assertEq(a.eval('trapRooms.length'), 0);
   assertEq(a.eval(`grid.map(r=>r.join('')).join('|')`), b.eval(`grid.map(r=>r.join('')).join('|')`), 'same walls');
   assertEq(a.eval('JSON.stringify(items.map(i=>[i.r,i.c,i.type]))'), b.eval('JSON.stringify(items.map(i=>[i.r,i.c,i.type]))'), 'same items');
@@ -93,7 +97,7 @@ test('trap rooms: a shortcut room has two wide doors on opposite sides, a Minota
 
 test('trap rooms: none on Tier I, in the Endless Siege, Hunter Mode or the tutorial; count grows with the tier', () => {
   assertEq(game(570, KIND_T, 1).eval('trapRooms.length'), 0, 'tier 1');
-  const g = createGame({ seed: 571 });
+  const g = fresh({ seed: 571 });
   g.eval(`${KIND_T}; tier=4; totalRuns=30;`);
   assertEq(g.eval('tier=1; trapRoomCount()'), 0);
   assertEq(g.eval('tier=2; trapRoomCount()'), 1);
@@ -107,7 +111,7 @@ test('trap rooms: none on Tier I, in the Endless Siege, Hunter Mode or the tutor
 });
 
 test('trap rooms: a kind opens after its escapes and ramps in; the Daily uses every kind; test chambers need the address flag', () => {
-  const g = createGame({ seed: 572 });
+  const g = fresh({ seed: 572 });
   g.eval(`registerTrapKind({id:'t_late',name:'LATE',job:'treasure',size:[5,5],unlock:8,minTier:2}); tier=3;`);
   assertEq(g.eval('totalRuns=7; trapKindsOpen().t_late'), undefined, 'closed at 7');
   const a = g.eval('totalRuns=8; trapKindsOpen().t_late'), b = g.eval('totalRuns=9; trapKindsOpen().t_late'), c = g.eval('totalRuns=11; trapKindsOpen().t_late');
@@ -194,23 +198,23 @@ test('trap rooms: a sprung trap is loud at the trap range, and a hit costs one h
 test('trap rooms: a suspended run brings its rooms back, state and all', () => {
   const storage = makeStorage();
   let g1 = null, seed = 680;
-  for (; seed < 700; seed++) { g1 = createGame({ seed, storage }); g1.eval(`${KIND_T}; tier=3; totalRuns=30; initGame();`); if (g1.eval('trapRooms.length')) break; }
+  for (; seed < 700; seed++) { g1 = fresh({ seed, storage }); g1.eval(`${KIND_T}; tier=3; totalRuns=30; initGame();`); if (g1.eval('trapRooms.length')) break; }
   g1.eval(`phase='PLAY'; var t=trapRooms[0]; t.st.n=7; t.objs[0].pressed=1; t.entered=true; t.sprung=3; P.r=t.r0+2;P.c=t.c0+2; trapRoomSeal(t,true); saveRunState(true);`);
   const want = g1.eval('JSON.stringify(trapRoomsSave())');
-  const g2 = createGame({ seed: 999, storage });
+  const g2 = fresh({ seed: 999, storage });
   g2.eval(`${KIND_T}; restoreRun();`);
   assertEq(g2.eval('JSON.stringify(trapRoomsSave())'), want);
   assertEq(g2.eval('trapRooms[0].st.n'), 7); assertEq(g2.eval('trapRooms[0].sealed'), true);
   assertEq(g2.eval('trapRoomAt(trapRooms[0].r0,trapRooms[0].c0)===trapRooms[0]'), true, 'the cell index is rebuilt');
   assertEq(g2.eval('var d=trapRooms[0].doors[0].cells[0]; grid[d[0]][d[1]]===WALL'), true, 'the door is still shut');
   // a build that does not know the kind drops the trap and keeps playing
-  const g3 = createGame({ seed: 998, storage });
+  const g3 = fresh({ seed: 998, storage });
   g3.eval('restoreRun();');
   assertEq(g3.eval('trapRooms.length'), 0);
 });
 
 test('trap rooms: the shell draws without error, test chambers included', () => {
-  const g = createGame({ seed: 700 });
+  const g = fresh({ seed: 700 });
   g.eval(`_trapDemo=true; tier=3; totalRuns=30; initGame(); phase='PLAY';`);
   assert(g.eval('trapRooms.length') > 0, 'test chambers are placed');
   g.eval(`var t=trapRooms[0]; P.r=t.r0+1;P.c=t.c0+1;P.rx=P.c*T+T/2;P.ry=P.r*T+T/2; camX=Math.max(0,P.rx-200);camY=Math.max(0,P.ry-200); invalidateFloorCache(); drawAll();`);

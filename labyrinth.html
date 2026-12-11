@@ -2909,6 +2909,8 @@ const SOUND_FILES={
   heartbeat_low:   'sounds/heartbeat_low.mp3',   // one lub-dub, repeated while one hit from death after being hurt
   blink_whoosh:    'sounds/blink_whoosh.mp3',    // the blink powerup teleports you
   door_open:       'sounds/door_open.mp3',       // a heavy stone door grinds open (secret doors, the exit when the key is taken)
+  arrow_shot:      'sounds/arrow_shot.mp3',      // an arrow trap fires: a bowstring snap and a hiss
+  plate_click:     'sounds/plate_click.mp3',     // a trap plate sinks under your foot
   // Music
   music_game:      'sounds/music_game.mp3',
   music_menu:      'sounds/music_menu.mp3',
@@ -3046,6 +3048,16 @@ SOUND_STANDIN.door_open=()=>{
       +_note(t,0.93,58,9,0.5)+_noise(t,0.93,40,0.15);                          // and the heavy stop at the end
   });
 };
+SOUND_STANDIN.arrow_shot=()=>{
+  const lp=_lpNoise();
+  return synthBuf(0.45,t=>{
+    const snap=_note(t,0,180,60,0.5)+_noise(t,0,90,0.35);                    // the string
+    const hiss=lp(0.35)*2.2*Math.exp(-Math.pow((t-0.12)/0.1,2))*0.35;        // the shaft flying past
+    return snap+hiss+_note(t,0.02,1400+900*t,14,0.12);
+  });
+};
+SOUND_STANDIN.plate_click=()=>synthBuf(0.3,t=>
+  _note(t,0,95,38,0.7)+_noise(t,0,150,0.25)+_note(t,0.07,720,40,0.35));       // a low thunk, then a small metal click
 function useStandIn(name){
   try{
     if(sounds[name]||!SOUND_STANDIN[name]||!audioCtx) return;
@@ -5419,8 +5431,12 @@ var TRAP_RAMP=3;        // a new kind joins at a third of its weight and ramps o
 var trapRooms=[];       // the rooms of this maze
 var _trapCell=null;     // Map cell key -> room, for the inside and the door cells (null: no rooms)
 var _trapPlayerRoom=null; // the room the player is inside right now
-var _trapDemo=false;    // ?trapdemo=1 in the address: empty test chambers so a room can be looked at
-try{ _trapDemo=/[?&]trapdemo=1\b/.test(String(location.search||'')); }catch(e){}
+var _trapDemo=false;    // ?trapdemo=1 in the address: every kind open at once (and empty test chambers), so rooms can be looked at
+var _trapDemoOnly=null; // ?trapdemo=arrow_wall: only that kind
+try{
+  const m=/[?&]trapdemo=([a-z0-9_]+)/.exec(String(location.search||''));
+  if(m){ _trapDemo=true; if(m[1]!=='1') _trapDemoOnly=m[1]; }
+}catch(e){}
 
 // kind: {id,name,desc,unlock,job,size:[rows,cols]|fn, weight,minTier,doorWide,minoCost,minoSlow,dev,
 //        build(room),onEnter(room),onLeave(room),update(room,dt),draw(room),armed(room),save(room),load(room,data)}
@@ -5437,7 +5453,8 @@ function trapKindsOpen(){
   const t=dailyMode?3:Math.min(tier,5);
   for(const k of Object.keys(TRAP_KINDS)){
     const d=TRAP_KINDS[k];
-    if(d.dev){ if(_trapDemo&&!dailyMode) o[k]=1; continue; }
+    if(_trapDemo&&!dailyMode){ if(_trapDemoOnly?k===_trapDemoOnly:true) o[k]=1; continue; } // look-at mode ignores unlocks and tiers
+    if(d.dev) continue;
     if(t<(d.minTier||2)) continue;
     if(dailyMode){ o[k]=1; continue; } // the Daily uses every kind its tier allows
     const u=TRAP_UNLOCK[k]||0;
@@ -5720,6 +5737,150 @@ function trapRoomsLoad(list){
     try{ const k=TRAP_KINDS[s.k]; if(k.load) k.load(t,s.x); }catch(e){}
   }
   trapIndex();
+}
+// ═══════════════════════════════════════
+// TRAP KIND: ARROW WALL (docs/TRAP_ROOMS_DESIGN.md section 4)
+// A treasure room whose floor holds pressure plates. Every plate is drawn, with a chevron showing the
+// way its arrows will fly. Step on one and a slit in the wall glints, a click sounds, and after a
+// short tell an arrow flies the whole row or column. The plate then reloads for a while.
+// There is always a plate-free path from the door to the prize (the room is built backwards from it),
+// so the room is solvable by walking carefully; the arrows only ever hurt the player.
+// ═══════════════════════════════════════
+const ARROW_REARM_MS=2600;
+function arrowSpeed(){ return T*0.0095; } // pixels per ms: about 9.5 tiles a second (T can change with the screen)
+function arrowTellMs(){ return Math.max(520,780-60*Math.min(tier,5)); } // never under half a second
+function arrowWallBuild(room){
+  const door=room.doors[0], inward={n:[1,0],s:[-1,0],w:[0,1],e:[0,-1]}[door.side];
+  const er=door.cells[0][0]+inward[0], ec=door.cells[0][1]+inward[1];   // the first tile inside
+  const H=room.r1-room.r0+1, W=room.c1-room.c0+1;
+  // the far side from the door holds the prize: three tiles in a row along it
+  let prize=[];
+  if(door.side==='w'||door.side==='e'){
+    const fc=door.side==='w'?room.c1:room.c0, mid=ri(room.r0+1,room.r1-1);
+    for(let r=mid-1;r<=mid+1;r++) prize.push([r,fc]);
+  } else {
+    const fr=door.side==='n'?room.r1:room.r0, mid=ri(room.c0+1,room.c1-1);
+    for(let c=mid-1;c<=mid+1;c++) prize.push([fr,c]);
+  }
+  // the safe path: a random staircase from the entry tile to the middle prize tile
+  const safe=new Set(prize.map(p=>p[0]*COLS+p[1]));
+  let r=er,c=ec; const tr=prize[1][0],tc=prize[1][1];
+  safe.add(r*COLS+c);
+  while(r!==tr||c!==tc){
+    const dr=Math.sign(tr-r), dc=Math.sign(tc-c);
+    if(dr&&dc){ if(_rand()<0.5) r+=dr; else c+=dc; } else if(dr) r+=dr; else c+=dc;
+    safe.add(r*COLS+c);
+  }
+  // every other tile is a plate, or bare floor
+  const plates=[];
+  for(let rr=room.r0;rr<=room.r1;rr++) for(let cc=room.c0;cc<=room.c1;cc++){
+    if(safe.has(rr*COLS+cc)||_rand()<0.35) continue;
+    const row=_rand()<0.5;
+    // the slit is in the ring wall at one end of the lane, never in the doorway
+    let sr,sc,dr=0,dc=0;
+    if(row){ const west=_rand()<0.5; sr=rr; sc=west?room.c0-1:room.c1+1; dc=west?1:-1; }
+    else   { const north=_rand()<0.5; sc=cc; sr=north?room.r0-1:room.r1+1; dr=north?1:-1; }
+    if(door.cells.some(d=>d[0]===sr&&d[1]===sc)){ // flip to the other end
+      if(row){ sc=sc===room.c0-1?room.c1+1:room.c0-1; dc=-dc; } else { sr=sr===room.r0-1?room.r1+1:room.r0-1; dr=-dr; }
+    }
+    plates.push({r:rr,c:cc,sr,sc,dr,dc,t:-1,cd:0});
+  }
+  room.st={plates,arrows:[],prize,tell:0};
+  room.objs=[];
+}
+function arrowWallUpdate(room,dt){
+  const st=room.st; if(!st||!st.plates) return;
+  const inside=P&&P.alive&&trapInside(room,P.r,P.c);
+  for(const pl of st.plates){
+    if(pl.cd>0) pl.cd=Math.max(0,pl.cd-dt);
+    if(pl.t>=0){ // the tell is running
+      pl.t-=dt;
+      if(pl.t<0){
+        pl.t=-1; pl.cd=ARROW_REARM_MS;
+        st.arrows.push({x:pl.sc*T+T/2,y:pl.sr*T+T/2,dx:pl.dc,dy:pl.dr});
+        try{ playSoundAt('arrow_shot',0.9,0.05,pl.sr,pl.sc); }catch(e){}
+        trapNoise(room,pl.sr,pl.sc,1);
+      }
+    } else if(inside&&pl.cd<=0&&P.r===pl.r&&P.c===pl.c){
+      pl.t=arrowTellMs();
+      try{ playSoundAt('plate_click',0.9,0.03,pl.r,pl.c); }catch(e){}
+    }
+  }
+  // arrows fly until they pass the far wall
+  const x0=room.c0*T-T,x1=(room.c1+1)*T+T,y0=room.r0*T-T,y1=(room.r1+1)*T+T;
+  for(let i=st.arrows.length-1;i>=0;i--){
+    const a=st.arrows[i];
+    a.x+=a.dx*arrowSpeed()*dt; a.y+=a.dy*arrowSpeed()*dt;
+    if(a.x<x0||a.x>x1||a.y<y0||a.y>y1){ st.arrows.splice(i,1); continue; }
+    if(P&&P.alive&&!P.invincible&&Math.abs(P.rx-a.x)<T*0.42&&Math.abs(P.ry-a.y)<T*0.42){
+      st.arrows.splice(i,1);
+      trapHurt(room,'SHOT BY AN ARROW TRAP');
+    }
+  }
+  // the prize taken: the room counts as cleared (the plates stay live, so the way out is no safer)
+  if(!room.cleared&&room.entered&&!items.some(it=>st.prize.some(p=>p[0]===it.r&&p[1]===it.c))) room.cleared=true;
+}
+function arrowWallDraw(room){
+  const st=room.st; if(!st||!st.plates) return;
+  const t=performance.now();
+  // slits: a dark notch in the ring wall at the end of every lane, lit while its plate is telling
+  for(const pl of st.plates){
+    const x=pl.sc*T,y=pl.sr*T, tell=pl.t>=0;
+    ctx.fillStyle=tell?'rgba(255,200,90,'+(0.55+0.4*Math.sin(t/45))+')':'rgba(10,8,6,0.85)';
+    if(pl.dc) ctx.fillRect(x+T*0.3,y+T*0.4,T*0.4,T*0.2); else ctx.fillRect(x+T*0.4,y+T*0.3,T*0.2,T*0.4);
+    if(tell){ // the lane, lit, so the player can see what is about to be hit
+      ctx.fillStyle='rgba(255,180,70,0.24)';
+      if(pl.dc) ctx.fillRect(Math.min(pl.sc,pl.dc>0?room.c1:room.c0)*T,pl.r*T,(room.c1-room.c0+2)*T,T);
+      else ctx.fillRect(pl.c*T,Math.min(pl.sr,pl.dr>0?room.r1:room.r0)*T,T,(room.r1-room.r0+2)*T);
+    }
+  }
+  // plates: an outlined square with a chevron for the direction of fire; dim while reloading
+  for(const pl of st.plates){
+    const x=pl.c*T,y=pl.r*T, hot=pl.t>=0, spent=pl.cd>0&&!hot;
+    ctx.strokeStyle=hot?'rgba(255,200,90,0.95)':spent?'rgba(150,150,150,0.28)':'rgba(215,170,110,0.62)';
+    ctx.lineWidth=2;
+    ctx.strokeRect(x+T*0.14,y+T*0.14,T*0.72,T*0.72);
+    ctx.beginPath();
+    const cx=x+T/2,cy=y+T/2,k=T*0.16;
+    if(pl.dc){ ctx.moveTo(cx-pl.dc*k,cy-k);ctx.lineTo(cx+pl.dc*k,cy);ctx.lineTo(cx-pl.dc*k,cy+k); }
+    else { ctx.moveTo(cx-k,cy-pl.dr*k);ctx.lineTo(cx,cy+pl.dr*k);ctx.lineTo(cx+k,cy-pl.dr*k); }
+    ctx.stroke();
+  }
+  // arrows in flight
+  for(const a of st.arrows){
+    const ang=Math.atan2(a.dy,a.dx);
+    ctx.save();ctx.translate(a.x,a.y);ctx.rotate(ang);
+    ctx.strokeStyle='#e8dcc0';ctx.lineWidth=2;
+    ctx.beginPath();ctx.moveTo(-T*0.45,0);ctx.lineTo(T*0.3,0);ctx.stroke();
+    ctx.fillStyle='#e8dcc0';ctx.beginPath();ctx.moveTo(T*0.3,-T*0.12);ctx.lineTo(T*0.5,0);ctx.lineTo(T*0.3,T*0.12);ctx.fill();
+    ctx.restore();
+  }
+}
+registerTrapKind({id:'arrow_wall',name:'ARROW WALL',desc:'DON\'T STEP ON THE PLATES',job:'treasure',
+  size:function(){ return ri(0,1)?[5,7]:[7,5]; },unlock:8,minTier:2,minoCost:4,minoSlow:0.8,
+  armed:function(){ return true; },
+  build:arrowWallBuild,update:arrowWallUpdate,draw:arrowWallDraw});
+
+// The loot of treasure trap rooms (docs/TRAP_ROOMS_DESIGN.md 14.1): the vault is the only weapon room, so this pool
+// has gold (richer than the vault's) and a rare Aegis and nothing that is a weapon. A kind names its prize tiles in
+// room.st.prize; the framework fills them here, after the maze's own loot.
+const TRAP_LOOT_AEGIS_CHANCE=0.12;
+const TRAP_LOOT_GOLD_MULT=1.3; // times a vault pile (a vault pile averages about 37): a three pile room is about 130 gold
+function trapLootPick(){
+  if(_rand()<TRAP_LOOT_AEGIS_CHANCE) return {powerup:true,type:'aegis',def:RARE_POWERUP};
+  return {type:'gold',def:GOLD_DEF,amount:Math.max(5,Math.round(goldAmount(true)*TRAP_LOOT_GOLD_MULT/5)*5)};
+}
+function placeTrapRoomLoot(){
+  for(const room of trapRooms){
+    if(room.job!=='treasure'||!room.st||!room.st.prize) continue;
+    let aegis=false;
+    for(const [r,c] of room.st.prize){
+      let it=trapLootPick();
+      if(it.powerup&&aegis) it=trapLootPick(); // never two Aegis in one room
+      if(it.powerup){ aegis=true; powerupItems.push({r,c,type:it.type,def:it.def}); }
+      else items.push({r,c,type:it.type,def:it.def,amount:it.amount});
+    }
+  }
 }
 // ?trapdemo=1: two empty test chambers (one of each job) so the shell can be looked at on a phone.
 registerTrapKind({id:'demo_treasure',name:'TEST CHAMBER',job:'treasure',size:[5,6],dev:true,minoCost:0,minoSlow:1,
@@ -6119,6 +6280,8 @@ function initGame(){
       powerupItems.push({r:ar,c:ac,type:'aegis',def:RARE_POWERUP});
     }
   }
+
+  placeTrapRoomLoot();
 
   // ── Keyed exit: ~30% of runs (after the first two wins) seal the door ──
   // The key spawns far from BOTH spawn and exit — or, cruelly, inside the
