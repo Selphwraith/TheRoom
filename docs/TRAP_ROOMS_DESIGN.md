@@ -114,7 +114,7 @@ Same idea as the Minotaur kinds, using escapes (`totalRuns`). Suggested order, e
 | Spiked hinge door | 24 |
 | Fire vents | 28 |
 | Statue puzzle (the first gas room) | 32 |
-| The other puzzles | 36, 40, 44 and on |
+| The other puzzles | 36, 40, 44, 48 and on |
 
 New kinds join at a third of their normal weight then ramp (as `VARIANT_RAMP`). The first meeting shows a toast and
 is remembered on the profile (`metTraps`). Daily uses every kind that the Daily tier allows.
@@ -164,7 +164,7 @@ interaction to open were added. All three are in section 14.
 | 3. Hallway of blades (**built**) | Rhythm blades, tiers. A shortcut room, see section 16 | Sonnet |
 | 4. Pitfall and rolling stone (**built**) | Cracks, fall and climb out; the boulder run and the niches. See sections 17 and 18 | Sonnet |
 | 5. Spiked hinge door and fire vents (**built**) | Swinging door; the vent pattern and the light. See section 20 | Sonnet |
-| 6. Puzzle rooms (**four are built**) | Sealing door, gas meter, interact and the statue puzzle are in (section 21). The shell, the lever room, memory tiles and rune wheels are in (section 22). Left: plates and blocks (Fable, the player pushes a block) and glyph hopscotch (Sonnet) | Fable for the first, Sonnet after |
+| 6. Puzzle rooms (**five are built**) | Sealing door, gas meter, interact and the statue puzzle are in (section 21). The shell, the lever room, memory tiles and rune wheels are in (section 22), glyph hopscotch in section 23. Left: plates and blocks (Fable, the player pushes a block) | Fable for the first, Sonnet after |
 | 6b. Interaction doors | Hold-to-open door, see section 14 | Sonnet |
 | 6c. Guarded vault | A trap room in front of the vault door, see section 14 | Fable (it touches vault, key and contract rules) |
 | 7. Contracts, achievements | New entries | Sonnet |
@@ -515,3 +515,29 @@ own rules and pictures. The statue room runs on them with no change in behaviour
 - **Placement** (25 mazes per tier, only this kind open, 2 rooms asked for): levers 44, 40, 40, 34 of 50 on Tiers II to V; memory 44, 40, 39, 38; runes 48, 41, 41, 35. All ten kinds together soaked in 28 mazes (55 rooms, 900 ticks each, then walked into and sealed): 0 errors.
 - **Not done:** the other two puzzles in section 4 (plates and blocks needs the player to push a block, which touches how the player moves, so it is a larger build; glyph hopscotch fires arrows from the walls), a contract or achievement for any puzzle, and real art and recordings.
 - Tests: `tests/levers.test.js` (also covers the shell), `tests/memory_tiles.test.js`, `tests/rune_wheels.test.js`, helper `tests/puzzle_util.js`. The Daily maze changes with this step.
+
+## 23. As built: Glyph Hopscotch, the fifth puzzle room (step 6)
+
+Kind id `glyphs` (never rename). A **treasure room**, 5 by 7 or 7 by 5, one door one tile wide, a fortress, on the puzzle shell (section 22.1). Opens after **48 escapes**, Tier II up. `?trapdemo=glyphs` shows it. It pays five tiles of gold on the far wall, like the statue room, and they are behind the hazard.
+
+### 23.1 The puzzle
+
+- **The floor** is flagstones, each carved with one of eight glyphs (the four signs and four runes, `puzzleGlyph`). The plaque tile just inside the door carries the clue instead of a glyph.
+- **The carved row** is a few glyphs in order, on the plaque and on the screen (the shared row of signs: ticks on the ones behind you, a ring on the next). It is **3 glyphs on Tier II, 4 on III, 5 from IV**, all different.
+- **The rule** (`hopSafe(last, pos)`): you start before the first glyph. From the door you may step only onto the first glyph of the row. From a tile in the row you may step onto **the next glyph, the same glyph, or the one before**. Going back one means the way out is the way in. A glyph not in the row is never safe. Walking back onto the plaque tile puts you back at the start.
+- **Wrong tile:** after standing on it for 150 ms (so grazing a corner at normal speed, 240 ms for a whole tile, is judged by the same clock and a clip is not) the tile glows red, a click sounds, and after the tell an **arrow flies across a lane**. The tell is `hopTellMs()`, `max(520, 780 - 60 * tier)` ms. The arrow is the arrow wall's: 9.5 tiles a second, one hit point (\"SHOT BY AN ARROW TRAP\"), a full trap noise, missed by an invincible player.
+- **The lane always crosses the way you came.** If you stepped in along the room the arrow runs across it, if you stepped in sideways it runs along it, if you cut a corner it runs across. So **one step back to the tile you stood on is always out of the lane** (tested over 30 mazes at every tier). Stepping back is always safe because the tile you came from is your place in the row.
+- **Solved** when you stand on a far wall tile carrying the last glyph of the row, having got there by the rule. The door opens, the meter stops, the arrows go and the floor is safe, so the gold is taken in peace.
+- **The tile you stand on when the door slams is not judged** (a test caught the opposite: walking straight in over the first tile could fire an arrow before the clue had been read). It counts only if it is the first glyph.
+- **Built backwards, so always solvable:** a random staircase of tiles runs from beside the plaque tile to the far wall, long enough to hold the whole row, with the row spread along it in order (every glyph on at least one tile). Every other tile gets a random glyph, so some rooms have a second way across and some make you wind. Tested by a search over (tile, place in the row) in 120 mazes.
+- **Gas:** the shell's meter, 28 s on Tier II down to 20 s from V. Wrong tiles do not cost gas; the arrow is the cost.
+- **Minotaur:** none fits the door. **Saved:** the glyphs, your place in the row, the tell clocks and arrows in flight (plain data in `room.st`). A sealed room with nobody inside opens and resets, arrows cleared.
+
+### 23.2 The rest
+
+- **New in the shell's neighbourhood:** `puzzleGlyph(c, g, R)` (eight glyphs; `puzzleSeqClue` now uses it, the lever room is unchanged for glyphs 0 to 3).
+- **Sound:** `glyph_step.mp3`, a soft stone tick and a faint chime for a right tile (a stand-in made in code). The wrong tile reuses `plate_click` and the arrow reuses `arrow_shot`. Rows are in `docs/SOUNDS.md`.
+- **Art:** drawn in code (flagstones, carved glyphs, a red lane in the tell, an arrow). Pixellab glyph tiles can replace it later.
+- **Tuning knobs:** `HOP_DWELL_MS`, `hopTellMs`, `hopRowLen`, `HOP_ARROW_SPEED`, the sideways chance (35 percent, then 60 when the path is too short) in `hopBuild`, the unlock 48.
+- **Not done:** the other puzzle in section 4, plates and blocks (the player pushes a block, so it touches how the player moves: a Fable build); a contract or achievement for any puzzle.
+- Tests: `tests/glyph_hopscotch.test.js` (17). The Daily maze changes with this step.
