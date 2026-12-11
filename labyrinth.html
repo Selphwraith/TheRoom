@@ -775,7 +775,7 @@ html.uiS #hideWrap,html.uiS #defuseWrap,html.uiS #digWrap{bottom:calc((var(--hbB
         <div class="htRow"><div class="htKey" style="color:#9fc0ff">⚔ DAILY</div><div class="htDesc"><b>Daily Gauntlet</b> — one attempt per day on a maze identical for every player. Tier III, a loaner bow, no perks, no progression at stake. The attempt is spent the moment you enter. Copy your result and compare.</div></div>
         <div class="htRow"><div class="htKey" style="color:#e89090">⚔ IRONMAN</div><div class="htDesc"><b>One continuous life</b> — keep escaping maze after maze with your full build, the difficulty climbing. <b>Every depth starts empty handed</b>: no weapon carries over, so you find a new one each time, until your <b>first death ends everything</b>. No resume, no retry. Posts to its own leaderboard. Unlocks at <b>10,000 high score</b>.</div></div>
         <div class="htRow"><div class="htKey" style="color:#9fe0c0">⏳ ENDLESS</div><div class="htDesc"><b>Endless Siege</b> — there is <b>no exit</b>. Hunters keep arriving and everything speeds up over time; supply drops of weapons and boons pull you across the maze. Camp in one spot and the siege escalates faster. Score is <b>seconds survived</b>, on its own leaderboard. Unlocks at <b>15,000 high score</b>.</div></div>
-        <div class="htRow"><div class="htKey" style="color:#e8a0a0">🐂 HUNTER</div><div class="htDesc"><b>You ARE the Minotaur.</b> Run the prey down before it reaches the exit. Pick a class — each unlocks on a high-score ladder: <b>🐂 Minotaur 5k · 🦅 Scout 10k · 🦬 Bruiser 15k · 💣 Tactician 20k · 🙈 Blind One 25k</b>. The prey gets smarter the higher your best score climbs. Its own leaderboard.</div></div>
+        <div class="htRow"><div class="htKey" style="color:#e8a0a0"><span class="htHead" data-head="classic"></span> HUNTER</div><div class="htDesc"><b>You ARE the Minotaur.</b> Run the prey down before it reaches the exit. Pick a class — each unlocks on a high-score ladder: <b><span class="htHead" data-head="classic"></span> Minotaur 5k · <span class="htHead" data-head="scout"></span> Scout 10k · <span class="htHead" data-head="bruiser"></span> Bruiser 15k · <span class="htHead" data-head="tactician"></span> Tactician 20k · <span class="htHead" data-head="blind"></span> Blind One 25k</b>. The prey gets smarter the higher your best score climbs. Its own leaderboard.</div></div>
       </div>
     </div>
 
@@ -794,7 +794,7 @@ html.uiS #hideWrap,html.uiS #defuseWrap,html.uiS #digWrap{bottom:calc((var(--hbB
         <div class="htRow"><div class="htKey" style="color:#c9a84c">TIER I</div><div class="htDesc">1 Minotaur · Slow deliberate movement · Long reaction window</div></div>
         <div class="htRow"><div class="htKey" style="color:#e08030">TIER II</div><div class="htDesc">1 Minotaur · Noticeably faster · Quicker path recalculation</div></div>
         <div class="htRow"><div class="htKey" style="color:#c04040">TIER III</div><div class="htDesc">2 Minotaurs · Approaches original speed · Coordinated hunting from two directions</div></div>
-        <div class="htRow"><div class="htKey" style="color:#a030a0">VARIANTS</div><div class="htDesc"><b>🐂 Classic</b> — armed with a club, predicts your path. &nbsp;<b>🦬 Bruiser</b> — slow, no weapons, breaks walls. &nbsp;<b>🦅 Scout</b> — fast, ranged only, half damage. &nbsp;<b>🙈 Blind One</b> — hears movement anywhere on the map; standing still loses it completely. &nbsp;<b>💣 Tactician</b> — looks like the Classic but ignores you — it's busy laying mines on your path to the exit every 10 seconds. Composition is random each run. <b>They arrive one at a time:</b> only the Classic at first, the Tactician after 5 escapes, the Bruiser after 10, the Scout after 15 and the Blind One after 20 (each starts rare and becomes common over a few runs).</div></div>
+        <div class="htRow"><div class="htKey" style="color:#a030a0">VARIANTS</div><div class="htDesc"><b><span class="htHead" data-head="classic"></span> Classic</b> — armed with a club, predicts your path. &nbsp;<b><span class="htHead" data-head="bruiser"></span> Bruiser</b> — slow, no weapons, breaks walls. &nbsp;<b><span class="htHead" data-head="scout"></span> Scout</b> — fast, ranged only, half damage. &nbsp;<b><span class="htHead" data-head="blind"></span> Blind One</b> — hears movement anywhere on the map; standing still loses it completely. &nbsp;<b><span class="htHead" data-head="tactician"></span> Tactician</b> — looks like the Classic but ignores you — it's busy laying mines on your path to the exit every 10 seconds. Composition is random each run. <b>They arrive one at a time:</b> only the Classic at first, the Tactician after 5 escapes, the Bruiser after 10, the Scout after 15 and the Blind One after 20 (each starts rare and becomes common over a few runs).</div></div>
         <div class="htRow"><div class="htKey" style="color:#a030a0">TIER IV</div><div class="htDesc">3 Minotaurs · Fast · Aggressive · Short shoot cooldown</div></div>
         <div class="htRow"><div class="htKey" style="color:#4080e0">TIER V</div><div class="htDesc">4 Minotaurs · Maximum speed · Near-constant pressure from multiple angles</div></div>
         <div class="htRow"><div class="htKey" style="color:#e0d0f0">ASCENSION</div><div class="htDesc">Beyond 25 wins every run carries a rotating rite — 🕯️ fading light, 🫥 veiled mines, 👥 twin wardens, ⚡ swift death, or a 🔒 sealed exit. The status bar shows the active rite's mark.</div></div>
@@ -1097,6 +1097,10 @@ function iconHTML(type,def,sizeCss){
 const HEAD_FALLBACK={classic:'🐂',bruiser:'🦬',scout:'🦅',blind:'🙈',tactician:'💣'};
 const HEAD_FILES={}; for(const k of Object.keys(HEAD_FALLBACK)) HEAD_FILES[k]='sprites/icons/head_'+(k==='classic'?'minotaur':k)+'.png';
 const HEADS={}; // kind -> {img, loaded}, for canvas drawing (the replay)
+// The how-to page names each Minotaur kind with its head picture: fill the spans marked data-head.
+function fillHowToHeads(){
+  try{ document.querySelectorAll('.htHead[data-head]').forEach(el=>{ el.innerHTML=headHTML(el.getAttribute('data-head'),14); }); }catch(e){}
+}
 function loadHeadIcons(){
   for(const k of Object.keys(HEAD_FILES)){
     const img=new Image();
@@ -1786,7 +1790,7 @@ function setupHunterRun(cls){
 }
 function startHunterRun(classId){
   if(hunterMode) return false;
-  if(!hunterUnlocked()){ showToast('🐂 HUNTER MODE UNLOCKS AT '+HUNTER_UNLOCK_MIN.toLocaleString(),2200); return false; }
+  if(!hunterUnlocked()){ showToastHead('classic','HUNTER MODE UNLOCKS AT '+HUNTER_UNLOCK_MIN.toLocaleString(),2200); return false; }
   const allowed=hunterClassesUnlocked(profileHighScore());
   const cls=allowed.includes(classId)?classId:(allowed[0]||'classic');
   _hmSnap={score,tier,totalRuns,runs,gold,highScore};
@@ -1798,7 +1802,7 @@ function startHunterRun(classId){
   initGame();
   setupHunterRun(cls);
   try{ updateCamera&&updateCamera(); camX=camTX; camY=camTY; }catch(e){}
-  showToast('🐂 THE HUNT — CATCH THE PREY BEFORE IT ESCAPES',2600);
+  showToastHead(hunterClass||'classic','THE HUNT, CATCH THE PREY BEFORE IT ESCAPES',2600);
   return true;
 }
 // Plan the prey's route to the exit. When the hunter is close, a skill-scaled cost
@@ -1950,7 +1954,7 @@ function endHunter(win,reason){
     const best=hunterBest(savedCls);
     const ov=document.getElementById('ov'); ov.style.display='flex';
     ov.innerHTML=
-      `<div class="rune">🐂</div>`+
+      `<div class="rune">${headHTML(savedCls,44)}</div>`+
       `<h2>PREY CAUGHT</h2>`+
       `<p>${reason?reason+'<br>':''}`+
       `<span style="color:var(--gold)">${roundSc} pts</span> · caught in ${survived}s`+
@@ -1997,14 +2001,14 @@ function hunterNextRound(){
   setupHunterRun(hunterClass);
   try{ updateCamera&&updateCamera(); camX=camTX; camY=camTY; }catch(e){}
   phase='PLAY';
-  showToast('🐂 DEPTH '+(hunterDepth+1)+' — THE PREY GROWS WISER',2600);
+  showToastHead(hunterClass||'classic','DEPTH '+(hunterDepth+1)+', THE PREY GROWS WISER',2600);
 }
 function openHunterBoon(onPick){
   const ov=document.getElementById('ov'); ov.style.display='flex';
   const pool=[...HUNTER_BOONS].sort(()=>Math.random()-0.5).slice(0,3);
   const btnStyle='display:block;width:260px;margin:5px auto;padding:10px 14px;background:rgba(210,90,90,.1);border:1px solid rgba(210,90,90,.5);color:#e8dcc0;font-family:Cinzel,serif;font-size:11px;letter-spacing:2px;cursor:pointer;border-radius:4px;text-align:left;-webkit-tap-highlight-color:transparent;';
   ov.innerHTML=
-    `<div class="rune">🐂</div>`+
+    `<div class="rune">${headHTML(hunterClass,44)}</div>`+
     `<h2>CHOOSE A BOON</h2>`+
     `<p style="font-size:9px;letter-spacing:2px;color:var(--dim)">DEPTH ${hunterDepth+2} UPGRADE — PICK ONE</p>`+
     pool.map(b=>`<button class="hboon" data-id="${b.id}" style="${btnStyle}">${b.icon} ${b.name}<br><span style="font-size:8px;color:#9a8a6a;letter-spacing:1px">${b.desc}</span></button>`).join('');
@@ -2024,12 +2028,12 @@ function abandonHunter(){ if(hunterMode){ _hmRestore(); _hunterResult=null; } }
 function hunterBtnHTML(){
   if(!hunterUnlocked()) return '';
   const best=hunterBestAll();
-  const label=best>0?('🐂 HUNTER MODE — BEST '+best):'🐂 HUNTER MODE';
+  const label=headHTML('classic',14)+(best>0?(' HUNTER MODE — BEST '+best):' HUNTER MODE');
   return `<button id="btnHunter" style="margin-top:4px;padding:7px 20px;background:transparent;border:1px solid rgba(210,90,90,.6);color:#e8a0a0;font-family:'Cinzel',serif;font-size:10px;letter-spacing:3px;cursor:pointer;border-radius:3px;">${label}</button>`;
 }
 function openHunterSelect(){
   const ids=hunterClassesUnlocked(profileHighScore());
-  if(!ids.length){ showToast('🐂 HUNTER MODE UNLOCKS AT '+HUNTER_UNLOCK_MIN.toLocaleString(),2200); return; }
+  if(!ids.length){ showToastHead('classic','HUNTER MODE UNLOCKS AT '+HUNTER_UNLOCK_MIN.toLocaleString(),2200); return; }
   const ov=document.getElementById('ov'); ov.style.display='flex';
   const cards=ids.map(id=>{
     const c=HUNTER_CLASSES.find(x=>x.id===id), v=VARIANTS[id];
@@ -2039,7 +2043,7 @@ function openHunterSelect(){
   const locked=HUNTER_CLASSES.filter(c=>!ids.includes(c.id))
      .map(c=>`<div style="font-size:8px;color:var(--dim);letter-spacing:2px;margin:2px">🔒 ${headHTML(c.id,12)} ${c.name} — ${c.unlock.toLocaleString()}</div>`).join('');
   ov.innerHTML=
-    `<div class="rune">🐂</div>`+
+    `<div class="rune">${headHTML('classic',44)}</div>`+
     `<h2>HUNTER MODE</h2>`+
     `<p style="font-size:9px;letter-spacing:2px;color:var(--dim);max-width:270px;line-height:1.8">You ARE the minotaur. Run the prey down before it reaches the exit.</p>`+
     cards + (locked?`<div style="margin-top:6px">${locked}</div>`:'')+
@@ -2132,7 +2136,7 @@ function endlessSpawnEnemy(){
   _esWaves++;
   updateRosterDisplay();
   shk=Math.max(shk,8);
-  showToast('🐂 '+((E.vDef&&E.vDef.name)||'A HUNTER')+' JOINS THE SIEGE',2000);
+  showToastHead(E.variant||'classic',((E.vDef&&E.vDef.name)||'A HUNTER')+' JOINS THE SIEGE',2000);
 }
 // Compass-style hint so drops PULL the player around the maze (anti-camping)
 function _esDirHint(r,c){
@@ -3211,7 +3215,7 @@ function renderAchievements(cat){
       const prog=Math.min(counter/a.req,1);
       const pct=Math.round(prog*100);
       return `<div class="ach-card ${done?'unlocked':'locked'}">
-        <div class="ac-icon">${a.icon}</div>
+        <div class="ac-icon">${(a.cat==='stun'&&HEAD_FILES[a.type.slice(5)])?headHTML(a.type.slice(5),26):a.icon}</div>
         <div class="ac-name">${a.name}</div>
         <div class="ac-desc">${a.desc}</div>
         ${done
@@ -6087,6 +6091,13 @@ function updateHUD(){
   updateHealthHUD();
 }
 
+// A toast that leads with a Minotaur head picture instead of an emoji (msg is plain text).
+function showToastHead(kind,msg,dur=1400){
+  const t=document.getElementById('toast');
+  t.innerHTML=headHTML(kind,16)+' '+String(msg).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  t.style.opacity='1';
+  clearTimeout(t._t);t._t=setTimeout(()=>t.style.opacity='0',dur);
+}
 function showToast(msg,dur=1400){
   const t=document.getElementById('toast');
   t.textContent=msg;t.style.opacity='1';
@@ -6271,7 +6282,7 @@ function minotaurAI(E,dt){
     if(E._tacChasing){ if(E._tacState === "hunt") E._tacState = "seal_exit"; E._tacChasing=false; }
     if(E._tacState === "seal_exit"){
       if(md(E.r,E.c,P.r,P.c)<=TAC_REACT && P.alive && !activePowerups.some(a=>a.type==='shadow')){
-        if(!(now<(E._tacChaseUntil||0))){ E._tacTarget=null; try{showToast('💣 THE TACTICIAN HAS SEEN YOU',1400);}catch(e){} }
+        if(!(now<(E._tacChaseUntil||0))){ E._tacTarget=null; try{showToastHead('tactician','THE TACTICIAN HAS SEEN YOU',1400);}catch(e){} }
         E._tacChaseUntil=now+TAC_REACT_MS;
       }
       if(now<(E._tacChaseUntil||0)){ E._tacState="hunt"; E._tacChasing=true; }
@@ -7951,7 +7962,7 @@ function showOverlay(type,reason=''){
       (highScore>0?'\n🏆 BEST '+highScore+' pts':'');
     const ov=document.getElementById('ov');ov.style.display='flex';
     ov.innerHTML=
-      `<div class="rune">🐂</div>`+
+      `<div class="rune">${headHTML('classic',44)}</div>`+
       `<h2>DEVOURED</h2>`+
       `<p>${reason?reason+'<br>':''}`+
       `The labyrinth claims another.<br>`+
@@ -10035,7 +10046,7 @@ try{
   window.addEventListener('pagehide',()=>saveRunState(true));
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')saveRunState(true);});
   crashBootCheck(); // did the last session die mid-run? record it (diagnostics only)
-  resizeCanvas();buildPalette();loadSprites();loadItemIcons();loadHeadIcons();
+  resizeCanvas();buildPalette();loadSprites();loadItemIcons();loadHeadIcons();fillHowToHeads();
   loadProgress();
   buildTitleScreen(); // sets up CONTINUE vs NEW GAME based on save
   updateHighScoreDisplay();
