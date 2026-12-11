@@ -125,3 +125,6 @@ Tap an upgrade to select it, then CONFIRM. Confirming with nothing selected stay
 ## Aiming: 8-way shots, drag to aim, aim line (built)
 Ranged shots follow the facing in 8 directions, the fire button can be dragged to aim anywhere,
 and a dotted aim line shows where the shot goes and turns red on a Minotaur in sight. See `docs/AIMING.md`.
+
+## Minotaur heads instead of emoji
+Hunter Mode screens (class select, Prey caught, boon pick, Devoured), the Hunt toasts, the menu Hunter button, the how-to text and the Stun achievements show the Minotaur head pictures (`sprites/icons/head_*.png`) instead of the bull, bison, eagle, monkey and bomb emoji. `showToastHead(kind,msg)` is a toast that leads with a head; `fillHowToHeads()` fills the `data-head` spans in the how-to. Test: `tests/hunter_head_icons.test.js`.
