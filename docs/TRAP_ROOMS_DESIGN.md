@@ -121,8 +121,9 @@ is remembered on the profile (`metTraps`). Daily uses every kind that the Daily 
 
 ## 8. Rewards
 
-- Treasure rooms hold gold (prices are now tuned small, so a trap room should be the best gold on the map), a
-  Minotaur Slayer relic or a stun weapon at a low chance, or a clue page for the key.
+- **The vault stays the only weapon room** (decided, see section 14). Treasure rooms hold gold (the best floor gold
+  on the map, richer than the vault's, since entering costs something), a Ward or Aegis, utility items, or a clue page
+  for the key. **Never** the Minotaur Slayer, a stun bow or crossbow, dynamite or a pickaxe.
 - New **contracts**: "Light Foot" (clear a trap room unhurt), "Untouched" (clear a room with no trap sprung).
 - New **achievements**: one per kind, plus "Grave Robber" (clear every room kind).
 - Shortcut rooms reward themselves, with distance saved.
@@ -151,6 +152,9 @@ is remembered on the profile (`metTraps`). Daily uses every kind that the Daily 
 4. **Do rooms appear in Daily?** Recommended: yes, seeded, same for everyone.
 5. **Hunter Mode?** Recommended: none at first.
 
+Answered by Alex (10 Dec): vault stays the weapon room (yes), and the guarded vault is wanted. Doors that need a short
+interaction to open were added. All three are in section 14.
+
 ## 11. Build plan (each its own branch off `origin/main`, with tests, docs, compare link)
 
 | Step | Contents | Model |
@@ -161,6 +165,8 @@ is remembered on the profile (`metTraps`). Daily uses every kind that the Daily 
 | 4. Pitfall and rolling stone | Cracks, fall and climb out; the boulder run and the niches | Sonnet |
 | 5. Spiked hinge door and fire vents | Swinging door; the vent pattern and the light | Sonnet |
 | 6. Puzzle rooms | Sealing door, gas meter, interact, then the statue puzzle first and the rest one by one | Fable for the first, Sonnet after |
+| 6b. Interaction doors | Hold-to-open door, see section 14 | Sonnet |
+| 6c. Guarded vault | A trap room in front of the vault door, see section 14 | Fable (it touches vault, key and contract rules) |
 | 7. Contracts, achievements | New entries | Sonnet |
 | 8. Real art and sounds | Pixellab import, recordings | Sonnet |
 | 9. (maybe) Levers that spring a room on the Minotaur | A balance step | Fable |
@@ -210,4 +216,63 @@ Helpers a kind uses: `trapNoise(room, r, c, scale)` (the only way a room makes n
 **Not handled yet (for later steps):** a Bruiser charge, Tactician dynamite and the player's pickaxe can break into a room
 through its ring, as they can with the vault. A sealed puzzle room (step 6) will need its ring and shut doors made unbreakable.
 Rooms are not marked on any map. `trapdemo` chambers never appear in the Daily.
+
+## 14. Decided 10 Dec: roles, the guarded vault, interaction doors (design only, not built)
+
+### 14.1 The vault and the trap rooms have different jobs
+
+| | Vault (exists) | Treasure trap room | Shortcut trap room |
+|---|---|---|---|
+| Pays | 4 to 6 items: gold, dynamite, stun bow or crossbow, pickaxe, rare Slayer, rare Aegis | Gold (richer than the vault's), a Ward or Aegis, utility items, a key clue page | Nothing. The distance saved is the prize |
+| Cost to enter | None, but a dead end | A trap or a puzzle | A trap or a puzzle, with a long way round as the alternative |
+| Weapons | **Only source of the rare weapons** | **Never** | Never |
+
+The framework needs one small thing for this: a kind's `build` may only place loot from a "room loot" list that has no weapon in it
+(tested, so a later kind cannot add a Slayer by mistake).
+
+### 14.2 Guarded vault
+
+Some vaults are not reached straight from the maze. Their single door opens into a **guard chamber**, a small trap room, and
+the trap room's own door is the one that opens onto the maze. To reach the Slayer you cross the trap.
+
+- Chance: none before Tier III, then about one vault in three, rising a little each tier. It reuses the unlock ladder: a vault
+  is only guarded by a kind the profile has already met.
+- The guard chamber is the same room framework: stamped against the vault ring, kind picked from the open kinds, ring walled,
+  the vault door becomes its far door. The vault squeeze gap (1 wide) stays, so Minotaurs still cannot get in.
+- **Never mandatory still holds, and there is one catch.** Today the sealed-door **key** is inside the vault 40 percent of the
+  time. A guarded vault would then make the trap mandatory. Rule: **a guarded vault never holds the key.** The key is placed
+  out in the maze for that run. Tested: key reachable with every trap room shut.
+- The Tomb Raider contract (enter the vault) gets harder with a guard. Recommended: the payout stays 80, and the contract is
+  not offered on a run whose vault is guarded and whose profile has not met that trap kind.
+- The Bruiser can smash into a vault today. With a guard it could smash around the trap. Recommended: allow it, since the Bruiser
+  already skips the vault door. It is a Bruiser perk, and a loud one.
+
+### 14.3 Interaction doors
+
+A door that is shut until the player does a short **hold** next to it, the same hold prompt as digging a wall and defusing a
+mine (HOLD E, or HOLD wrench on a phone). The door is a wall tile until opened.
+
+| Door | Hold | Noise | Use |
+|---|---|---|---|
+| Heavy door | about 1 second | a small creak, 40 percent of the trap noise range | The front door of a treasure room. Costs time with your back to the maze |
+| Stuck door (later) | about 2 seconds | silent | A quiet way in, when a Minotaur is near |
+| Forced door (later) | about 0.5 second | loud, full trap range | The hurried way in. A choice between the two |
+
+- **Minotaurs:** a shut interaction door is a wall to them (they do not open it). Once you open it, it stays open, so a Minotaur
+  that follows can use it. A room entered through a door is therefore a gamble: you cannot hide in it as you can in the vault.
+- **Tell and prompt:** the shut door is drawn as a heavy door with a handle. A prompt shows when you stand next to it
+  ("HOLD E TO OPEN"), with a progress ring. Moving away cancels the hold, as digging does.
+- **Where:** treasure room front doors, the guard chamber's outer door, and later any sealed puzzle room's exit (which opens
+  when the puzzle is solved instead).
+- **Framework change:** a door gets `lock:'hold'` and `holdMs`. Closed, its cell is `WALL`, so the never mandatory check
+  (which already measures with doors shut) is unchanged. `trapRoomSeal` is reused to open it. The noise goes through
+  `trapNoise`. A Bruiser charge, dynamite and the pickaxe can still breach the wall, as with the vault. That stays allowed
+  for treasure rooms and must be blocked for sealed puzzle rooms (step 6).
+- **Saved:** open or shut, in the run save, with the rest of the room.
+
+### 14.4 What changes in the build plan
+
+Step 2 (the arrow wall) goes ahead as planned and does not need any of this. Step 6b (interaction doors) goes before the puzzle
+rooms, because the puzzle rooms need a door that opens when solved. Step 6c (guarded vault) comes after at least three trap
+kinds exist, so the guard has something to be.
 
