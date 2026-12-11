@@ -50,6 +50,7 @@ const FILES = [
   'trap_art.test.js',
   'hinge_door.test.js',
   'fire_vents.test.js',
+  'statues.test.js',
 ];
 
 const filter = process.argv[2] || '';
