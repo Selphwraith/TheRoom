@@ -26,6 +26,8 @@ and not louder than the existing effects (the game sets the volume).
 | `door_open.mp3` | A secret door opens (heard by distance and side), and the exit grinds open when you take the exit key | Heavy stone dragging, ending in a thud | about 1.2 s |
 | `arrow_shot.mp3` | An arrow trap fires (heard by distance and side) | A bowstring snap, then a short hiss of the shaft | about 0.45 s |
 | `plate_click.mp3` | You step on a trap plate | A low thunk and a small metal click | about 0.3 s |
+| `blade_clack.mp3` | A blade trap's tell: its slot clacks just before it swings (heard by distance and side) | Two quick metal ticks, a small dry double click | about 0.2 s |
+| `blade_swing.mp3` | A blade slides across the hallway (heard by distance and side) | A fast whoosh of steel with a short ring at its peak | about 0.4 s |
 
 A file of the same name must be an MP3 that the browser can decode. `tests/shop_sounds.test.js`
 holds the table above to the code, and `tests/assets.test.js` allows a missing file only when

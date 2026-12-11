@@ -1,6 +1,6 @@
 # Trap Rooms
 
-Status: **steps 1 (framework) and 2 (arrow wall) are built.** The Arrow Wall can appear from 8 escapes, Tier II up. To look at rooms on a phone, add `?trapdemo=1` (every kind, unlocks ignored) or `?trapdemo=arrow_wall` (that kind only) to the address. See sections 13 and 15.
+Status: **steps 1 (framework), 2 (arrow wall) and 3 (hallway of blades) are built.** The Arrow Wall can appear from 8 escapes and the Hallway of Blades from 12, Tier II up. To look at rooms on a phone, add `?trapdemo=1` (every kind, unlocks ignored), `?trapdemo=arrow_wall` or `?trapdemo=blades` (that kind only) to the address. See sections 13, 15 and 16.
 
 The idea: later in the climb, some mazes get a special room stamped in, a dungeon trap room, the way the treasure
 vault is stamped in today. Blades, a rolling stone, pits, arrows, fire, a gas room that seals itself and wants a
@@ -48,7 +48,7 @@ Every row: the tell, how you beat it, what it costs you when it goes wrong. "Hur
 
 | Trap | How it works | Tell | Beat it by |
 |---|---|---|---|
-| **Hallway of blades** | A 1-wide hallway with blade slots in the walls. Blades slide across in a rhythm. | Slots glint, a clack just before each swing | Walk the gaps in the rhythm. Fast tiers shorten the gap. |
+| **Hallway of blades** | A 2-wide hallway (so a Minotaur fits, see section 16) with blade slots in the walls. Blades slide across in a rhythm. | Slots glint, a clack just before each swing | Walk the gaps in the rhythm. Fast tiers shorten the gap. |
 | **Arrow wall** | Stepping on a hidden plate fires arrows along that row or column. Reuses the projectile code. | Little holes in the wall; the plate is faintly outlined | Step around the outlined plates, or run the lane while it reloads. |
 | **Rolling stone** | A long hallway with a plate in the middle. Stepping on it starts a boulder from one end. | Rumble that you can hear from far away | Run to a side niche (marked on the floor) and let it pass. It is loud. |
 | **Pitfall** | A room with some cracked floor tiles over a pit. Some are real, some are not. | Dust sifts from the real ones | Learn which, or cross on the solid tiles. A fall costs time (you climb out) plus a hurt. |
@@ -161,7 +161,7 @@ interaction to open were added. All three are in section 14.
 |---|---|---|
 | 1. Framework (**built**) | Room stamp, the never mandatory guard, unlock ladder, first meeting toast, room state in the run save, room shell drawing, sealing doors, Minotaur cost and slow, `NOISE_RANGE.trap`, tests. Each trap's own stand-in art and sounds come with that trap. | Fable (large and risky) |
 | 2. Arrow wall (**built**) | Plates, the tell, arrows, prize loot. Arrows are the room's own, not the projectile code | Sonnet |
-| 3. Hallway of blades | Rhythm blades, tiers | Sonnet |
+| 3. Hallway of blades (**built**) | Rhythm blades, tiers. A shortcut room, see section 16 | Sonnet |
 | 4. Pitfall and rolling stone | Cracks, fall and climb out; the boulder run and the niches | Sonnet |
 | 5. Spiked hinge door and fire vents | Swinging door; the vent pattern and the light | Sonnet |
 | 6. Puzzle rooms | Sealing door, gas meter, interact, then the statue puzzle first and the rest one by one | Fable for the first, Sonnet after |
@@ -299,3 +299,29 @@ Kind id `arrow_wall` (never rename). A treasure room, 5 by 7 or 7 by 5, one narr
 - Tests: `tests/arrow_wall.test.js`. The framework tests (`tests/trap_rooms.test.js`) remove the real kinds so they test the framework alone.
 - The Daily maze changes with this step, since the Daily uses every kind its tier allows.
 
+## 16. As built: the Hallway of Blades (step 3)
+
+Kind id `blades` (never rename). A **shortcut room**: a hallway 2 tiles wide and 7 or 9 long, running either way, with a 2 wide door at each end.
+Opens after **12 escapes**, Tier II and up. The doc's first sketch said 1 wide, but a shortcut has to let a Minotaur through (section 5), so it is 2 wide.
+
+- **The blades:** one every other tile, so the entry tile, the exit tile and every tile between two blades are **safe gaps** (3 blades in a 7 hallway, 4 in a 9).
+  Each sits in a slot in the long wall (alternating sides) and slides across the whole width. Drawn as a steel bar with teeth; the lane it runs in is a faint groove.
+- **The beat of one blade:** open (safe) -> tell -> out (110 ms) -> hold (190 ms) -> back (140 ms). The slot glows amber and **clacks** when the tell starts, and the tip trembles out of the slot.
+  Nothing cuts during the tell. The numbers come from `bladeTimes()`: tell `max(520, 740 - 50 * tier)` ms (590 on Tier III, 520 from Tier V, **never under half a second**),
+  open `max(1000, 1900 - 150 * tier)` ms (1450 on Tier III, 1150 from Tier V). The Daily uses the Tier III beat for everybody.
+- **The rhythm:** every blade has its own phase, set when the room is built (a step of 0.2, 0.33 or 0.5 of the cycle between neighbours), and all of them run on **one clock that never stops**,
+  so the pattern can be learned by watching from outside the door. A long frame is cut to 50 ms so a blade never skips past its tell.
+- **The cut:** the swept part of the blade against the player's centre, with the tip 0.1 tile generous to the player (`bladesUpdate`). A hit goes through `trapHurt` ("CUT DOWN BY A BLADE TRAP"). An invincible player is missed.
+- **Fair by test:** a scripted careful walker (waits in a gap until the next blade stays safe for the crossing) gets through on every tier, both directions, 30 mazes (`tests/blades.test.js`).
+- **Noise:** a swing is loud (`trapNoise`, range 14 x 0.7, about 10) **only while the player is in the hallway or at a door**, at most one noise every 2.4 s. When nobody is in it the room still clacks and swings
+  (heard by distance) but the Minotaur is not called.
+- **Minotaur:** never hurt. It pays 3 extra path cost a tile and walks at 0.85 inside, so it often takes the long way round, but the shortcut is open to it.
+- **No prize:** a shortcut room pays nothing (its reward is distance saved). `placeTrapRoomLoot` skips it.
+- **Placement:** needs the way round (with the room walled off) to be at least `max(24, 2.5 x the way through)`. New in the framework: a kind can set `longAxis` so its doors go at the two short ends, never in the long walls,
+  and a wide-doored kind is turned down cheaply when there is no 2x2 of floor to open onto at both ends (`_trapWideDoorsPossible`), so it can try 400 spots instead of 60. In 25 mazes per tier
+  with only this kind open, 35 to 41 of 50 rooms were placed (before: 16 to 23). Where it finds no spot, `stampTrapRooms` falls back to another open kind.
+- **Saved:** the beat of every blade lives in `room.st` (`blades[i].t`), so a suspended run carries on from the same moment.
+- **Sounds:** `blade_clack.mp3` (the tell) and `blade_swing.mp3` (the swing), with code made stand-ins (see `docs/SOUNDS.md`).
+- **Tuning knobs:** `bladeTimes()` (open, tell, out, hold, back), the step list `[0.2,0.33,0.5]` and the lengths 7 and 9 in `bladesBuild` and the kind's `size`, `minoCost` and `minoSlow`, the 2.4 s noise limit, the 0.5 tile cut width in `bladesUpdate`.
+- Tests: `tests/blades.test.js`. `?trapdemo=blades` in the address shows only this room.
+- The Daily maze changes with this step, since the Daily uses every kind its tier allows.
