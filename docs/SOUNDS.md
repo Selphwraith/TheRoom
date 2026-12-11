@@ -31,6 +31,10 @@ and not louder than the existing effects (the game sets the volume).
 | `pit_crack.mp3` | A hollow floor tile starts to crumble under you (heard by distance and side) | Dry cracks and a trickle of grit | about 0.4 s |
 | `pit_fall.mp3` | A crumbled tile gives way, or you drop into a pit (heard by distance and side) | Rubble sliding down, then a dull thud far below | about 0.8 s |
 | `boulder_roll.mp3` | You press a rolling stone plate; the whole rumble from the press until the boulder is gone (heard from far away) | A very low, grinding rumble that swells for a second, then fades as it passes | about 2.4 s |
+| `hinge_squeak.mp3` | A spiked door's tell: its hinge squeals just before it swings (heard by distance and side) | A rusty squeal that rises and falls, with a wobble | about 0.5 s |
+| `door_slam.mp3` | A spiked door reaches the far wall (heard by distance and side) | A heavy wooden thud and a short rattle of iron | about 0.6 s |
+| `vent_hiss.mp3` | A fire vent's tell: gas hisses under the grate (heard by distance and side) | A hiss that builds and stops short | about 0.7 s |
+| `fire_roar.mp3` | A fire vent bursts into flame (heard by distance and side) | A sudden low roar with a few crackles, tailing off | about 1 s |
 
 A file of the same name must be an MP3 that the browser can decode. `tests/shop_sounds.test.js`
 holds the table above to the code, and `tests/assets.test.js` allows a missing file only when

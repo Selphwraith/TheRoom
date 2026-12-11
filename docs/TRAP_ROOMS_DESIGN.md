@@ -1,6 +1,6 @@
 # Trap Rooms
 
-Status: **steps 1 to 4 are built** (framework, arrow wall, hallway of blades, pitfall, rolling stone). They can appear from 8, 12, 16 and 20 escapes, Tier II up. To look at rooms on a phone, add `?trapdemo=1` (every kind, unlocks ignored) or `?trapdemo=<kind id>` (`arrow_wall`, `blades`, `pitfall`, `rolling_stone`; that kind only) to the address. See sections 13 and 15 to 18.
+Status: **steps 1 to 5 are built** (framework, arrow wall, hallway of blades, pitfall, rolling stone, spiked hinge door, fire vents). They can appear from 8, 12, 16, 20, 24 and 28 escapes, Tier II up. To look at rooms on a phone, add `?trapdemo=1` (every kind, unlocks ignored) or `?trapdemo=<kind id>` (`arrow_wall`, `blades`, `pitfall`, `rolling_stone`, `hinge_door`, `fire_vents`; that kind only) to the address. See sections 13, 15 to 20.
 
 The idea: later in the climb, some mazes get a special room stamped in, a dungeon trap room, the way the treasure
 vault is stamped in today. Blades, a rolling stone, pits, arrows, fire, a gas room that seals itself and wants a
@@ -163,7 +163,7 @@ interaction to open were added. All three are in section 14.
 | 2. Arrow wall (**built**) | Plates, the tell, arrows, prize loot. Arrows are the room's own, not the projectile code | Sonnet |
 | 3. Hallway of blades (**built**) | Rhythm blades, tiers. A shortcut room, see section 16 | Sonnet |
 | 4. Pitfall and rolling stone (**built**) | Cracks, fall and climb out; the boulder run and the niches. See sections 17 and 18 | Sonnet |
-| 5. Spiked hinge door and fire vents | Swinging door; the vent pattern and the light | Sonnet |
+| 5. Spiked hinge door and fire vents (**built**) | Swinging door; the vent pattern and the light. See section 20 | Sonnet |
 | 6. Puzzle rooms | Sealing door, gas meter, interact, then the statue puzzle first and the rest one by one | Fable for the first, Sonnet after |
 | 6b. Interaction doors | Hold-to-open door, see section 14 | Sonnet |
 | 6c. Guarded vault | A trap room in front of the vault door, see section 14 | Fable (it touches vault, key and contract rules) |
@@ -378,5 +378,47 @@ Alex made three Pixellab pieces: a sword, a spiked hinge door and a vent. Each z
 - **Door (step 5):** the thin `east` view is a side view of the slab (spikes on its right, hinge cylinders on its left). Drawn in plan it is a bar turned about its hinge end, so the swing is a rotation from lying along the hallway (0 degrees) to across it (90 degrees). Use `rot: Math.PI/2 + swing` with the pivot on the hinge, checked in a preview at 0, 30, 60 and 90 degrees. Use `west` or `flip` for spikes on the other side. `south` is the spiked face and `north` the back, for a door seen closed.
 - **Vent (step 5):** the `south` view is a round floor grate. The fire is drawn in code: an orange glow under the grate as the tell, then flames and a bright core while it burns. `north` has the latch at the top if a vent ever needs turning.
 - **Tests:** `tests/trap_art.test.js` (files, sizes, manifest, script check, trimming, drawing maths, blades with and without the picture).
-- Not seen yet: the door and vent in a running room (they are not built until step 5).
+- Both pieces are used by step 5, see section 20.
+
+## 20. As built: the Spiked Hinge Door and the Fire Vents (step 5)
+
+### 20.1 Spiked Hinge Door
+
+Kind id `hinge_door` (never rename). A **shortcut room**: a hallway 2 wide and 7 or 9 long, either way, a 2 wide door at each end (the framework's `longAxis`, like the blades). Opens after **24 escapes**, Tier II up.
+
+- **The door:** hung on a hinge a little inside the long wall, 1.8 tiles long, drawn from the imported `hinge_door` art (the thin `east` view turned about its hinge end, flipped so the spikes lead the swing; a plank with teeth is the fallback). It rests flat on the wall, so it is **open**.
+- **A station:** a door owns two tiles along the hallway. The tiles before it, between two doors and after it are safe for ever (tested, both rows). A 7 hallway has one door (tiles 2 and 3), a 9 has two, hung on opposite walls half a beat apart (tiles 1, 2 and 5, 6), so tiles 3 and 4 are a gap to wait in.
+- **The beat:** open -> tell -> swing (300 ms) -> hold across (450 ms) -> swing back (380 ms). The hinge squeaks and the door shudders in the tell, and nothing hurts. The hit is the door's whole length (centre line, 0.38 tile reach) from the first moment of the swing until it is flat again. The swept quarter circle is tinted on the floor (amber in the tell, red while it moves) so the danger reads in the dark.
+- **Times** (`hdoorTimes()`): open `max(1250, 2300 - 190 * tier)` ms, tell `max(600, 900 - 60 * tier)` ms (never under half a second). The Daily uses the Tier III beat. The clock never stops, so the rhythm can be learned from outside.
+- **Fair by test:** from anywhere in a station you can reach safe ground within the tell, and a scripted careful walker (waits for a door to stay still long enough, never stops inside one) gets through both ways, along either wall, on every tier, over 32 mazes (`tests/hinge_door.test.js`).
+- **Noise:** the slam when the door reaches the far wall is loud (`trapNoise` x 0.7) **only while the player is in the hallway or at a door**, at most every 2.4 s. The squeak and slam sound for anyone nearby.
+- **Minotaur:** never hurt. Path cost 4, walks at 0.85 inside, so it often takes the long way round.
+- **No prize.** **Saved:** every door's beat time in `room.st.doors[i].t`.
+- **Sounds:** `hinge_squeak.mp3` (the tell) and `door_slam.mp3` (the door reaches the far wall), code made stand-ins.
+- **Tuning knobs:** `hdoorTimes()`, `HDOOR_LEN`, `HDOOR_HIT`, the hinge offsets in `hdoorGeom`, the station tiles `[2]` and `[1, 5]` in `hdoorBuild`.
+- **Placement:** in 25 mazes per tier with only this kind open, 35 to 41 of 50 rooms were placed.
+
+### 20.2 Fire Vents
+
+Kind id `fire_vents` (never rename). A **treasure room**, 5 by 7 or 7 by 5, one narrow door. Opens after **28 escapes**, Tier II up. Built backwards from the prize, like the arrow wall.
+
+- **The floor:** a staircase of tiles from the first tile inside the door to the three prize tiles (`room.st.path`). **Every second tile of it is a bare island** (the entry tile first) and the tiles between are vents, so a vent is never crossed without a safe tile on each side. Off the path about 55 percent of the tiles are vents too. Prize tiles are bare.
+- **The beat of a vent:** dark (safe) -> glow and a pulsing ring and a hiss (the tell) -> flames -> cooling (safe). `ventTimes()`: dark `max(1450, 2300 - 170 * tier)`, tell `max(600, 900 - 60 * tier)` (never under half a second), fire 900 ms, cool 300 ms. The Daily uses the Tier III beat.
+- **Waves:** a vent is in group `(row + col) mod 3`, and the three groups run a third of a beat apart, so fire rolls across the room in diagonal bands. The pattern can be read from the door.
+- **The burn:** only the tile the flames stand on, only while they burn (`trapHurt`, "BURNED BY A FIRE VENT"). A tile you only stand beside is safe. An invincible player is missed.
+- **The light:** burning vents cut the fog open (a kind may give `lights(room)`, circles in world pixels; `drawTrapLights` in the fog code cuts them with destination-out). The glow in the tell is dim, the flames bright, cooling fades. This is the "fire also lights the room" bonus against the fog, and it is also a way to see the room from the door.
+- **Fair by test:** the scripted careful walker (leaves an island only when the vent ahead stays dark long enough to cross) reaches the prize and returns on every tier, over 30 mazes (`tests/fire_vents.test.js`).
+- **Noise:** one hiss and one roar a group, not a sound a vent. A roar calls `trapNoise` (x 0.6) **only while the player is in the room or at its door**, at most every 2.4 s.
+- **Prize:** the shared `placeTrapRoomLoot`: gold (1.3 times a vault pile) or a 12 percent Aegis, never a weapon. Taking all of it clears the room; the vents keep burning.
+- **Minotaur:** never hurt. Path cost 4, walks at 0.8 inside.
+- **Saved:** every vent's clock in `room.st.vents[i].t`.
+- **Sounds:** `vent_hiss.mp3` (the tell) and `fire_roar.mp3` (the burst), code made stand-ins. The vent grate is the imported `vent` art; the flames, glow and ring are drawn in code.
+- **Tuning knobs:** `ventTimes()`, the 0.45 bare chance in `ventsBuild`, the group count 3, the light radius in `ventsLights`.
+- **Placement:** in 25 mazes per tier with only this kind open, 39 to 47 of 50 rooms were placed.
+
+### 20.3 Framework changes
+
+- `kind.lights(room)` (optional) and `drawTrapLights(bleed)`, called from `drawFog` after the fog is cut. Another kind that glows can use it.
+- The Daily maze changes with this step.
+- Tests: `tests/hinge_door.test.js`, `tests/fire_vents.test.js`. Six kinds together soaked in 24 mazes (72 rooms, 900 ticks each, with drawing): 0 errors.
 
