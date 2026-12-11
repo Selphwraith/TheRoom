@@ -41,6 +41,7 @@ const FILES = [
   'variant_unlocks.test.js',
   'hunter_no_fog.test.js',
   'hunter_head_icons.test.js',
+  'sound_cutoff.test.js',
 ];
 
 const filter = process.argv[2] || '';

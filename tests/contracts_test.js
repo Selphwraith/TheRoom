@@ -57,13 +57,13 @@ test('contract PACIFIST: a single stun voids the payout', () => {
   assertEq(g.eval('gold'), 0, 'no payout on a failed contract');
 });
 
-test('contract BOMB DISPOSAL: flat +120, independent of run gold', () => {
+test('contract BOMB DISPOSAL: flat +60, independent of run gold', () => {
   // big _runGoldEarned proves the flat payout does NOT scale with it
   const g = winWithContract(73, 'bombsquad', '_runGoldEarned=500; _runWarden.defuses=2;');
   const rep = g.eval('JSON.parse(JSON.stringify(_contractReport))');
   assert(rep[0].ok, 'two defuses satisfies bomb disposal');
-  assertEq(rep[0].pay, 120, 'flat payout ignores run gold');
-  assertEq(g.eval('gold'), 120);
+  assertEq(rep[0].pay, 60, 'flat payout ignores run gold');
+  assertEq(g.eval('gold'), 60);
 });
 
 test('contract BOMB DISPOSAL: one defuse is not enough', () => {
@@ -73,10 +73,10 @@ test('contract BOMB DISPOSAL: one defuse is not enough', () => {
   assertEq(g.eval('gold'), 0);
 });
 
-test('contract TOMB RAIDER: +150 when the vault was entered', () => {
+test('contract TOMB RAIDER: +80 when the vault was entered', () => {
   const g = winWithContract(75, 'tombraider', '_runEnteredVault=true;');
   const rep = g.eval('JSON.parse(JSON.stringify(_contractReport))');
-  assert(rep[0].ok); assertEq(rep[0].pay, 150); assertEq(g.eval('gold'), 150);
+  assert(rep[0].ok); assertEq(rep[0].pay, 80); assertEq(g.eval('gold'), 80);
 });
 
 test('contract DARKNESS: cuts fog by 2 while active, pays ×1.5 on win', () => {

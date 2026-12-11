@@ -19,7 +19,7 @@ Line numbers refer to `labyrinth.html`.
 | Noisemaker | 5 s lure for Blind One | — | ✅ (B6+B7 fixed — survives saves with ring time intact) |
 | Dynamite | 2 s fuse, 3×2 directional wall blast | 3 s near blast | ✅ (B7 fixed — fuse progress and direction round-trip) |
 | Pickaxe | tool (shop 200 / vault), hold-E dig 2.5 s, one run | — | ✅ |
-| Gold piles | 10–500, weighted steps | — | ✅ `goldAmount :867` |
+| Gold piles | 5–150, weighted steps (was 10–500) | — | ✅ `goldAmount :867` |
 
 Note 2026-07-02: the dead-code sweep removed WEAPONS[].score + key fields, the armed-minotaur AI, aim mode, and the legacy joystick tick (AUDIT A1-A3, D1-D13).
 
