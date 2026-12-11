@@ -57,5 +57,5 @@ test('F: the real blasts call it: dynamite, a tripped mine, a dug wall', () => {
   const src = g.eval('detonateDynamite.toString()');
   assert(/loudNoise\(trap\.r,trap\.c,NOISE_RANGE\.dynamite\)/.test(src), 'dynamite');
   const all = require('fs').readFileSync(require('path').join(__dirname, '..', 'labyrinth.html'), 'utf8');
-  assertEq((all.match(/loudNoise\(/g) || []).length, 5, 'four call sites and the function');
+  assertEq((all.match(/loudNoise\(/g) || []).length, 6, 'four call sites, the trap room helper and the function');
 });

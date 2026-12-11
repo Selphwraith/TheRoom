@@ -2432,6 +2432,7 @@ function saveRunState(force){
       seen:losSeenString(), // what he has seen (docs/LINE_OF_SIGHT.md)
       exit:{r:EXIT.r,c:EXIT.c},
       vault:vaultRect,
+      trooms:trapRoomsSave(),
       lock:{on:exitLocked,has:!!(P&&P.hasExitKey)},
       p:{r:P.r,c:P.c,hp:P.hp,hpf:P.hpFrac||0,dir:P.dir,
          weapons:P.weapons.map(w=>({type:w.type,sl:(w._shotsLeft===Infinity?'inf':(w._shotsLeft??null)),rt:w._reloadTimer||0})),
@@ -2480,6 +2481,7 @@ function restoreRun(){
     losSeenLoad(data.seen); // what he had seen (an older save: nothing, he re-learns it)
     EXIT.r=data.exit.r;EXIT.c=data.exit.c;
     vaultRect=data.vault||null;
+    trapRoomsLoad(data.trooms);
     invalidateFloorCache();
     // World
     items=data.it.map(i=>{
@@ -4536,6 +4538,7 @@ function repairEnemyGraph(){
     for(let r=2;r<ROWS-4&&!punched;r++)for(let c=2;c<COLS-4&&!punched;c++){
       if(grid[r][c]!==WALL) continue;
       if(vaultRect&&r>=vaultRect.r0-2&&r<=vaultRect.r1+2&&c>=vaultRect.c0-2&&c<=vaultRect.c1+2) continue;
+      if(trapRooms.length&&trapRoomNear(r,c,2)) continue; // never breach a trap room's ring
       // 1-thick vertical pair (r,c)+(r+1,c) — crossed horizontally
       if(grid[r+1][c]===WALL&&
          grid[r][c-1]===FLOOR&&grid[r+1][c-1]===FLOOR&&
@@ -4676,6 +4679,7 @@ function astar(sr,sc,er,ec,avoidSet=null,trapPenalty=false,size=1,costFn=null){
         const fp=[[nr-1,nc-1],[nr-1,nc],[nr,nc-1],[nr,nc]];
         if(fp.some(([fr,fc])=>traps.some(t=>t.r===fr&&t.c===fc&&t.owner==='player'&&!t.hidden))) cost=_astarTrapCost;
       }
+      if(size===2&&_trapCell) cost+=trapMinoCost(nr,nc); // an armed trap room is slow going for a Minotaur
       if(costFn) cost+=costFn(nr,nc); // optional extra cost (>=0) — the prey uses this to flee smart
       const ng=(gScore.get(best)||0)+cost;
       const nk=key(nr,nc);
@@ -5212,7 +5216,7 @@ function startTutorial(){
   for(const p of TUT_MAP.pillars) _tutCarve(p,WALL);
   for(const k in TUT_MAP.gates) _tutCarve(TUT_MAP.gates[k],WALL);
   items=[];traps=[];powerupItems=[];enemies=[];projectiles=[];
-  secretDoors=[];_secretDoorCells=new Set();vaultRect=null;
+  secretDoors=[];_secretDoorCells=new Set();vaultRect=null;trapRooms=[];_trapCell=null;_trapPlayerRoom=null;
   EXIT.r=TUT_MAP.exit[0];EXIT.c=TUT_MAP.exit[1];
   exitLocked=true;
   P.weapons=[];P.hotbar=[null,null,null,null,null];P.activeWeapon=null;P.hasExitKey=false;P.perks={};
@@ -5400,6 +5404,335 @@ function tutorialFinish(){
     `<button id="btnTutDone">TO THE LABYRINTH</button>`;
   wireOvButtons();
 }
+// ═══════════════════════════════════════
+// TRAP ROOMS: the framework (docs/TRAP_ROOMS_DESIGN.md)
+// A trap room is a walled room stamped into the maze like the vault. A KIND (arrow wall, blades, a
+// statue puzzle...) is a record handed to registerTrapKind; this block only knows how to place a
+// room safely, remember it, save it, draw its shell and call the kind's hooks.
+//   job 'treasure': one door (1 wide unless doorWide), a dead end with a prize.
+//   job 'shortcut': two doors on opposite sides, each 2 wide (a Minotaur fits), joins two far parts.
+// A room is never on the only way anywhere: spawn and exit stay joined with every room walled off.
+// ═══════════════════════════════════════
+var TRAP_KINDS={};      // id -> kind record
+var TRAP_UNLOCK={};     // id -> escapes (totalRuns) before the kind can appear
+var TRAP_RAMP=3;        // a new kind joins at a third of its weight and ramps over 3 escapes
+var trapRooms=[];       // the rooms of this maze
+var _trapCell=null;     // Map cell key -> room, for the inside and the door cells (null: no rooms)
+var _trapPlayerRoom=null; // the room the player is inside right now
+var _trapDemo=false;    // ?trapdemo=1 in the address: empty test chambers so a room can be looked at
+try{ _trapDemo=/[?&]trapdemo=1\b/.test(String(location.search||'')); }catch(e){}
+
+// kind: {id,name,desc,unlock,job,size:[rows,cols]|fn, weight,minTier,doorWide,minoCost,minoSlow,dev,
+//        build(room),onEnter(room),onLeave(room),update(room,dt),draw(room),armed(room),save(room),load(room,data)}
+function registerTrapKind(def){
+  TRAP_KINDS[def.id]=def;
+  TRAP_UNLOCK[def.id]=def.unlock||0;
+  return def;
+}
+// Which kinds can be drawn for this maze, with a 0..1 ramp for each. None in the Endless Siege
+// (no exit to route around), Hunter Mode or the tutorial.
+function trapKindsOpen(){
+  const o={};
+  if(endlessMode||hunterMode||tutorialMode) return o;
+  const t=dailyMode?3:Math.min(tier,5);
+  for(const k of Object.keys(TRAP_KINDS)){
+    const d=TRAP_KINDS[k];
+    if(d.dev){ if(_trapDemo&&!dailyMode) o[k]=1; continue; }
+    if(t<(d.minTier||2)) continue;
+    if(dailyMode){ o[k]=1; continue; } // the Daily uses every kind its tier allows
+    const u=TRAP_UNLOCK[k]||0;
+    if(totalRuns>=u) o[k]=u?Math.min(1,(1+totalRuns-u)/(TRAP_RAMP+1)):1;
+  }
+  return o;
+}
+// How many rooms a maze gets: none on Tier I, one on II and III, two from IV, one more on the biggest mazes.
+function trapRoomCount(){
+  if(_trapDemo&&!dailyMode) return 2;
+  const t=dailyMode?3:Math.min(tier,5);
+  if(t<2) return 0;
+  return Math.min(3,(t>=4?2:1)+(COLS>=79?1:0));
+}
+function trapRoomAt(r,c){ return _trapCell?(_trapCell.get(r*COLS+c)||null):null; }
+function trapInside(room,r,c){ return r>=room.r0&&r<=room.r1&&c>=room.c0&&c<=room.c1; }
+// Is this cell in or beside any room (ring included, plus a margin)? Generation uses it as a keep-out.
+function trapRoomNear(r,c,m){
+  m=m==null?1:m;
+  for(const t of trapRooms) if(r>=t.r0-1-m&&r<=t.r1+1+m&&c>=t.c0-1-m&&c<=t.c1+1+m) return t;
+  return null;
+}
+function trapIndex(){
+  if(!trapRooms.length){ _trapCell=null; return; }
+  _trapCell=new Map();
+  for(const t of trapRooms){
+    for(let r=t.r0;r<=t.r1;r++) for(let c=t.c0;c<=t.c1;c++) _trapCell.set(r*COLS+c,t);
+    for(const d of t.doors) for(const[r,c] of d.cells) _trapCell.set(r*COLS+c,t);
+  }
+}
+function trapKind(room){ return TRAP_KINDS[room.kind]||null; }
+function trapArmed(room){
+  const k=trapKind(room); if(!k) return false;
+  return k.armed?!!k.armed(room):!room.cleared;
+}
+// Distance from a cell to a rectangle (0 inside it).
+function _trapRectDist(r,c,r0,c0,r1,c1){
+  return Math.max(0,r0-r,r-r1)+Math.max(0,c0-c,c-c1);
+}
+// Try to stamp one room of this kind at a random spot. Reverts the grid and returns null if the
+// spot breaks a rule. Every draw is ri/_rand, so a seeded (Daily) maze is the same for everyone.
+function tryStampTrapRoom(kind,pSpawn,exitR,exitC){
+  const size=typeof kind.size==='function'?kind.size():(kind.size||[5,5]);
+  const H=size[0],W=size[1];
+  if(ROWS-12-H<6||COLS-12-W<6) return null;
+  const r0=ri(6,ROWS-7-H), c0=ri(6,COLS-7-W), r1=r0+H-1, c1=c0+W-1;
+  // keep-outs: not near the start or the exit, the vault, another room or a secret door
+  if(_trapRectDist(pSpawn[0],pSpawn[1],r0,c0,r1,c1)<10) return null;
+  if(_trapRectDist(exitR,exitC,r0,c0,r1,c1)<10) return null;
+  if(vaultRect&&!(r1+4<vaultRect.r0||r0-4>vaultRect.r1||c1+4<vaultRect.c0||c0-4>vaultRect.c1)) return null;
+  for(const t of trapRooms) if(!(r1+5<t.r0||r0-5>t.r1||c1+5<t.c0||c0-5>t.c1)) return null;
+  for(const d of secretDoors) for(const[dr,dc] of d.cells) if(_trapRectDist(dr,dc,r0,c0,r1,c1)<4) return null;
+  const snap=grid.map(row=>row.slice());
+  const fail=()=>{ grid=snap; return null; };
+  // Everything is measured with the rooms already placed shut: no room may ever become the only way
+  // to anywhere, not even to a corner of the maze that a later room would cut off.
+  const shut=new Set();
+  for(const t of trapRooms) for(const d of t.doors) for(const[r,c] of d.cells) shut.add(r*COLS+c);
+  const floodOut=()=>{
+    const seen=new Set([pSpawn[0]*COLS+pSpawn[1]]),q=[[pSpawn[0],pSpawn[1]]];
+    while(q.length){
+      const[r,c]=q.pop();
+      for(const[dr,dc] of[[0,1],[0,-1],[1,0],[-1,0]]){
+        const nr=r+dr,nc=c+dc,k=nr*COLS+nc;
+        if(inB(nr,nc)&&grid[nr][nc]===FLOOR&&!seen.has(k)&&!shut.has(k)){ seen.add(k); q.push([nr,nc]); }
+      }
+    }
+    return seen;
+  };
+  const before=floodOut();
+  // wall the ring, clear the inside
+  for(let r=r0-1;r<=r1+1;r++) for(let c=c0-1;c<=c1+1;c++){
+    grid[r][c]=(r<r0||r>r1||c<c0||c>c1)?WALL:FLOOR;
+  }
+  // With the room walled off the maze must still be whole: this is the "never mandatory" rule.
+  const outside=floodOut();
+  if(!outside.has(exitR*COLS+exitC)) return fail();
+  // the ring may pinch off a crumb of dead-end floor, never more, and never the vault or another room's door
+  let lost=0;
+  for(const k of before){
+    if(outside.has(k)) continue;
+    const r=Math.floor(k/COLS),c=k%COLS;
+    if(r>=r0-1&&r<=r1+1&&c>=c0-1&&c<=c1+1) continue; // under the new room itself
+    if(++lost>12) return fail();
+    if(vaultRect&&r>=vaultRect.r0&&r<=vaultRect.r1&&c>=vaultRect.c0&&c<=vaultRect.c1) return fail();
+  }
+  for(const t of trapRooms) for(const d of t.doors) if(!outside.has(d.out[0]*COLS+d.out[1])) return fail();
+  const out=(r,c)=>inB(r,c)&&grid[r][c]===FLOOR&&outside.has(r*COLS+c);
+  const wide=kind.job==='shortcut'||!!kind.doorWide;
+  // door candidates on each side: {cells:[ring cells], out:[a floor cell just outside]}
+  const sides={n:[],s:[],w:[],e:[]};
+  if(wide){
+    for(let c=c0;c<c1;c++){
+      if(out(r0-2,c)&&out(r0-2,c+1)&&out(r0-3,c)&&out(r0-3,c+1)) sides.n.push({cells:[[r0-1,c],[r0-1,c+1]],out:[r0-2,c]});
+      if(out(r1+2,c)&&out(r1+2,c+1)&&out(r1+3,c)&&out(r1+3,c+1)) sides.s.push({cells:[[r1+1,c],[r1+1,c+1]],out:[r1+2,c]});
+    }
+    for(let r=r0;r<r1;r++){
+      if(out(r,c0-2)&&out(r+1,c0-2)&&out(r,c0-3)&&out(r+1,c0-3)) sides.w.push({cells:[[r,c0-1],[r+1,c0-1]],out:[r,c0-2]});
+      if(out(r,c1+2)&&out(r+1,c1+2)&&out(r,c1+3)&&out(r+1,c1+3)) sides.e.push({cells:[[r,c1+1],[r+1,c1+1]],out:[r,c1+2]});
+    }
+  } else {
+    for(let c=c0;c<=c1;c++){
+      if(out(r0-2,c)) sides.n.push({cells:[[r0-1,c]],out:[r0-2,c]});
+      if(out(r1+2,c)) sides.s.push({cells:[[r1+1,c]],out:[r1+2,c]});
+    }
+    for(let r=r0;r<=r1;r++){
+      if(out(r,c0-2)) sides.w.push({cells:[[r,c0-1]],out:[r,c0-2]});
+      if(out(r,c1+2)) sides.e.push({cells:[[r,c1+1]],out:[r,c1+2]});
+    }
+  }
+  const pick=a=>a[ri(0,a.length-1)];
+  let doors=[];
+  if(kind.job==='shortcut'){
+    const pairs=[];
+    if(sides.n.length&&sides.s.length) pairs.push(['n','s']);
+    if(sides.w.length&&sides.e.length) pairs.push(['w','e']);
+    if(!pairs.length) return fail();
+    const pr=pick(pairs), a=pick(sides[pr[0]]), b=pick(sides[pr[1]]);
+    // a shortcut must be worth taking: the way round (ring still sealed) has to be long
+    const detour=astar(a.out[0],a.out[1],b.out[0],b.out[1],null,false,1);
+    const through=md(a.out[0],a.out[1],b.out[0],b.out[1]);
+    if(!detour||detour.length<Math.max(24,through*2.5)) return fail();
+    a.side=pr[0]; b.side=pr[1];
+    doors=[a,b];
+  } else {
+    const all=[];
+    for(const s of ['n','s','w','e']) for(const d of sides[s]){ d.side=s; all.push(d); }
+    if(!all.length) return fail();
+    doors=[pick(all)];
+  }
+  for(const d of doors){ d.open=true; for(const[r,c] of d.cells) grid[r][c]=FLOOR; }
+  const room={id:trapRooms.length,kind:kind.id,job:kind.job||'treasure',r0,c0,r1,c1,doors,
+              objs:[],st:{},entered:false,cleared:false,sprung:0,hurt:0};
+  trapRooms.push(room);
+  try{ if(kind.build) kind.build(room); }
+  catch(e){ trapRooms.pop(); return fail(); }
+  return room;
+}
+// Called by initGame once the spawn and the exit are known. With no kind open it makes no random
+// draw at all, so a maze without trap rooms is exactly the maze it was before this framework.
+function stampTrapRooms(pSpawn,exitR,exitC){
+  trapRooms=[]; _trapCell=null; _trapPlayerRoom=null;
+  const open=trapKindsOpen();
+  let ids=Object.keys(open).sort();
+  if(!ids.length) return false;
+  const want=trapRoomCount();
+  if(!want) return false;
+  for(let n=0;n<want;n++){
+    // weighted draw; a kind already in this maze is a quarter as likely, so a maze shows variety
+    const w=ids.map(k=>Math.max(0.33,open[k])*(TRAP_KINDS[k].weight||1)*(trapRooms.some(t=>t.kind===k)?0.25:1));
+    let roll=_rand()*w.reduce((a,b)=>a+b,0), id=ids[ids.length-1];
+    for(let i=0;i<ids.length;i++){ roll-=w[i]; if(roll<=0){ id=ids[i]; break; } }
+    // if that kind finds no spot (a small maze has little room for a wide-doored shortcut), try the others
+    const order=[id].concat(ids.filter(k=>k!==id));
+    let ok=false;
+    for(const k of order){
+      for(let att=0;att<60&&!ok;att++) ok=!!tryStampTrapRoom(TRAP_KINDS[k],pSpawn,exitR,exitC);
+      if(ok) break;
+    }
+  }
+  trapIndex();
+  if(!trapRooms.length) return false;
+  invalidateFloorCache();
+  return true;
+}
+// Close or open a room's doors (the self-sealing puzzle rooms). Refuses, changing nothing, while
+// the player or a Minotaur stands in a doorway. A closed door is a wall cell.
+function trapRoomSeal(room,closed){
+  for(const d of room.doors) for(const[r,c] of d.cells){
+    if(P&&P.r===r&&P.c===c) return false;
+    for(const E of enemies) if(E.alive&&r>=E.r-1&&r<=E.r&&c>=E.c-1&&c<=E.c) return false;
+  }
+  for(const d of room.doors){
+    d.open=!closed;
+    for(const[r,c] of d.cells) grid[r][c]=closed?WALL:FLOOR;
+  }
+  room.sealed=!!closed;
+  invalidateFloorCache();
+  for(const E of enemies){ E.pathStale=true; E.cachedPath=[]; }
+  return true;
+}
+// A trap went off: it is loud (the one way a room makes noise), and the room remembers it.
+function trapNoise(room,r,c,scale){
+  if(room) room.sprung=(room.sprung||0)+1;
+  try{ loudNoise(r,c,Math.round(NOISE_RANGE.trap*(scale||1))); }catch(e){}
+}
+// A trap hit the player: one hit point, like a mine (docs/TRAP_ROOMS_DESIGN.md, question 1).
+function trapHurt(room,reason){
+  if(room) room.hurt=(room.hurt||0)+1;
+  killPlayer(reason||'CAUGHT BY A TRAP');
+}
+function trapRoomClear(room){
+  if(room.cleared) return;
+  room.cleared=true;
+  if(room.sealed) trapRoomSeal(room,false);
+  for(const E of enemies) E.pathStale=true;
+}
+// The first time a profile walks into a kind, a toast names it.
+function trapFirstMeet(kind){
+  try{
+    if(tutorialMode||!kind||kind.dev) return;
+    const p=getActiveProfile(); if(!p) return;
+    p.metTraps=p.metTraps||{};
+    if(p.metTraps[kind.id]) return;
+    p.metTraps[kind.id]=1; saveProfiles();
+    showToast('NEW: '+kind.name+(kind.desc?'. '+kind.desc:''),3200);
+  }catch(e){}
+}
+// Every frame of play: who is inside which room, then each kind's own clockwork.
+function trapRoomsTick(dt){
+  if(!trapRooms.length||!P) return;
+  const at=P.alive?trapRoomAt(P.r,P.c):null;
+  const cur=(at&&trapInside(at,P.r,P.c))?at:null; // a doorway is not inside yet
+  if(cur!==_trapPlayerRoom){
+    const was=_trapPlayerRoom; _trapPlayerRoom=cur;
+    if(was){ const k=trapKind(was); try{ if(k&&k.onLeave) k.onLeave(was); }catch(e){} }
+    if(cur){
+      const k=trapKind(cur);
+      if(!cur.entered){ cur.entered=true; trapFirstMeet(k); }
+      try{ if(k&&k.onEnter) k.onEnter(cur); }catch(e){}
+    }
+  }
+  for(const t of trapRooms){
+    const k=trapKind(t);
+    if(k&&k.update){ try{ k.update(t,dt); }catch(e){} }
+  }
+}
+// The Minotaur is not hurt by a room, it is slowed: an armed room costs extra to path through
+// (so the long way round often wins) and it walks slower inside one.
+function trapMinoCost(r,c){
+  const t=_trapCell.get(r*COLS+c); if(!t||!trapArmed(t)) return 0;
+  const k=trapKind(t); return k.minoCost==null?6:k.minoCost;
+}
+function trapMinoSpeed(E){
+  if(!_trapCell||(hunterMode&&E._human)) return 1;
+  const t=_trapCell.get(E.r*COLS+E.c); if(!t||!trapArmed(t)) return 1;
+  const k=trapKind(t); return k.minoSlow==null?0.6:k.minoSlow;
+}
+// Drawn over the floor, under items: each doorway's threshold, then the kind's own picture.
+function drawTrapRooms(){
+  if(!trapRooms.length) return;
+  for(const t of trapRooms){
+    if(!onScreen(tx((t.c0+t.c1)/2),ty((t.r0+t.r1)/2),T*(8+Math.max(t.r1-t.r0,t.c1-t.c0)))) continue;
+    const armed=trapArmed(t);
+    for(const d of t.doors){
+      if(!d.open) continue;
+      for(const[r,c] of d.cells){
+        const x=c*T,y=r*T;
+        ctx.fillStyle=armed?'rgba(190,70,50,0.22)':'rgba(120,150,110,0.18)';
+        ctx.fillRect(x,y,T,T);
+        ctx.strokeStyle=armed?'rgba(220,110,80,0.7)':'rgba(150,180,140,0.6)';
+        ctx.lineWidth=2;
+        ctx.beginPath();
+        if(d.side==='n'||d.side==='s'){ ctx.moveTo(x+3,y+T/2);ctx.lineTo(x+T-3,y+T/2); }
+        else { ctx.moveTo(x+T/2,y+3);ctx.lineTo(x+T/2,y+T-3); }
+        ctx.stroke();
+      }
+    }
+    const k=trapKind(t);
+    if(k&&k.draw){ try{ k.draw(t); }catch(e){} }
+  }
+}
+// What a room needs to come back after the app is closed. objs and st must be plain data.
+function trapRoomsSave(){
+  return trapRooms.map(t=>{
+    const k=trapKind(t); let extra=null;
+    try{ if(k&&k.save) extra=k.save(t); }catch(e){}
+    return {k:t.kind,j:t.job,b:[t.r0,t.c0,t.r1,t.c1],d:t.doors.map(d=>({c:d.cells,o:d.out,s:d.side,op:d.open?1:0})),
+            ob:t.objs,st:t.st,e:t.entered?1:0,cl:t.cleared?1:0,sl:t.sealed?1:0,sp:t.sprung||0,h:t.hurt||0,x:extra};
+  });
+}
+function trapRoomsLoad(list){
+  trapRooms=[]; _trapPlayerRoom=null;
+  for(const s of (list||[])){
+    if(!TRAP_KINDS[s.k]||!s.b) continue; // a kind this build does not know: the walls stay, the trap does not
+    const t={id:trapRooms.length,kind:s.k,job:s.j||'treasure',r0:s.b[0],c0:s.b[1],r1:s.b[2],c1:s.b[3],
+             doors:(s.d||[]).map(d=>({cells:d.c,out:d.o,side:d.s,open:!!d.op})),
+             objs:s.ob||[],st:s.st||{},entered:!!s.e,cleared:!!s.cl,sealed:!!s.sl,sprung:s.sp||0,hurt:s.h||0};
+    trapRooms.push(t);
+    try{ const k=TRAP_KINDS[s.k]; if(k.load) k.load(t,s.x); }catch(e){}
+  }
+  trapIndex();
+}
+// ?trapdemo=1: two empty test chambers (one of each job) so the shell can be looked at on a phone.
+registerTrapKind({id:'demo_treasure',name:'TEST CHAMBER',job:'treasure',size:[5,6],dev:true,minoCost:0,minoSlow:1,
+  draw:function(t){ _trapDemoDraw(t,'T'); }});
+registerTrapKind({id:'demo_shortcut',name:'TEST PASSAGE',job:'shortcut',size:[5,7],dev:true,minoCost:0,minoSlow:1,
+  draw:function(t){ _trapDemoDraw(t,'S'); }});
+function _trapDemoDraw(t,ch){
+  const x=(t.c0+t.c1+1)/2*T,y=(t.r0+t.r1+1)/2*T;
+  ctx.fillStyle='rgba(220,190,120,0.55)';ctx.font='bold '+Math.round(T*1.4)+'px monospace';
+  ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(ch,x,y);
+  ctx.textAlign='left';ctx.textBaseline='alphabetic';
+}
+
 function initGame(){
   // Daily Gauntlet: seed generation RNG from the date so every player gets
   // the identical maze. Restored to Math.random once generation completes.
@@ -5414,6 +5747,7 @@ function initGame(){
   losReset(); // a new maze: nothing seen yet
   resizeCanvas();buildPalette();
   projectiles=[];traps=[];items=[];powerupItems=[];activePowerups=[];
+  trapRooms=[];_trapCell=null;_trapPlayerRoom=null;
   try{updatePowerupBar();}catch(e){}
   stopNoisemakerLoop(); // clear any active noisemaker sound
   _runMoveTime=0;
@@ -5564,6 +5898,8 @@ function initGame(){
     reachable=flood(exitR,exitC);
   }
   EXIT={r:exitR,c:exitC};
+  // ── Trap rooms (docs/TRAP_ROOMS_DESIGN.md): stamped once spawn and exit are known ──
+  if(stampTrapRooms(pSpawn,exitR,exitC)){ repairEnemyGraph(); reachable=flood(exitR,exitC); }
 
   const baseHP=permMaxHP();
   P={
@@ -5668,6 +6004,7 @@ function initGame(){
           if(!wk2x2(r,c)) return false;
           if(_domC>=0&&comp2x2(r,c)!==_domC) return false;
           if(_inVault(r,c)) return false;
+          if(trapRooms.length&&trapRoomNear(r,c,1)) return false; // no hunter is born in a trap room
           if(isTactician){
             const de=md(r,c,exitR,exitC);
             return de>=4&&de<=10&&md(r,c,...pSpawn)>=8;
@@ -5687,7 +6024,7 @@ function initGame(){
     if(!spawned){
       const fb=([...reachable].map(k=>[Math.floor(k/COLS),k%COLS]))
         .filter(([r,c])=>!usedSpawns.has(r*COLS+c)&&md(r,c,...pSpawn)>=8&&
-                         wk2x2(r,c)&&(_domC<0||comp2x2(r,c)===_domC)&&!_inVault(r,c));
+                         wk2x2(r,c)&&(_domC<0||comp2x2(r,c)===_domC)&&!_inVault(r,c)&&!(trapRooms.length&&trapRoomNear(r,c,1)));
       if(fb.length){
         const[sr,sc]=fb[ri(0,fb.length-1)];
         enemies.push(makeEnemy(sr,sc,variantIds[i]||'classic'));
@@ -5697,6 +6034,7 @@ function initGame(){
   }
 
   const usedCells=new Set([...usedSpawns]);
+  if(_trapCell) for(const k of _trapCell.keys()) usedCells.add(k); // the maze's own items never land in a trap room (its kind places the prize)
   // Fisher-Yates shuffle — unbiased, unlike sort(random)
   const reachArr=[...reachable].map(k=>[Math.floor(k/COLS),k%COLS]);
   for(let i=reachArr.length-1;i>0;i--){
@@ -7395,7 +7733,7 @@ function applySlayerHit(E){
 // who have NOT found the player yet: each walks to the noise once to look, then goes
 // back to wandering (rule 3 of the hunt: lastKnown). One who already has the scent
 // knows better and ignores it. The Blind One has his own hearing; the Tactician his plan.
-const NOISE_RANGE={mine:16,dynamite:20,dig:10};
+const NOISE_RANGE={mine:16,dynamite:20,dig:10,trap:14};
 function loudNoise(r,c,range){
   if(hunterMode) return;
   for(const E of enemies){
@@ -8295,6 +8633,7 @@ function update(dt){
   // Reset per-frame movement flag (set by movePlayer if player has active input)
   replayTrackFoes(); // Ghost Replay: where the Minotaurs are
   heartbeatTick(dt);
+  trapRoomsTick(dt);
   P.movedThisFrame=false;
   // Continuous player movement (keyboard + joystick) — sets P.movedThisFrame
   movePlayer(dt); // continuous movement reads JOY directly — no legacy step-tick (A2 removed)
@@ -8319,7 +8658,7 @@ function update(dt){
     // issues the next one immediately and the leftover time pre-advances
     // it, so corridors read as continuous walking, like the player.
     if(E.moving){
-      E.moveT+=dt;
+      E.moveT+=_trapCell?dt*trapMinoSpeed(E):dt;
       if(E.moveT>=E.moveDur){
         const leftover=E.moveT-E.moveDur;
         E.rx=E.tx;E.ry=E.ty;E.moving=false;
@@ -8722,7 +9061,7 @@ function drawAll(){
   ctx.scale(viewZ,viewZ); // zoomed out while his light is wider than the screen
   ctx.translate(-camX+skx/viewZ,-camY+sky/viewZ);
   ctx.fillStyle='#07060400';ctx.fillRect(camX,camY,viewW(),viewH());
-  drawMaze();drawTraps();drawItems();drawProjectiles();drawExit();
+  drawMaze();drawTrapRooms();drawTraps();drawItems();drawProjectiles();drawExit();
   if(tutorialMode) drawTutorial();
   // A Minotaur is drawn only while part of the floor it stands on is in sight (never in Hunter Mode: he IS one)
   const _seeE=E=>hunterMode||losSeesBody(E.rx,E.ry,T*0.85);
@@ -8781,6 +9120,8 @@ function drawMaze(){
         if(vaultRect&&r>=vaultRect.r0&&r<=vaultRect.r1&&c>=vaultRect.c0&&c<=vaultRect.c1){
           ctx.fillStyle='rgba(201,168,76,0.10)';ctx.fillRect(x,y,T,T);
         }
+        // Trap room floor: a faint cold tint, so the room reads as a place
+        if(_trapCell){ const _tr=_trapCell.get(r*COLS+c); if(_tr&&trapInside(_tr,r,c)){ ctx.fillStyle='rgba(120,150,190,0.09)';ctx.fillRect(x,y,T,T); } }
         // Subtle grid lines — visible but not distracting
         ctx.strokeStyle='rgba(110,105,95,0.4)';ctx.lineWidth=0.5;ctx.strokeRect(x+.5,y+.5,T-1,T-1);
       }
