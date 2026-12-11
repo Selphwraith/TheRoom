@@ -1,6 +1,6 @@
 # Trap Rooms
 
-Status: **steps 1 (framework), 2 (arrow wall) and 3 (hallway of blades) are built.** The Arrow Wall can appear from 8 escapes and the Hallway of Blades from 12, Tier II up. To look at rooms on a phone, add `?trapdemo=1` (every kind, unlocks ignored), `?trapdemo=arrow_wall` or `?trapdemo=blades` (that kind only) to the address. See sections 13, 15 and 16.
+Status: **steps 1 to 4 are built** (framework, arrow wall, hallway of blades, pitfall, rolling stone). They can appear from 8, 12, 16 and 20 escapes, Tier II up. To look at rooms on a phone, add `?trapdemo=1` (every kind, unlocks ignored) or `?trapdemo=<kind id>` (`arrow_wall`, `blades`, `pitfall`, `rolling_stone`; that kind only) to the address. See sections 13 and 15 to 18.
 
 The idea: later in the climb, some mazes get a special room stamped in, a dungeon trap room, the way the treasure
 vault is stamped in today. Blades, a rolling stone, pits, arrows, fire, a gas room that seals itself and wants a
@@ -162,7 +162,7 @@ interaction to open were added. All three are in section 14.
 | 1. Framework (**built**) | Room stamp, the never mandatory guard, unlock ladder, first meeting toast, room state in the run save, room shell drawing, sealing doors, Minotaur cost and slow, `NOISE_RANGE.trap`, tests. Each trap's own stand-in art and sounds come with that trap. | Fable (large and risky) |
 | 2. Arrow wall (**built**) | Plates, the tell, arrows, prize loot. Arrows are the room's own, not the projectile code | Sonnet |
 | 3. Hallway of blades (**built**) | Rhythm blades, tiers. A shortcut room, see section 16 | Sonnet |
-| 4. Pitfall and rolling stone | Cracks, fall and climb out; the boulder run and the niches | Sonnet |
+| 4. Pitfall and rolling stone (**built**) | Cracks, fall and climb out; the boulder run and the niches. See sections 17 and 18 | Sonnet |
 | 5. Spiked hinge door and fire vents | Swinging door; the vent pattern and the light | Sonnet |
 | 6. Puzzle rooms | Sealing door, gas meter, interact, then the statue puzzle first and the rest one by one | Fable for the first, Sonnet after |
 | 6b. Interaction doors | Hold-to-open door, see section 14 | Sonnet |
@@ -325,3 +325,44 @@ Opens after **12 escapes**, Tier II and up. The doc's first sketch said 1 wide, 
 - **Tuning knobs:** `bladeTimes()` (open, tell, out, hold, back), the step list `[0.2,0.33,0.5]` and the lengths 7 and 9 in `bladesBuild` and the kind's `size`, `minoCost` and `minoSlow`, the 2.4 s noise limit, the 0.5 tile cut width in `bladesUpdate`.
 - Tests: `tests/blades.test.js`. `?trapdemo=blades` in the address shows only this room.
 - The Daily maze changes with this step, since the Daily uses every kind its tier allows.
+
+## 17. As built: the Pitfall (step 4a)
+
+Kind id `pitfall` (never rename). A **treasure room**, 5 by 7 or 7 by 5, one narrow door. Opens after **16 escapes**, Tier II up. Built like the arrow wall: backwards from the prize.
+
+- **The floor:** flagstone seams everywhere. Off the safe path every tile is plain (25 percent), **cracked and solid** (37 percent) or **cracked and hollow** (38 percent). Some solid path tiles carry a crack too, so cracks alone do not give the way away.
+  **Dust sifts from the hollow ones** (a puff for 0.75 s every 1.9 s, each on its own beat). Dust is the tell.
+- **Stepping on a hollow tile:** it cracks (sound) and crumbles after `pitTellMs()`, `max(520, 760 - 50 * tier)` ms, never under half a second. Step off in time and nothing happens, but **the tile is a hole for good** (saved).
+  Stay and you fall. Walking into a hole is a fall at once. A hole is drawn black with a rim, so it cannot be missed.
+- **A fall:** one hit point through `trapHurt` ("FELL INTO A PIT"). On 1 HP that is death. With a spare hit point you **climb out for 2.2 s**: `_trapLockMs` makes `movePlayer` do nothing (the one framework
+  addition for this), a loud thud (`trapNoise` x 0.8), a "CLIMBING OUT" toast, then you stand on the first solid tile inside the door. An invincible player (just hurt, or the Aegis) does not fall.
+- **Safe by construction:** the path of solid tiles from the first tile inside the door to the three prize tiles never includes a hollow tile (tested over 25 mazes), so a hole can never close the way in or out.
+- **Prize:** the three far tiles, gold or a rare Aegis (the shared `placeTrapRoomLoot`, never a weapon). Taking all of it marks the room cleared; the floor stays hollow.
+- **Minotaur:** only the player sets tiles off. Path cost 3, walks at 0.85 inside.
+- **Saved:** every tile's state and timer, and a climb in progress (the lock comes back with it).
+- **Sounds:** `pit_crack.mp3` (a tile starts to go), `pit_fall.mp3` (a tile gives way, or you drop), code made stand-ins.
+- **Tuning knobs:** the tile odds in `pitfallBuild`, `pitTellMs`, `PIT_CLIMB_MS`, the dust cycle in `pitfallDraw`.
+- Tests: `tests/pitfall.test.js`. The prize and path code is a copy of the arrow wall's (so the Daily draws of the arrow wall did not change); a later clean up could share it.
+
+## 18. As built: the Rolling Stone (step 4b)
+
+Kind id `rolling_stone` (never rename). A **shortcut room**: 4 tiles across and 9 or 11 long, either way, a 2 wide **lane** down the middle with a 2 wide door at each end, lined up with the lane (`doorOk`, new in the framework).
+Opens after **20 escapes**, Tier II up. A Minotaur fits through (tested with a size 2 path).
+
+- **The niches:** the two outer lines are wall, except **a niche every other tile**, alternating sides (4 in a 9 hallway, 5 in an 11). A niche is a green floor square with a chevron pointing into it. While the rumble runs the niches pulse.
+- **The plate:** across both lane tiles in the middle, so **you cannot cross without pressing it**. Drawn as an outlined box with a circle.
+- **Pressing it:** a click, a long rumble (`boulder_roll`, heard up to 30 tiles away), dust falls at the end the boulder will come from, and a **loud** noise (`trapNoise` x 1.2, about 17). The tell is `stoneTellMs()`,
+  `max(900, 1300 - 80 * tier)` ms (1140 on Tier II down to 900 from Tier V). Then the boulder starts, **from the end you were heading for**, so it rolls at you.
+- **The boulder:** two tiles across, `stoneSpeed()` 5.5 tiles a second on Tier II up to 7 from Tier V. It crushes (one hit point, "CRUSHED BY A BOULDER") anything on the lane: the hit is a circle of 1.2 tiles around its centre line. A niche is 1.5 tiles off that line, so a player in one is missed.
+  An invincible player is missed. It rolls out through the far door and is gone.
+- **Reload:** the plate loads again 6 s after the boulder has gone. Standing on a spent plate does nothing.
+- **Fair by test:** a runner who dives for the nearest niche the moment the plate goes down lives on every tier and from both directions (30 mazes), with a lot of time to spare. The farthest nearest niche is about 3 steps away.
+- **Dark corridors:** the boulder is drawn but follows the fog like everything else, so it may only be seen when close. The rumble, the dust and the pulsing niches are the warning.
+- **Minotaur:** it does not press the plate and is not hurt. Path cost 5, walks at 0.85 inside, so it usually takes the long way round.
+- **No prize:** a shortcut pays nothing.
+- **Saved:** the plate's cooldown, the tell and the boulder in flight.
+- **Sounds:** `boulder_roll.mp3` (a 2.4 s swelling rumble), plus the shared `plate_click.mp3`. Code made stand-in.
+- **Placement:** in 25 mazes per tier, 28 to 35 of 50 rooms were placed with this kind alone open. Where it finds no spot another open kind is used.
+- **Tuning knobs:** `stoneTellMs`, `stoneSpeed`, `STONE_REARM_MS`, the niche spacing in `stoneBuild`, the 1.2 tile hit radius in `stoneUpdate`, the lengths 9 and 11.
+- Tests: `tests/rolling_stone.test.js`.
+- The Daily maze changes with this step.

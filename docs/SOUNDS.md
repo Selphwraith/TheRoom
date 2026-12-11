@@ -28,6 +28,9 @@ and not louder than the existing effects (the game sets the volume).
 | `plate_click.mp3` | You step on a trap plate | A low thunk and a small metal click | about 0.3 s |
 | `blade_clack.mp3` | A blade trap's tell: its slot clacks just before it swings (heard by distance and side) | Two quick metal ticks, a small dry double click | about 0.2 s |
 | `blade_swing.mp3` | A blade slides across the hallway (heard by distance and side) | A fast whoosh of steel with a short ring at its peak | about 0.4 s |
+| `pit_crack.mp3` | A hollow floor tile starts to crumble under you (heard by distance and side) | Dry cracks and a trickle of grit | about 0.4 s |
+| `pit_fall.mp3` | A crumbled tile gives way, or you drop into a pit (heard by distance and side) | Rubble sliding down, then a dull thud far below | about 0.8 s |
+| `boulder_roll.mp3` | You press a rolling stone plate; the whole rumble from the press until the boulder is gone (heard from far away) | A very low, grinding rumble that swells for a second, then fades as it passes | about 2.4 s |
 
 A file of the same name must be an MP3 that the browser can decode. `tests/shop_sounds.test.js`
 holds the table above to the code, and `tests/assets.test.js` allows a missing file only when
