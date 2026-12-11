@@ -6671,6 +6671,121 @@ registerTrapKind({id:'fire_vents',name:'FIRE VENTS',desc:'CROSS WHEN THE GRATE I
   build:ventsBuild,update:ventsUpdate,draw:ventsDraw,lights:ventsLights});
 
 // ═══════════════════════════════════════
+// THE PUZZLE SHELL (docs/TRAP_ROOMS_DESIGN.md section 22)
+// What every puzzle room shares, so a new puzzle is only its own rules and its own pictures. A puzzle room is a
+// fortress with one narrow door. The first tile inside the door is the plaque tile (the clue is carved there and shown on
+// the screen). One step past it the door slams, the doorway turns to stone and the gas meter starts. Solving opens the
+// door for good. When the meter runs out the gas takes one hit point and the meter starts again from half. A wrong move
+// in a puzzle may cost gas time (puzzlePenalty). A sealed room with nobody inside (he blinked out) opens and resets.
+// A kind builds its st from puzzleBase and calls puzzleTick every frame with whether the puzzle is solved right now.
+// ═══════════════════════════════════════
+function puzzleTier(){ return dailyMode?3:Math.min(tier,5); }
+function puzzleGasMs(){ return Math.max(20000,34000-3000*puzzleTier()); } // 28 s on Tier II, 20 s from Tier V
+// n gold tiles along the far wall inside the room (the shared loot fills them, never a weapon)
+function puzzlePrizeTiles(room,n){
+  const door=room.doors[0], prize=[];
+  if(door.side==='w'||door.side==='e'){
+    const fc=door.side==='w'?room.c1:room.c0, lo=room.r0+ri(0,(room.r1-room.r0+1)-n);
+    for(let r=lo;r<lo+n;r++) prize.push([r,fc]);
+  } else {
+    const fr=door.side==='n'?room.r1:room.r0, lo=room.c0+ri(0,(room.c1-room.c0+1)-n);
+    for(let c=lo;c<lo+n;c++) prize.push([fr,c]);
+  }
+  return prize;
+}
+// The fields every puzzle room keeps in room.st: the plaque tile, the prize tiles, the meter and the flags.
+function puzzleBase(room,nPrize){
+  const door=room.doors[0], inward={n:[1,0],s:[-1,0],w:[0,1],e:[0,-1]}[door.side];
+  const prize=puzzlePrizeTiles(room,nPrize), gasMax=puzzleGasMs();
+  return {entry:[door.cells[0][0]+inward[0],door.cells[0][1]+inward[1]],prize,gas:gasMax,gasMax,solved:false,warned:false};
+}
+function puzzleSolve(room){
+  const st=room.st; st.solved=true;
+  try{ playSoundAt('puzzle_solved',1,0,P.r,P.c); if(room.sealed) playSoundAt('door_open',0.8,0.03,room.doors[0].cells[0][0],room.doors[0].cells[0][1],18); }catch(e){}
+  trapRoomClear(room);
+  try{ showToast('THE DOOR OPENS',1600); }catch(e){}
+}
+// The meter ran out: one hit point, and it starts again from half.
+function puzzleChoke(room){
+  const st=room.st;
+  st.gas=st.gasMax*0.5; st.warned=false;
+  if(!P.invincible) trapHurt(room,'CHOKED ON THE GAS');
+  try{ playSoundAt('gas_hiss',0.9,0.03,P.r,P.c); }catch(e){}
+}
+// A wrong move: it costs a share of the meter (frac of its full length).
+function puzzlePenalty(room,frac){
+  const st=room.st; if(!st||!room.sealed||st.solved) return;
+  st.gas-=st.gasMax*frac;
+  if(st.gas<=0) puzzleChoke(room);
+}
+// opts: solved (true when the puzzle is solved this frame), seal (the toast on the slam), hold (true: the meter waits),
+// onSeal(room), onReset(room). Returns 'done', 'open' (not sealed yet), 'reset', 'paused', 'held' or 'gas'.
+function puzzleTick(room,dt,o){
+  const st=room.st; o=o||{};
+  dt=Math.min(dt,50);
+  if(st.solved) return 'done';
+  if(o.solved){ puzzleSolve(room); return 'done'; }
+  const inside=P&&P.alive&&trapInside(room,P.r,P.c);
+  if(!room.sealed){
+    // past the plaque tile: the door slams and the gas starts
+    if(inside&&!(P.r===st.entry[0]&&P.c===st.entry[1])&&phase==='PLAY'&&trapRoomSeal(room,true)){
+      st.gas=st.gasMax; st.warned=false;
+      const d=room.doors[0].cells[0];
+      try{ playSoundAt('door_slam',1,0.03,d[0],d[1],18); playSoundAt('gas_hiss',0.9,0.03,P.r,P.c); }catch(e){}
+      trapNoise(room,d[0],d[1],1);
+      try{ showToast(o.seal||'SEALED IN',2600); }catch(e){}
+      if(o.onSeal) o.onSeal(room);
+    }
+    return 'open';
+  }
+  // sealed with nobody inside (he blinked out, or fell): the room resets and waits
+  if(!inside){ if(trapRoomSeal(room,false)){ st.gas=st.gasMax; st.warned=false; if(o.onReset) o.onReset(room); } return 'reset'; }
+  if(phase!=='PLAY') return 'paused';
+  if(o.hold) return 'held';
+  st.gas-=dt;
+  if(!st.warned&&st.gas<st.gasMax*0.3){ st.warned=true; try{ playSoundAt('gas_hiss',1,0.03,P.r,P.c); showToast('THE GAS IS RISING',1400); }catch(e){} }
+  if(st.gas<=0) puzzleChoke(room);
+  return 'gas';
+}
+// The gas: a green haze over the room that thickens as the meter runs down.
+function puzzleGasDraw(room){
+  const st=room.st; if(!st||!room.sealed||st.solved) return;
+  const now=performance.now(), k=1-Math.max(0,st.gas)/st.gasMax;
+  ctx.fillStyle='rgba(110,190,90,'+(0.06+0.26*k)+')';
+  ctx.fillRect(room.c0*T,room.r0*T,(room.c1-room.c0+1)*T,(room.r1-room.r0+1)*T);
+  ctx.fillStyle='rgba(160,220,120,'+(0.10+0.22*k)+')';
+  const W=(room.c1-room.c0+1)*T, H=(room.r1-room.r0+1)*T;
+  for(let i=0;i<10;i++){
+    const px=room.c0*T+((i*0.37+now/9000*(1+i%3))%1)*W, py=room.r0*T+((i*0.61+Math.sin(now/1700+i)*0.06+1)%1)*H;
+    ctx.beginPath(); ctx.arc(px,py,T*(0.25+0.2*((i*7)%3)/2),0,Math.PI*2); ctx.fill();
+  }
+}
+// The plaque on the tile just inside the door. clueFn(context, R, maxWidth) draws the clue about (0,0).
+function puzzlePlaque(room,clueFn){
+  const st=room.st, ex=tx(st.entry[1]), ey=ty(st.entry[0]);
+  ctx.fillStyle='rgba(20,16,12,0.85)'; ctx.fillRect(ex-T*0.48,ey-T*0.3,T*0.96,T*0.6);
+  ctx.strokeStyle=st.solved?'rgba(150,200,150,0.8)':'rgba(215,170,110,0.8)'; ctx.lineWidth=1.5; ctx.strokeRect(ex-T*0.48,ey-T*0.3,T*0.96,T*0.6);
+  ctx.save(); ctx.translate(ex,ey); clueFn(ctx,T*0.14,T*0.9); ctx.restore();
+}
+// On the screen while the player is in the room: the clue, large, and (once sealed) the gas meter, over the fog in screen
+// pixels. clueFn(context, R, maxWidth) draws the clue about (0,0). warn is the line shown before the door seals.
+function puzzleHud(room,c,w,h,clueFn,warn){
+  const st=room.st; if(!st||st.solved) return;
+  const k=Math.max(0,st.gas)/st.gasMax, bw=Math.min(w*0.72,520), R=Math.max(10,Math.min(w,h)*0.028);
+  const x0=(w-bw)/2, y0=h-R*5.6, low=k<0.3, now=performance.now();
+  c.fillStyle='rgba(8,8,6,0.78)'; c.fillRect(x0-R,y0-R*0.4,bw+R*2,R*5.2);
+  c.strokeStyle='rgba(201,168,76,0.7)'; c.lineWidth=2; c.strokeRect(x0-R,y0-R*0.4,bw+R*2,R*5.2);
+  c.save(); c.translate(w/2,y0+R*1.3); clueFn(c,R,bw); c.restore();
+  if(!room.sealed){ // on the plaque tile: the clue, and a word of warning in place of the meter
+    c.fillStyle='#e8dcc0'; c.font='bold '+Math.round(R*0.95)+'px Georgia,serif'; c.textAlign='center'; c.textBaseline='middle';
+    c.fillText(warn||'THE DOOR WILL SEAL BEHIND YOU',w/2,y0+R*3.65); return;
+  }
+  c.fillStyle='rgba(40,50,30,0.9)'; c.fillRect(x0,y0+R*3.2,bw,R*0.9);
+  c.fillStyle=low?(Math.sin(now/90)>0?'#ff6a4a':'#c8402a'):'#7fd060'; c.fillRect(x0,y0+R*3.2,bw*k,R*0.9);
+  c.strokeStyle='rgba(232,220,192,0.8)'; c.lineWidth=1.5; c.strokeRect(x0,y0+R*3.2,bw,R*0.9);
+}
+
+// ═══════════════════════════════════════
 // TRAP KIND: STATUE ROOM, the first puzzle room (docs/TRAP_ROOMS_DESIGN.md sections 4 and 21)
 // A treasure room with stone statues on pedestals, each carrying a sign (sun, moon, star, eye) and facing one of four
 // ways. A plaque on the first tile inside the door shows two signs facing each other. Step past the plaque and the door
@@ -6684,7 +6799,7 @@ const STATUE_SIGNS=['sun','moon','star','eye'];
 const STATUE_SIGN_COL=['#f0c040','#7fb2ff','#f2f2f2','#6fdc8c'];
 const STATUE_TURN_MS=300;
 const STATUE_DIRS=[[-1,0],[0,1],[1,0],[0,-1]]; // 0 north, 1 east, 2 south, 3 west; a turn goes clockwise
-function statueGasMs(){ const t=dailyMode?3:Math.min(tier,5); return Math.max(20000,34000-3000*t); } // 28 s on Tier II, 20 s from Tier V
+function statueGasMs(){ return puzzleGasMs(); } // 28 s on Tier II, 20 s from Tier V (the shell owns it now)
 function statueCount(){ const t=dailyMode?3:Math.min(tier,5); return t<=2?3:4; }
 // Which way statue a must face to look at statue b (same row or column), or -1.
 function statueFacing(a,b){
@@ -6697,17 +6812,7 @@ function statuesSolved(st){
   return a.d===statueFacing(a,b)&&b.d===statueFacing(b,a);
 }
 function statuesBuild(room){
-  const door=room.doors[0], inward={n:[1,0],s:[-1,0],w:[0,1],e:[0,-1]}[door.side];
-  const entry=[door.cells[0][0]+inward[0],door.cells[0][1]+inward[1]];
-  // the prize: five tiles along the far side
-  const prize=[];
-  if(door.side==='w'||door.side==='e'){
-    const fc=door.side==='w'?room.c1:room.c0, mid=ri(room.r0+2,room.r1-2);
-    for(let r=mid-2;r<=mid+2;r++) prize.push([r,fc]);
-  } else {
-    const fr=door.side==='n'?room.r1:room.r0, mid=ri(room.c0+2,room.c1-2);
-    for(let c=mid-2;c<=mid+2;c++) prize.push([fr,c]);
-  }
+  const base=puzzleBase(room,5); // the plaque tile, five prize tiles along the far side, the meter
   // pedestals stand only where both the row and the column inside the room are odd: pillars with a free tile on
   // every side, so they can never close a way through and every one can be reached
   const spots=[];
@@ -6733,8 +6838,7 @@ function statuesBuild(room){
   const order=statues.map((_,i)=>i); for(let i=order.length-1;i>0;i--){ const j=ri(0,i); const x=order[i]; order[i]=order[j]; order[j]=x; }
   const list=order.map(i=>statues[i]);
   for(const s of list) grid[s.r][s.c]=WALL; // a pedestal is solid
-  const gasMax=statueGasMs();
-  room.st={statues:list,pair:[order.indexOf(0),order.indexOf(1)],prize,entry,gas:gasMax,gasMax,solved:false,warned:false,turns:0};
+  room.st=Object.assign(base,{statues:list,pair:[order.indexOf(0),order.indexOf(1)],turns:0});
   room.objs=[];
 }
 // The statue the player would turn: the one he faces if it is beside him, else any beside him.
@@ -6760,39 +6864,10 @@ function statuesInteract(room){
 function statuesUpdate(room,dt){
   const st=room.st; if(!st||!st.statues) return;
   dt=Math.min(dt,50);
-  const inside=P&&P.alive&&trapInside(room,P.r,P.c);
   let turning=false;
   for(const s of st.statues){ if(s.turn>0){ s.turn=Math.max(0,s.turn-dt); if(s.turn>0) turning=true; } }
-  if(st.solved) return;
-  // solved the moment the last turn comes to rest
-  if(!turning&&statuesSolved(st)){
-    st.solved=true;
-    try{ playSoundAt('puzzle_solved',1,0,P.r,P.c); if(room.sealed) playSoundAt('door_open',0.8,0.03,room.doors[0].cells[0][0],room.doors[0].cells[0][1],18); }catch(e){}
-    trapRoomClear(room);
-    try{ showToast('THE DOOR OPENS',1600); }catch(e){}
-    return;
-  }
-  if(!room.sealed){
-    // past the plaque: the door slams and the gas starts
-    if(inside&&!(P.r===st.entry[0]&&P.c===st.entry[1])&&phase==='PLAY'&&trapRoomSeal(room,true)){
-      st.gas=st.gasMax; st.warned=false;
-      const d=room.doors[0].cells[0];
-      try{ playSoundAt('door_slam',1,0.03,d[0],d[1],18); playSoundAt('gas_hiss',0.9,0.03,P.r,P.c); }catch(e){}
-      trapNoise(room,d[0],d[1],1);
-      try{ showToast('SEALED IN. MAKE THE PAIR FACE EACH OTHER',2600); }catch(e){}
-    }
-    return;
-  }
-  // sealed with nobody inside (he blinked out, or fell): the room resets and waits
-  if(!inside){ if(trapRoomSeal(room,false)){ st.gas=st.gasMax; st.warned=false; } return; }
-  if(phase!=='PLAY') return;
-  st.gas-=dt;
-  if(!st.warned&&st.gas<st.gasMax*0.3){ st.warned=true; try{ playSoundAt('gas_hiss',1,0.03,P.r,P.c); showToast('THE GAS IS RISING',1400); }catch(e){} }
-  if(st.gas<=0){
-    st.gas=st.gasMax*0.5; st.warned=false;       // it takes a hit point, then the meter starts again from half
-    if(!P.invincible) trapHurt(room,'CHOKED ON THE GAS');
-    try{ playSoundAt('gas_hiss',0.9,0.03,P.r,P.c); }catch(e){}
-  }
+  // solved the moment the last turn comes to rest; the shell does the sealing, the gas and the opening
+  puzzleTick(room,dt,{solved:!turning&&statuesSolved(st),seal:'SEALED IN. MAKE THE PAIR FACE EACH OTHER'});
 }
 // One sign, drawn about (0,0) at radius R on the context given.
 function statueSign(c,g,R){
@@ -6824,10 +6899,7 @@ function statuesDraw(room){
   const st=room.st; if(!st||!st.statues) return;
   const now=performance.now(), tgt=st.solved?-1:statueTarget(room);
   // the plaque on the first tile inside the door: the clue, readable before the door shuts
-  const ex=tx(st.entry[1]), ey=ty(st.entry[0]);
-  ctx.fillStyle='rgba(20,16,12,0.85)'; ctx.fillRect(ex-T*0.48,ey-T*0.3,T*0.96,T*0.6);
-  ctx.strokeStyle=st.solved?'rgba(150,200,150,0.8)':'rgba(215,170,110,0.8)'; ctx.lineWidth=1.5; ctx.strokeRect(ex-T*0.48,ey-T*0.3,T*0.96,T*0.6);
-  ctx.save(); ctx.translate(ex,ey); statueClue(ctx,st,T*0.14); ctx.restore();
+  puzzlePlaque(room,(c,R)=>statueClue(c,st,R));
   st.statues.forEach((s,i)=>{
     const x=s.c*T, y=s.r*T, cx=x+T/2, cy=y+T/2, inPair=st.solved&&(i===st.pair[0]||i===st.pair[1]);
     ctx.fillStyle='#2a2926'; ctx.fillRect(x,y,T,T);                                  // the floor under it (the cell is solid)
@@ -6849,34 +6921,12 @@ function statuesDraw(room){
       ctx.beginPath(); ctx.arc(cx,cy,T*0.5,0,Math.PI*2); ctx.stroke();
     }
   });
-  // the gas: a green haze that thickens as the meter runs down
-  if(room.sealed&&!st.solved){
-    const k=1-Math.max(0,st.gas)/st.gasMax;
-    ctx.fillStyle='rgba(110,190,90,'+(0.06+0.26*k)+')';
-    ctx.fillRect(room.c0*T,room.r0*T,(room.c1-room.c0+1)*T,(room.r1-room.r0+1)*T);
-    ctx.fillStyle='rgba(160,220,120,'+(0.10+0.22*k)+')';
-    const W=(room.c1-room.c0+1)*T, H=(room.r1-room.r0+1)*T;
-    for(let i=0;i<10;i++){
-      const px=room.c0*T+((i*0.37+now/9000*(1+i%3))%1)*W, py=room.r0*T+((i*0.61+Math.sin(now/1700+i)*0.06+1)%1)*H;
-      ctx.beginPath(); ctx.arc(px,py,T*(0.25+0.2*((i*7)%3)/2),0,Math.PI*2); ctx.fill();
-    }
-  }
+  puzzleGasDraw(room);
 }
 // On the screen while sealed in: the clue, large, and the gas meter (drawn over the fog, in screen pixels).
 function statuesHud(room,c,w,h){
-  const st=room.st; if(!st||!st.statues||st.solved) return;
-  const k=Math.max(0,st.gas)/st.gasMax, bw=Math.min(w*0.72,520), R=Math.max(10,Math.min(w,h)*0.028);
-  const x0=(w-bw)/2, y0=h-R*5.6, low=k<0.3, now=performance.now();
-  c.fillStyle='rgba(8,8,6,0.78)'; c.fillRect(x0-R,y0-R*0.4,bw+R*2,R*5.2);
-  c.strokeStyle='rgba(201,168,76,0.7)'; c.lineWidth=2; c.strokeRect(x0-R,y0-R*0.4,bw+R*2,R*5.2);
-  c.save(); c.translate(w/2,y0+R*1.3); statueClue(c,st,R); c.restore();
-  if(!room.sealed){ // on the plaque tile: the clue, and a word of warning in place of the meter
-    c.fillStyle='#e8dcc0'; c.font='bold '+Math.round(R*0.95)+'px Georgia,serif'; c.textAlign='center'; c.textBaseline='middle';
-    c.fillText('THE DOOR WILL SEAL BEHIND YOU',w/2,y0+R*3.65); return;
-  }
-  c.fillStyle='rgba(40,50,30,0.9)'; c.fillRect(x0,y0+R*3.2,bw,R*0.9);
-  c.fillStyle=low?(Math.sin(now/90)>0?'#ff6a4a':'#c8402a'):'#7fd060'; c.fillRect(x0,y0+R*3.2,bw*k,R*0.9);
-  c.strokeStyle='rgba(232,220,192,0.8)'; c.lineWidth=1.5; c.strokeRect(x0,y0+R*3.2,bw,R*0.9);
+  const st=room.st; if(!st||!st.statues) return;
+  puzzleHud(room,c,w,h,(c2,R)=>statueClue(c2,st,R));
 }
 registerTrapKind({id:'statues',name:'STATUE ROOM',desc:'THE DOOR SEALS. MAKE THE PAIR FACE EACH OTHER',job:'treasure',
   size:function(){ return ri(0,1)?[5,7]:[7,5]; },unlock:32,minTier:2,minoCost:0,minoSlow:1,fortress:true,
