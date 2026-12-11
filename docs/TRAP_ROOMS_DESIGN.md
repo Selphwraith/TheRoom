@@ -168,7 +168,8 @@ interaction to open were added. All three are in section 14.
 | 6b. Interaction doors | Hold-to-open door, see section 14 | Sonnet |
 | 6c. Guarded vault | A trap room in front of the vault door, see section 14 | Fable (it touches vault, key and contract rules) |
 | 7. Contracts, achievements | New entries | Sonnet |
-| 8. Real art and sounds | Pixellab import, recordings | Sonnet |
+| 4c. Trap art import (**built**) | The sword, door and vent strips imported, the sword used by the blades. See section 19 | Sonnet |
+| 8. Real art and sounds | Pixellab import for the rest, recordings | Sonnet |
 | 9. (maybe) Levers that spring a room on the Minotaur | A balance step | Fable |
 
 ## 12. Rules for whoever builds it
@@ -366,3 +367,16 @@ Opens after **20 escapes**, Tier II up. A Minotaur fits through (tested with a s
 - **Tuning knobs:** `stoneTellMs`, `stoneSpeed`, `STONE_REARM_MS`, the niche spacing in `stoneBuild`, the 1.2 tile hit radius in `stoneUpdate`, the lengths 9 and 11.
 - Tests: `tests/rolling_stone.test.js`.
 - The Daily maze changes with this step.
+
+## 19. As built: the trap art import (step 4c)
+
+Alex made three Pixellab pieces: a sword, a spiked hinge door and a vent. Each zip is one PNG strip of 8 static views of the same object (south, south-east, east, north-east, north, north-west, west, south-west). They are not animations, so every trap turns them in code.
+
+- **Where they live:** the zips are kept in `pixellab/traps/` (`Sword_Trap`, `Spiked_Door`, `Vent`). `python3 scripts/import_trap_art.py` copies each strip unchanged to `sprites/traps/blade.png` (cell 80), `hinge_door.png` (cell 128) and `vent.png` (cell 64) and writes `sprites/traps/traps.json`. `--check` exits 1 when they are out of date. This is a separate path from `scripts/import-pixellab.js`, which is for characters only. A new trap piece is a zip in `pixellab/traps/` plus a row in `NAMES` in the script.
+- **`TrapArt`** (in `labyrinth.html`, before the blades): `want(name)` loads a strip when first asked and trims each of the 8 views to its own pixels, `draw(name, dir, x, y, {h, rot, pivot, flip, alpha})` scales the trimmed view to the height `h`, turns it by `rot` about `pivot` (fractions of the trimmed view) and draws it with smoothing off. It returns false until the picture has loaded, so a trap draws its code made shape first and the picture takes over when it arrives.
+- **Sword (used now):** the `south` view turned a quarter turn so the point runs across the hallway. The blades room clips it to the hallway so the part still in the wall slot is hidden. The old drawn steel bar stays as the fallback.
+- **Door (step 5):** the thin `east` view is a side view of the slab (spikes on its right, hinge cylinders on its left). Drawn in plan it is a bar turned about its hinge end, so the swing is a rotation from lying along the hallway (0 degrees) to across it (90 degrees). Use `rot: Math.PI/2 + swing` with the pivot on the hinge, checked in a preview at 0, 30, 60 and 90 degrees. Use `west` or `flip` for spikes on the other side. `south` is the spiked face and `north` the back, for a door seen closed.
+- **Vent (step 5):** the `south` view is a round floor grate. The fire is drawn in code: an orange glow under the grate as the tell, then flames and a bright core while it burns. `north` has the latch at the top if a vent ever needs turning.
+- **Tests:** `tests/trap_art.test.js` (files, sizes, manifest, script check, trimming, drawing maths, blades with and without the picture).
+- Not seen yet: the door and vent in a running room (they are not built until step 5).
+

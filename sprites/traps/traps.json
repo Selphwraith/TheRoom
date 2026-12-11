@@ -1,0 +1,50 @@
+{
+  "hinge_door": {
+    "file": "hinge_door.png",
+    "cell": 128,
+    "frames": 8,
+    "dirs": [
+      "south",
+      "south-east",
+      "east",
+      "north-east",
+      "north",
+      "north-west",
+      "west",
+      "south-west"
+    ],
+    "from": "Spiked_Door-Idle-spritesheet.zip"
+  },
+  "blade": {
+    "file": "blade.png",
+    "cell": 80,
+    "frames": 8,
+    "dirs": [
+      "south",
+      "south-east",
+      "east",
+      "north-east",
+      "north",
+      "north-west",
+      "west",
+      "south-west"
+    ],
+    "from": "Sword_Trap-Idle-spritesheet.zip"
+  },
+  "vent": {
+    "file": "vent.png",
+    "cell": 64,
+    "frames": 8,
+    "dirs": [
+      "south",
+      "south-east",
+      "east",
+      "north-east",
+      "north",
+      "north-west",
+      "west",
+      "south-west"
+    ],
+    "from": "Vent-Idle-spritesheet.zip"
+  }
+}

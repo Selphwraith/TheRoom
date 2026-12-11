@@ -5920,6 +5920,66 @@ registerTrapKind({id:'arrow_wall',name:'ARROW WALL',desc:'DON\'T STEP ON THE PLA
   build:arrowWallBuild,update:arrowWallUpdate,draw:arrowWallDraw});
 
 // ═══════════════════════════════════════
+// TRAP ART (docs/TRAP_ROOMS_DESIGN.md section 19)
+// Pixellab exports of trap objects: a strip of 8 rotations of one object, imported by scripts/import_trap_art.py
+// to sprites/traps/<name>.png. They are lazy like the sprite sheets: nothing is fetched until a room asks for it, and
+// until the picture lands (or if it never does) the room draws its code made shape, so a missing file changes nothing.
+// A frame is trimmed to its own pixels when the strip loads, so a kind can size and pivot it without knowing the margins.
+//   TrapArt.draw('blade','south', x, y, {h:pixels tall, rot:radians, pivot:[fx,fy], flip:true, alpha})
+// draws the object upright, `h` tall, turned by `rot` about the point of the picture given by `pivot` (fractions of the
+// trimmed frame, default the middle), with that point at (x,y). Canvas smoothing is off, so it stays crisp pixel art.
+// ═══════════════════════════════════════
+var TrapArt=(function(){
+  const SPEC={blade:{src:'sprites/traps/blade.png',cell:80},hinge_door:{src:'sprites/traps/hinge_door.png',cell:128},vent:{src:'sprites/traps/vent.png',cell:64}};
+  const DIRS=['south','south-east','east','north-east','north','north-west','west','south-west'];
+  const reg={};
+  function want(name){
+    const sp=SPEC[name];
+    if(!sp||reg[name]||typeof Image==='undefined') return;
+    const e=reg[name]={ok:false,img:null,frames:null,cell:sp.cell};
+    const img=new Image();
+    img.onload=()=>{
+      try{
+        const c=document.createElement('canvas'); c.width=img.width; c.height=img.height;
+        const x=c.getContext('2d'); x.drawImage(img,0,0);
+        const d=x.getImageData(0,0,c.width,c.height).data, n=Math.floor(img.width/sp.cell), fr=[];
+        for(let i=0;i<n;i++){
+          let x0=sp.cell,y0=sp.cell,x1=-1,y1=-1;
+          for(let yy=0;yy<sp.cell;yy++) for(let xx=0;xx<sp.cell;xx++){
+            if(d[((yy)*img.width+(i*sp.cell+xx))*4+3]>8){ if(xx<x0)x0=xx; if(xx>x1)x1=xx; if(yy<y0)y0=yy; if(yy>y1)y1=yy; }
+          }
+          fr.push(x1<0?{sx:i*sp.cell,sy:0,w:1,h:1}:{sx:i*sp.cell+x0,sy:y0,w:x1-x0+1,h:y1-y0+1}); // the pixels of this view, margins trimmed
+        }
+        e.img=img; e.frames=fr; e.ok=true;
+      }catch(err){ e.ok=false; }
+    };
+    img.onerror=()=>{};
+    img.src=sp.src;
+  }
+  function frame(name,dir){
+    const e=reg[name]; if(!e||!e.ok) return null;
+    const i=DIRS.indexOf(dir); return i<0?null:e.frames[i]||null;
+  }
+  // Draws one view. Returns false (drawing nothing) while the picture is not there, so the caller draws its own shape.
+  function draw(name,dir,x,y,o){
+    want(name);
+    const e=reg[name], f=frame(name,dir); if(!f) return false;
+    o=o||{};
+    const sc=(o.h||f.h)/f.h, w=f.w*sc, h=f.h*sc, pv=o.pivot||[0.5,0.5];
+    ctx.save();
+    ctx.imageSmoothingEnabled=false;
+    if(o.alpha!=null) ctx.globalAlpha=o.alpha;
+    ctx.translate(x,y);
+    if(o.rot) ctx.rotate(o.rot);
+    if(o.flip) ctx.scale(-1,1);
+    ctx.drawImage(e.img,f.sx,f.sy,f.w,f.h,-w*pv[0],-h*pv[1],w,h);
+    ctx.restore();
+    return true;
+  }
+  return {want,frame,draw,ready:name=>!!(reg[name]&&reg[name].ok),DIRS,SPEC,_reg:reg};
+})();
+
+// ═══════════════════════════════════════
 // TRAP KIND: HALLWAY OF BLADES (docs/TRAP_ROOMS_DESIGN.md section 4 and 16)
 // A shortcut room: a hallway two tiles wide (so a Minotaur fits) with a door at each end. Blades sit in
 // slots in the long wall, one every other tile, and slide across the whole hallway in a rhythm. The tiles
@@ -6012,6 +6072,15 @@ function bladesDraw(room){
     const ox=h?g.cx:(b.side?(room.c1+1)*T:room.c0*T), oy=h?(b.side?(room.r1+1)*T:room.r0*T):g.cy;
     const ang=h?(b.side?-Math.PI/2:Math.PI/2):(b.side?Math.PI:0);
     ctx.save(); ctx.translate(ox,oy); ctx.rotate(ang);
+    TrapArt.want('blade');
+    if(TrapArt.ready('blade')){
+      // the imported blade (tip up in the picture), turned to point along +x, with its tip at the reach and the
+      // part still inside the slot hidden by clipping to the hallway
+      ctx.save(); ctx.beginPath(); ctx.rect(0,-T,g.len+T*0.3,T*2); ctx.clip();
+      const L=g.len+T*0.3;
+      TrapArt.draw('blade','south',reach,0,{h:L,rot:Math.PI/2,pivot:[0.5,0],alpha:1});
+      ctx.restore(); ctx.restore(); continue;
+    }
     const hw=T*0.17;
     ctx.fillStyle='#9aa3ae'; ctx.fillRect(-T*0.25,-hw,reach+T*0.25,hw*2);
     ctx.fillStyle='#dfe7ef'; ctx.fillRect(-T*0.25,-hw,reach+T*0.25,hw*0.7);          // the bright edge
