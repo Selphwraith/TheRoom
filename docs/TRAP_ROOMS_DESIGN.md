@@ -164,7 +164,7 @@ interaction to open were added. All three are in section 14.
 | 3. Hallway of blades (**built**) | Rhythm blades, tiers. A shortcut room, see section 16 | Sonnet |
 | 4. Pitfall and rolling stone (**built**) | Cracks, fall and climb out; the boulder run and the niches. See sections 17 and 18 | Sonnet |
 | 5. Spiked hinge door and fire vents (**built**) | Swinging door; the vent pattern and the light. See section 20 | Sonnet |
-| 6. Puzzle rooms (**the first is built**) | Sealing door, gas meter, interact and the statue puzzle are in, see section 21. The other puzzles follow one by one | Fable for the first, Sonnet after |
+| 6. Puzzle rooms (**four are built**) | Sealing door, gas meter, interact and the statue puzzle are in (section 21). The shell, the lever room, memory tiles and rune wheels are in (section 22). Left: plates and blocks (Fable, the player pushes a block) and glyph hopscotch (Sonnet) | Fable for the first, Sonnet after |
 | 6b. Interaction doors | Hold-to-open door, see section 14 | Sonnet |
 | 6c. Guarded vault | A trap room in front of the vault door, see section 14 | Fable (it touches vault, key and contract rules) |
 | 7. Contracts, achievements | New entries | Sonnet |
@@ -461,3 +461,57 @@ Kind id `statues` (never rename). A **treasure room**, 5 by 7 or 7 by 5, one doo
 - **Not done:** the tap-to-enlarge plaque (the screen panel does that job), the other five puzzles, a contract or achievement for it. The gas does not harm a Minotaur (none can be inside).
 - Tests: `tests/statues.test.js`. The Daily maze changes with this step.
 
+
+## 22. As built: three more puzzle rooms and the puzzle shell (step 6, the rest of the first batch)
+
+Kind ids `levers`, `memory` and `runes` (never rename). All three are treasure rooms, 5 by 7 or 7 by 5, one door one tile
+wide, fortresses, Tier II up. They open after **36, 40 and 44 escapes**, so the ladder is now statues 32, levers 36, memory
+40, runes 44. Each pays the shared treasure prize (gold at 1.3 times a vault pile, a 12 percent Aegis, never a weapon):
+levers pay four tiles (the easiest puzzle), memory and runes five. `?trapdemo=levers`, `?trapdemo=memory` and
+`?trapdemo=runes` show them.
+
+### 22.1 The puzzle shell (what every puzzle room shares)
+
+The statue room's sealing, meter and drawing were lifted into functions every puzzle uses, so a new puzzle is only its
+own rules and pictures. The statue room runs on them with no change in behaviour (its 18 tests were the guard).
+
+- `puzzleBase(room, nPrize)`: the plaque tile (`entry`), the prize tiles along the far wall, the meter (`gas`, `gasMax`) and the flags. A kind builds `room.st` from it.
+- `puzzleTick(room, dt, {solved, seal, hold, onSeal, onReset})`: one step past the plaque tile the door slams (a full trap noise), the doorway turns to stone and the meter starts; `solved` opens the door for good; a sealed room with nobody inside opens and resets; the meter runs, warns under 30 percent, and on empty takes one hit point and starts again from half. `hold` makes the meter wait (the memory tune).
+- `puzzlePenalty(room, frac)`: a wrong move costs a share of the meter, and can run it out (the same hit).
+- `puzzlePlaque`, `puzzleHud`, `puzzleGasDraw`: the plaque on the entry tile, the large clue and the meter on the screen, and the green haze. A kind only supplies `clueFn(context, R, maxWidth)`.
+- `puzzleFrame(room)`: the room seen from its door (`u` inward, `v` across; `cell(u, v)`), `puzzleMount` and `puzzleMountAt` for things set into a wall that you stand in front of, `puzzleSeqClue` for a row of signs, `puzzleShuffle` for seeded shuffles.
+- `puzzleGasMs()`: 28 s on Tier II, 25 on III, 22 on IV, 20 from V (the Daily is a Tier III meter). `statueGasMs()` is the same number.
+
+### 22.2 Lever Room (`levers`)
+
+- Levers stand in the two **side walls**, from two tiles in to one short of the far wall, so none is on the plaque tile's wall or the prize line. Each has a sign (sun, moon, star, eye, all different). Press interact in front of one (a press, not a hold).
+- The carved order is a row of signs on the plaque and on the screen, with a tick on each one done and a ring on the next.
+- Three levers on Tier II, all in the order. From Tier III there are four and the order uses three (**the fourth is a decoy**, pulling it is wrong). From Tier IV the order uses all four.
+- A right pull throws the lever (a clunk). A wrong pull throws every lever back, plays a low buzz, costs **16 percent of the meter** and starts the order again. A lever already thrown swallows the press.
+
+### 22.3 Memory Tiles (`memory`)
+
+- Four pads on the odd lattice of the room (a free tile all round each), each with a sign and a note (a major arpeggio: pitches 1, 1.26, 1.5, 2 of one bell sound).
+- The door seals, then after a short wait the pads light and ring in a tune (**the meter waits**). Then it is your turn: **stand on a pad until its ring fills (0.4 s)**, because a walk through a tile takes 0.24 s and must not count. Step on the pads in the same order. A pad you were standing on when the tune ended does not count until you step off and on.
+- The tune is four notes on Tier II, five on III, six from IV, never the same pad twice running. Each note is 0.7 s on Tier II down to 0.5 s.
+- A wrong pad costs **12 percent of the meter**, resets your place and plays the tune again (the meter waits during it). Press interact while sealed in to hear it again for **10 percent**; pads are inert and the press is free while it plays.
+- On the screen the four signs light with the notes and one dot per note fills as you get them right, so it can be followed with the sound off.
+
+### 22.4 Rune Wheels (`runes`)
+
+- Wheels in the **far wall**, two tiles apart with a carved chain between neighbours. Each shows one of four runes. The carved row of runes (plaque and screen) is the goal; a green bar under a rune lights when that wheel already shows it.
+- Press interact in front of a wheel to turn it to its next rune, **but it also turns its neighbours** (the chain). The two end wheels have one neighbour.
+- Three wheels, or four from Tier IV in a room whose far wall is seven wide.
+- **Built backwards**, so it is always solvable: the goal is picked, then the presses that scramble it (3 to 5 turns on Tier II, 4 to 7 on III, 5 to 9 with four wheels). The linking has an inverse mod 4 for three and four wheels, so the answer is unique and `st.need` is exactly the fewest turns. The test searches every state to prove it.
+- No gas cost for a turn, only time: the number to find is small, but each turn is a walk to a wheel.
+
+### 22.5 The rest
+
+- **Fortress:** all three ask for `fortress`, so the pickaxe, dynamite and a Bruiser's charge cannot get in or out.
+- **Saved:** pads, levers, wheels, the tune and your place in it are plain data in `room.st`, saved with the framework's `sealed`.
+- **Sounds (stand-ins made in code):** `lever_pull.mp3`, `puzzle_wrong.mp3` (shared by levers and memory), `pad_note.mp3` (one bell, played at four pitches by the `basePitch` argument of `playSoundAt`) and `rune_turn.mp3`, plus the existing slam, hiss, solved and door sounds. Rows are in `docs/SOUNDS.md`.
+- **Art:** drawn in code (plates in the wall, handles, glowing pads, runes drawn as strokes). Pixellab art can replace any of it later through `TrapArt`.
+- **Tuning knobs:** `LEVER_WRONG_COST`, `leverCounts`, `MEMORY_DWELL_MS`, `MEMORY_WRONG_COST`, `MEMORY_REPLAY_COST`, `memoryLen`, `memoryStepMs`, `RUNE_TURN_MS`, the scramble range in `runesBuild`, and the unlock numbers 36, 40 and 44.
+- **Placement** (25 mazes per tier, only this kind open, 2 rooms asked for): levers 44, 40, 40, 34 of 50 on Tiers II to V; memory 44, 40, 39, 38; runes 48, 41, 41, 35. All ten kinds together soaked in 28 mazes (55 rooms, 900 ticks each, then walked into and sealed): 0 errors.
+- **Not done:** the other two puzzles in section 4 (plates and blocks needs the player to push a block, which touches how the player moves, so it is a larger build; glyph hopscotch fires arrows from the walls), a contract or achievement for any puzzle, and real art and recordings.
+- Tests: `tests/levers.test.js` (also covers the shell), `tests/memory_tiles.test.js`, `tests/rune_wheels.test.js`, helper `tests/puzzle_util.js`. The Daily maze changes with this step.
