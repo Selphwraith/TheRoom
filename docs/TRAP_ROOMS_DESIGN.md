@@ -1,6 +1,6 @@
 # Trap Rooms
 
-Status: **steps 1 (framework) and 2 (arrow wall) are built.** The Arrow Wall can appear from 8 escapes, Tier II up. To look at rooms on a phone, add `?trapdemo=1` (every kind, unlocks ignored) or `?trapdemo=arrow_wall` (that kind only) to the address. See sections 13 and 15.
+Status: **steps 1 (framework), 2 (arrow wall) and 3 (hallway of blades) are built.** The Arrow Wall can appear from 8 escapes and the Hallway of Blades from 12, Tier II up. To look at rooms on a phone, add `?trapdemo=1` (every kind, unlocks ignored), `?trapdemo=arrow_wall` or `?trapdemo=blades` (that kind only) to the address. See sections 13, 15 and 16.
 
 The idea: later in the climb, some mazes get a special room stamped in, a dungeon trap room, the way the treasure
 vault is stamped in today. Blades, a rolling stone, pits, arrows, fire, a gas room that seals itself and wants a
