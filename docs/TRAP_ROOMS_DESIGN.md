@@ -1,0 +1,174 @@
+# Trap Rooms (design, nothing built yet)
+
+Status: **design only. No code changes until Alex says "go".**
+
+The idea: later in the climb, some mazes get a special room stamped in, a dungeon trap room, the way the treasure
+vault is stamped in today. Blades, a rolling stone, pits, arrows, fire, a gas room that seals itself and wants a
+puzzle solved. Each is a risk you can choose to take for a reward or a shortcut, with the Minotaur always somewhere
+behind you.
+
+## 1. What a trap room is for
+
+The game is about **time and noise**. The Minotaur is not slow, it is just far away until you make a mistake.
+So a trap room must never be a separate minigame. It has to put the same pressure on you, in a new shape:
+
+- A trap costs **time** (you stop, wait for a rhythm, solve something) and often **noise** (the existing
+  `loudNoise` system, so a sprung trap can call a Minotaur to you).
+- A room is always a **choice**, never a toll gate (see 3).
+- Everything is readable at a glance on a phone: pictures and shapes, no paragraphs.
+
+## 2. The two jobs a room can have
+
+| Job | Shape | You get | The cost |
+|---|---|---|---|
+| **Treasure room** | One door, like the vault | Gold, an item, a rare weapon | Survive the trap and spend the time, with a dead end behind you |
+| **Shortcut room** | Two doors, joins two parts of the maze | A much shorter route | The trap is on the way; the long way round is still there |
+
+A shortcut room is the best idea in here. It gives the player a way to lose a chasing Minotaur, and it makes the
+Minotaur's route choice matter (section 5).
+
+## 3. Rules every room follows (fairness)
+
+1. **Never mandatory.** The generator checks that the exit, the key (sealed-door runs) and the spawn stay connected
+   with every trap room removed (the same guard the vault uses, `re2.size>=oldSize*0.92`). If it cannot, the room
+   is not placed.
+2. **Always telegraphed.** Every harmful thing has a tell before it can hurt you: a clack, a glint, dust falling,
+   a hum, a crack in the floor. First time you ever meet a kind, a toast names it (like `variantFirstMeet`).
+3. **Solvable by construction.** Puzzles are generated backwards from the solved state, so they can never be
+   impossible. Daily mode uses the map seed, so everybody gets the same room.
+4. **Not near the start.** No room within 10 tiles of the spawn or the exit.
+5. **Timing is generous.** Windows are at least 0.5 s on a phone, and slower on early tiers.
+6. **Fast to read.** A room shows its clue inside the room, big, as pictures.
+
+## 4. The catalogue
+
+Every row: the tell, how you beat it, what it costs you when it goes wrong. "Hurt" is the harm question in 10.
+
+### Hazards (reflexes and timing)
+
+| Trap | How it works | Tell | Beat it by |
+|---|---|---|---|
+| **Hallway of blades** | A 1-wide hallway with blade slots in the walls. Blades slide across in a rhythm. | Slots glint, a clack just before each swing | Walk the gaps in the rhythm. Fast tiers shorten the gap. |
+| **Arrow wall** | Stepping on a hidden plate fires arrows along that row or column. Reuses the projectile code. | Little holes in the wall; the plate is faintly outlined | Step around the outlined plates, or run the lane while it reloads. |
+| **Rolling stone** | A long hallway with a plate in the middle. Stepping on it starts a boulder from one end. | Rumble that you can hear from far away | Run to a side niche (marked on the floor) and let it pass. It is loud. |
+| **Pitfall** | A room with some cracked floor tiles over a pit. Some are real, some are not. | Dust sifts from the real ones | Learn which, or cross on the solid tiles. A fall costs time (you climb out) plus a hurt. |
+| **Spiked hinge door** | A door on a hinge swings back and forth across the hallway, spiked on the edge. | The hinge squeaks before each swing | Slip through while it is open. |
+| **Fire vents** | A room whose floor is a grid. Vents flame in a repeating pattern. Fire also lights the room (a bonus against the fog). | A glow, then a roar a beat later | Cross on the tiles that are dark right now. |
+
+### Puzzle rooms (the self-sealing ones)
+
+A puzzle room closes its door behind you when you step two tiles in. **Gas fills the room on a visible meter.**
+Solve the puzzle and the door opens and the gas clears. Fail and the gas hurts you. They are the high reward rooms.
+
+| Puzzle | What you do | The clue |
+|---|---|---|
+| **Statues that face each other** (Alex's idea) | Two or more statues on pedestals. Interact to turn a statue a quarter turn. Make the matching pair face each other. | A plaque shows a sun statue and a moon statue with arrows facing each other. A blue statue and a crescent statue are the pair. |
+| **Lever order** | Four levers, each with a glyph. Pull them in the carved order. A wrong pull resets and costs gas time. | A wall carving shows the glyphs in order. |
+| **Plates and blocks** | Push stone blocks onto the plates (a tiny Sokoban). Walk into a block to push it. | The plates are drawn on the floor; blocks glow when seated. |
+| **Glyph hopscotch** | The floor is a grid of glyph tiles. Only the tiles matching the carved row are safe, the rest fire arrows. | A carved row of 3 to 5 glyphs near the door. |
+| **Memory tiles** | Tiles light in a sequence. Step on them in the same order. | The sequence plays once, then again each time you fail. |
+| **Rune wheels** | Three discs on a wall. Turn each to its rune. | A plaque shows the three runes. |
+
+More ideas for later: a water-level room (the room slowly floods, move a block to block the drain), a mirror and
+torch light-beam room, a weight room (put the right idol on the scale), a gargoyle room (statues that move when
+you look away).
+
+## 5. How the Minotaur treats a trap room
+
+This is the key design call. Recommended for v1:
+
+- **Traps hurt only the player.** The Minotaur is superhuman, so it times the blades and walks the plates.
+- **The Minotaur is slower through a trap room**, not blocked. Armed hazards add a path cost (it must wait the
+  rhythm). Because of that, the AI will often prefer the long way round, which gives you a breather.
+- **Sprung traps are loud.** Blades, arrows, the boulder and a wrong puzzle pull call `loudNoise` (a new
+  `NOISE_RANGE.trap`). The Minotaur hears it. (Hunter Mode skips this, as `loudNoise` already does.)
+- **Puzzle rooms are enterable by the Minotaur** (2 wide doors). A Minotaur that reaches your sealed room waits
+  outside the door, which is a real threat when you solve it.
+- Later option (v2): **levers that spring the room on the Minotaur** (stun it for 3 seconds), so you can lure it
+  into the blades. It is a powerful idea but it changes the balance, so it is its own step.
+
+## 6. Where they come from (generation)
+
+Same family as the vault (`labyrinth.html` around the vault block in `initGame`):
+
+- A template is a small grid of tiles plus object records (blades, plates, statues, levers), sized from 5x5 up
+  to 9x9. It is stamped into a spot picked with `ri`, which is the seeded random, so Daily is identical for all.
+- The ring is walled, doors are punched, then the **connectivity guard** runs and the stamp is reverted if it
+  would split the maze.
+- A shortcut room's two doors are on opposite sides and both 2 wide (the Minotaur fits). A treasure room's single
+  door may be 1 wide like the vault, so only the player fits.
+- `invalidateFloorCache()` after the stamp, like every wall change.
+- Counts per map: none on Tier I. One on Tier II and III, two on Tier IV and V and Ascension, up to three on the
+  biggest mazes. Never in the Endless Siege (it has no exit to route around), and not in Hunter Mode at first.
+
+## 7. Arriving one at a time
+
+Same idea as the Minotaur kinds, using escapes (`totalRuns`). Suggested order, easiest first:
+
+| Trap | Can appear after |
+|---|---|
+| Arrow wall | 8 escapes |
+| Hallway of blades | 12 |
+| Pitfall | 16 |
+| Rolling stone | 20 |
+| Spiked hinge door | 24 |
+| Fire vents | 28 |
+| Statue puzzle (the first gas room) | 32 |
+| The other puzzles | 36, 40, 44 and on |
+
+New kinds join at a third of their normal weight then ramp (as `VARIANT_RAMP`). The first meeting shows a toast and
+is remembered on the profile (`metTraps`). Daily uses every kind that the Daily tier allows.
+
+## 8. Rewards
+
+- Treasure rooms hold gold (prices are now tuned small, so a trap room should be the best gold on the map), a
+  Minotaur Slayer relic or a stun weapon at a low chance, or a clue page for the key.
+- New **contracts**: "Light Foot" (clear a trap room unhurt), "Untouched" (clear a room with no trap sprung).
+- New **achievements**: one per kind, plus "Grave Robber" (clear every room kind).
+- Shortcut rooms reward themselves, with distance saved.
+
+## 9. Phone controls and screen
+
+- Walking into a block pushes it. A statue, lever or rune wheel uses the **HOLD E / HOLD wrench** interact that
+  already exists for defusing, with the target highlighted so it is obvious what you will touch.
+- A sealed room shows the **gas meter** at the top. A plaque is drawn large inside the room and can be tapped to
+  open a bigger view of it, so a small phone can read it.
+- Traps obey the fog (they are drawn when seen and remembered after, `_seen`).
+- Art: **first build uses code drawn stand-ins** (like the sound stand-ins) so a room is playable before there is
+  art. Pixellab art for statues, blades, boulder, plates and levers follows in its own step.
+- Sounds, each with a code made stand-in and a file name for a real recording: `blade_swing`, `blade_clack`,
+  `arrow_shot`, `plate_click`, `boulder_roll`, `pit_crack`, `pit_fall`, `fire_roar`, `door_slam`, `gas_hiss`,
+  `statue_turn`, `lever_pull`, `rune_chime`, `puzzle_solved`. Added to `docs/SOUNDS.md` in the build.
+
+## 10. Open questions (recommended answer first)
+
+1. **How hard does a trap hit?** Base HP is 1, so "lose 1 HP" is death for most players. Recommended: treasure and
+   shortcut rooms **hurt for 1 HP** (so they are optional risk, with clear tells and a safe long way round), and
+   the pitfall costs time and a hurt, never an outright kill if you have more than 1 HP. Alternative: traps never
+   kill, they cost gold, an item or about 4 seconds, which is gentler and keeps runs going.
+2. **Does the Minotaur take trap damage?** Recommended: no in v1 (section 5), levers in v2.
+3. **Are puzzle clues always in the room?** Recommended: yes. Later, a clue page can be a pick-up elsewhere on the map.
+4. **Do rooms appear in Daily?** Recommended: yes, seeded, same for everyone.
+5. **Hunter Mode?** Recommended: none at first.
+
+## 11. Build plan (each its own branch off `origin/main`, with tests, docs, compare link)
+
+| Step | Contents | Model |
+|---|---|---|
+| 1. Framework | Template stamp, connectivity guard, unlock ladder, first meeting toast, room state in the run save, code stand-in art and sounds, `NOISE_RANGE.trap`, tests | Fable (large and risky) |
+| 2. Arrow wall | Plates, projectile reuse, the tell | Sonnet |
+| 3. Hallway of blades | Rhythm blades, tiers | Sonnet |
+| 4. Pitfall and rolling stone | Cracks, fall and climb out; the boulder run and the niches | Sonnet |
+| 5. Spiked hinge door and fire vents | Swinging door; the vent pattern and the light | Sonnet |
+| 6. Puzzle rooms | Sealing door, gas meter, interact, then the statue puzzle first and the rest one by one | Fable for the first, Sonnet after |
+| 7. Contracts, achievements | New entries | Sonnet |
+| 8. Real art and sounds | Pixellab import, recordings | Sonnet |
+| 9. (maybe) Levers that spring a room on the Minotaur | A balance step | Fable |
+
+## 12. Rules for whoever builds it
+
+- Every new random draw uses `_rand`/`ri`, never `Math.random`, so Daily stays identical.
+- A room's state (plates pressed, statues turned, gas time, lever progress) goes into `saveRunState` and back, with a test.
+- A new place that makes noise calls `loudNoise` through one helper, never by hand.
+- Loops that walk `traps` already assume mines (`t.def===WEAPONS.mine`, bug B6). Rooms use their own array, `trapRooms`.
+- Run `node tests/runner.js`, register new tests there, update `FEATURES.md` and this doc in the same commit.
