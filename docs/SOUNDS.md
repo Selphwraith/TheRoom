@@ -38,6 +38,10 @@ and not louder than the existing effects (the game sets the volume).
 | `statue_turn.mp3` | You turn a statue a quarter turn in a puzzle room | Stone grinding on stone, ending in a knock as it seats | about 0.4 s |
 | `gas_hiss.mp3` | A puzzle room seals and gas pours in; again as a warning when the meter is low | A valve opening and a long hiss that tails away | about 1.3 s |
 | `puzzle_solved.mp3` | A puzzle room is solved and its door opens | Four bright bell notes rising | about 1.2 s |
+| `lever_pull.mp3` | You throw a lever in the lever room | A scrape of the handle, then a heavy clunk | about 0.5 s |
+| `puzzle_wrong.mp3` | A wrong lever or a wrong memory pad | A low flat buzz | about 0.4 s |
+| `pad_note.mp3` | A memory pad rings, in the tune and when you step on it (played at four pitches) | One clear bell | about 0.9 s |
+| `rune_turn.mp3` | You turn a rune wheel to its next rune | A short stone click with a small ring | about 0.3 s |
 
 A file of the same name must be an MP3 that the browser can decode. `tests/shop_sounds.test.js`
 holds the table above to the code, and `tests/assets.test.js` allows a missing file only when
