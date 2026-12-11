@@ -2923,6 +2923,10 @@ const SOUND_FILES={
   statue_turn:     'sounds/statue_turn.mp3',     // a statue turns a quarter turn on its pedestal: stone grinding on stone
   gas_hiss:        'sounds/gas_hiss.mp3',        // a puzzle room seals and gas pours in: a long hiss
   puzzle_solved:   'sounds/puzzle_solved.mp3',   // a puzzle room is solved: a rising chime
+  lever_pull:      'sounds/lever_pull.mp3',      // a lever in a puzzle room is thrown: a scrape and a heavy clunk
+  puzzle_wrong:    'sounds/puzzle_wrong.mp3',    // a wrong lever or a wrong pad: a low flat buzz
+  pad_note:        'sounds/pad_note.mp3',        // a memory pad rings (played at four pitches): a clear bell
+  rune_turn:       'sounds/rune_turn.mp3',       // a rune wheel clicks round to its next rune
   // Music
   music_game:      'sounds/music_game.mp3',
   music_menu:      'sounds/music_menu.mp3',
@@ -3130,6 +3134,17 @@ SOUND_STANDIN.puzzle_solved=()=>synthBuf(1.2,t=>{
   let v=0; [[587.33,0],[739.99,0.12],[880,0.24],[1174.66,0.38]].forEach(([f,t0],i)=>{ v+=_bell(t,t0,f,i===3?3:7,0.38); });
   return v;
 });
+SOUND_STANDIN.lever_pull=()=>synthBuf(0.5,t=>{
+  const scrape=t<0.14?(Math.random()*2-1)*0.22*Math.min(1,t/0.02):0;               // the handle scrapes over, then it drops home
+  return scrape+_note(t,0.14,95,26,0.6)+_noise(t,0.14,70,0.35)+_note(t,0.2,210,40,0.22);
+});
+SOUND_STANDIN.puzzle_wrong=()=>synthBuf(0.45,t=>{
+  if(t>=0.4) return 0;
+  const env=Math.min(1,t/0.01)*Math.min(1,(0.4-t)/0.1);
+  return (Math.sign(Math.sin(_TAU*110*t))*0.5+Math.sin(_TAU*164*t)*0.3)*env*0.4;   // a low flat buzz
+});
+SOUND_STANDIN.pad_note=()=>synthBuf(0.9,t=>_bell(t,0,523.25,6,0.7)+_note(t,0,261.6,8,0.15)); // one clear bell, played at four pitches
+SOUND_STANDIN.rune_turn=()=>synthBuf(0.3,t=>_note(t,0,150,35,0.5)+_noise(t,0,40,0.3)+_note(t,0.09,420,40,0.25)+_noise(t,0.09,60,0.15));
 function useStandIn(name){
   try{
     if(sounds[name]||!SOUND_STANDIN[name]||!audioCtx) return;
@@ -6932,6 +6947,320 @@ registerTrapKind({id:'statues',name:'STATUE ROOM',desc:'THE DOOR SEALS. MAKE THE
   size:function(){ return ri(0,1)?[5,7]:[7,5]; },unlock:32,minTier:2,minoCost:0,minoSlow:1,fortress:true,
   seeThrough:function(room){ return (room.st&&room.st.statues||[]).map(s=>[s.r,s.c]); },
   build:statuesBuild,update:statuesUpdate,draw:statuesDraw,interact:statuesInteract,hud:statuesHud});
+
+// Geometry the wall puzzles share. A puzzle room is seen from its door: u runs inward from the door (0 is the plaque tile),
+// v runs across the room. cell(u,v) is the map cell; u = L and v = -1 or M are the ring walls (far wall, the two side walls).
+function puzzleShuffle(a){ for(let i=a.length-1;i>0;i--){ const j=ri(0,i); const x=a[i]; a[i]=a[j]; a[j]=x; } return a; }
+function puzzleFrame(room){
+  const side=room.doors[0].side, horiz=side==='w'||side==='e';
+  const L=horiz?room.c1-room.c0+1:room.r1-room.r0+1, M=horiz?room.r1-room.r0+1:room.c1-room.c0+1;
+  const cell=(u,v)=>side==='w'?[room.r0+v,room.c0+u]:side==='e'?[room.r0+v,room.c1-u]:side==='n'?[room.r0+u,room.c0+v]:[room.r1-u,room.c0+v];
+  const d=room.doors[0].cells[0];
+  return {L,M,cell,side,vd:horiz?d[0]-room.r0:d[1]-room.c0};
+}
+// Something set into a ring wall that the player stands in front of: the wall cell (wr,wc) and the floor tile (sr,sc)
+// in front of it. fr,fc point from the wall into the room.
+function puzzleMount(wall,stand){
+  return {wr:wall[0],wc:wall[1],sr:stand[0],sc:stand[1],fr:stand[0]-wall[0],fc:stand[1]-wall[1]};
+}
+// The mount the player is standing in front of, or -1.
+function puzzleMountAt(list){
+  if(!P||!P.alive) return -1;
+  return list.findIndex(m=>m.sr===P.r&&m.sc===P.c);
+}
+// A stone plate set in the wall, ready for a lever or a wheel. lit is a fill colour, hot rings it while a press would use it.
+function puzzlePlateDraw(m,fill,hot){
+  const x=m.wc*T, y=m.wr*T, now=performance.now();
+  ctx.fillStyle='#2e2a25'; ctx.fillRect(x,y,T,T);
+  ctx.fillStyle=fill||'#4a453c'; ctx.fillRect(x+T*0.1,y+T*0.1,T*0.8,T*0.8);
+  ctx.strokeStyle=hot?'rgba(255,230,150,'+(0.6+0.35*Math.sin(now/110))+')':'rgba(215,170,110,0.55)';
+  ctx.lineWidth=hot?2.5:1.5; ctx.strokeRect(x+T*0.1,y+T*0.1,T*0.8,T*0.8);
+}
+// A row of signs read left to right with a chevron between each. done is how many are finished (faded, ticked); the next
+// one is ringed. About (0,0), scaled to fit maxW.
+function puzzleSeqClue(c,R,maxW,seq,done){
+  const n=seq.length, r=Math.min(R*0.85,maxW/(n*2+(n-1)*1.4)), gap=r*1.4, step=r*2+gap, x0=-(n-1)*step/2, now=performance.now();
+  for(let i=0;i<n;i++){
+    const x=x0+i*step;
+    c.save(); c.translate(x,0); c.globalAlpha=i<done?0.35:1; statueSign(c,seq[i],r); c.restore();
+    if(i<done){ c.strokeStyle='#9fe0a0'; c.lineWidth=Math.max(1.5,r*0.22); c.lineCap='round'; c.beginPath(); c.moveTo(x-r*0.5,r*0.15); c.lineTo(x-r*0.1,r*0.55); c.lineTo(x+r*0.55,-r*0.4); c.stroke(); }
+    else if(i===done){ c.strokeStyle='rgba(255,230,150,'+(0.55+0.4*Math.sin(now/130))+')'; c.lineWidth=2; c.beginPath(); c.arc(x,0,r*1.25,0,Math.PI*2); c.stroke(); }
+    if(i<n-1){ const cx=x+r+gap/2; c.fillStyle='#e8dcc0'; c.beginPath(); c.moveTo(cx-gap*0.22,-r*0.4); c.lineTo(cx+gap*0.22,0); c.lineTo(cx-gap*0.22,r*0.4); c.fill(); }
+  }
+}
+
+// ═══════════════════════════════════════
+// TRAP KIND: LEVER ROOM (docs/TRAP_ROOMS_DESIGN.md section 22.2)
+// Levers stand in the two side walls, each with a sign. The carved order is a row of signs (on the plaque and on the
+// screen). Pull the levers in that order: press interact in front of one. A wrong pull throws every lever back, costs a
+// sixth of the meter and starts the order again. Three levers on Tier II; from Tier III there are four, one of them a
+// decoy that is not in the order (pulling it is wrong); from Tier IV the order uses all four.
+// ═══════════════════════════════════════
+const LEVER_WRONG_COST=0.16;
+function leverCounts(){ const t=puzzleTier(); return {n:t<=2?3:4, ord:t<=3?3:4}; }
+function leversBuild(room){
+  const base=puzzleBase(room,4), f=puzzleFrame(room), cnt=leverCounts(), spots=[];
+  // the side walls from two tiles in to one short of the far wall: no lever on the plaque tile's wall or the prize line
+  for(let u=2;u<=f.L-2;u++){ spots.push(puzzleMount(f.cell(u,-1),f.cell(u,0))); spots.push(puzzleMount(f.cell(u,f.M),f.cell(u,f.M-1))); }
+  puzzleShuffle(spots);
+  const signs=puzzleShuffle([0,1,2,3]);
+  const lv=spots.slice(0,cnt.n).map((m,i)=>Object.assign(m,{g:signs[i],pulled:false,wrong:0}));
+  const order=puzzleShuffle(lv.map((_,i)=>i)).slice(0,cnt.ord);
+  room.st=Object.assign(base,{lv,order,prog:0,pulls:0});
+  room.objs=[];
+}
+function leversInteract(room){
+  const st=room.st; if(!st||!st.lv||st.solved) return false;
+  const i=puzzleMountAt(st.lv); if(i<0) return false;
+  const l=st.lv[i];
+  if(l.pulled) return true;                       // already thrown: the press is used up
+  st.pulls=(st.pulls||0)+1;
+  if(st.order[st.prog]===i){
+    l.pulled=true; st.prog++;
+    try{ playSoundAt('lever_pull',0.9,0.04,l.wr,l.wc,12); }catch(e){}
+  } else {
+    // wrong: everything springs back, the order starts again, and the gas takes a share of the meter
+    for(const o of st.lv){ o.pulled=false; o.wrong=450; }
+    st.prog=0;
+    try{ playSoundAt('puzzle_wrong',0.9,0.03,l.wr,l.wc,12); showToast('WRONG LEVER. THE ORDER STARTS AGAIN',1500); }catch(e){}
+    puzzlePenalty(room,LEVER_WRONG_COST);
+  }
+  return true;
+}
+function leversUpdate(room,dt){
+  const st=room.st; if(!st||!st.lv) return;
+  dt=Math.min(dt,50);
+  for(const l of st.lv) if(l.wrong>0) l.wrong=Math.max(0,l.wrong-dt);
+  puzzleTick(room,dt,{solved:st.prog>=st.order.length,seal:'SEALED IN. PULL THE LEVERS IN THE CARVED ORDER'});
+}
+function leversClue(st){ return (c,R,maxW)=>puzzleSeqClue(c,R,maxW,st.order.map(i=>st.lv[i].g),st.prog); }
+function leversDraw(room){
+  const st=room.st; if(!st||!st.lv) return;
+  puzzlePlaque(room,leversClue(st));
+  const tgt=st.solved?-1:puzzleMountAt(st.lv);
+  st.lv.forEach((l,i)=>{
+    const cx=l.wc*T+T/2, cy=l.wr*T+T/2;
+    puzzlePlateDraw(l,l.wrong>0?'#6a3a32':(l.pulled||st.solved)?'#4f6a48':'#4a453c',i===tgt);
+    ctx.save(); ctx.translate(cx,cy); statueSign(ctx,l.g,T*0.17); ctx.restore();
+    // the handle comes out of the wall into the room, long when it waits, folded back when it is thrown
+    const len=(l.pulled||st.solved)?T*0.12:T*0.5, ex=cx+l.fc*(T*0.5+len), ey=cy+l.fr*(T*0.5+len);
+    const bx=cx+l.fc*T*0.5, by=cy+l.fr*T*0.5;
+    ctx.strokeStyle='#c9a24c'; ctx.lineWidth=T*0.1; ctx.lineCap='round'; ctx.beginPath(); ctx.moveTo(bx,by); ctx.lineTo(ex,ey); ctx.stroke();
+    ctx.fillStyle=(l.pulled||st.solved)?'#9fe0a0':'#e8dcc0'; ctx.beginPath(); ctx.arc(ex,ey,T*0.09,0,Math.PI*2); ctx.fill();
+  });
+  puzzleGasDraw(room);
+}
+function leversHud(room,c,w,h){ const st=room.st; if(st&&st.lv) puzzleHud(room,c,w,h,leversClue(st),'THE DOOR WILL SEAL. PULL THE LEVERS IN ORDER'); }
+registerTrapKind({id:'levers',name:'LEVER ROOM',desc:'THE DOOR SEALS. PULL THE LEVERS IN THE CARVED ORDER',job:'treasure',
+  size:function(){ return ri(0,1)?[5,7]:[7,5]; },unlock:36,minTier:2,minoCost:0,minoSlow:1,fortress:true,
+  build:leversBuild,update:leversUpdate,draw:leversDraw,interact:leversInteract,hud:leversHud});
+
+// ═══════════════════════════════════════
+// TRAP KIND: MEMORY TILES (docs/TRAP_ROOMS_DESIGN.md section 22.3)
+// Four pads on the floor, each with a sign and a note. The door seals, the pads light and ring in a sequence (the meter
+// waits), then it is your turn: stand on a pad until its ring fills (a pass through it does not count) and step on the
+// pads in the same order. A wrong pad costs an eighth of the meter and the tune plays again. Press interact to hear it
+// again for a tenth of the meter. Four notes on Tier II, five on III, six from IV.
+// ═══════════════════════════════════════
+const MEMORY_PITCH=[1,1.26,1.5,2];       // the four pads ring a major arpeggio
+const MEMORY_DWELL_MS=400;               // a walk through a tile takes 240 ms at normal speed
+const MEMORY_WRONG_COST=0.12, MEMORY_REPLAY_COST=0.1;
+function memoryLen(){ const t=puzzleTier(); return t<=2?4:t===3?5:6; }
+function memoryStepMs(){ return Math.max(430,700-40*puzzleTier()); }
+function memoryBuild(room){
+  const base=puzzleBase(room,5), f=puzzleFrame(room), spots=[];
+  for(let u=1;u<=f.L-2;u+=2) for(let v=1;v<=f.M-2;v+=2) spots.push(f.cell(u,v)); // the odd lattice: a free tile all round each pad
+  puzzleShuffle(spots);
+  const signs=puzzleShuffle([0,1,2,3]);
+  const pads=spots.slice(0,4).map((s,i)=>({r:s[0],c:s[1],g:signs[i],lit:0,dw:0}));
+  const seq=[]; for(let i=0;i<memoryLen();i++){ let p; do{ p=ri(0,3); }while(i&&p===seq[i-1]); seq.push(p); } // never the same pad twice running
+  room.st=Object.assign(base,{pads,seq,prog:0,play:null,held:-1,wrongs:0,replays:0});
+  room.objs=[];
+}
+function memoryStartPlay(room,lead){
+  const st=room.st; st.play={t:-(lead||700),i:0}; st.prog=0; st.held=-1;
+  for(const p of st.pads) p.dw=0;
+}
+function memoryPlayback(room,dt){
+  const st=room.st, pl=st.play, step=memoryStepMs();
+  pl.t+=dt;
+  while(pl.i<st.seq.length&&pl.t>=pl.i*step){
+    const p=st.pads[st.seq[pl.i]];
+    p.lit=step*0.7;
+    try{ playSoundAt('pad_note',0.9,0,p.r,p.c,14,MEMORY_PITCH[st.seq[pl.i]]); }catch(e){}
+    pl.i++;
+  }
+  if(pl.t>=st.seq.length*step+250){
+    st.play=null;
+    st.held=st.pads.findIndex(p=>p.r===P.r&&p.c===P.c); // standing on a pad when the tune ends does not count as a step
+    try{ showToast('YOUR TURN',900); }catch(e){}
+  }
+}
+function memoryInput(room,dt){
+  const st=room.st, on=st.pads.findIndex(p=>p.r===P.r&&p.c===P.c);
+  for(let i=0;i<st.pads.length;i++) if(i!==on) st.pads[i].dw=0;
+  if(on<0){ st.held=-1; return; }
+  if(st.held===on) return;                        // counted already: step off to press it again
+  const p=st.pads[on];
+  p.dw+=dt;
+  if(p.dw<MEMORY_DWELL_MS) return;
+  p.dw=0; st.held=on; p.lit=420;
+  try{ playSoundAt('pad_note',0.9,0,p.r,p.c,14,MEMORY_PITCH[on]); }catch(e){}
+  if(st.seq[st.prog]===on){ st.prog++; return; }
+  st.wrongs=(st.wrongs||0)+1;
+  try{ playSoundAt('puzzle_wrong',0.9,0.03,p.r,p.c,14); showToast('WRONG PAD. LISTEN AGAIN',1400); }catch(e){}
+  memoryStartPlay(room,900);
+  puzzlePenalty(room,MEMORY_WRONG_COST);
+}
+function memoryUpdate(room,dt){
+  const st=room.st; if(!st||!st.pads) return;
+  dt=Math.min(dt,50);
+  for(const p of st.pads) if(p.lit>0) p.lit=Math.max(0,p.lit-dt);
+  const res=puzzleTick(room,dt,{solved:st.prog>=st.seq.length,seal:'SEALED IN. WATCH THE PADS, THEN STEP ON THEM IN ORDER',hold:!!st.play,
+    onSeal:r=>memoryStartPlay(r,900),onReset:r=>{ r.st.prog=0; r.st.play=null; r.st.held=-1; for(const p of r.st.pads) p.dw=0; }});
+  if(res==='held'&&st.play) memoryPlayback(room,dt);
+  else if(res==='gas'&&!st.play) memoryInput(room,dt);
+}
+// The press: hear the tune again, for a tenth of the meter. Only while sealed in.
+function memoryInteract(room){
+  const st=room.st; if(!st||!st.pads||st.solved||!room.sealed) return false;
+  if(st.play) return true;
+  st.replays=(st.replays||0)+1;
+  memoryStartPlay(room,400);
+  try{ showToast('LISTEN AGAIN',900); }catch(e){}
+  puzzlePenalty(room,MEMORY_REPLAY_COST);
+  return true;
+}
+function memoryClue(st){
+  return (c,R,maxW)=>{
+    const n=st.pads.length, r=Math.min(R*0.72,maxW/(n*2.6)), step=Math.min(R*3,maxW/n);
+    for(let i=0;i<n;i++){
+      const p=st.pads[i], x=(i-(n-1)/2)*step;
+      c.save(); c.translate(x,-R*0.25);
+      if(p.lit>0){ c.fillStyle=STATUE_SIGN_COL[p.g]; c.globalAlpha=0.35; c.beginPath(); c.arc(0,0,r*1.55,0,Math.PI*2); c.fill(); c.globalAlpha=1; }
+      c.globalAlpha=p.lit>0?1:0.55; statueSign(c,p.g,r); c.restore();
+    }
+    // one dot for each note of the tune, filled as you get them right
+    const m=st.seq.length, ds=Math.min(R*1.1,maxW/(m+1));
+    for(let i=0;i<m;i++){
+      c.fillStyle=i<st.prog?'#9fe0a0':'rgba(232,220,192,0.35)';
+      c.beginPath(); c.arc((i-(m-1)/2)*ds,R*1.15,Math.max(2.5,R*0.2),0,Math.PI*2); c.fill();
+    }
+  };
+}
+function memoryDraw(room){
+  const st=room.st; if(!st||!st.pads) return;
+  puzzlePlaque(room,memoryClue(st));
+  st.pads.forEach((p,i)=>{
+    const x=p.c*T, y=p.r*T, cx=x+T/2, cy=y+T/2, lit=p.lit>0?Math.min(1,p.lit/200):0;
+    ctx.fillStyle='#2e2a25'; ctx.fillRect(x+T*0.08,y+T*0.08,T*0.84,T*0.84);
+    ctx.fillStyle=lit>0?STATUE_SIGN_COL[p.g]:'#4a453c'; ctx.globalAlpha=lit>0?0.35+0.5*lit:1;
+    ctx.fillRect(x+T*0.14,y+T*0.14,T*0.72,T*0.72); ctx.globalAlpha=1;
+    ctx.strokeStyle=STATUE_SIGN_COL[p.g]; ctx.lineWidth=2; ctx.strokeRect(x+T*0.14,y+T*0.14,T*0.72,T*0.72);
+    ctx.save(); ctx.translate(cx,cy); ctx.globalAlpha=lit>0?1:0.8; statueSign(ctx,p.g,T*0.2); ctx.restore();
+    if(p.dw>0){ // the ring that fills while you stand on it
+      ctx.strokeStyle='#ffe9a0'; ctx.lineWidth=3; ctx.beginPath(); ctx.arc(cx,cy,T*0.4,-Math.PI/2,-Math.PI/2+Math.PI*2*Math.min(1,p.dw/MEMORY_DWELL_MS)); ctx.stroke();
+    }
+  });
+  puzzleGasDraw(room);
+}
+function memoryHud(room,c,w,h){ const st=room.st; if(st&&st.pads) puzzleHud(room,c,w,h,memoryClue(st),'THE DOOR WILL SEAL. THEN WATCH THE PADS'); }
+registerTrapKind({id:'memory',name:'MEMORY TILES',desc:'THE DOOR SEALS. WATCH THE PADS, THEN STEP ON THEM IN ORDER',job:'treasure',
+  size:function(){ return ri(0,1)?[5,7]:[7,5]; },unlock:40,minTier:2,minoCost:0,minoSlow:1,fortress:true,
+  build:memoryBuild,update:memoryUpdate,draw:memoryDraw,interact:memoryInteract,hud:memoryHud});
+
+// ═══════════════════════════════════════
+// TRAP KIND: RUNE WHEELS (docs/TRAP_ROOMS_DESIGN.md section 22.4)
+// Wheels in the far wall, each showing one of four runes. The carved row of runes is the goal. Press interact in front of
+// a wheel to turn it to its next rune, but a wheel is linked to its neighbours by a carved chain: turning it turns them
+// too. Built backwards from the goal, so it is always solvable, in the exact number of turns in st.need. Three wheels, or
+// four from Tier IV in a room wide enough to hold them.
+// ═══════════════════════════════════════
+const RUNE_TURN_MS=260;
+function runeCount(room){ const f=puzzleFrame(room), fit=Math.floor((f.M+1)/2); return Math.min(fit,puzzleTier()>=4?4:3); }
+// press counts x (0 to 3 each) turn the wheels; wheel i also turns i-1 and i+1
+function runeApply(g,i,k){ const r=g.slice(); for(let j=i-1;j<=i+1;j++) if(j>=0&&j<g.length) r[j]=(r[j]+k+4)%4; return r; }
+function runeSolved(st){ return st.discs.every((d,i)=>d.g===st.target[i]); }
+function runesBuild(room){
+  const base=puzzleBase(room,5), f=puzzleFrame(room), n=runeCount(room), t=puzzleTier();
+  const target=[]; for(let i=0;i<n;i++) target.push(ri(0,3));
+  // the turns that scramble it: a total in this range, so it is never one turn from solved and never a slog
+  const lo=n===3?(t<=2?3:4):5, hi=n===3?(t<=2?5:7):9;
+  let x;
+  for(let tries=0;tries<200;tries++){
+    x=[]; for(let i=0;i<n;i++) x.push(ri(0,3));
+    const s=x.reduce((a,b)=>a+b,0);
+    if(s>=lo&&s<=hi) break;
+  }
+  let g=target.slice();
+  for(let i=0;i<n;i++) g=runeApply(g,i,-x[i]);
+  const vs=f.M===7&&n===3?ri(0,2):0;            // three wheels in a seven wide wall can stand anywhere along it
+  const discs=[];
+  for(let i=0;i<n;i++){ const v=vs+i*2; discs.push(Object.assign(puzzleMount(f.cell(f.L,v),f.cell(f.L-1,v)),{g:g[i],turn:0})); }
+  room.st=Object.assign(base,{discs,target,need:x.reduce((a,b)=>a+b,0),turns:0});
+  room.objs=[];
+}
+function runesInteract(room){
+  const st=room.st; if(!st||!st.discs||st.solved) return false;
+  const i=puzzleMountAt(st.discs); if(i<0) return false;
+  if(st.discs.some(d=>d.turn>0)) return true;     // still turning: the press is used up
+  const nx=runeApply(st.discs.map(d=>d.g),i,1);
+  st.discs.forEach((d,j)=>{ if(nx[j]!==d.g){ d.g=nx[j]; d.turn=RUNE_TURN_MS; } });
+  st.turns=(st.turns||0)+1;
+  try{ playSoundAt('rune_turn',0.9,0.05,st.discs[i].wr,st.discs[i].wc,12); }catch(e){}
+  return true;
+}
+function runesUpdate(room,dt){
+  const st=room.st; if(!st||!st.discs) return;
+  dt=Math.min(dt,50);
+  let turning=false;
+  for(const d of st.discs) if(d.turn>0){ d.turn=Math.max(0,d.turn-dt); if(d.turn>0) turning=true; }
+  puzzleTick(room,dt,{solved:!turning&&runeSolved(st),seal:'SEALED IN. TURN THE WHEELS TO THE CARVED RUNES'});
+}
+// One rune, about (0,0), radius R.
+function runeGlyph(c,g,R){
+  c.strokeStyle='#e8dcc0'; c.lineWidth=Math.max(1.5,R*0.26); c.lineCap='round'; c.lineJoin='round';
+  c.beginPath();
+  if(g===0){ c.moveTo(0,R); c.lineTo(0,-R); c.moveTo(-R*0.6,-R*0.35); c.lineTo(0,-R); c.lineTo(R*0.6,-R*0.35); }
+  else if(g===1){ c.moveTo(0,R); c.lineTo(0,-R*0.1); c.moveTo(-R*0.7,-R); c.lineTo(0,-R*0.1); c.lineTo(R*0.7,-R); }
+  else if(g===2){ c.moveTo(-R*0.55,-R); c.lineTo(R*0.55,-R*0.35); c.lineTo(-R*0.55,R*0.3); c.lineTo(R*0.55,R); }
+  else { c.moveTo(0,-R); c.lineTo(R*0.65,0); c.lineTo(0,R); c.lineTo(-R*0.65,0); c.closePath(); }
+  c.stroke();
+}
+function runesClue(st){
+  return (c,R,maxW)=>{
+    const n=st.target.length, r=Math.min(R*0.9,maxW/(n*3)), step=r*3;
+    for(let i=0;i<n;i++){
+      const x=(i-(n-1)/2)*step, ok=st.discs[i].g===st.target[i];
+      c.save(); c.translate(x,0); runeGlyph(c,st.target[i],r); c.restore();
+      c.fillStyle=ok?'#9fe0a0':'rgba(232,220,192,0.3)'; c.fillRect(x-r*0.8,r*1.35,r*1.6,Math.max(2,r*0.22)); // lit when that wheel already shows its rune
+    }
+  };
+}
+function runesDraw(room){
+  const st=room.st; if(!st||!st.discs) return;
+  puzzlePlaque(room,runesClue(st));
+  const tgt=st.solved?-1:puzzleMountAt(st.discs);
+  // the carved chain between neighbours, in the wall cells between the plates
+  for(let i=0;i<st.discs.length-1;i++){
+    const a=st.discs[i], b=st.discs[i+1], ax=a.wc*T+T/2, ay=a.wr*T+T/2, bx=b.wc*T+T/2, by=b.wr*T+T/2;
+    ctx.strokeStyle='rgba(215,170,110,0.75)'; ctx.lineWidth=2.5; ctx.setLineDash([T*0.12,T*0.1]);
+    ctx.beginPath(); ctx.moveTo(ax,ay); ctx.lineTo(bx,by); ctx.stroke(); ctx.setLineDash([]);
+  }
+  st.discs.forEach((d,i)=>{
+    const cx=d.wc*T+T/2, cy=d.wr*T+T/2, ok=d.g===st.target[i];
+    puzzlePlateDraw(d,st.solved?'#4f6a48':'#3d3a34',i===tgt);
+    ctx.fillStyle='#24211d'; ctx.beginPath(); ctx.arc(cx,cy,T*0.34,0,Math.PI*2); ctx.fill();
+    ctx.strokeStyle=ok?'#9fe0a0':'#c9a24c'; ctx.lineWidth=2; ctx.stroke();
+    const u=d.turn>0?d.turn/RUNE_TURN_MS:0;
+    ctx.save(); ctx.translate(cx,cy); ctx.rotate(-u*u*(3-2*u)*Math.PI/2); runeGlyph(ctx,d.g,T*0.2); ctx.restore();
+  });
+  puzzleGasDraw(room);
+}
+function runesHud(room,c,w,h){ const st=room.st; if(st&&st.discs) puzzleHud(room,c,w,h,runesClue(st),'THE DOOR WILL SEAL. TURN THE WHEELS TO THESE RUNES'); }
+registerTrapKind({id:'runes',name:'RUNE WHEELS',desc:'THE DOOR SEALS. TURN THE WHEELS TO THE CARVED RUNES, THEY TURN THEIR NEIGHBOURS TOO',job:'treasure',
+  size:function(){ return ri(0,1)?[5,7]:[7,5]; },unlock:44,minTier:2,minoCost:0,minoSlow:1,fortress:true,
+  build:runesBuild,update:runesUpdate,draw:runesDraw,interact:runesInteract,hud:runesHud});
 
 // The loot of treasure trap rooms (docs/TRAP_ROOMS_DESIGN.md 14.1): the vault is the only weapon room, so this pool
 // has gold (richer than the vault's) and a rare Aegis and nothing that is a weapon. A kind names its prize tiles in
