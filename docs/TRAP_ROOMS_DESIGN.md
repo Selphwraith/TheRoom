@@ -1,6 +1,6 @@
 # Trap Rooms
 
-Status: **steps 1 to 6b are built: six hazards, all six puzzle rooms and the heavy door** (framework, arrow wall, hallway of blades, pitfall, rolling stone, spiked hinge door, fire vents, statues, levers, memory tiles, rune wheels, glyph hopscotch, plates and blocks). They can appear from 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48 and 52 escapes, Tier II up. To look at rooms on a phone, add `?trapdemo=1` (every kind, unlocks ignored) or `?trapdemo=<kind id>` (`arrow_wall`, `blades`, `pitfall`, `rolling_stone`, `hinge_door`, `fire_vents`, `statues`, `levers`, `memory`, `runes`, `glyphs`, `plates`; that kind only) to the address. See sections 13, 15 to 26.
+Status: **steps 1 to 6c are built: six hazards, all six puzzle rooms, the heavy door and the guarded vault** (framework, arrow wall, hallway of blades, pitfall, rolling stone, spiked hinge door, fire vents, statues, levers, memory tiles, rune wheels, glyph hopscotch, plates and blocks). They can appear from 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48 and 52 escapes, Tier II up. To look at rooms on a phone, add `?trapdemo=1` (every kind, unlocks ignored) or `?trapdemo=<kind id>` (`arrow_wall`, `blades`, `pitfall`, `rolling_stone`, `hinge_door`, `fire_vents`, `statues`, `levers`, `memory`, `runes`, `glyphs`, `plates`; that kind only) to the address. See sections 13, 15 to 27.
 
 The idea: later in the climb, some mazes get a special room stamped in, a dungeon trap room, the way the treasure
 vault is stamped in today. Blades, a rolling stone, pits, arrows, fire, a gas room that seals itself and wants a
@@ -166,7 +166,7 @@ interaction to open were added. All three are in section 14.
 | 5. Spiked hinge door and fire vents (**built**) | Swinging door; the vent pattern and the light. See section 20 | Sonnet |
 | 6. Puzzle rooms (**all six are built**) | The statue puzzle (section 21), the shell, levers, memory tiles and rune wheels (section 22), glyph hopscotch (section 23), plates and blocks (section 25) | Fable for the first and the last, Sonnet between |
 | 6b. Interaction doors (**built**) | Hold-to-open heavy door on treasure rooms, see section 26 | Sonnet |
-| 6c. Guarded vault | A trap room in front of the vault door, see section 14 | Fable (it touches vault, key and contract rules) |
+| 6c. Guarded vault (**built**) | A trap room in front of the vault door, see section 27 | Fable (it touches vault, key and contract rules) |
 | 7. Contracts, achievements | New entries | Sonnet |
 | 4c. Trap art import (**built**) | The sword, door and vent strips imported, the sword used by the blades. See section 19 | Sonnet |
 | 8. Real art and sounds | Pixellab import for the rest, recordings | Sonnet |
@@ -611,3 +611,23 @@ The hold-to-open heavy door of section 14.3, as a lock on a treasure room's fron
 - **Sound:** `door_creak.mp3` (a stand-in made in code, a low rising groan). Row in `docs/SOUNDS.md`.
 - **Tuning knobs:** `HEAVY_DOOR_CHANCE`, `DOOR_TYPES.heavy` (`holdMs`, `noise`).
 - Tests: `tests/interaction_doors.test.js` (13). The old framework tests set `HEAVY_DOOR_CHANCE=0` so they still look at open doors. The Daily maze changes with this step.
+
+## 27. As built: the guarded vault (step 6c)
+
+Some vaults are not reached straight from the maze. A **guard chamber**, a trap room, is stamped against the vault, the vault's one opening becomes the chamber's far door, and the chamber's own door is the way in. To reach the Slayer you cross the trap. Built in the framework (`stampVaultGuard`, `tryStampVaultGuard`); no new kind id.
+
+- **Which kinds can guard** (`guard: true` on the kind): the **arrow wall, the pitfall and the fire vents**. Their safe way (the plate free path, the solid tiles, the island path) is built to the tile in front of the vault door instead of to a prize. The chamber pays nothing: the vault is the prize.
+- **When:** never before Tier III. Then one roll a maze: **33 percent on Tier III, 40 on IV, 50 from V** (`trapGuardChance`), and about three in four of those find a spot. **Only a kind the profile has already met** can guard (`metTraps`), so a guard is never the first time you see a trap. The Daily does not look at the profile (it is the same maze for everyone, Tier III odds, every guard kind).
+- **Where:** the chamber may stand on **any side of the vault**. The vault's opening is moved to face it and the old one is walled up (the first build kept the opening where it was, and only one maze in four had room). The chamber's front door is one tile wide, in the wall facing away from the vault, so **no Minotaur fits** and the vault is as safe a place to hide as it was. Same keep-outs as any room (10 tiles from the spawn and the exit, clear of secret doors).
+- **On top of the count:** the guard is stamped first and does not use up one of the maze's rooms. Later rooms keep 5 tiles from it.
+- **Never mandatory still holds.** With the chamber (and so the vault) walled off the exit must be reached and at most 12 dead-end cells lost. **A guarded vault never holds the key**: not by the 40 percent vault roll, and not by the far-from-everything fallback either (a test caught the second). Tested with every room shut: exit, key and every item outside the rooms and the vault are reached.
+- **Cleared** when the player stands in the vault (`_runEnteredVault`), not by walking in. The traps stay live for the way back. First time into a guard chamber a toast says "THE VAULT LIES BEYOND THIS ROOM". The vault door's threshold is drawn gold.
+- **Heavy door:** a guard's front door can be a heavy door like any treasure room's (section 26). The vault door never is.
+- **Arrow wall:** no slit is ever in a doorway. A chamber can have a door at both ends of a lane, so such a lane is turned the other way.
+- **Tomb Raider contract:** unchanged at 80. Contracts are picked at the merchant, before the next maze exists, so the run cannot be asked whether its vault is guarded. Because a guard is always a kind the profile has met, the rule in section 14.2 holds anyway.
+- **Bruiser:** can still smash into the vault around the trap, as section 14.2 allowed (the three guard kinds are not fortresses).
+- **Saved:** `g` (the guard record) on the room and `v` on the vault door. An old save has neither.
+- **`?trapdemo=vault`** always guards the vault (every guard kind, unlocks ignored). The other look-at modes leave the vault as it was. `vaultGap()` gives the vault's one opening; `trapVaultGuard()` the chamber or null.
+- **Tuning knobs:** `trapGuardChance`, `guard: true` on a kind, the 16 tries a kind in `stampVaultGuard`.
+- **Not done:** hallway kinds (blades, hinge door, rolling stone) and puzzle rooms as guards. A hallway needs its far door narrowed to the vault's one tile; a puzzle room needs its far wall (prize line, rune wheels) cleared for the door. Each is its own step.
+- Tests: `tests/guarded_vault.test.js` (13). The Daily maze changes with this step.
