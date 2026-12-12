@@ -42,6 +42,7 @@ and not louder than the existing effects (the game sets the volume).
 | `puzzle_wrong.mp3` | A wrong lever or a wrong memory pad | A low flat buzz | about 0.4 s |
 | `pad_note.mp3` | A memory pad rings, in the tune and when you step on it (played at four pitches) | One clear bell | about 0.9 s |
 | `rune_turn.mp3` | You turn a rune wheel to its next rune | A short stone click with a small ring | about 0.3 s |
+| `glyph_step.mp3` | You hop onto a right glyph tile in the hopscotch room | A soft stone tick and a faint chime | about 0.25 s |
 
 A file of the same name must be an MP3 that the browser can decode. `tests/shop_sounds.test.js`
 holds the table above to the code, and `tests/assets.test.js` allows a missing file only when

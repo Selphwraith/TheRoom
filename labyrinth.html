@@ -2927,6 +2927,7 @@ const SOUND_FILES={
   puzzle_wrong:    'sounds/puzzle_wrong.mp3',    // a wrong lever or a wrong pad: a low flat buzz
   pad_note:        'sounds/pad_note.mp3',        // a memory pad rings (played at four pitches): a clear bell
   rune_turn:       'sounds/rune_turn.mp3',       // a rune wheel clicks round to its next rune
+  glyph_step:      'sounds/glyph_step.mp3',      // a right glyph tile in the hopscotch room: a soft stone tick and a faint chime
   // Music
   music_game:      'sounds/music_game.mp3',
   music_menu:      'sounds/music_menu.mp3',
@@ -3145,6 +3146,7 @@ SOUND_STANDIN.puzzle_wrong=()=>synthBuf(0.45,t=>{
 });
 SOUND_STANDIN.pad_note=()=>synthBuf(0.9,t=>_bell(t,0,523.25,6,0.7)+_note(t,0,261.6,8,0.15)); // one clear bell, played at four pitches
 SOUND_STANDIN.rune_turn=()=>synthBuf(0.3,t=>_note(t,0,150,35,0.5)+_noise(t,0,40,0.3)+_note(t,0.09,420,40,0.25)+_noise(t,0.09,60,0.15));
+SOUND_STANDIN.glyph_step=()=>synthBuf(0.25,t=>_note(t,0,180,40,0.35)+_noise(t,0,90,0.12)+_bell(t,0.01,880,14,0.18));
 function useStandIn(name){
   try{
     if(sounds[name]||!SOUND_STANDIN[name]||!audioCtx) return;
@@ -6982,7 +6984,7 @@ function puzzleSeqClue(c,R,maxW,seq,done){
   const n=seq.length, r=Math.min(R*0.85,maxW/(n*2+(n-1)*1.4)), gap=r*1.4, step=r*2+gap, x0=-(n-1)*step/2, now=performance.now();
   for(let i=0;i<n;i++){
     const x=x0+i*step;
-    c.save(); c.translate(x,0); c.globalAlpha=i<done?0.35:1; statueSign(c,seq[i],r); c.restore();
+    c.save(); c.translate(x,0); c.globalAlpha=i<done?0.35:1; puzzleGlyph(c,seq[i],r); c.restore();
     if(i<done){ c.strokeStyle='#9fe0a0'; c.lineWidth=Math.max(1.5,r*0.22); c.lineCap='round'; c.beginPath(); c.moveTo(x-r*0.5,r*0.15); c.lineTo(x-r*0.1,r*0.55); c.lineTo(x+r*0.55,-r*0.4); c.stroke(); }
     else if(i===done){ c.strokeStyle='rgba(255,230,150,'+(0.55+0.4*Math.sin(now/130))+')'; c.lineWidth=2; c.beginPath(); c.arc(x,0,r*1.25,0,Math.PI*2); c.stroke(); }
     if(i<n-1){ const cx=x+r+gap/2; c.fillStyle='#e8dcc0'; c.beginPath(); c.moveTo(cx-gap*0.22,-r*0.4); c.lineTo(cx+gap*0.22,0); c.lineTo(cx-gap*0.22,r*0.4); c.fill(); }
@@ -7261,6 +7263,150 @@ function runesHud(room,c,w,h){ const st=room.st; if(st&&st.discs) puzzleHud(room
 registerTrapKind({id:'runes',name:'RUNE WHEELS',desc:'THE DOOR SEALS. TURN THE WHEELS TO THE CARVED RUNES, THEY TURN THEIR NEIGHBOURS TOO',job:'treasure',
   size:function(){ return ri(0,1)?[5,7]:[7,5]; },unlock:44,minTier:2,minoCost:0,minoSlow:1,fortress:true,
   build:runesBuild,update:runesUpdate,draw:runesDraw,interact:runesInteract,hud:runesHud});
+
+// ═══════════════════════════════════════
+// TRAP KIND: GLYPH HOPSCOTCH (docs/TRAP_ROOMS_DESIGN.md section 23)
+// The whole floor is flagstones, each carved with a glyph (eight kinds: the four signs and four runes). The carved row, on
+// the plaque and on the screen, is a few glyphs in order. Hop across the room on glyphs of the row, in its order: from a
+// tile you may step to the next glyph of the row, stay on the same glyph, or go back one (so the way out is the way in).
+// Anything else is a wrong tile: it glows red, and after a tell an arrow flies across it. The arrow's lane crosses the way
+// you came (never the way you came itself), so one step back to the tile you stood on is always out of it. Reach the far
+// wall on the last glyph of the row and the door opens. Three glyphs in the row on Tier II, four on III, five from IV.
+// ═══════════════════════════════════════
+const HOP_DWELL_MS=150;                 // a tile counts after this long, so grazing a corner does nothing (a pass is 240 ms)
+const HOP_ARROW_SPEED=9.5;              // tiles a second, as the arrow wall's
+function hopTellMs(){ return Math.max(520,780-60*puzzleTier()); }
+function hopRowLen(){ const t=puzzleTier(); return t<=2?3:t===3?4:5; }
+// glyph 0 to 3 are the statue signs, 4 to 7 the runes
+function puzzleGlyph(c,g,R){ if(g<4) statueSign(c,g,R); else runeGlyph(c,g-4,R); }
+// the rule: last is where you stand in the row (-1 before the first glyph), pos the glyph of the tile you step on (-1 not in the row)
+function hopSafe(last,pos){ if(pos<0) return false; if(last<0) return pos===0; return pos===last||pos===last+1||pos===last-1; }
+function hopTile(st,r,c){ for(const t of st.tiles) if(t.r===r&&t.c===c) return t; return null; }
+function hopBuild(room){
+  const base=puzzleBase(room,5), f=puzzleFrame(room);
+  let k=hopRowLen(), path=null;
+  // a random staircase of tiles from beside the plaque tile to the far wall, long enough to hold the whole row
+  for(let tries=0;tries<80;tries++){
+    path=[]; let u=0,v=f.vd;
+    while(u<f.L-1){
+      if(ri(0,99)<(tries<40?35:60)){
+        const nv=v+(ri(0,1)?1:-1);
+        if(nv>=0&&nv<f.M&&!(u===0&&nv===f.vd)&&!path.some(p=>p[0]===u&&p[1]===nv)){ v=nv; path.push([u,v]); continue; }
+      }
+      u++; path.push([u,v]);
+    }
+    if(path.length>=k) break;
+  }
+  k=Math.min(k,path.length);
+  const row=puzzleShuffle([0,1,2,3,4,5,6,7]).slice(0,k);
+  // the row is spread along the path in order, each glyph on at least one tile (k-1 cuts among the n-1 gaps)
+  const cuts=puzzleShuffle(path.slice(1).map((_,i)=>i+1)).slice(0,k-1).sort((a,b)=>a-b);
+  const onPath={};
+  path.forEach((p,i)=>{ let pos=0; for(const c of cuts) if(i>=c) pos++; onPath[p[0]*100+p[1]]=pos; });
+  const tiles=[];
+  for(let u=0;u<f.L;u++) for(let v=0;v<f.M;v++){
+    if(u===0&&v===f.vd) continue;                // the plaque tile carries the clue, not a glyph
+    const cell=f.cell(u,v), key=u*100+v;
+    const pos=key in onPath?onPath[key]:-1, g=pos>=0?row[pos]:ri(0,7);
+    tiles.push({r:cell[0],c:cell[1],u,v,g,pos:pos>=0?pos:row.indexOf(g),flash:0});
+  }
+  room.st=Object.assign(base,{row,k,tiles,last:-1,at:-1,prev:-1,dw:0,seen:false,shots:[],reach:false,wrongs:0,hops:0,L:f.L});
+  room.objs=[];
+}
+function hopReset(room){
+  const st=room.st; st.last=-1; st.at=-1; st.prev=-1; st.dw=0; st.seen=false; st.shots=[];
+  for(const t of st.tiles) t.flash=0;
+}
+// a point on a lane: axis 'v' runs across the room at depth fixed, axis 'u' runs along it at width fixed; s is the step along it
+function hopLanePt(f,sh,s){
+  const a=sh.axis==='v'?f.cell(sh.fixed,0):f.cell(0,sh.fixed), b=sh.axis==='v'?f.cell(sh.fixed,1):f.cell(1,sh.fixed);
+  return [a[0]+(b[0]-a[0])*s,a[1]+(b[1]-a[1])*s];
+}
+function hopFire(room,t){
+  const st=room.st, f=puzzleFrame(room);
+  // where he came from decides the lane: it crosses his last step, so stepping back leaves it
+  let pu=0,pv=f.vd; const pr=Math.floor(st.prev/1000), pc=st.prev%1000, pt=st.prev>=0?hopTile(st,pr,pc):null;
+  if(pt){ pu=pt.u; pv=pt.v; } else if(!(st.prev>=0&&pr===st.entry[0]&&pc===st.entry[1])) { pu=t.u-1; pv=t.v; }
+  const du=t.u-pu, dv=t.v-pv, axis=(dv!==0&&du===0)?'u':'v', len=axis==='v'?f.M:f.L, dir=((t.u+t.v)%2)?1:-1;
+  st.wrongs++; t.flash=hopTellMs()+500;
+  st.shots.push({axis,fixed:axis==='v'?t.u:t.v,dir,len,s:dir>0?-1:len,ms:0,fly:false});
+  try{ playSoundAt('plate_click',0.9,0.03,t.r,t.c); showToast('WRONG GLYPH. STEP BACK',1200); }catch(e){}
+}
+function hopWatch(room,dt){
+  const st=room.st, key=P.r*1000+P.c;
+  if(st.at!==key){ st.prev=st.at; st.at=key; st.dw=0; st.seen=false; }
+  if(P.r===st.entry[0]&&P.c===st.entry[1]){ st.last=-1; st.seen=true; return; }
+  if(st.seen) return;
+  const t=hopTile(st,P.r,P.c); if(!t) return;
+  st.dw+=dt; if(st.dw<HOP_DWELL_MS) return;
+  st.seen=true;
+  if(hopSafe(st.last,t.pos)){
+    st.last=t.pos; st.hops++;
+    try{ playSoundAt('glyph_step',0.8,0.05,t.r,t.c,10); }catch(e){}
+    if(t.u===st.L-1&&t.pos===st.k-1) st.reach=true;
+  } else hopFire(room,t);
+}
+function hopShots(room,dt){
+  const st=room.st, f=puzzleFrame(room);
+  for(let i=st.shots.length-1;i>=0;i--){
+    const sh=st.shots[i];
+    if(!sh.fly){
+      sh.ms+=dt;
+      if(sh.ms>=hopTellMs()){ sh.fly=true; const p=hopLanePt(f,sh,Math.max(0,Math.min(sh.len-1,sh.s)));
+        try{ playSoundAt('arrow_shot',0.9,0.05,p[0],p[1]); }catch(e){} trapNoise(room,Math.round(p[0]),Math.round(p[1]),1); }
+      continue;
+    }
+    sh.s+=sh.dir*HOP_ARROW_SPEED*dt/1000;
+    const p=hopLanePt(f,sh,sh.s), ax=(p[1]+0.5)*T, ay=(p[0]+0.5)*T;
+    if(P&&P.alive&&!P.invincible&&Math.abs(P.rx-ax)<T*0.42&&Math.abs(P.ry-ay)<T*0.42){ st.shots.splice(i,1); trapHurt(room,'SHOT BY AN ARROW TRAP'); continue; }
+    if((sh.dir>0&&sh.s>sh.len)||(sh.dir<0&&sh.s<-1)) st.shots.splice(i,1);
+  }
+}
+function hopSealed(room){
+  const st=room.st; st.at=P.r*1000+P.c; st.prev=st.entry[0]*1000+st.entry[1]; st.dw=0; st.seen=true; st.last=-1;
+  const t=hopTile(st,P.r,P.c);
+  if(t&&hopSafe(-1,t.pos)) st.last=t.pos;
+}
+function hopUpdate(room,dt){
+  const st=room.st; if(!st||!st.tiles) return;
+  dt=Math.min(dt,50);
+  for(const t of st.tiles) if(t.flash>0) t.flash=Math.max(0,t.flash-dt);
+  // the tile he is on when the door slams is not judged (he had not seen the room shut); it only counts if it is the first glyph
+  const res=puzzleTick(room,dt,{solved:st.reach,seal:'SEALED IN. HOP ALONG THE CARVED ROW',onReset:hopReset,onSeal:hopSealed});
+  if(res==='done'){ st.shots=[]; return; }
+  if(res!=='gas') return;
+  hopWatch(room,dt); hopShots(room,dt);
+}
+function hopClue(st){ return (c,R,maxW)=>puzzleSeqClue(c,R,maxW,st.row,st.last+1); }
+function hopDraw(room){
+  const st=room.st; if(!st||!st.tiles) return;
+  const f=puzzleFrame(room), now=performance.now();
+  puzzlePlaque(room,hopClue(st));
+  for(const t of st.tiles){
+    const x=t.c*T, y=t.r*T, here=P&&P.r===t.r&&P.c===t.c&&st.seen&&t.pos===st.last;
+    ctx.fillStyle='#34302a'; ctx.fillRect(x+T*0.05,y+T*0.05,T*0.9,T*0.9);
+    if(t.flash>0){ ctx.fillStyle='rgba(220,60,40,'+(0.25+0.3*Math.sin(now/70)*Math.min(1,t.flash/200))+')'; ctx.fillRect(x+T*0.05,y+T*0.05,T*0.9,T*0.9); }
+    ctx.strokeStyle=here?'#9fe0a0':'rgba(215,170,110,0.35)'; ctx.lineWidth=here?2.5:1; ctx.strokeRect(x+T*0.05,y+T*0.05,T*0.9,T*0.9);
+    ctx.save(); ctx.translate(x+T/2,y+T/2); ctx.globalAlpha=0.85; puzzleGlyph(ctx,t.g,T*0.22); ctx.restore();
+  }
+  for(const sh of st.shots){
+    if(!sh.fly){ // the lane in the tell: tinted, and the wall slit it will come from glows
+      const k=Math.min(1,sh.ms/hopTellMs());
+      for(let s=0;s<sh.len;s++){ const p=hopLanePt(f,sh,s); ctx.fillStyle='rgba(230,70,40,'+(0.10+0.16*k+0.06*Math.sin(now/60))+')'; ctx.fillRect(p[1]*T,p[0]*T,T,T); }
+      const p=hopLanePt(f,sh,sh.dir>0?-1:sh.len); ctx.fillStyle='rgba(255,150,70,'+(0.4+0.5*k)+')'; ctx.fillRect(p[1]*T+T*0.2,p[0]*T+T*0.2,T*0.6,T*0.6);
+    } else {
+      const p=hopLanePt(f,sh,sh.s), q=hopLanePt(f,sh,sh.s-sh.dir*0.7), ax=(p[1]+0.5)*T, ay=(p[0]+0.5)*T, bx=(q[1]+0.5)*T, by=(q[0]+0.5)*T;
+      ctx.strokeStyle='#d8d0c0'; ctx.lineWidth=T*0.07; ctx.lineCap='round'; ctx.beginPath(); ctx.moveTo(bx,by); ctx.lineTo(ax,ay); ctx.stroke();
+      const dx=ax-bx, dy=ay-by, d=Math.hypot(dx,dy)||1, ux=dx/d, uy=dy/d;
+      ctx.fillStyle='#e8a050'; ctx.beginPath(); ctx.moveTo(ax+ux*T*0.14,ay+uy*T*0.14); ctx.lineTo(ax-ux*T*0.05-uy*T*0.1,ay-uy*T*0.05+ux*T*0.1); ctx.lineTo(ax-ux*T*0.05+uy*T*0.1,ay-uy*T*0.05-ux*T*0.1); ctx.fill();
+    }
+  }
+  puzzleGasDraw(room);
+}
+function hopHud(room,c,w,h){ const st=room.st; if(st&&st.tiles) puzzleHud(room,c,w,h,hopClue(st),'THE DOOR WILL SEAL. HOP THE GLYPHS IN ORDER'); }
+registerTrapKind({id:'glyphs',name:'GLYPH HOPSCOTCH',desc:'THE DOOR SEALS. HOP THE GLYPHS IN THE CARVED ORDER, A WRONG ONE FIRES',job:'treasure',
+  size:function(){ return ri(0,1)?[5,7]:[7,5]; },unlock:48,minTier:2,minoCost:0,minoSlow:1,fortress:true,
+  build:hopBuild,update:hopUpdate,draw:hopDraw,hud:hopHud});
 
 // The loot of treasure trap rooms (docs/TRAP_ROOMS_DESIGN.md 14.1): the vault is the only weapon room, so this pool
 // has gold (richer than the vault's) and a rare Aegis and nothing that is a weapon. A kind names its prize tiles in
