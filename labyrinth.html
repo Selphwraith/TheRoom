@@ -5533,10 +5533,11 @@ var _trapGlass=new Set(); // wall cells that do not block sight (see trapIndex)
 var _trapLockMs=0;      // a room may hold the player still for a while (the pitfall's climb out); movePlayer waits it out
 var _trapDemo=false;    // ?trapdemo=1 in the address: every kind open at once (and empty test chambers), so rooms can be looked at
 var _trapDemoOnly=null; // ?trapdemo=arrow_wall: only that kind
+var _trapDemoVault=false; // ?trapdemo=vault: every kind open and the vault always guarded (section 27)
 var _trapDemoDoors=false; // ?trapdemo=doors: every kind open, and the treasure rooms get their heavy doors (a plain ?trapdemo=1 leaves them open so a room can be looked at)
 try{
   const m=/[?&]trapdemo=([a-z0-9_]+)/.exec(String(location.search||''));
-  if(m){ _trapDemo=true; if(m[1]==='doors') _trapDemoDoors=true; else if(m[1]!=='1') _trapDemoOnly=m[1]; }
+  if(m){ _trapDemo=true; if(m[1]==='doors') _trapDemoDoors=true; else if(m[1]==='vault') _trapDemoVault=true; else if(m[1]!=='1') _trapDemoOnly=m[1]; }
 }catch(e){}
 
 // kind: {id,name,desc,unlock,job,size:[rows,cols]|fn, weight,minTier,doorWide,minoCost,minoSlow,dev,
@@ -5664,7 +5665,7 @@ function tryStampTrapRoom(kind,pSpawn,exitR,exitC){
     if(++lost>12) return fail();
     if(vaultRect&&r>=vaultRect.r0&&r<=vaultRect.r1&&c>=vaultRect.c0&&c<=vaultRect.c1) return fail();
   }
-  for(const t of trapRooms) for(const d of t.doors) if(!outside.has(d.out[0]*COLS+d.out[1])) return fail();
+  for(const t of trapRooms) for(const d of t.doors) if(!d.vault&&!outside.has(d.out[0]*COLS+d.out[1])) return fail(); // (a guard's vault door opens into the vault, never onto the maze)
   const out=(r,c)=>inB(r,c)&&grid[r][c]===FLOOR&&outside.has(r*COLS+c);
   const wide=kind.job==='shortcut'||!!kind.doorWide;
   // door candidates on each side: {cells:[ring cells], out:[a floor cell just outside]}
@@ -5721,6 +5722,108 @@ function tryStampTrapRoom(kind,pSpawn,exitR,exitC){
   catch(e){ trapRooms.pop(); return fail(); }
   return room;
 }
+// ── The guarded vault (docs/TRAP_ROOMS_DESIGN.md section 27) ──
+// Some vaults are not reached straight from the maze: a guard chamber (a trap room) is stamped against the vault's ring,
+// over the vault's one opening, so the opening becomes the chamber's far door and the chamber's own door is the way in.
+function trapGuardChance(){ const t=dailyMode?3:Math.min(tier,5); return t<3?0:t===3?0.33:t===4?0.4:0.5; }
+// The kinds that may guard this maze's vault: open, able to (kind.guard), and already met by this profile. The Daily
+// does not look at the profile (it must be the same maze for everyone).
+function trapGuardKinds(open){
+  let ids=Object.keys(open).filter(k=>TRAP_KINDS[k].guard).sort();
+  if(_trapDemo&&!dailyMode) return _trapDemoVault?Object.keys(TRAP_KINDS).filter(k=>TRAP_KINDS[k].guard).sort():[];
+  if(dailyMode) return ids;
+  let met={}; try{ const p=getActiveProfile(); met=(p&&p.metTraps)||{}; }catch(e){}
+  return ids.filter(k=>met[k]);
+}
+// The vault's one opening in its ring: {cell, side, inside, outside}, or null when there is not exactly one.
+function vaultGap(){
+  const v=vaultRect; if(!v) return null; const f=[];
+  for(let c=v.c0;c<=v.c1;c++){
+    if(grid[v.r0-1][c]===FLOOR) f.push({cell:[v.r0-1,c],side:'n',inside:[v.r0,c],outside:[v.r0-2,c]});
+    if(grid[v.r1+1][c]===FLOOR) f.push({cell:[v.r1+1,c],side:'s',inside:[v.r1,c],outside:[v.r1+2,c]});
+  }
+  for(let r=v.r0;r<=v.r1;r++){
+    if(grid[r][v.c0-1]===FLOOR) f.push({cell:[r,v.c0-1],side:'w',inside:[r,v.c0],outside:[r,v.c0-2]});
+    if(grid[r][v.c1+1]===FLOOR) f.push({cell:[r,v.c1+1],side:'e',inside:[r,v.c1],outside:[r,v.c1+2]});
+  }
+  return f.length===1?f[0]:null;
+}
+function trapVaultGuard(){ return trapRooms.find(t=>t.guard)||null; }
+// Stamp a guard chamber of this kind against the vault. Null (grid untouched) when it does not fit or breaks a rule.
+function tryStampVaultGuard(kind,pSpawn,exitR,exitC){
+  // The chamber may stand on any side of the vault: the vault's opening is moved to face it (the old one is walled up).
+  const old=vaultGap(); if(!old) return null;
+  const v=vaultRect, side='nswe'[ri(0,3)], gc=ri(v.c0,v.c1), gr=ri(v.r0,v.r1);
+  const gap=side==='n'?{cell:[v.r0-1,gc],side,inside:[v.r0,gc],outside:[v.r0-2,gc]}
+           :side==='s'?{cell:[v.r1+1,gc],side,inside:[v.r1,gc],outside:[v.r1+2,gc]}
+           :side==='w'?{cell:[gr,v.c0-1],side,inside:[gr,v.c0],outside:[gr,v.c0-2]}
+           :           {cell:[gr,v.c1+1],side,inside:[gr,v.c1],outside:[gr,v.c1+2]};
+  const size=typeof kind.size==='function'?kind.size():(kind.size||[5,5]), H=size[0], W=size[1];
+  let r0,c0;
+  if(gap.side==='n'){ r0=v.r0-1-H; c0=gap.cell[1]-ri(0,W-1); }
+  else if(gap.side==='s'){ r0=v.r1+2; c0=gap.cell[1]-ri(0,W-1); }
+  else if(gap.side==='w'){ c0=v.c0-1-W; r0=gap.cell[0]-ri(0,H-1); }
+  else { c0=v.c1+2; r0=gap.cell[0]-ri(0,H-1); }
+  const r1=r0+H-1, c1=c0+W-1;
+  if(r0<6||c0<6||r1>ROWS-8||c1>COLS-8) return null;
+  if(_trapRectDist(pSpawn[0],pSpawn[1],r0,c0,r1,c1)<10) return null;
+  if(_trapRectDist(exitR,exitC,r0,c0,r1,c1)<10) return null;
+  for(const t of trapRooms) if(!(r1+5<t.r0||r0-5>t.r1||c1+5<t.c0||c0-5>t.c1)) return null;
+  for(const d of secretDoors) for(const[dr,dc] of d.cells) if(_trapRectDist(dr,dc,r0,c0,r1,c1)<4) return null;
+  const snap=grid.map(row=>row.slice());
+  const fail=()=>{ grid=snap; return null; };
+  const floodOut=()=>{
+    const seen=new Set([pSpawn[0]*COLS+pSpawn[1]]),q=[[pSpawn[0],pSpawn[1]]];
+    while(q.length){
+      const[r,c]=q.pop();
+      for(const[dr,dc] of[[0,1],[0,-1],[1,0],[-1,0]]){
+        const nr=r+dr,nc=c+dc,k=nr*COLS+nc;
+        if(inB(nr,nc)&&grid[nr][nc]===FLOOR&&!seen.has(k)){ seen.add(k); q.push([nr,nc]); }
+      }
+    }
+    return seen;
+  };
+  const before=floodOut();
+  for(let r=r0-1;r<=r1+1;r++) for(let c=c0-1;c<=c1+1;c++) grid[r][c]=(r<r0||r>r1||c<c0||c>c1)?WALL:FLOOR;
+  grid[old.cell[0]][old.cell[1]]=WALL; // the vault's old opening is walled up (its new one, under the chamber's ring, is shut for now)
+  // never mandatory: with the chamber (and so the vault) walled off, the maze is still whole
+  const outside=floodOut();
+  if(!outside.has(exitR*COLS+exitC)) return fail();
+  let lost=0;
+  for(const k of before){
+    if(outside.has(k)) continue;
+    const r=Math.floor(k/COLS),c=k%COLS;
+    if(r>=r0-1&&r<=r1+1&&c>=c0-1&&c<=c1+1) continue;                 // under the chamber
+    if(r>=v.r0&&r<=v.r1&&c>=v.c0&&c<=v.c1) continue;                 // the vault itself: it is behind the chamber now
+    if(++lost>12) return fail();
+  }
+  // the way in from the maze: one tile wide, in the wall facing away from the vault
+  const out=(r,c)=>inB(r,c)&&grid[r][c]===FLOOR&&outside.has(r*COLS+c), cands=[];
+  if(gap.side==='n'){ for(let c=c0;c<=c1;c++) if(out(r0-2,c)) cands.push({cells:[[r0-1,c]],out:[r0-2,c]}); }
+  else if(gap.side==='s'){ for(let c=c0;c<=c1;c++) if(out(r1+2,c)) cands.push({cells:[[r1+1,c]],out:[r1+2,c]}); }
+  else if(gap.side==='w'){ for(let r=r0;r<=r1;r++) if(out(r,c0-2)) cands.push({cells:[[r,c0-1]],out:[r,c0-2]}); }
+  else { for(let r=r0;r<=r1;r++) if(out(r,c1+2)) cands.push({cells:[[r,c1+1]],out:[r,c1+2]}); }
+  if(!cands.length) return fail();
+  const front=cands[ri(0,cands.length-1)]; front.side=gap.side; front.open=true;
+  const back={cells:[gap.cell.slice()],out:gap.inside.slice(),side:{n:'s',s:'n',w:'e',e:'w'}[gap.side],open:true,vault:true};
+  grid[front.cells[0][0]][front.cells[0][1]]=FLOOR; grid[gap.cell[0]][gap.cell[1]]=FLOOR;
+  const room={id:trapRooms.length,kind:kind.id,job:'treasure',r0,c0,r1,c1,doors:[front,back],guard:{cell:gap.outside.slice()},
+              objs:[],st:{},entered:false,cleared:false,sprung:0,hurt:0};
+  trapRooms.push(room);
+  try{ if(kind.build) kind.build(room); }
+  catch(e){ trapRooms.pop(); return fail(); }
+  return room;
+}
+// One roll for the maze, then a few tries at a spot. Makes no random draw when no kind can guard.
+function stampVaultGuard(open,pSpawn,exitR,exitC){
+  if(!vaultRect) return null;
+  const ids=trapGuardKinds(open); if(!ids.length) return null;
+  const chance=(_trapDemo&&_trapDemoVault&&!dailyMode)?1:trapGuardChance();
+  if(chance<=0||_rand()>=chance) return null;
+  const order=puzzleShuffle(ids.slice());
+  for(const k of order) for(let att=0;att<16;att++){ const rm=tryStampVaultGuard(TRAP_KINDS[k],pSpawn,exitR,exitC); if(rm) return rm; }
+  return null;
+}
 // Called by initGame once the spawn and the exit are known. With no kind open it makes no random
 // draw at all, so a maze without trap rooms is exactly the maze it was before this framework.
 function stampTrapRooms(pSpawn,exitR,exitC){
@@ -5730,6 +5833,7 @@ function stampTrapRooms(pSpawn,exitR,exitC){
   if(!ids.length) return false;
   const want=trapRoomCount();
   if(!want) return false;
+  stampVaultGuard(open,pSpawn,exitR,exitC); // first, and on top of the count: the vault's guard chamber
   for(let n=0;n<want;n++){
     // weighted draw; a kind already in this maze is a quarter as likely, so a maze shows variety
     const w=ids.map(k=>Math.max(0.33,open[k])*(TRAP_KINDS[k].weight||1)*(trapRooms.some(t=>t.kind===k)?0.25:1));
@@ -5816,7 +5920,7 @@ function lockTrapDoors(){
   if(!trapRooms.length) return;
   if(_trapDemo&&!_trapDemoDoors) return;
   for(const t of trapRooms){
-    if(t.job!=='treasure'||t.doors.length!==1) continue;
+    if(t.job!=='treasure'||(t.doors.length!==1&&!t.guard)) continue; // a guard chamber's front door can be heavy too (never the vault's)
     if(ri(0,99)>=HEAVY_DOOR_CHANCE) continue;
     const d=t.doors[0]; d.lock='heavy'; d.shut=true; d.open=false;
     for(const[r,c] of d.cells) grid[r][c]=WALL;
@@ -5895,6 +5999,7 @@ function trapFirstMeet(kind){
 function trapRoomsTick(dt){
   if(!trapRooms.length||!P) return;
   trapDoorsSync();
+  if(_runEnteredVault) for(const t of trapRooms) if(t.guard&&!t.cleared) t.cleared=true; // a guard chamber is done with once he stands in the vault
   const at=P.alive?trapRoomAt(P.r,P.c):null;
   const cur=(at&&trapInside(at,P.r,P.c))?at:null; // a doorway is not inside yet
   if(cur!==_trapPlayerRoom){
@@ -5902,7 +6007,7 @@ function trapRoomsTick(dt){
     if(was){ const k=trapKind(was); try{ if(k&&k.onLeave) k.onLeave(was); }catch(e){} }
     if(cur){
       const k=trapKind(cur);
-      if(!cur.entered){ cur.entered=true; trapFirstMeet(k); }
+      if(!cur.entered){ cur.entered=true; trapFirstMeet(k); if(cur.guard){ try{ showToast('THE VAULT LIES BEYOND THIS ROOM',2200); }catch(e){} } }
       try{ if(k&&k.onEnter) k.onEnter(cur); }catch(e){}
     }
   }
@@ -5933,9 +6038,9 @@ function drawTrapRooms(){
       if(!d.open) continue;
       for(const[r,c] of d.cells){
         const x=c*T,y=r*T;
-        ctx.fillStyle=armed?'rgba(190,70,50,0.22)':'rgba(120,150,110,0.18)';
+        ctx.fillStyle=d.vault?'rgba(230,190,90,0.26)':armed?'rgba(190,70,50,0.22)':'rgba(120,150,110,0.18)';
         ctx.fillRect(x,y,T,T);
-        ctx.strokeStyle=armed?'rgba(220,110,80,0.7)':'rgba(150,180,140,0.6)';
+        ctx.strokeStyle=d.vault?'rgba(245,210,120,0.85)':armed?'rgba(220,110,80,0.7)':'rgba(150,180,140,0.6)';
         ctx.lineWidth=2;
         ctx.beginPath();
         if(d.side==='n'||d.side==='s'){ ctx.moveTo(x+3,y+T/2);ctx.lineTo(x+T-3,y+T/2); }
@@ -5976,8 +6081,8 @@ function trapRoomsSave(){
   return trapRooms.map(t=>{
     const k=trapKind(t); let extra=null;
     try{ if(k&&k.save) extra=k.save(t); }catch(e){}
-    return {k:t.kind,j:t.job,b:[t.r0,t.c0,t.r1,t.c1],d:t.doors.map(d=>({c:d.cells,o:d.out,s:d.side,op:d.open?1:0,lk:d.lock||0,sh:d.shut?1:0})),
-            ob:t.objs,st:t.st,e:t.entered?1:0,cl:t.cleared?1:0,sl:t.sealed?1:0,sp:t.sprung||0,h:t.hurt||0,x:extra};
+    return {k:t.kind,j:t.job,b:[t.r0,t.c0,t.r1,t.c1],d:t.doors.map(d=>({c:d.cells,o:d.out,s:d.side,op:d.open?1:0,lk:d.lock||0,sh:d.shut?1:0,v:d.vault?1:0})),
+            ob:t.objs,st:t.st,e:t.entered?1:0,cl:t.cleared?1:0,sl:t.sealed?1:0,sp:t.sprung||0,h:t.hurt||0,x:extra,g:t.guard||0};
   });
 }
 function trapRoomsLoad(list){
@@ -5985,8 +6090,9 @@ function trapRoomsLoad(list){
   for(const s of (list||[])){
     if(!TRAP_KINDS[s.k]||!s.b) continue; // a kind this build does not know: the walls stay, the trap does not
     const t={id:trapRooms.length,kind:s.k,job:s.j||'treasure',r0:s.b[0],c0:s.b[1],r1:s.b[2],c1:s.b[3],
-             doors:(s.d||[]).map(d=>{ const o={cells:d.c,out:d.o,side:d.s,open:!!d.op}; if(d.lk){ o.lock=d.lk; o.shut=!!d.sh; } return o; }),
+             doors:(s.d||[]).map(d=>{ const o={cells:d.c,out:d.o,side:d.s,open:!!d.op}; if(d.lk){ o.lock=d.lk; o.shut=!!d.sh; } if(d.v) o.vault=true; return o; }),
              objs:s.ob||[],st:s.st||{},entered:!!s.e,cleared:!!s.cl,sealed:!!s.sl,sprung:s.sp||0,hurt:s.h||0};
+    if(s.g) t.guard=s.g;
     trapRooms.push(t);
     try{ const k=TRAP_KINDS[s.k]; if(k.load) k.load(t,s.x); }catch(e){}
   }
@@ -6016,9 +6122,10 @@ function arrowWallBuild(room){
     const fr=door.side==='n'?room.r1:room.r0, mid=ri(room.c0+1,room.c1-1);
     for(let c=mid-1;c<=mid+1;c++) prize.push([fr,c]);
   }
+  if(room.guard) prize=[room.guard.cell.slice()]; // a guard chamber: the safe way leads to the vault's door, and there is no prize
   // the safe path: a random staircase from the entry tile to the middle prize tile
   const safe=new Set(prize.map(p=>p[0]*COLS+p[1]));
-  let r=er,c=ec; const tr=prize[1][0],tc=prize[1][1];
+  let r=er,c=ec; const tr=(prize[1]||prize[0])[0],tc=(prize[1]||prize[0])[1];
   safe.add(r*COLS+c);
   while(r!==tr||c!==tc){
     const dr=Math.sign(tr-r), dc=Math.sign(tc-c);
@@ -6034,8 +6141,13 @@ function arrowWallBuild(room){
     let sr,sc,dr=0,dc=0;
     if(row){ const west=_rand()<0.5; sr=rr; sc=west?room.c0-1:room.c1+1; dc=west?1:-1; }
     else   { const north=_rand()<0.5; sc=cc; sr=north?room.r0-1:room.r1+1; dr=north?1:-1; }
-    if(door.cells.some(d=>d[0]===sr&&d[1]===sc)){ // flip to the other end
+    const inDoor=()=>room.doors.some(dd=>dd.cells.some(d=>d[0]===sr&&d[1]===sc));
+    if(inDoor()){ // flip to the other end
       if(row){ sc=sc===room.c0-1?room.c1+1:room.c0-1; dc=-dc; } else { sr=sr===room.r0-1?room.r1+1:room.r0-1; dr=-dr; }
+      if(inDoor()){ // a guard chamber can have a door at both ends of a lane: turn the lane the other way
+        if(row){ sc=cc; sr=room.r0-1; dr=1; dc=0; } else { sr=rr; sc=room.c0-1; dc=1; dr=0; }
+        if(inDoor()){ if(dr){ sr=room.r1+1; dr=-1; } else { sc=room.c1+1; dc=-1; } }
+      }
     }
     plates.push({r:rr,c:cc,sr,sc,dr,dc,t:-1,cd:0});
   }
@@ -6072,7 +6184,7 @@ function arrowWallUpdate(room,dt){
     }
   }
   // the prize taken: the room counts as cleared (the plates stay live, so the way out is no safer)
-  if(!room.cleared&&room.entered&&!items.some(it=>st.prize.some(p=>p[0]===it.r&&p[1]===it.c))) room.cleared=true;
+  if(!room.guard&&!room.cleared&&room.entered&&!items.some(it=>st.prize.some(p=>p[0]===it.r&&p[1]===it.c))) room.cleared=true;
 }
 function arrowWallDraw(room){
   const st=room.st; if(!st||!st.plates) return;
@@ -6118,7 +6230,7 @@ function arrowWallDraw(room){
     ctx.restore();
   }
 }
-registerTrapKind({id:'arrow_wall',name:'ARROW WALL',desc:'DON\'T STEP ON THE PLATES',job:'treasure',
+registerTrapKind({id:'arrow_wall',name:'ARROW WALL',desc:'DON\'T STEP ON THE PLATES',job:'treasure',guard:true,
   size:function(){ return ri(0,1)?[5,7]:[7,5]; },unlock:8,minTier:2,minoCost:4,minoSlow:0.8,
   armed:function(){ return true; },
   build:arrowWallBuild,update:arrowWallUpdate,draw:arrowWallDraw});
@@ -6336,8 +6448,9 @@ function pitfallBuild(room){
     const fr=door.side==='n'?room.r1:room.r0, mid=ri(room.c0+1,room.c1-1);
     for(let c=mid-1;c<=mid+1;c++) prize.push([fr,c]);
   }
+  if(room.guard) prize=[room.guard.cell.slice()]; // a guard chamber: the safe way leads to the vault's door, and there is no prize
   const safe=new Set(prize.map(p=>p[0]*COLS+p[1]));
-  let r=er,c=ec; const tr=prize[1][0],tc=prize[1][1];
+  let r=er,c=ec; const tr=(prize[1]||prize[0])[0],tc=(prize[1]||prize[0])[1];
   safe.add(r*COLS+c);
   while(r!==tr||c!==tc){
     const dr=Math.sign(tr-r), dc=Math.sign(tc-c);
@@ -6397,7 +6510,7 @@ function pitfallUpdate(room,dt){
       }
     }
   }
-  if(!room.cleared&&room.entered&&!items.some(it=>st.prize.some(p=>p[0]===it.r&&p[1]===it.c))&&!powerupItems.some(it=>st.prize.some(p=>p[0]===it.r&&p[1]===it.c))) room.cleared=true;
+  if(!room.guard&&!room.cleared&&room.entered&&!items.some(it=>st.prize.some(p=>p[0]===it.r&&p[1]===it.c))&&!powerupItems.some(it=>st.prize.some(p=>p[0]===it.r&&p[1]===it.c))) room.cleared=true;
 }
 function pitfallDraw(room){
   const st=room.st; if(!st||!st.tiles) return;
@@ -6456,7 +6569,7 @@ function pitfallDraw(room){
     }
   }
 }
-registerTrapKind({id:'pitfall',name:'PITFALL',desc:'DUST MEANS A HOLLOW TILE',job:'treasure',
+registerTrapKind({id:'pitfall',name:'PITFALL',desc:'DUST MEANS A HOLLOW TILE',job:'treasure',guard:true,
   size:function(){ return ri(0,1)?[5,7]:[7,5]; },unlock:16,minTier:2,minoCost:3,minoSlow:0.85,
   armed:function(){ return true; },
   build:pitfallBuild,update:pitfallUpdate,draw:pitfallDraw,
@@ -6750,8 +6863,9 @@ function ventsBuild(room){
     const fr=door.side==='n'?room.r1:room.r0, mid=ri(room.c0+1,room.c1-1);
     for(let c=mid-1;c<=mid+1;c++) prize.push([fr,c]);
   }
+  if(room.guard) prize=[room.guard.cell.slice()]; // a guard chamber: the safe way leads to the vault's door, and there is no prize
   // the staircase from the entry tile to the middle prize tile, in order
-  const path=[[er,ec]]; let r=er,c=ec; const tr=prize[1][0],tc=prize[1][1];
+  const path=[[er,ec]]; let r=er,c=ec; const tr=(prize[1]||prize[0])[0],tc=(prize[1]||prize[0])[1];
   while(r!==tr||c!==tc){
     const dr=Math.sign(tr-r), dc=Math.sign(tc-c);
     if(dr&&dc){ if(_rand()<0.5) r+=dr; else c+=dc; } else if(dr) r+=dr; else c+=dc;
@@ -6793,7 +6907,7 @@ function ventsUpdate(room,dt){
     if(now.ph==='fire'&&inside&&!P.invincible&&phase==='PLAY'&&P.r===v.r&&P.c===v.c) trapHurt(room,'BURNED BY A FIRE VENT');
   }
   // the prize taken: the room counts as cleared (the vents keep burning, so the way out is no safer)
-  if(!room.cleared&&room.entered&&!items.some(it=>st.prize.some(p=>p[0]===it.r&&p[1]===it.c))) room.cleared=true;
+  if(!room.guard&&!room.cleared&&room.entered&&!items.some(it=>st.prize.some(p=>p[0]===it.r&&p[1]===it.c))) room.cleared=true;
 }
 function ventsDraw(room){
   const st=room.st; if(!st||!st.vents) return;
@@ -6842,7 +6956,7 @@ function ventsLights(room){
   }
   return out;
 }
-registerTrapKind({id:'fire_vents',name:'FIRE VENTS',desc:'CROSS WHEN THE GRATE IS DARK',job:'treasure',
+registerTrapKind({id:'fire_vents',name:'FIRE VENTS',desc:'CROSS WHEN THE GRATE IS DARK',job:'treasure',guard:true,
   size:function(){ return ri(0,1)?[5,7]:[7,5]; },unlock:28,minTier:2,minoCost:4,minoSlow:0.8,
   armed:function(){ return true; },
   build:ventsBuild,update:ventsUpdate,draw:ventsDraw,lights:ventsLights});
@@ -7839,7 +7953,7 @@ function trapLootPick(){
 }
 function placeTrapRoomLoot(){
   for(const room of trapRooms){
-    if(room.job!=='treasure'||!room.st||!room.st.prize) continue;
+    if(room.job!=='treasure'||room.guard||!room.st||!room.st.prize) continue; // a guard chamber pays nothing: the vault is the prize
     let aegis=false;
     for(const [r,c] of room.st.prize){
       let it=trapLootPick();
@@ -8257,7 +8371,7 @@ function initGame(){
   exitLocked=false;
   if((dailyMode||totalRuns>=2)&&(_rand()<0.30||(activeMod&&activeMod.id==='sealed'))){
     let keySpot=null;
-    if(vaultRect&&_rand()<0.4){
+    if(vaultRect&&!trapVaultGuard()&&_rand()<0.4){ // a guarded vault never holds the key: the trap must stay a choice
       const vFree=[];
       for(let r=vaultRect.r0;r<=vaultRect.r1;r++)for(let c=vaultRect.c0;c<=vaultRect.c1;c++){
         if(!items.some(i=>i.r===r&&i.c===c)&&!powerupItems.some(pp=>pp.r===r&&pp.c===c)) vFree.push([r,c]);
@@ -8265,8 +8379,10 @@ function initGame(){
       if(vFree.length) keySpot=vFree[ri(0,vFree.length-1)];
     }
     if(!keySpot){
+      const _gv=trapVaultGuard()?vaultRect:null; // a guarded vault is not a place for the key, by this way either
       const far=reachArr.filter(([r,c])=>
         !usedCells.has(r*COLS+c)&&
+        !(_gv&&r>=_gv.r0&&r<=_gv.r1&&c>=_gv.c0&&c<=_gv.c1)&&
         md(r,c,...pSpawn)>=Math.floor(COLS*0.35)&&
         md(r,c,exitR,exitC)>=Math.floor(COLS*0.35));
       if(far.length) keySpot=far[ri(0,far.length-1)];
