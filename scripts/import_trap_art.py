@@ -20,6 +20,18 @@ NAMES = {
     'Sword_Trap': 'blade',        # the blade of the Hallway of Blades
     'Spiked_Door': 'hinge_door',  # the Spiked Hinge Door
     'Vent': 'vent',               # the Fire Vents
+    # a zip with several states shares its first word, so these are looked up by the whole "Name-State" first
+    'Boulder-Idle': 'boulder',                            # the Rolling Stone (turned through its 8 views as it rolls)
+    'Cracked-Flagstone': 'flag_plain',                    # Pitfall floor: safe tile
+    'Cracked-Cracked_Flagstone': 'flag_cracked',          # Pitfall floor: cracked (solid or hollow, the dust tells)
+    'Cracked-Crumbling_Flagstone': 'flag_crumble',        # Pitfall floor: giving way
+    'Cracked-Hollow_Flagstone': 'flag_hollow',            # Pitfall floor: the hole
+    'Pressure_plate-Idle': 'plate_idle',                  # Arrow Wall and Rolling Stone plate, ready
+    'Pressure_plate-Pressed': 'plate_pressed',            # the same, pressed or reloading
+    'statue_sun-Idle': 'statue_sun',                      # Statue Room: the four signs
+    'statue_moon-Idle': 'statue_moon',
+    'statue_star-Idle': 'statue_star',
+    'statue_eye-Idle': 'statue_eye',
 }
 DIRS = ['south', 'south-east', 'east', 'north-east', 'north', 'north-west', 'west', 'south-west']
 
@@ -29,7 +41,9 @@ def build():
     for z in sorted(os.listdir(SRC)) if os.path.isdir(SRC) else []:
         if not z.lower().endswith('.zip'):
             continue
-        stem = z.split('-')[0]
+        stem = z.split('-spritesheet')[0]            # 'Boulder-Idle'
+        if stem not in NAMES:
+            stem = z.split('-')[0]                   # 'Vent'
         if stem not in NAMES:
             print('skipped (no name for it in NAMES):', z)
             continue
