@@ -1308,6 +1308,8 @@ let hidingMine=false,hideTimer=0,hideTarget=null;
 const HIDE_TIME=2000;
 // Pickaxe digging state
 let digging=false,digTimer=0;
+// A shut heavy door being opened by a hold of the interact button: {room,d,t,need}, or null (docs/TRAP_ROOMS_DESIGN.md section 26)
+let doorOpening=null;
 const DIG_TIME=2500; // slightly longer than defuse — it's a wall after all
 // Dynamite fuses — active dynamite traps counting down
 let dynamiteFuses=[]; // [{trap, fuseTimer, fuseNeeded}]
@@ -2908,6 +2910,7 @@ const SOUND_FILES={
   achievement:     'sounds/achievement.mp3',     // achievement banner
   heartbeat_low:   'sounds/heartbeat_low.mp3',   // one lub-dub, repeated while one hit from death after being hurt
   blink_whoosh:    'sounds/blink_whoosh.mp3',    // the blink powerup teleports you
+  door_creak:      'sounds/door_creak.mp3',      // a heavy wooden door groans as it is forced: a low, rising creak (the start of a hold)
   door_open:       'sounds/door_open.mp3',       // a heavy stone door grinds open (secret doors, the exit when the key is taken)
   arrow_shot:      'sounds/arrow_shot.mp3',      // an arrow trap fires: a bowstring snap and a hiss
   plate_click:     'sounds/plate_click.mp3',     // a trap plate sinks under your foot
@@ -3057,6 +3060,10 @@ SOUND_STANDIN.blink_whoosh=()=>{
     return n*env*0.4+Math.sin(_TAU*(300*t+2600*t*t))*env*0.1+_bell(t,0.36,3136,9,0.3)+_bell(t,0.42,4186,11,0.18);
   });
 };
+SOUND_STANDIN.door_creak=()=>synthBuf(0.9,t=>{
+  const env=Math.min(1,t/0.1)*Math.min(1,Math.max(0,(0.85-t)/0.25));
+  return Math.sin(_TAU*(70+55*t+9*Math.sin(_TAU*7*t))*t)*env*0.3+Math.sin(_TAU*(190+110*t)*t)*env*0.08*(0.5+0.5*Math.sin(_TAU*11*t));
+});
 SOUND_STANDIN.door_open=()=>{
   const lp=_lpNoise();
   return synthBuf(1.2,t=>{
@@ -5526,9 +5533,10 @@ var _trapGlass=new Set(); // wall cells that do not block sight (see trapIndex)
 var _trapLockMs=0;      // a room may hold the player still for a while (the pitfall's climb out); movePlayer waits it out
 var _trapDemo=false;    // ?trapdemo=1 in the address: every kind open at once (and empty test chambers), so rooms can be looked at
 var _trapDemoOnly=null; // ?trapdemo=arrow_wall: only that kind
+var _trapDemoDoors=false; // ?trapdemo=doors: every kind open, and the treasure rooms get their heavy doors (a plain ?trapdemo=1 leaves them open so a room can be looked at)
 try{
   const m=/[?&]trapdemo=([a-z0-9_]+)/.exec(String(location.search||''));
-  if(m){ _trapDemo=true; if(m[1]!=='1') _trapDemoOnly=m[1]; }
+  if(m){ _trapDemo=true; if(m[1]==='doors') _trapDemoDoors=true; else if(m[1]!=='1') _trapDemoOnly=m[1]; }
 }catch(e){}
 
 // kind: {id,name,desc,unlock,job,size:[rows,cols]|fn, weight,minTier,doorWide,minoCost,minoSlow,dev,
@@ -5797,6 +5805,81 @@ function trapRoomClear(room){
   if(room.sealed) trapRoomSeal(room,false);
   for(const E of enemies) E.pathStale=true;
 }
+// ── Interaction doors (docs/TRAP_ROOMS_DESIGN.md section 26) ──
+// A treasure room's front door may be a heavy door: shut (a wall cell, to the player and to every Minotaur) until the player
+// holds the interact button beside it. Once open it stays open, so a Minotaur that follows can use it.
+const DOOR_TYPES={ heavy:{holdMs:1000,noise:0.4,label:'OPENING THE DOOR'} }; // noise: share of the trap noise range, made when it gives
+let HEAVY_DOOR_CHANCE=50; // percent of single door treasure rooms
+function trapDoorShut(d){ return !!(d&&d.lock&&d.shut); }
+// Called by initGame once every item is placed (a shut door would make the room look unreachable to the placing code).
+function lockTrapDoors(){
+  if(!trapRooms.length) return;
+  if(_trapDemo&&!_trapDemoDoors) return;
+  for(const t of trapRooms){
+    if(t.job!=='treasure'||t.doors.length!==1) continue;
+    if(ri(0,99)>=HEAVY_DOOR_CHANCE) continue;
+    const d=t.doors[0]; d.lock='heavy'; d.shut=true; d.open=false;
+    for(const[r,c] of d.cells) grid[r][c]=WALL;
+  }
+  invalidateFloorCache();
+  for(const E of enemies){ E.pathStale=true; E.cachedPath=[]; }
+}
+// A shut door a wall of its own (a pickaxe, dynamite or a Bruiser broke it) is simply open.
+function trapDoorsSync(){
+  for(const t of trapRooms) for(const d of t.doors){
+    if(!trapDoorShut(d)) continue;
+    if(d.cells.some(([r,c])=>grid[r][c]!==WALL)){ d.shut=false; d.open=true; for(const[r,c] of d.cells) grid[r][c]=FLOOR; }
+  }
+}
+// The shut door the player stands beside (one tile, not diagonal), or null.
+function trapDoorNear(){
+  if(!P||!P.alive) return null;
+  for(const t of trapRooms) for(const d of t.doors){
+    if(!trapDoorShut(d)) continue;
+    for(const[r,c] of d.cells) if(Math.abs(r-P.r)+Math.abs(c-P.c)===1) return {room:t,d,r,c};
+  }
+  return null;
+}
+function trapDoorStartOpen(){
+  const n=trapDoorNear(); if(!n) return false;
+  const ty_=DOOR_TYPES[n.d.lock]||DOOR_TYPES.heavy;
+  const need=ty_.holdMs*(P.perks&&P.perks.quickDefuse?0.5:1)*permSteadyMult();
+  doorOpening={room:n.room,d:n.d,t:0,need,r:n.r,c:n.c};
+  document.getElementById('digWrap').style.display='block';
+  document.getElementById('digFill').style.width='0%';
+  document.getElementById('digCountdown').textContent=(need/1000).toFixed(1);
+  document.getElementById('digLabel').textContent='🚪 '+ty_.label+'…';
+  try{ playSoundAt('door_creak',0.7,0.04,n.r,n.c,10); }catch(e){}
+  return true;
+}
+function cancelDoorOpen(){
+  if(!doorOpening) return;
+  doorOpening=null;
+  document.getElementById('digWrap').style.display='none';
+  document.getElementById('digFill').style.width='0%';
+}
+function trapDoorOpen(room,d){
+  d.shut=false; d.open=true;
+  for(const[r,c] of d.cells) grid[r][c]=FLOOR;
+  invalidateFloorCache();
+  for(const E of enemies){ E.pathStale=true; E.cachedPath=[]; }
+  const ty_=DOOR_TYPES[d.lock]||DOOR_TYPES.heavy;
+  try{ playSoundAt('door_open',0.7,0.03,d.cells[0][0],d.cells[0][1],14); }catch(e){}
+  trapNoise(null,d.cells[0][0],d.cells[0][1],ty_.noise); // a creak: a small noise, and it does not count as a sprung trap
+}
+// Held every frame while a door is being opened.
+function trapDoorOpenTick(dt){
+  if(!doorOpening) return;
+  const o=doorOpening, held=KEYS['e']||interactButtonHeld;
+  const moving=JOY.active||(KEYS['arrowup']||KEYS['w']||KEYS['arrowdown']||KEYS['s']||KEYS['arrowleft']||KEYS['a']||KEYS['arrowright']||KEYS['d']);
+  if(!held||moving||!trapDoorShut(o.d)||Math.abs(o.r-P.r)+Math.abs(o.c-P.c)!==1){
+    const m=moving; cancelDoorOpen(); if(m) showToast('DOOR CANCELLED: MOVED',700); return;
+  }
+  o.t+=dt;
+  document.getElementById('digFill').style.width=(Math.min(1,o.t/o.need)*100)+'%';
+  document.getElementById('digCountdown').textContent=Math.max(0,(o.need-o.t)/1000).toFixed(1);
+  if(o.t>=o.need){ const rm=o.room, d=o.d; cancelDoorOpen(); trapDoorOpen(rm,d); showToast('THE DOOR GIVES WAY',1000); }
+}
 // The first time a profile walks into a kind, a toast names it.
 function trapFirstMeet(kind){
   try{
@@ -5811,6 +5894,7 @@ function trapFirstMeet(kind){
 // Every frame of play: who is inside which room, then each kind's own clockwork.
 function trapRoomsTick(dt){
   if(!trapRooms.length||!P) return;
+  trapDoorsSync();
   const at=P.alive?trapRoomAt(P.r,P.c):null;
   const cur=(at&&trapInside(at,P.r,P.c))?at:null; // a doorway is not inside yet
   if(cur!==_trapPlayerRoom){
@@ -5845,6 +5929,7 @@ function drawTrapRooms(){
     if(!onScreen(tx((t.c0+t.c1)/2),ty((t.r0+t.r1)/2),T*(8+Math.max(t.r1-t.r0,t.c1-t.c0)))) continue;
     const armed=trapArmed(t);
     for(const d of t.doors){
+      if(trapDoorShut(d)){ trapDoorDraw(t,d); continue; }
       if(!d.open) continue;
       for(const[r,c] of d.cells){
         const x=c*T,y=r*T;
@@ -5862,12 +5947,36 @@ function drawTrapRooms(){
     if(k&&k.draw){ try{ k.draw(t); }catch(e){} }
   }
 }
+// A shut heavy door: dark planks, iron bands, a ring handle, and the prompt once he stands beside it.
+function trapDoorDraw(room,d){
+  const horiz=d.side==='n'||d.side==='s', op=(doorOpening&&doorOpening.d===d)?Math.min(1,doorOpening.t/doorOpening.need):0;
+  for(const[r,c] of d.cells){
+    const x=c*T,y=r*T, m=T*0.06;
+    ctx.fillStyle='#2b1d12'; ctx.fillRect(x,y,T,T);
+    ctx.fillStyle='#5a3f27'; ctx.fillRect(x+m,y+m,T-2*m,T-2*m);
+    ctx.strokeStyle='rgba(25,16,9,0.9)'; ctx.lineWidth=1.5;
+    for(let i=1;i<4;i++){ ctx.beginPath(); if(horiz){ ctx.moveTo(x+m,y+T*i/4); ctx.lineTo(x+T-m,y+T*i/4); } else { ctx.moveTo(x+T*i/4,y+m); ctx.lineTo(x+T*i/4,y+T-m); } ctx.stroke(); } // plank seams
+    ctx.fillStyle='#3d3a38';                                                                                                                        // two iron bands
+    if(horiz){ ctx.fillRect(x+T*0.18,y+m,T*0.1,T-2*m); ctx.fillRect(x+T*0.72,y+m,T*0.1,T-2*m); } else { ctx.fillRect(x+m,y+T*0.18,T-2*m,T*0.1); ctx.fillRect(x+m,y+T*0.72,T-2*m,T*0.1); }
+    ctx.strokeStyle='#b9b1a4'; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(x+T/2,y+T/2,T*0.14,0,Math.PI*2); ctx.stroke();                                // the ring handle
+    ctx.fillStyle='#b9b1a4'; ctx.beginPath(); ctx.arc(x+T/2,y+T/2,T*0.04,0,Math.PI*2); ctx.fill();
+    if(op>0){ ctx.fillStyle='rgba(0,0,0,'+(0.5*op)+')'; ctx.fillRect(x,y,T,T); }
+  }
+  const n=trapDoorNear();
+  if(n&&n.d===d&&!doorOpening){
+    const x=n.c*T+T/2, y=n.r*T+T/2-T*0.8;
+    ctx.save(); ctx.font='bold '+Math.round(T*0.34)+'px Georgia,serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    const txt=holdKey+' TO OPEN', w=ctx.measureText(txt).width+T*0.3;
+    ctx.fillStyle='rgba(10,8,6,0.8)'; ctx.fillRect(x-w/2,y-T*0.22,w,T*0.44);
+    ctx.fillStyle='#f0d9a0'; ctx.fillText(txt,x,y); ctx.restore();
+  }
+}
 // What a room needs to come back after the app is closed. objs and st must be plain data.
 function trapRoomsSave(){
   return trapRooms.map(t=>{
     const k=trapKind(t); let extra=null;
     try{ if(k&&k.save) extra=k.save(t); }catch(e){}
-    return {k:t.kind,j:t.job,b:[t.r0,t.c0,t.r1,t.c1],d:t.doors.map(d=>({c:d.cells,o:d.out,s:d.side,op:d.open?1:0})),
+    return {k:t.kind,j:t.job,b:[t.r0,t.c0,t.r1,t.c1],d:t.doors.map(d=>({c:d.cells,o:d.out,s:d.side,op:d.open?1:0,lk:d.lock||0,sh:d.shut?1:0})),
             ob:t.objs,st:t.st,e:t.entered?1:0,cl:t.cleared?1:0,sl:t.sealed?1:0,sp:t.sprung||0,h:t.hurt||0,x:extra};
   });
 }
@@ -5876,7 +5985,7 @@ function trapRoomsLoad(list){
   for(const s of (list||[])){
     if(!TRAP_KINDS[s.k]||!s.b) continue; // a kind this build does not know: the walls stay, the trap does not
     const t={id:trapRooms.length,kind:s.k,job:s.j||'treasure',r0:s.b[0],c0:s.b[1],r1:s.b[2],c1:s.b[3],
-             doors:(s.d||[]).map(d=>({cells:d.c,out:d.o,side:d.s,open:!!d.op})),
+             doors:(s.d||[]).map(d=>{ const o={cells:d.c,out:d.o,side:d.s,open:!!d.op}; if(d.lk){ o.lock=d.lk; o.shut=!!d.sh; } return o; }),
              objs:s.ob||[],st:s.st||{},entered:!!s.e,cleared:!!s.cl,sealed:!!s.sl,sprung:s.sp||0,hurt:s.h||0};
     trapRooms.push(t);
     try{ const k=TRAP_KINDS[s.k]; if(k.load) k.load(t,s.x); }catch(e){}
@@ -7788,7 +7897,7 @@ function initGame(){
   try{setGameControlsActive(true);}catch(e){}
   defusing=false;defuseTimer=0;defuseTarget=null;eKeyHeld=false;
   hidingMine=false;hideTimer=0;hideTarget=null;
-  digging=false;digTimer=0;
+  digging=false;digTimer=0;doorOpening=null;
   dynamiteFuses=[];
 
   // Keep regenerating until maze is good
@@ -8140,6 +8249,7 @@ function initGame(){
   }
 
   placeTrapRoomLoot();
+  lockTrapDoors(); // after every item is placed: a shut door would make a room look unreachable to the placing code
 
   // ── Keyed exit: ~30% of runs (after the first two wins) seal the door ──
   // The key spawns far from BOTH spawn and exit — or, cruelly, inside the
@@ -9252,6 +9362,7 @@ function movePlayer(dt){
     if(defusing) cancelDefuse();
     if(hidingMine){cancelHide();showToast('CANCELLED — MOVED',700);}
     if(digging){cancelDig();showToast('DIG CANCELLED — MOVED',700);}
+    if(doorOpening) cancelDoorOpen();
     const _stepNow=performance.now();
     if(_stepNow-_lastPreyStepAt>140||!hunterMode){ playStep(P.r,P.c); _lastPreyStepAt=_stepNow; }
     if(hunterMode){
@@ -9633,10 +9744,11 @@ function playerFire(aimAng){
 function playerInteract(){
   if(!P.alive||phase!=='PLAY') return;
   // Don't start a new action if one is already running — keyup/release cancels
-  if(defusing||hidingMine||digging) return;
+  if(defusing||hidingMine||digging||doorOpening) return;
   if(trapInteract()) return; // a puzzle room uses the press
   // Try defuse first
   if(tryStartDefuse()) return;
+  if(trapDoorStartOpen()) return; // a shut heavy door beside him: hold to open
   // Try pickaxe dig
   if(hasPickaxe()){
     const dirMap={right:[0,1],left:[0,-1],down:[1,0],up:[-1,0]};
@@ -10412,6 +10524,7 @@ document.addEventListener('keyup',e=>{
   if(e.key.toLowerCase()==='e'){
     if(digging){cancelDig();showToast('DIG CANCELLED',600);}
     if(hidingMine){cancelHide();showToast('CANCELLED',600);}
+    if(doorOpening){cancelDoorOpen();showToast('DOOR CANCELLED',600);}
   }
 });
 
@@ -10620,11 +10733,13 @@ interactBtn.addEventListener('touchend',e=>{
   e.preventDefault();interactButtonHeld=false;
   if(digging){cancelDig();showToast('DIG CANCELLED',600);}
   if(hidingMine){cancelHide();showToast('CANCELLED',600);}
+  if(doorOpening){cancelDoorOpen();showToast('DOOR CANCELLED',600);}
 },{passive:false});
 interactBtn.addEventListener('touchcancel',e=>{
   interactButtonHeld=false;
   if(digging) cancelDig();
   if(hidingMine) cancelHide();
+  if(doorOpening) cancelDoorOpen();
 });
 interactBtn.addEventListener('click',()=>{if(interactTouched){interactTouched=false;return;}playerInteract();});
 
@@ -10901,6 +11016,8 @@ function update(dt){
       }
     }
   }
+
+  trapDoorOpenTick(dt);
 
   // ── Dynamite fuses ──
   for(let i=dynamiteFuses.length-1;i>=0;i--){

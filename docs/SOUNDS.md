@@ -33,6 +33,7 @@ and not louder than the existing effects (the game sets the volume).
 | `boulder_roll.mp3` | You press a rolling stone plate; the whole rumble from the press until the boulder is gone (heard from far away) | A very low, grinding rumble that swells for a second, then fades as it passes | about 2.4 s |
 | `hinge_squeak.mp3` | A spiked door's tell: its hinge squeals just before it swings (heard by distance and side) | A rusty squeal that rises and falls, with a wobble | about 0.5 s |
 | `door_slam.mp3` | A spiked door reaches the far wall (heard by distance and side) | A heavy wooden thud and a short rattle of iron | about 0.6 s |
+| `door_creak.mp3` | You start to force a shut heavy door (the start of the hold) | A low wooden groan that rises a little, with a faint squeal of iron | about 0.9 s |
 | `vent_hiss.mp3` | A fire vent's tell: gas hisses under the grate (heard by distance and side) | A hiss that builds and stops short | about 0.7 s |
 | `fire_roar.mp3` | A fire vent bursts into flame (heard by distance and side) | A sudden low roar with a few crackles, tailing off | about 1 s |
 | `statue_turn.mp3` | You turn a statue a quarter turn in a puzzle room | Stone grinding on stone, ending in a knock as it seats | about 0.4 s |

@@ -1,6 +1,6 @@
 # Trap Rooms
 
-Status: **steps 1 to 6 are built: six hazards and all six puzzle rooms** (framework, arrow wall, hallway of blades, pitfall, rolling stone, spiked hinge door, fire vents, statues, levers, memory tiles, rune wheels, glyph hopscotch, plates and blocks). They can appear from 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48 and 52 escapes, Tier II up. To look at rooms on a phone, add `?trapdemo=1` (every kind, unlocks ignored) or `?trapdemo=<kind id>` (`arrow_wall`, `blades`, `pitfall`, `rolling_stone`, `hinge_door`, `fire_vents`, `statues`, `levers`, `memory`, `runes`, `glyphs`, `plates`; that kind only) to the address. See sections 13, 15 to 25.
+Status: **steps 1 to 6b are built: six hazards, all six puzzle rooms and the heavy door** (framework, arrow wall, hallway of blades, pitfall, rolling stone, spiked hinge door, fire vents, statues, levers, memory tiles, rune wheels, glyph hopscotch, plates and blocks). They can appear from 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48 and 52 escapes, Tier II up. To look at rooms on a phone, add `?trapdemo=1` (every kind, unlocks ignored) or `?trapdemo=<kind id>` (`arrow_wall`, `blades`, `pitfall`, `rolling_stone`, `hinge_door`, `fire_vents`, `statues`, `levers`, `memory`, `runes`, `glyphs`, `plates`; that kind only) to the address. See sections 13, 15 to 26.
 
 The idea: later in the climb, some mazes get a special room stamped in, a dungeon trap room, the way the treasure
 vault is stamped in today. Blades, a rolling stone, pits, arrows, fire, a gas room that seals itself and wants a
@@ -165,7 +165,7 @@ interaction to open were added. All three are in section 14.
 | 4. Pitfall and rolling stone (**built**) | Cracks, fall and climb out; the boulder run and the niches. See sections 17 and 18 | Sonnet |
 | 5. Spiked hinge door and fire vents (**built**) | Swinging door; the vent pattern and the light. See section 20 | Sonnet |
 | 6. Puzzle rooms (**all six are built**) | The statue puzzle (section 21), the shell, levers, memory tiles and rune wheels (section 22), glyph hopscotch (section 23), plates and blocks (section 25) | Fable for the first and the last, Sonnet between |
-| 6b. Interaction doors | Hold-to-open door, see section 14 | Sonnet |
+| 6b. Interaction doors (**built**) | Hold-to-open heavy door on treasure rooms, see section 26 | Sonnet |
 | 6c. Guarded vault | A trap room in front of the vault door, see section 14 | Fable (it touches vault, key and contract rules) |
 | 7. Contracts, achievements | New entries | Sonnet |
 | 4c. Trap art import (**built**) | The sword, door and vent strips imported, the sword used by the blades. See section 19 | Sonnet |
@@ -593,3 +593,21 @@ Kind id `plates` (never rename). A **treasure room**, 5 by 7 or 7 by 5, one door
 - **Placement** (25 mazes per tier, only this kind open, 2 rooms asked for): 45, 40, 41, 37 of 50 on Tiers II to V. All twelve kinds together soaked in 28 mazes (70 rooms): 0 errors.
 - **Not done:** a contract or achievement, block art, a recording of the scrape. Inner walls or more blocks would make harder rooms; that is a tuning step.
 - Tests: `tests/plates_blocks.test.js` (16): the real keys and the real `movePlayer` walk the solution in 40 mazes with over a third of the meter left, the push rules, the reset, the save. The Daily maze changes with this step.
+
+## 26. As built: interaction doors (step 6b)
+
+The hold-to-open heavy door of section 14.3, as a lock on a treasure room's front door. Built in the framework (no new kind id).
+
+- **Which doors:** a treasure room with one door gets a heavy door **half the time** (`HEAVY_DOOR_CHANCE`, 50 percent, drawn with `ri` so the Daily is the same for everyone). Shortcut rooms keep open doors. Puzzle rooms too can be behind one: it opens, and then the room seals behind you as before. None where there are no rooms (Tier I, Endless Siege, Hunter Mode).
+- **When it is locked:** at the very end of item placing in `initGame` (`lockTrapDoors`, right after `placeTrapRoomLoot`). Before that the room's prize, loot and the connectivity guard all see an open door, so **nothing about where things are placed changes**.
+- **The door:** a wall cell, to the player and to every Minotaur, so a Minotaur cannot enter a locked room. Drawn as dark planks, two iron bands and a ring handle. Standing beside it (one tile, not diagonal) shows "HOLD E TO OPEN" (HOLD 🔧 on a phone).
+- **Opening:** hold interact beside it. **1 second** (`DOOR_TYPES.heavy.holdMs`), half with the quick perk, scaled by the Steady perk like the dig. It uses the dig's bar ("OPENING THE DOOR"). Letting go, pressing a direction or stepping away cancels it and the clock starts again. The groan (`door_creak`) plays as the hold starts, `door_open` as it gives.
+- **Noise:** when it gives, a small creak: **40 percent of the trap noise range** (`DOOR_TYPES.heavy.noise`) through `trapNoise(null, ...)`, so it does not count as a sprung trap (the later "Untouched" contract can ignore it).
+- **Once open it stays open,** for the player and for a Minotaur that follows: a room entered through a door is a gamble, you cannot hide in it as you can in the vault.
+- **Breaking it:** the pickaxe, dynamite and a Bruiser's charge can still break a heavy door on a room that is not a fortress, like the vault. `trapDoorsSync` (every tick) sees the wall gone and marks the door open. A puzzle room's door is part of its fortress and holds.
+- **Saved:** `lk` (the lock) and `sh` (shut) per door in `trapRoomsSave`; a shut door is solid in the saved maze. An old save with neither loads open.
+- **Adding a door type:** one row in `DOOR_TYPES` (`holdMs`, `noise`, `label`) and `lockTrapDoors` choosing it. The stuck door (2 s, silent) and the forced door (0.5 s, loud) of section 14.3 are the two to add; they wanted a room to offer both, so they are not built.
+- **`?trapdemo=doors`** shows every kind with its treasure rooms locked. A plain `?trapdemo=1` or `?trapdemo=<kind>` leaves doors open so a room can be looked at.
+- **Sound:** `door_creak.mp3` (a stand-in made in code, a low rising groan). Row in `docs/SOUNDS.md`.
+- **Tuning knobs:** `HEAVY_DOOR_CHANCE`, `DOOR_TYPES.heavy` (`holdMs`, `noise`).
+- Tests: `tests/interaction_doors.test.js` (13). The old framework tests set `HEAVY_DOOR_CHANCE=0` so they still look at open doors. The Daily maze changes with this step.

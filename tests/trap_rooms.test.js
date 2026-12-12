@@ -13,7 +13,7 @@ const KIND_S = `registerTrapKind({id:'t_short',name:'TEST PASSAGE',job:'shortcut
 
 function game(seed, kinds, tier, extra) {
   const g = fresh({ seed });
-  g.eval(`${kinds || ''}; tier=${tier || 3}; totalRuns=30; ${extra || ''}; initGame();`);
+  g.eval(`${kinds || ''}; HEAVY_DOOR_CHANCE=0; tier=${tier || 3}; totalRuns=30; ${extra || ''}; initGame();`);
   return g;
 }
 const rooms = g => JSON.parse(g.eval('JSON.stringify(trapRooms)'));
