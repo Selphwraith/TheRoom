@@ -5978,11 +5978,19 @@ function arrowWallDraw(room){
     }
   }
   // plates: an outlined square with a chevron for the direction of fire; dim while reloading
+  const pArt=TrapArt.ready('plate_idle')&&TrapArt.ready('plate_pressed');
+  if(!pArt) TrapArt.want('plate_idle'),TrapArt.want('plate_pressed');
   for(const pl of st.plates){
     const x=pl.c*T,y=pl.r*T, hot=pl.t>=0, spent=pl.cd>0&&!hot;
+    if(pArt){ // the imported plate: raised when ready, sunk when pressed or reloading (dimmed too, so a phone can tell them apart)
+      TrapArt.draw(hot||spent?'plate_pressed':'plate_idle','south',x+T/2,y+T/2,{h:T*0.82,alpha:spent?0.55:1});
+      if(hot){ ctx.strokeStyle='rgba(255,200,90,0.95)'; ctx.lineWidth=2; ctx.strokeRect(x+T*0.1,y+T*0.1,T*0.8,T*0.8); }
+    } else {
     ctx.strokeStyle=hot?'rgba(255,200,90,0.95)':spent?'rgba(150,150,150,0.28)':'rgba(215,170,110,0.62)';
     ctx.lineWidth=2;
     ctx.strokeRect(x+T*0.14,y+T*0.14,T*0.72,T*0.72);
+    }
+    ctx.strokeStyle=hot?'rgba(255,200,90,0.95)':spent?'rgba(150,150,150,0.5)':pArt?'rgba(225,200,150,0.9)':'rgba(215,170,110,0.62)'; // the chevron: the way its arrows fly
     ctx.beginPath();
     const cx=x+T/2,cy=y+T/2,k=T*0.16;
     if(pl.dc){ ctx.moveTo(cx-pl.dc*k,cy-k);ctx.lineTo(cx+pl.dc*k,cy);ctx.lineTo(cx-pl.dc*k,cy+k); }
@@ -6016,6 +6024,8 @@ registerTrapKind({id:'arrow_wall',name:'ARROW WALL',desc:'DON\'T STEP ON THE PLA
 // ═══════════════════════════════════════
 var TrapArt=(function(){
   const SPEC={blade:{src:'sprites/traps/blade.png',cell:80},hinge_door:{src:'sprites/traps/hinge_door.png',cell:128},vent:{src:'sprites/traps/vent.png',cell:64}};
+  for(const n of ['flag_plain','flag_cracked','flag_crumble','flag_hollow','plate_idle','plate_pressed','statue_sun','statue_moon','statue_star','statue_eye']) SPEC[n]={src:'sprites/traps/'+n+'.png',cell:64};
+  SPEC.boulder={src:'sprites/traps/boulder.png',cell:128};
   const DIRS=['south','south-east','east','north-east','north','north-west','west','south-west'];
   const reg={};
   function want(name){
@@ -6033,7 +6043,7 @@ var TrapArt=(function(){
           for(let yy=0;yy<sp.cell;yy++) for(let xx=0;xx<sp.cell;xx++){
             if(d[((yy)*img.width+(i*sp.cell+xx))*4+3]>8){ if(xx<x0)x0=xx; if(xx>x1)x1=xx; if(yy<y0)y0=yy; if(yy>y1)y1=yy; }
           }
-          fr.push(x1<0?{sx:i*sp.cell,sy:0,w:1,h:1}:{sx:i*sp.cell+x0,sy:y0,w:x1-x0+1,h:y1-y0+1}); // the pixels of this view, margins trimmed
+          fr.push(x1<0?{sx:i*sp.cell,sy:0,w:1,h:1,ox:0,oy:0}:{sx:i*sp.cell+x0,sy:y0,w:x1-x0+1,h:y1-y0+1,ox:x0,oy:y0}); // the pixels of this view, margins trimmed
         }
         e.img=img; e.frames=fr; e.ok=true;
       }catch(err){ e.ok=false; }
@@ -6050,7 +6060,19 @@ var TrapArt=(function(){
     want(name);
     const e=reg[name], f=frame(name,dir); if(!f) return false;
     o=o||{};
-    const sc=(o.h||f.h)/f.h, w=f.w*sc, h=f.h*sc, pv=o.pivot||[0.5,0.5];
+    // o.cell: size the whole cell (not the trimmed pixels) to this many px and pivot on a point of the cell, so views of
+    // one object that trim differently (a statue turning) keep one scale and one spot for their feet
+    const pv=o.pivot||[0.5,0.5];
+    if(o.cell){
+      const k=o.cell/e.cell, dx=(f.ox-e.cell*pv[0])*k, dy=(f.oy-e.cell*pv[1])*k;
+      ctx.save(); ctx.imageSmoothingEnabled=false;
+      if(o.alpha!=null) ctx.globalAlpha=o.alpha;
+      ctx.translate(x,y); if(o.rot) ctx.rotate(o.rot);
+      ctx.drawImage(e.img,f.sx,f.sy,f.w,f.h,dx,dy,f.w*k,f.h*k);
+      ctx.restore();
+      return true;
+    }
+    const sc=(o.h||f.h)/f.h, w=f.w*sc, h=f.h*sc;
     ctx.save();
     ctx.imageSmoothingEnabled=false;
     if(o.alpha!=null) ctx.globalAlpha=o.alpha;
@@ -6269,12 +6291,26 @@ function pitfallUpdate(room,dt){
 function pitfallDraw(room){
   const st=room.st; if(!st||!st.tiles) return;
   const now=performance.now();
-  for(let r=room.r0;r<=room.r1;r++) for(let c=room.c0;c<=room.c1;c++){ // flagstone seams everywhere, so the room reads as a floor
+  const art=TrapArt.ready('flag_plain')&&TrapArt.ready('flag_cracked')&&TrapArt.ready('flag_crumble')&&TrapArt.ready('flag_hollow'); // the four imported flagstones
+  if(!art) TrapArt.want('flag_plain'),TrapArt.want('flag_cracked'),TrapArt.want('flag_crumble'),TrapArt.want('flag_hollow');
+  if(art){
+    // every tile a flagstone with a little grout between. A hollow and a solid cracked tile look the same: the dust is the tell.
+    const byKey=new Map(st.tiles.map(t=>[t.r*COLS+t.c,t]));
+    for(let r=room.r0;r<=room.r1;r++) for(let c=room.c0;c<=room.c1;c++){
+      const x=c*T,y=r*T, t=byKey.get(r*COLS+c), k=t?t.k:0;
+      ctx.fillStyle='rgba(8,6,5,0.8)'; ctx.fillRect(x,y,T,T);
+      const crumbling=k===3, shake=crumbling?Math.sin(now/22+r*3)*T*0.03:0;
+      const name=k===4?'flag_hollow':crumbling?'flag_crumble':k===0?'flag_plain':'flag_cracked';
+      TrapArt.draw(name,'east',x+T/2+shake,y+T/2,{h:T*0.94});
+      if(crumbling){ ctx.fillStyle='rgba(60,25,15,'+(0.15+0.25*(1-t.t/pitTellMs()))+')'; ctx.fillRect(x+shake,y,T,T); }
+    }
+  } else for(let r=room.r0;r<=room.r1;r++) for(let c=room.c0;c<=room.c1;c++){ // flagstone seams everywhere, so the room reads as a floor
     ctx.strokeStyle='rgba(20,15,10,0.35)'; ctx.lineWidth=1; ctx.strokeRect(c*T+0.5,r*T+0.5,T-1,T-1);
   }
   for(const t of st.tiles){
     const x=t.c*T,y=t.r*T;
     if(t.k===0) continue;
+    if(art&&t.k===4) continue;
     if(t.k===4){ // a hole: dark, with a rim
       ctx.fillStyle='rgba(4,2,2,0.96)'; ctx.fillRect(x+T*0.06,y+T*0.06,T*0.88,T*0.88);
       ctx.strokeStyle='rgba(120,95,70,0.7)'; ctx.lineWidth=2; ctx.strokeRect(x+T*0.06,y+T*0.06,T*0.88,T*0.88);
@@ -6282,16 +6318,18 @@ function pitfallDraw(room){
       continue;
     }
     const crumbling=t.k===3, shake=crumbling?Math.sin(now/22+t.r*3)*T*0.025:0;
-    if(crumbling){ ctx.fillStyle='rgba(60,25,15,'+(0.25+0.3*(1-t.t/pitTellMs()))+')'; ctx.fillRect(x+shake,y,T,T); }
-    // the hairline crack, a little different on every tile
-    const h=(t.r*31+t.c*17)&15;
-    ctx.strokeStyle=crumbling?'rgba(230,180,120,0.9)':'rgba(15,10,8,0.8)'; ctx.lineWidth=crumbling?2:1.5;
-    ctx.beginPath();
-    ctx.moveTo(x+shake+T*(0.18+0.04*(h%5)),y+T*0.12);
-    ctx.lineTo(x+shake+T*0.46,y+T*(0.38+0.015*h));
-    ctx.lineTo(x+shake+T*(0.3+0.02*(h%4)),y+T*0.66);
-    ctx.lineTo(x+shake+T*(0.58+0.03*(h%3)),y+T*0.9);
-    ctx.stroke();
+    if(!art){
+      if(crumbling){ ctx.fillStyle='rgba(60,25,15,'+(0.25+0.3*(1-t.t/pitTellMs()))+')'; ctx.fillRect(x+shake,y,T,T); }
+      // the hairline crack, a little different on every tile
+      const h=(t.r*31+t.c*17)&15;
+      ctx.strokeStyle=crumbling?'rgba(230,180,120,0.9)':'rgba(15,10,8,0.8)'; ctx.lineWidth=crumbling?2:1.5;
+      ctx.beginPath();
+      ctx.moveTo(x+shake+T*(0.18+0.04*(h%5)),y+T*0.12);
+      ctx.lineTo(x+shake+T*0.46,y+T*(0.38+0.015*h));
+      ctx.lineTo(x+shake+T*(0.3+0.02*(h%4)),y+T*0.66);
+      ctx.lineTo(x+shake+T*(0.58+0.03*(h%3)),y+T*0.9);
+      ctx.stroke();
+    }
     // dust sifts out of a hollow tile for a moment every couple of seconds (always, once it has begun to crumble)
     const hollow=t.k===2||crumbling;
     if(hollow){
@@ -6412,9 +6450,16 @@ function stoneDraw(room){
   const pa=stoneCell(room,st.plateK,1), pb=stoneCell(room,st.plateK,2);
   const px0=Math.min(pa[1],pb[1])*T, py0=Math.min(pa[0],pb[0])*T, pw=(Math.abs(pa[1]-pb[1])+1)*T, ph=(Math.abs(pa[0]-pb[0])+1)*T;
   const spent=st.cd>0||s;
+  const pArt=TrapArt.ready('plate_idle')&&TrapArt.ready('plate_pressed');
+  if(!pArt) TrapArt.want('plate_idle'),TrapArt.want('plate_pressed');
+  if(pArt){ // one imported plate on each of the two lane tiles
+    for(const q of [pa,pb]) TrapArt.draw(spent?'plate_pressed':'plate_idle','south',q[1]*T+T/2,q[0]*T+T/2,{h:T*0.88,alpha:spent&&!s?0.6:1});
+    if(s){ ctx.strokeStyle='rgba(255,200,90,0.95)'; ctx.lineWidth=2; ctx.strokeRect(px0+T*0.08,py0+T*0.08,pw-T*0.16,ph-T*0.16); }
+  } else {
   ctx.strokeStyle=s?'rgba(255,200,90,0.95)':spent?'rgba(150,150,150,0.3)':'rgba(215,170,110,0.7)'; ctx.lineWidth=2;
   ctx.strokeRect(px0+T*0.12,py0+T*0.12,pw-T*0.24,ph-T*0.24);
   ctx.beginPath(); ctx.arc(px0+pw/2,py0+ph/2,T*0.22,0,Math.PI*2); ctx.stroke();
+  }
   // the rumble: dust falling at the end the boulder will come from
   if(tell){
     const endX=s.from?(h?room.c1:room.r1):(h?room.c0:room.r0);
@@ -6430,6 +6475,10 @@ function stoneDraw(room){
     const cx=h?s.pos:(room.c0+2)*T, cy=h?(room.r0+2)*T:s.pos, R=T*0.95;
     ctx.save(); ctx.translate(cx,cy);
     ctx.fillStyle='rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(T*0.12,T*0.16,R,R*0.95,0,0,Math.PI*2); ctx.fill();
+    // the imported boulder: its 8 views run one after the other as it rolls (the stripes move), so it reads as turning
+    const bv=Math.floor(Math.abs(s.pos)/(R*0.55))%8, bd=s.dir<0?7-bv:bv;
+    if(TrapArt.draw('boulder',TrapArt.DIRS[bd],0,0,{h:R*2})){ ctx.restore(); return; }
+    TrapArt.want('boulder');
     ctx.fillStyle='#8a8378'; ctx.beginPath(); ctx.arc(0,0,R,0,Math.PI*2); ctx.fill();
     ctx.strokeStyle='#5c564e'; ctx.lineWidth=3; ctx.stroke();
     ctx.rotate(s.pos/R*(s.dir));           // it turns as it rolls
@@ -6912,6 +6961,8 @@ function statueClue(c,st,R){
   c.beginPath(); c.moveTo(-R*0.95,-R*0.5); c.lineTo(-R*0.15,0); c.lineTo(-R*0.95,R*0.5); c.fill();
   c.beginPath(); c.moveTo(R*0.95,-R*0.5); c.lineTo(R*0.15,0); c.lineTo(R*0.95,R*0.5); c.fill();
 }
+const STATUE_ART=['statue_sun','statue_moon','statue_star','statue_eye'];          // by sign, like STATUE_SIGN_COL
+const STATUE_VIEW=['north','north-east','east','south-east','south','south-west','west','north-west']; // the 8 views, clockwise from facing up the screen
 function statuesDraw(room){
   const st=room.st; if(!st||!st.statues) return;
   const now=performance.now(), tgt=st.solved?-1:statueTarget(room);
@@ -6920,6 +6971,23 @@ function statuesDraw(room){
   st.statues.forEach((s,i)=>{
     const x=s.c*T, y=s.r*T, cx=x+T/2, cy=y+T/2, inPair=st.solved&&(i===st.pair[0]||i===st.pair[1]);
     ctx.fillStyle='#2a2926'; ctx.fillRect(x,y,T,T);                                  // the floor under it (the cell is solid)
+    const sName=STATUE_ART[s.g];
+    if(!TrapArt.ready(sName)) TrapArt.want(sName);
+    const u0=s.turn>0?s.turn/STATUE_TURN_MS:0, ang0=(s.d-u0*u0*(3-2*u0))*Math.PI/2;
+    // the imported statue: the view nearest its facing, so a turn passes through the in-between views. Its pedestal sits on the tile.
+    if(TrapArt.ready(sName)){
+      const col=inPair?'#9fe0a0':STATUE_SIGN_COL[s.g], k8=((Math.round(ang0/(Math.PI/4))%8)+8)%8;
+      ctx.fillStyle='rgba(0,0,0,0.38)'; ctx.beginPath(); ctx.ellipse(cx,cy+T*0.3,T*0.42,T*0.2,0,0,Math.PI*2); ctx.fill();
+      TrapArt.draw(sName,STATUE_VIEW[k8],cx,cy+T*0.46,{cell:T*1.5,pivot:[0.5,0.93]});
+      // which way it faces, in the sign's colour on the floor in front of it: the pair is read from this, so it must not hide in the art
+      ctx.save(); ctx.translate(cx,cy+T*0.12); ctx.rotate(ang0);
+      ctx.fillStyle=col; ctx.strokeStyle='rgba(10,8,6,0.9)'; ctx.lineWidth=1.5;
+      ctx.beginPath(); ctx.moveTo(0,-T*0.64); ctx.lineTo(T*0.2,-T*0.4); ctx.lineTo(-T*0.2,-T*0.4); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.restore();
+      if(inPair){ ctx.strokeStyle='#9fe0a0'; ctx.lineWidth=2; ctx.beginPath(); ctx.ellipse(cx,cy+T*0.3,T*0.44,T*0.22,0,0,Math.PI*2); ctx.stroke(); }
+      if(i===tgt){ ctx.strokeStyle='rgba(255,230,150,'+(0.6+0.35*Math.sin(now/110))+')'; ctx.lineWidth=2.5; ctx.beginPath(); ctx.ellipse(cx,cy+T*0.3,T*0.5,T*0.26,0,0,Math.PI*2); ctx.stroke(); }
+      return;
+    }
     ctx.fillStyle='rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(cx+2,cy+3,T*0.44,T*0.42,0,0,Math.PI*2); ctx.fill();
     ctx.fillStyle='#57524a'; ctx.beginPath(); ctx.arc(cx,cy,T*0.44,0,Math.PI*2); ctx.fill();                 // the pedestal
     ctx.strokeStyle=inPair?'#9fe0a0':STATUE_SIGN_COL[s.g]; ctx.lineWidth=2; ctx.stroke();

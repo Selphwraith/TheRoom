@@ -1,4 +1,116 @@
 {
+  "boulder": {
+    "file": "boulder.png",
+    "cell": 128,
+    "frames": 8,
+    "dirs": [
+      "south",
+      "south-east",
+      "east",
+      "north-east",
+      "north",
+      "north-west",
+      "west",
+      "south-west"
+    ],
+    "from": "Boulder-Idle-spritesheet.zip"
+  },
+  "flag_cracked": {
+    "file": "flag_cracked.png",
+    "cell": 64,
+    "frames": 8,
+    "dirs": [
+      "south",
+      "south-east",
+      "east",
+      "north-east",
+      "north",
+      "north-west",
+      "west",
+      "south-west"
+    ],
+    "from": "Cracked-Cracked_Flagstone-spritesheet.zip"
+  },
+  "flag_crumble": {
+    "file": "flag_crumble.png",
+    "cell": 64,
+    "frames": 8,
+    "dirs": [
+      "south",
+      "south-east",
+      "east",
+      "north-east",
+      "north",
+      "north-west",
+      "west",
+      "south-west"
+    ],
+    "from": "Cracked-Crumbling_Flagstone-spritesheet.zip"
+  },
+  "flag_plain": {
+    "file": "flag_plain.png",
+    "cell": 64,
+    "frames": 8,
+    "dirs": [
+      "south",
+      "south-east",
+      "east",
+      "north-east",
+      "north",
+      "north-west",
+      "west",
+      "south-west"
+    ],
+    "from": "Cracked-Flagstone-spritesheet.zip"
+  },
+  "flag_hollow": {
+    "file": "flag_hollow.png",
+    "cell": 64,
+    "frames": 8,
+    "dirs": [
+      "south",
+      "south-east",
+      "east",
+      "north-east",
+      "north",
+      "north-west",
+      "west",
+      "south-west"
+    ],
+    "from": "Cracked-Hollow_Flagstone-spritesheet.zip"
+  },
+  "plate_idle": {
+    "file": "plate_idle.png",
+    "cell": 64,
+    "frames": 8,
+    "dirs": [
+      "south",
+      "south-east",
+      "east",
+      "north-east",
+      "north",
+      "north-west",
+      "west",
+      "south-west"
+    ],
+    "from": "Pressure_plate-Idle-spritesheet.zip"
+  },
+  "plate_pressed": {
+    "file": "plate_pressed.png",
+    "cell": 64,
+    "frames": 8,
+    "dirs": [
+      "south",
+      "south-east",
+      "east",
+      "north-east",
+      "north",
+      "north-west",
+      "west",
+      "south-west"
+    ],
+    "from": "Pressure_plate-Pressed-spritesheet.zip"
+  },
   "hinge_door": {
     "file": "hinge_door.png",
     "cell": 128,
@@ -46,5 +158,69 @@
       "south-west"
     ],
     "from": "Vent-Idle-spritesheet.zip"
+  },
+  "statue_eye": {
+    "file": "statue_eye.png",
+    "cell": 64,
+    "frames": 8,
+    "dirs": [
+      "south",
+      "south-east",
+      "east",
+      "north-east",
+      "north",
+      "north-west",
+      "west",
+      "south-west"
+    ],
+    "from": "statue_eye-Idle-spritesheet.zip"
+  },
+  "statue_moon": {
+    "file": "statue_moon.png",
+    "cell": 64,
+    "frames": 8,
+    "dirs": [
+      "south",
+      "south-east",
+      "east",
+      "north-east",
+      "north",
+      "north-west",
+      "west",
+      "south-west"
+    ],
+    "from": "statue_moon-Idle-spritesheet.zip"
+  },
+  "statue_star": {
+    "file": "statue_star.png",
+    "cell": 64,
+    "frames": 8,
+    "dirs": [
+      "south",
+      "south-east",
+      "east",
+      "north-east",
+      "north",
+      "north-west",
+      "west",
+      "south-west"
+    ],
+    "from": "statue_star-Idle-spritesheet.zip"
+  },
+  "statue_sun": {
+    "file": "statue_sun.png",
+    "cell": 64,
+    "frames": 8,
+    "dirs": [
+      "south",
+      "south-east",
+      "east",
+      "north-east",
+      "north",
+      "north-west",
+      "west",
+      "south-west"
+    ],
+    "from": "statue_sun-Idle-spritesheet.zip"
   }
 }

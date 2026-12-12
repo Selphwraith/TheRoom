@@ -541,3 +541,23 @@ Kind id `glyphs` (never rename). A **treasure room**, 5 by 7 or 7 by 5, one door
 - **Tuning knobs:** `HOP_DWELL_MS`, `hopTellMs`, `hopRowLen`, `HOP_ARROW_SPEED`, the sideways chance (35 percent, then 60 when the path is too short) in `hopBuild`, the unlock 48.
 - **Not done:** the other puzzle in section 4, plates and blocks (the player pushes a block, so it touches how the player moves: a Fable build); a contract or achievement for any puzzle.
 - Tests: `tests/glyph_hopscotch.test.js` (17). The Daily maze changes with this step.
+
+## 24. As built: the second art import (boulder, flagstones, plates, statues)
+
+Eleven more Pixellab strips, imported with the same script as section 19 (`python3 scripts/import_trap_art.py`, zips in `pixellab/traps/`, strips in `sprites/traps/`, `--check` says whether they match). A zip that holds several states is named in `NAMES` by its whole "Name-State" (a plain "Cracked" would be four things). All are 8 view strips (south, south-east, east, north-east, north, north-west, west, south-west). Each room draws its code made shapes until the picture loads and when it never does.
+
+| Strip (game name) | Cell | Used by |
+|---|---|---|
+| `flag_plain`, `flag_cracked`, `flag_crumble`, `flag_hollow` | 64 | Pitfall: safe tile, cracked tile, a tile giving way (with the shake), the hole |
+| `plate_idle`, `plate_pressed` | 64 | Arrow Wall plates, and the two lane tiles of the Rolling Stone plate. Raised when ready, sunk (and dimmed) when pressed or reloading |
+| `boulder` | 128 | Rolling Stone: the 8 views are stepped through as it rolls |
+| `statue_sun`, `statue_moon`, `statue_star`, `statue_eye` | 64 | Statue Room: one per sign |
+
+- **`TrapArt.draw` gained `cell`** (and every view now records its offset in the cell, `ox` and `oy`): `{cell: px, pivot: [fx, fy]}` sizes the whole cell, not the trimmed pixels, so the views of a turning statue keep one scale and their feet in one place. The other options are unchanged.
+- **Pitfall:** every tile of the room is a flagstone with a little grout. **A solid cracked tile and a hollow cracked tile use the same picture**, so the dust is still the only tell. The crumbling picture shakes as the drawn one did.
+- **Statues:** the view nearest the facing (`STATUE_VIEW`), so a quarter turn passes through the in-between view. The art faces the way the statue faces, but a small pointer in the sign's colour stays on the floor in front of each statue: the pair is read from the facing and it must not hide in a 22 pixel sprite.
+- **Plates:** the arrow wall's chevron stays on top, since the picture has no direction.
+- **Boulder:** the view changes every 0.55 radius rolled, and the drawn ball is still the fallback.
+- **Used views:** flagstones `east` (the `south` view is a slight trapezoid), plates `south`, boulder all eight, statues the compass view. The Idle plate's north view has a stray white outline, so it is never drawn.
+- **Not imported (still code drawn):** lever and rune wheel plates, memory pads, glyph flagstones, the arrow, the niche floor.
+- Tests: `tests/trap_art.test.js` (12 now): the files and zips, the script check, which picture each room asks for, the fallbacks.

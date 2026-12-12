@@ -138,7 +138,7 @@ sheet if it exists, otherwise the unarmed sheet with the weapon icon beside it.
   Bruiser's charge and in Hunter Mode, not on straight runs.
 
 ## Trap art
-Trap pieces (the sword, the spiked hinge door, the vent) are not characters. Their zips go in `pixellab/traps/`, and `python3 scripts/import_trap_art.py` copies each 8 view strip to `sprites/traps/` (no WebP step). See `docs/TRAP_ROOMS_DESIGN.md` section 19.
+Trap pieces (the sword, the spiked hinge door, the vent, the boulder, flagstones, plates and statues) are not characters. Their zips go in `pixellab/traps/`, and `python3 scripts/import_trap_art.py` copies each 8 view strip to `sprites/traps/` (no WebP step). See `docs/TRAP_ROOMS_DESIGN.md` sections 19 and 24.
 
 ## Item icons (hotbar, backpack, stash, merchant, floor items)
 
