@@ -55,6 +55,7 @@ const FILES = [
   'memory_tiles.test.js',
   'rune_wheels.test.js',
   'glyph_hopscotch.test.js',
+  'plates_blocks.test.js',
 ];
 
 const filter = process.argv[2] || '';

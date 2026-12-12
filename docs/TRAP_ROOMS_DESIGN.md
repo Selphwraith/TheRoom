@@ -1,6 +1,6 @@
 # Trap Rooms
 
-Status: **steps 1 to 5 and five puzzle rooms are built** (framework, arrow wall, hallway of blades, pitfall, rolling stone, spiked hinge door, fire vents, statues, levers, memory tiles, rune wheels, glyph hopscotch). They can appear from 8, 12, 16, 20, 24, 28, 32, 36, 40, 44 and 48 escapes, Tier II up. To look at rooms on a phone, add `?trapdemo=1` (every kind, unlocks ignored) or `?trapdemo=<kind id>` (`arrow_wall`, `blades`, `pitfall`, `rolling_stone`, `hinge_door`, `fire_vents`, `statues`, `levers`, `memory`, `runes`, `glyphs`; that kind only) to the address. See sections 13, 15 to 23.
+Status: **steps 1 to 6 are built: six hazards and all six puzzle rooms** (framework, arrow wall, hallway of blades, pitfall, rolling stone, spiked hinge door, fire vents, statues, levers, memory tiles, rune wheels, glyph hopscotch, plates and blocks). They can appear from 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48 and 52 escapes, Tier II up. To look at rooms on a phone, add `?trapdemo=1` (every kind, unlocks ignored) or `?trapdemo=<kind id>` (`arrow_wall`, `blades`, `pitfall`, `rolling_stone`, `hinge_door`, `fire_vents`, `statues`, `levers`, `memory`, `runes`, `glyphs`, `plates`; that kind only) to the address. See sections 13, 15 to 25.
 
 The idea: later in the climb, some mazes get a special room stamped in, a dungeon trap room, the way the treasure
 vault is stamped in today. Blades, a rolling stone, pits, arrows, fire, a gas room that seals itself and wants a
@@ -114,7 +114,7 @@ Same idea as the Minotaur kinds, using escapes (`totalRuns`). Suggested order, e
 | Spiked hinge door | 24 |
 | Fire vents | 28 |
 | Statue puzzle (the first gas room) | 32 |
-| The other puzzles | 36, 40, 44, 48 and on |
+| The other puzzles | 36, 40, 44, 48, 52 |
 
 New kinds join at a third of their normal weight then ramp (as `VARIANT_RAMP`). The first meeting shows a toast and
 is remembered on the profile (`metTraps`). Daily uses every kind that the Daily tier allows.
@@ -164,7 +164,7 @@ interaction to open were added. All three are in section 14.
 | 3. Hallway of blades (**built**) | Rhythm blades, tiers. A shortcut room, see section 16 | Sonnet |
 | 4. Pitfall and rolling stone (**built**) | Cracks, fall and climb out; the boulder run and the niches. See sections 17 and 18 | Sonnet |
 | 5. Spiked hinge door and fire vents (**built**) | Swinging door; the vent pattern and the light. See section 20 | Sonnet |
-| 6. Puzzle rooms (**five are built**) | Sealing door, gas meter, interact and the statue puzzle are in (section 21). The shell, the lever room, memory tiles and rune wheels are in (section 22), glyph hopscotch in section 23. Left: plates and blocks (Fable, the player pushes a block) | Fable for the first, Sonnet after |
+| 6. Puzzle rooms (**all six are built**) | The statue puzzle (section 21), the shell, levers, memory tiles and rune wheels (section 22), glyph hopscotch (section 23), plates and blocks (section 25) | Fable for the first and the last, Sonnet between |
 | 6b. Interaction doors | Hold-to-open door, see section 14 | Sonnet |
 | 6c. Guarded vault | A trap room in front of the vault door, see section 14 | Fable (it touches vault, key and contract rules) |
 | 7. Contracts, achievements | New entries | Sonnet |
@@ -561,3 +561,35 @@ Eleven more Pixellab strips, imported with the same script as section 19 (`pytho
 - **Used views:** flagstones `east` (the `south` view is a slight trapezoid), plates `south`, boulder all eight, statues the compass view. The Idle plate's north view has a stray white outline, so it is never drawn.
 - **Not imported (still code drawn):** lever and rune wheel plates, memory pads, glyph flagstones, the arrow, the niche floor.
 - Tests: `tests/trap_art.test.js` (12 now): the files and zips, the script check, which picture each room asks for, the fallbacks.
+
+## 25. As built: Plates and Blocks, the sixth puzzle room (step 6, the last of the catalogue)
+
+Kind id `plates` (never rename). A **treasure room**, 5 by 7 or 7 by 5, one door one tile wide, a fortress, on the puzzle shell (section 22.1). Opens after **52 escapes**, Tier II up. `?trapdemo=plates` shows it. Five tiles of gold on the far wall.
+
+### 25.1 The puzzle
+
+- **Blocks and plates:** stone blocks stand on the floor and as many plates are set into it. **Two of each to Tier III, three from Tier IV.** Seat a block on every plate (any block on any plate) and the door opens.
+- **Pushing:** walk into a block and keep walking. After **160 ms** of leaning (`PLATE_PUSH_MS`) it slides one tile away from you. Keep the stick held and it goes on, a tile at a time, as you follow it. A brush past does nothing. You must press mostly along one axis (not at a slant) and stand squarely behind the block (within 0.3 of a tile of its line).
+- **A block will not go** into the wall, another block, the plaque tile, the far line where the gold lies, or a tile with anything lying on it (a dropped item or a mine). It cannot be pulled.
+- **Stuck?** Press interact anywhere in the room: **every block slides back to where it began, for 12 percent of the meter** (`PLATE_RESET_COST`). It is free when nothing has moved. If you are standing where a block began you are put on the plaque tile, so you are never inside a block. The screen panel says so while you are sealed in.
+- **Nothing moves before the door seals** (so a block cannot be shoved from the plaque tile), and solved blocks are seated for good.
+- **The meter is one and a half times the shell's** (`PLATE_GAS_MULT`): 42 s on Tier II, 37.5 on III, 33 on IV, 30 from V. Pushing is slow work. The whole room can be read from the plaque tile before the door shuts.
+- **Laid out at random, then solved by a search** (`plateSolve`, over where the blocks are and which part of the floor you can reach). A layout is kept only when the fewest pushes are **3 to 6 on Tier II, 5 to 9 on III, 7 to 12 from IV**, the floor is in one piece at the start and when solved (so no tile, and no gold, is ever walled off), and the first step past the plaque is open. `st.need` is the fewest pushes. If 60 tries find nothing (it has not happened) a plain layout is used, each block one push from its plate.
+- **Minotaur:** none fits the door. **Saved:** where every block is (the saved maze holds them as solid cells, `room.st.blocks` says which), the pushes and the meter. A sealed room with nobody inside opens and puts the blocks back for nothing.
+
+### 25.2 How it touches movement (the reason this was the careful build)
+
+- **A block is a solid cell of the maze**, like a statue's pedestal, that sight passes over (`seeThrough`). So walking, collision, the fog and the save all work as they did. A push swaps two cells (`plateMove`), then calls `trapIndex()` and `invalidateFloorCache()`.
+- **The one thing added to `movePlayer`:** it leaves the way the player is pressing this frame in `_pIntX`, `_pIntY` (a unit vector, zero when he is not pressing). `plateLean` reads it. Nothing in how the player moves has changed.
+- **Slow frames:** on a 30 frames a second phone a step is longer than the gap to the block, so the player cannot get nearer than the middle of his tile. The lean rule only asks that he is in the near half of the tile, and a test walks the puzzle at 33 ms frames.
+- A fortress: the pickaxe, dynamite and a Bruiser's charge cannot break a block (`trapWallLocked`).
+
+### 25.3 The rest
+
+- **Sound:** `block_push.mp3`, a short heavy scrape (a stand-in made in code), played lower for the reset. A block landing on a plate reuses `plate_click`.
+- **Art:** the plates use the imported `plate_idle` and `plate_pressed` (section 24) with a pulsing gold outline that turns green when seated. The block is drawn in code; a Pixellab block can replace it later.
+- **`platePlan(room)`** gives the pushes that solve the room from where things stand (null when only a reset will do). The tests use it, and it is handy from the console.
+- **Tuning knobs:** `PLATE_PUSH_MS`, `PLATE_SLIDE_MS`, `PLATE_RESET_COST`, `PLATE_GAS_MULT`, `plateCount`, `plateNeedRange`, the unlock 52.
+- **Placement** (25 mazes per tier, only this kind open, 2 rooms asked for): 45, 40, 41, 37 of 50 on Tiers II to V. All twelve kinds together soaked in 28 mazes (70 rooms): 0 errors.
+- **Not done:** a contract or achievement, block art, a recording of the scrape. Inner walls or more blocks would make harder rooms; that is a tuning step.
+- Tests: `tests/plates_blocks.test.js` (16): the real keys and the real `movePlayer` walk the solution in 40 mazes with over a third of the meter left, the push rules, the reset, the save. The Daily maze changes with this step.
