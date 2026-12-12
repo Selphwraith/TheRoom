@@ -2928,6 +2928,7 @@ const SOUND_FILES={
   pad_note:        'sounds/pad_note.mp3',        // a memory pad rings (played at four pitches): a clear bell
   rune_turn:       'sounds/rune_turn.mp3',       // a rune wheel clicks round to its next rune
   glyph_step:      'sounds/glyph_step.mp3',      // a right glyph tile in the hopscotch room: a soft stone tick and a faint chime
+  block_push:      'sounds/block_push.mp3',      // a stone block slides one tile in the plates and blocks room: a short heavy scrape
   // Music
   music_game:      'sounds/music_game.mp3',
   music_menu:      'sounds/music_menu.mp3',
@@ -3147,6 +3148,7 @@ SOUND_STANDIN.puzzle_wrong=()=>synthBuf(0.45,t=>{
 SOUND_STANDIN.pad_note=()=>synthBuf(0.9,t=>_bell(t,0,523.25,6,0.7)+_note(t,0,261.6,8,0.15)); // one clear bell, played at four pitches
 SOUND_STANDIN.rune_turn=()=>synthBuf(0.3,t=>_note(t,0,150,35,0.5)+_noise(t,0,40,0.3)+_note(t,0.09,420,40,0.25)+_noise(t,0.09,60,0.15));
 SOUND_STANDIN.glyph_step=()=>synthBuf(0.25,t=>_note(t,0,180,40,0.35)+_noise(t,0,90,0.12)+_bell(t,0.01,880,14,0.18));
+SOUND_STANDIN.block_push=()=>synthBuf(0.32,t=>_noise(t,0,9,0.5)*Math.min(1,t/0.03)*(0.6+0.4*Math.sin(_TAU*38*t))+_note(t,0,70,10,0.35)+_note(t,0.24,95,30,0.3));
 function useStandIn(name){
   try{
     if(sounds[name]||!SOUND_STANDIN[name]||!audioCtx) return;
@@ -7476,6 +7478,247 @@ registerTrapKind({id:'glyphs',name:'GLYPH HOPSCOTCH',desc:'THE DOOR SEALS. HOP T
   size:function(){ return ri(0,1)?[5,7]:[7,5]; },unlock:48,minTier:2,minoCost:0,minoSlow:1,fortress:true,
   build:hopBuild,update:hopUpdate,draw:hopDraw,hud:hopHud});
 
+// ═══════════════════════════════════════
+// TRAP KIND: PLATES AND BLOCKS (docs/TRAP_ROOMS_DESIGN.md section 25)
+// A tiny block pushing puzzle. Stone blocks stand on the floor and as many plates are set into it. Walk into a block and
+// keep walking: after a moment it slides one tile away from you, if the tile beyond is free. Seat a block on every plate
+// and the door opens. A block cannot be pulled, so one pushed into a corner is stuck: press interact and every block
+// slides back to where it began, for a share of the meter. Two blocks to Tier III, three from Tier IV.
+// A block is a solid cell of the maze (like a statue's pedestal) that sight passes over, so nothing else about walking
+// changes: the one new thing the player's movement gives is which way he is pressing (_pIntX, _pIntY).
+// The room is laid out at random and then solved by a search, and only kept when the fewest pushes fall in the tier's range.
+// ═══════════════════════════════════════
+const PLATE_PUSH_MS=160;        // how long he leans on a block before it goes (a brush past does nothing)
+const PLATE_SLIDE_MS=150;       // the slide to the next tile, drawn; the block is already there for the rules
+const PLATE_RESET_COST=0.12;    // share of the meter a reset costs
+const PLATE_GAS_MULT=1.5;       // the meter is longer here: pushing is slow work
+function plateCount(){ return puzzleTier()>=4?3:2; }
+function plateNeedRange(){ const t=puzzleTier(); return t<=2?[3,6]:t===3?[5,9]:[7,12]; } // fewest pushes a layout must need
+const PLATE_DIRS=[[1,0],[-1,0],[0,1],[0,-1]];
+// The fewest pushes that seat every block, by a search over (where the blocks are, which part of the floor he can walk).
+// Cells are numbered u*M+v in the room's own frame. ban marks tiles no block may enter. Returns null when there is no way
+// within maxD pushes, else {n, path:[{from,to,stand}]} (the block's cell, where it goes, where he stands to push it).
+function plateSolve(L,M,blocks,plates,ban,start,maxD){
+  const N=L*M, num=(a,b)=>a-b, goal=plates.slice().sort(num).join(',');
+  const flood=(bl,s)=>{
+    const seen=new Uint8Array(N), occ=new Uint8Array(N); for(const b of bl) occ[b]=1;
+    const q=[s]; seen[s]=1; let min=s;
+    for(let h=0;h<q.length;h++){
+      const i=q[h], u=(i/M)|0, v=i%M;
+      for(const[du,dv] of PLATE_DIRS){
+        const nu=u+du, nv=v+dv; if(nu<0||nu>=L||nv<0||nv>=M) continue;
+        const j=nu*M+nv; if(seen[j]||occ[j]) continue;
+        seen[j]=1; if(j<min) min=j; q.push(j);
+      }
+    }
+    return {seen,occ,min};
+  };
+  const first={bl:blocks.slice().sort(num),p:start,par:null,mv:null};
+  const out=n=>{ const path=[]; for(let x=n;x.par;x=x.par) path.unshift(x.mv); return {n:path.length,path}; };
+  if(first.bl.join(',')===goal) return out(first);
+  let frontier=[first], count=0; const done=new Set();
+  for(let depth=0;depth<maxD&&frontier.length;depth++){
+    const next=[];
+    for(const node of frontier){
+      const f=flood(node.bl,node.p), key=node.bl.join(',')+'|'+f.min;
+      if(done.has(key)) continue; done.add(key);
+      for(let bi=0;bi<node.bl.length;bi++){
+        const b=node.bl[bi], u=(b/M)|0, v=b%M;
+        for(const[du,dv] of PLATE_DIRS){
+          const su=u-du, sv=v-dv, tu=u+du, tv=v+dv;
+          if(su<0||su>=L||sv<0||sv>=M||tu<0||tu>=L||tv<0||tv>=M) continue;
+          const s=su*M+sv, t=tu*M+tv;
+          if(!f.seen[s]||f.occ[t]||ban[t]) continue;
+          const bl=node.bl.slice(); bl[bi]=t; bl.sort(num);
+          const child={bl,p:b,par:node,mv:{from:b,to:t,stand:s}};
+          if(bl.join(',')===goal) return out(child);
+          next.push(child);
+          if(++count>60000) return null;
+        }
+      }
+    }
+    frontier=next;
+  }
+  return null;
+}
+// Every free tile joined to every other (so wherever he stands he can walk anywhere a block is not).
+function plateOpenFloor(L,M,blocks){
+  const N=L*M, occ=new Uint8Array(N); for(const b of blocks) occ[b]=1;
+  let s=-1, free=0; for(let i=0;i<N;i++) if(!occ[i]){ free++; if(s<0) s=i; }
+  const seen=new Uint8Array(N), q=[s]; seen[s]=1; let got=1;
+  for(let h=0;h<q.length;h++){
+    const i=q[h], u=(i/M)|0, v=i%M;
+    for(const[du,dv] of PLATE_DIRS){
+      const nu=u+du, nv=v+dv; if(nu<0||nu>=L||nv<0||nv>=M) continue;
+      const j=nu*M+nv; if(seen[j]||occ[j]) continue; seen[j]=1; got++; q.push(j);
+    }
+  }
+  return got===free;
+}
+function plateBan(f){ const ban=new Uint8Array(f.L*f.M); ban[f.vd]=1; for(let v=0;v<f.M;v++) ban[(f.L-1)*f.M+v]=1; return ban; } // the plaque tile and the far line (the gold)
+function platesBuild(room){
+  const base=puzzleBase(room,5), f=puzzleFrame(room), L=f.L, M=f.M, n=plateCount(), [lo,hi]=plateNeedRange();
+  base.gasMax=Math.round(base.gasMax*PLATE_GAS_MULT); base.gas=base.gasMax;
+  const ban=plateBan(f), start=f.vd, pool=[];
+  for(let u=1;u<=L-2;u++) for(let v=0;v<M;v++) pool.push(u*M+v); // never on the door's line or the gold's
+  let best=null;
+  for(let tries=0;tries<60&&!best;tries++){
+    puzzleShuffle(pool);
+    const plates=pool.slice(0,n), blocks=pool.slice(n,2*n);
+    if(blocks.includes(1*M+start)) continue; // the step past the plaque tile is always open
+    if(!plateOpenFloor(L,M,blocks)||!plateOpenFloor(L,M,plates)) continue; // no walled off pocket, at the start or when solved
+    const sol=plateSolve(L,M,blocks,plates,ban,start,hi);
+    if(sol&&sol.n>=lo) best={plates,blocks,need:sol.n};
+  }
+  if(!best){ // a plain layout that always works: each block one push short of its plate, pushed from the door's line
+    const plates=[], blocks=[]; for(let i=0;i<n;i++){ blocks.push(1*M+i*2); plates.push(2*M+i*2); }
+    best={plates,blocks,need:n};
+  }
+  const rc=i=>f.cell((i/M)|0,i%M);
+  const blocks=best.blocks.map(i=>{ const [r,c]=rc(i); return {r,c,r0:r,c0:c,fr:r,fc:c,slide:0}; });
+  const plates=best.plates.map(i=>{ const [r,c]=rc(i); return {r,c}; });
+  for(const b of blocks) grid[b.r][b.c]=WALL; // a block is solid
+  room.st=Object.assign(base,{blocks,plates,need:best.need,pushes:0,resets:0,push:null});
+  room.objs=[];
+}
+// The pushes that solve the room from where things stand now (for tests and for looking into a report): null when it
+// cannot be solved without a reset, else [{from:[r,c], to:[r,c], stand:[r,c]}].
+function platePlan(room,maxD){
+  const st=room.st, f=puzzleFrame(room), idx=new Map();
+  for(let u=0;u<f.L;u++) for(let v=0;v<f.M;v++){ const [r,c]=f.cell(u,v); idx.set(r*COLS+c,u*f.M+v); }
+  const at=o=>idx.get(o.r*COLS+o.c), rc=i=>f.cell((i/f.M)|0,i%f.M);
+  const here=P&&trapInside(room,P.r,P.c)?idx.get(P.r*COLS+P.c):f.vd;
+  const sol=plateSolve(f.L,f.M,st.blocks.map(at),st.plates.map(at),plateBan(f),here,maxD||40);
+  return sol&&sol.path.map(m=>({from:rc(m.from),to:rc(m.to),stand:rc(m.stand)}));
+}
+function plateBlockAt(st,r,c){ return st.blocks.findIndex(b=>b.r===r&&b.c===c); }
+function plateOn(st,p){ return st.blocks.some(b=>b.r===p.r&&b.c===p.c); }
+function platesSolved(st){ return st.plates.every(p=>plateOn(st,p))&&st.blocks.every(b=>!(b.slide>0)); }
+// May a block be pushed onto this tile: open floor of the room, not the plaque tile, not the far line, nothing lying on it.
+function plateFree(room,r,c){
+  const st=room.st;
+  if(!trapInside(room,r,c)||grid[r][c]!==FLOOR) return false;
+  if(r===st.entry[0]&&c===st.entry[1]) return false;
+  const d=room.doors[0].side;
+  if((d==='n'&&r===room.r1)||(d==='s'&&r===room.r0)||(d==='w'&&c===room.c1)||(d==='e'&&c===room.c0)) return false;
+  if(items.some(i=>i.r===r&&i.c===c)||powerupItems.some(i=>i.r===r&&i.c===c)||traps.some(i=>i.r===r&&i.c===c)) return false;
+  return true;
+}
+function plateMove(room,b,r,c){
+  grid[b.r][b.c]=FLOOR; b.fr=b.r; b.fc=b.c; b.r=r; b.c=c; grid[r][c]=WALL; b.slide=PLATE_SLIDE_MS;
+  trapIndex(); invalidateFloorCache();
+}
+// The block he is leaning on, and which way: he presses mostly along one axis, stands squarely behind it, in the near half of his tile.
+function plateLean(room){
+  const st=room.st; if(!P||!P.alive) return null;
+  const ax=Math.abs(_pIntX), ay=Math.abs(_pIntY); if(Math.max(ax,ay)<0.75) return null;
+  const dr=ay>ax?Math.sign(_pIntY):0, dc=ay>ax?0:Math.sign(_pIntX);
+  const i=plateBlockAt(st,P.r+dr,P.c+dc); if(i<0||st.blocks[i].slide>0) return null;
+  const offR=P.ry-ty(P.r), offC=P.rx-tx(P.c);
+  if(Math.abs(dr?offC:offR)>T*0.3) return null;       // not squarely behind it
+  if((dr?offR*dr:offC*dc)<-T*0.05) return null;       // still coming up to it (on a slow frame he cannot get closer than the middle of his tile)
+  return {i,dr,dc};
+}
+function platesReset(room,quiet){
+  const st=room.st; if(!st||!st.blocks) return false;
+  if(st.blocks.every(b=>b.r===b.r0&&b.c===b.c0&&!(b.slide>0))) return false;
+  for(const b of st.blocks) grid[b.r][b.c]=FLOOR;
+  for(const b of st.blocks){ b.fr=b.r; b.fc=b.c; b.r=b.r0; b.c=b.c0; b.slide=quiet?0:PLATE_SLIDE_MS*1.6; grid[b.r][b.c]=WALL; }
+  st.push=null;
+  // he must not end up inside a block: if he overlaps one that came back, he is stood on the plaque tile
+  if(P&&P.alive&&trapInside(room,P.r,P.c)){
+    const hw=T*0.38, hit=[[P.ry-hw,P.rx-hw],[P.ry-hw,P.rx+hw],[P.ry+hw,P.rx-hw],[P.ry+hw,P.rx+hw]].some(([y,x])=>grid[Math.floor(y/T)]?.[Math.floor(x/T)]===WALL);
+    if(hit){
+      if(grid[P.r][P.c]===WALL){ P.r=st.entry[0]; P.c=st.entry[1]; }
+      P.rx=tx(P.c); P.ry=ty(P.r);
+    }
+  }
+  trapIndex(); invalidateFloorCache();
+  return true;
+}
+function platesInteract(room){
+  const st=room.st; if(!st||!st.blocks||st.solved||!room.sealed) return false;
+  if(!platesReset(room,false)) return true; // nothing has moved: the press is used, nothing is paid
+  st.resets=(st.resets||0)+1;
+  try{ playSoundAt('block_push',1,0.03,P.r,P.c,14,0.7); showToast('THE BLOCKS SLIDE BACK',1300); }catch(e){}
+  puzzlePenalty(room,PLATE_RESET_COST);
+  return true;
+}
+function platesUpdate(room,dt){
+  const st=room.st; if(!st||!st.blocks) return;
+  dt=Math.min(dt,50);
+  for(const b of st.blocks) if(b.slide>0) b.slide=Math.max(0,b.slide-dt);
+  const res=puzzleTick(room,dt,{solved:room.sealed&&platesSolved(st),seal:'SEALED IN. PUSH THE BLOCKS ONTO THE PLATES',
+    onReset:r=>platesReset(r,true)});
+  if(res!=='gas'){ st.push=null; return; }
+  const lean=plateLean(room);
+  if(!lean){ st.push=null; return; }
+  if(!st.push||st.push.i!==lean.i||st.push.dr!==lean.dr||st.push.dc!==lean.dc) st.push={i:lean.i,dr:lean.dr,dc:lean.dc,t:0};
+  st.push.t+=dt;
+  if(st.push.t<PLATE_PUSH_MS) return;
+  const b=st.blocks[lean.i], r=b.r+lean.dr, c=b.c+lean.dc;
+  if(!plateFree(room,r,c)){ st.push.t=PLATE_PUSH_MS; return; } // it will not go: he keeps leaning, nothing happens
+  plateMove(room,b,r,c);
+  st.pushes=(st.pushes||0)+1; st.push=null;
+  const seated=st.plates.some(p=>p.r===r&&p.c===c);
+  try{ playSoundAt('block_push',0.9,0.06,r,c,14); if(seated) playSoundAt('plate_click',0.9,0.03,r,c,14); }catch(e){}
+}
+// The clue: one plate per block, filled in as blocks are seated; once sealed in, how to put the blocks back.
+function platesClue(room){
+  const st=room.st;
+  return (c,R,maxW)=>{
+    const n=st.plates.length, s=Math.min(R*1.1,maxW/(n*3.2)), step=s*3, big=R>=9&&room.sealed, y=big?-R*0.45:0;
+    for(let i=0;i<n;i++){
+      const x=(i-(n-1)/2)*step, on=plateOn(st,st.plates[i]);
+      c.strokeStyle=on?'#9fe0a0':'#e8dcc0'; c.lineWidth=Math.max(1.5,s*0.16); c.strokeRect(x-s,y-s,s*2,s*2);
+      if(on){ c.fillStyle='#8f897f'; c.fillRect(x-s*0.68,y-s*0.68,s*1.36,s*1.36); c.strokeStyle='#9fe0a0'; c.strokeRect(x-s*0.68,y-s*0.68,s*1.36,s*1.36); }
+      else { c.beginPath(); c.moveTo(x,y-s*0.5); c.lineTo(x+s*0.5,y); c.lineTo(x,y+s*0.5); c.lineTo(x-s*0.5,y); c.closePath(); c.stroke(); }
+    }
+    if(big){
+      c.fillStyle='rgba(232,220,192,0.85)'; c.font=Math.round(R*0.72)+'px Georgia,serif'; c.textAlign='center'; c.textBaseline='middle';
+      c.fillText('STUCK? PRESS INTERACT: THE BLOCKS GO BACK',0,R*1.25);
+    }
+  };
+}
+function platesDraw(room){
+  const st=room.st; if(!st||!st.blocks) return;
+  const now=performance.now();
+  puzzlePlaque(room,platesClue(room));
+  const pArt=TrapArt.ready('plate_idle')&&TrapArt.ready('plate_pressed');
+  if(!pArt) TrapArt.want('plate_idle'),TrapArt.want('plate_pressed');
+  for(const p of st.plates){
+    const x=p.c*T, y=p.r*T, on=plateOn(st,p);
+    if(grid[p.r][p.c]===WALL){ ctx.fillStyle='#2a2926'; ctx.fillRect(x,y,T,T); } // the floor under a seated block (the cell is solid)
+    if(!pArt||!TrapArt.draw(on?'plate_pressed':'plate_idle','south',x+T/2,y+T/2,{h:T*0.9})){
+      ctx.fillStyle='rgba(60,54,46,0.9)'; ctx.fillRect(x+T*0.1,y+T*0.1,T*0.8,T*0.8);
+    }
+    const a=on?0.95:0.55+0.25*Math.sin(now/260);
+    ctx.strokeStyle=on?'rgba(159,224,160,'+a+')':'rgba(240,200,110,'+a+')'; ctx.lineWidth=2;
+    ctx.strokeRect(x+T*0.08,y+T*0.08,T*0.84,T*0.84);
+    if(!on){ const cx=x+T/2, cy=y+T/2, q=T*0.2; ctx.beginPath(); ctx.moveTo(cx,cy-q); ctx.lineTo(cx+q,cy); ctx.lineTo(cx,cy+q); ctx.lineTo(cx-q,cy); ctx.closePath(); ctx.stroke(); }
+  }
+  for(let i=0;i<st.blocks.length;i++){
+    const b=st.blocks[i], u=b.slide>0?Math.min(1,b.slide/PLATE_SLIDE_MS):0, e=u*u*(3-2*u);
+    let x=(b.c+(b.fc-b.c)*e)*T, y=(b.r+(b.fr-b.r)*e)*T;
+    if(!st.plates.some(p=>p.r===b.r&&p.c===b.c)){ ctx.fillStyle='#2a2926'; ctx.fillRect(b.c*T,b.r*T,T,T); } // the floor under it
+    if(st.push&&st.push.i===i){ const k=Math.min(1,st.push.t/PLATE_PUSH_MS)*T*0.05; x+=st.push.dc*k; y+=st.push.dr*k; } // it gives a little as he leans
+    const seated=u===0&&st.plates.some(p=>p.r===b.r&&p.c===b.c), m=T*0.1;
+    ctx.fillStyle='rgba(0,0,0,0.4)'; ctx.fillRect(x+m+2,y+m+3,T-2*m,T-2*m);
+    ctx.fillStyle='#8f897f'; ctx.fillRect(x+m,y+m,T-2*m,T-2*m);
+    ctx.fillStyle='#aaa397'; ctx.fillRect(x+m,y+m,T-2*m,T*0.12); ctx.fillRect(x+m,y+m,T*0.12,T-2*m);       // lit edges
+    ctx.fillStyle='#5f5a52'; ctx.fillRect(x+m,y+T-m-T*0.12,T-2*m,T*0.12); ctx.fillRect(x+T-m-T*0.12,y+m,T*0.12,T-2*m); // shaded edges
+    ctx.strokeStyle='rgba(40,36,30,0.9)'; ctx.lineWidth=1.5;
+    ctx.beginPath(); ctx.moveTo(x+T*0.34,y+T*0.3); ctx.lineTo(x+T*0.5,y+T*0.46); ctx.lineTo(x+T*0.42,y+T*0.66); ctx.stroke();
+    ctx.strokeStyle=seated?'#9fe0a0':'rgba(20,16,12,0.95)'; ctx.lineWidth=seated?2.5:1.5; ctx.strokeRect(x+m,y+m,T-2*m,T-2*m);
+  }
+  puzzleGasDraw(room);
+}
+function platesHud(room,c,w,h){ const st=room.st; if(st&&st.blocks) puzzleHud(room,c,w,h,platesClue(room),'THE DOOR WILL SEAL. PUSH A BLOCK ONTO EVERY PLATE'); }
+registerTrapKind({id:'plates',name:'PLATES AND BLOCKS',desc:'THE DOOR SEALS. WALK INTO A BLOCK TO PUSH IT, SEAT ONE ON EVERY PLATE',job:'treasure',
+  size:function(){ return ri(0,1)?[5,7]:[7,5]; },unlock:52,minTier:2,minoCost:0,minoSlow:1,fortress:true,
+  seeThrough:function(room){ return (room.st&&room.st.blocks||[]).map(b=>[b.r,b.c]); },
+  build:platesBuild,update:platesUpdate,draw:platesDraw,interact:platesInteract,hud:platesHud});
+
 // The loot of treasure trap rooms (docs/TRAP_ROOMS_DESIGN.md 14.1): the vault is the only weapon room, so this pool
 // has gold (richer than the vault's) and a rare Aegis and nothing that is a weapon. A kind names its prize tiles in
 // room.st.prize; the framework fills them here, after the maze's own loot.
@@ -8921,7 +9164,9 @@ function hasLOS(r1,c1,r2,c2){
 // used for pickups, exit detection, AI targeting, and mine triggers.
 const PSPEED = 4.2; // tiles per second
 
+var _pIntX=0,_pIntY=0; // which way the player is pressing this frame (unit vector, 0 when he is not): a block room reads it to know he is pushing
 function movePlayer(dt){
+  _pIntX=0;_pIntY=0;
   if(!P.alive||phase!=='PLAY') return;
   if(_trapLockMs>0) return; // climbing out of a pit
 
@@ -8950,6 +9195,7 @@ function movePlayer(dt){
   // Normalise so diagonal isn't faster
   const len=Math.sqrt(ix*ix+iy*iy);
   const nx=ix/len, ny=iy/len;
+  _pIntX=nx;_pIntY=ny;
   P._walkRate=(hunterMode?_preySpeedMult:1)*speedMult; // his feet keep up too (tickAnims)
   const step=(PSPEED*(hunterMode?_preySpeedMult:1)*speedMult*T*dt)/1000; // pixels this frame
 
