@@ -64,7 +64,7 @@ name, so a replacement recording is levelled the same way. Player steps play at 
 
 `step_stone`, `step_stone2`, `step_stone3`, `minotaur_rumble`, `pickup`, `stun_hit`,
 `mine_place`, `mine_explode`, `noisemaker_ring`, `stone_break`, `wall_smash`, `bow_fire`,
-`melee_swing`, `hit_player`, `hit_minotaur`, `music_game`, `music_menu`.
+`melee_swing`, `hit_player`, `hit_minotaur`, and the six music tracks (see Music below).
 
 ## Not made yet (suggested next)
 
@@ -77,3 +77,33 @@ the Minotaur's own sounds are enough.
 When the player reaches the exit (`phase='WIN'`), `silenceRunSounds(true)` runs before the menu music starts: the Minotaur rumble loop fades to 0, a ringing noisemaker is stopped, the heartbeat timer is cleared, and every one-shot still playing (steps, thuds, a far wall smash) fades out in about 0.1 s. One-shots are remembered in `_liveSrc` by `trackSrc(src,gain)`; **a new place that plays a one-shot by hand should call `trackSrc`**. Music is not tracked, so it is not cut here.
 Death, quitting to the menu and any other end of PLAY cut the loops (not the one-shots, so a death sound or an explosion still plays): the main loop calls `silenceRunSounds(false)` on the first frame that is not PLAY (`_runSilenced`). The win jingle plays after the cut. Test: `tests/sound_cutoff.test.js`.
 
+
+## Music
+
+Six tracks, three slots (`MUSIC_POOLS` in `labyrinth.html`). Each scene moves its slot on to the next track of its pool every time it is entered (the first time: any), so the music changes from run to run.
+
+| Slot | Plays | Pool |
+|---|---|---|
+| `menu` | title screen, shop, between runs | `music_menu`, `music_labyrinth` |
+| `game` | a run, while it is quiet | `music_game`, `music_labyrinth2` |
+| `danger` | a run, while something hunts you | `music_escalation1`, `music_escalation2` |
+
+**To change where a track plays, edit `MUSIC_POOLS`.** To replace an old track outright, take it out of its pool.
+
+### Danger music
+Escalation builds from quiet to loud over its length, so it always **starts from its beginning** when danger begins and the run music is ducked (1 s) while it plays. When danger ends it fades out over 2.5 s and the run music comes back where it would have been. One danger track is used for the whole run (the next run uses the other).
+
+Danger is on while any of these holds, checked five times a second (`dangerWantedNow`):
+- a Minotaur that is hunting you is within 12 tiles of walking (`DANGER_MUSIC_ON`). Hunting means it has your scent, or for the Blind One a sound it is following. It stays on until he is beyond 16 tiles (`DANGER_MUSIC_OFF`), or he loses you, is stunned or dies;
+- a trap has just gone off (`trapNoise` calls `musicDangerTrap`), for 12 s;
+- you are sealed in a trap room with the gas running (`DANGER_MUSIC_SEALED`).
+
+It goes off only after none of that has held for 6 s (`DANGER_MUSIC_CALM_MS`). Never in the title or shop, the tutorial or Hunter Mode.
+
+### Files
+Made from Labyrinth.wav, Labyrinth_II.wav, Escalation_I.wav and Escalation_II.wav (Alex's own tracks). Each was crossfaded end into start over 5 s so it loops without a seam (the originals fade out and fade in), levelled (the Labyrinth and run tracks to -13.2 LUFS like the first two, the Escalation tracks to -12.5 so the switch is a step up), limited to -1 dBFS and encoded as stereo mp3, 44.1 kHz, VBR about 135 kbps (3.4 to 3.7 MB each, 193 to 213 s). The full recordings are not in the repo.
+
+### Memory
+A decoded track is about 75 MB, so the game keeps **at most two decoded** (`MUSIC_MAX_DECODED`): a run needs its own and the danger one. Going back to the title drops the one used longest ago, and the title track is fetched again from the browser's cache (a moment of silence at most). The danger track is fetched as soon as the run's own track is in, so the first danger does not wait for a download.
+
+Tests: `tests/music_pools.test.js` (fake audio context).

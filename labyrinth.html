@@ -2985,18 +2985,32 @@ const SOUND_FILES={
   // Music
   music_game:      'sounds/music_game.mp3',
   music_menu:      'sounds/music_menu.mp3',
+  music_labyrinth: 'sounds/music_labyrinth.mp3',   // title / shop pool, with music_menu
+  music_labyrinth2:'sounds/music_labyrinth2.mp3',  // run pool, with music_game
+  music_escalation1:'sounds/music_escalation1.mp3',// danger music (a Minotaur on your trail, a trap sprung)
+  music_escalation2:'sounds/music_escalation2.mp3',
 };
 
 // ─── Music system ─────────────────────
-// Two looping tracks with crossfade. Master gain sits at 0.35 so
-// music stays under sound effects. Fades over MUSIC_FADE_MS ms.
+// Three slots, each with a pool of tracks (docs/SOUNDS.md, Music):
+//   menu   title screen, shop             music_menu, music_labyrinth
+//   game   a run, while it is quiet       music_game, music_labyrinth2
+//   danger a run, while something hunts   music_escalation1, music_escalation2
+// Each time a scene is entered the slot moves on to the next track of its pool (the first time: any).
+// While danger is on, the danger slot plays from its start and the game slot is ducked; when the danger
+// has been over for a while the game slot comes back where it would have been.
+// Master gain sits at 0.35 so music stays under sound effects.
 const MUSIC_FADE_MS=1800;
+const MUSIC_POOLS={
+  menu:  ['music_menu','music_labyrinth'],
+  game:  ['music_game','music_labyrinth2'],
+  danger:['music_escalation1','music_escalation2'],
+};
+const MUSIC_MAX_DECODED=2; // a decoded track is about 75 MB: never more than two at once (a run needs the game one and the danger one)
+const MUSIC_SLOTS={ menu:{gain:null,src:null,srcKey:null,key:null}, game:{gain:null,src:null,srcKey:null,key:null}, danger:{gain:null,src:null,srcKey:null,key:null} };
+const _musicUsed={};      // key -> when it was last wanted (the one unused longest is dropped first)
 let musicGain=null;       // master music gain → destination
-let musicGameGain=null;   // game track gain
-let musicMenuGain=null;   // menu/shop track gain
-let musicGameSrc=null;
-let musicMenuSrc=null;
-let currentTrack=null;    // 'game' | 'menu' | null
+let currentTrack=null;    // the scene: 'game' | 'menu' | null
 
 // Minotaur proximity audio node chain:
 //   BufferSource (loop) → GainNode (volume by distance) → destination
@@ -3011,8 +3025,8 @@ const STEP_KEYS=['step_stone','step_stone2','step_stone3'];
 let minoStepIdx=0;
 const MINO_STEP_KEYS=['step_stone','step_stone2','step_stone3']; // same files, pitched down in playMinoStep
 
-// The two music tracks are 7.3 MB of the 8.3 MB of sound: they wait their turn.
-const SOUND_MUSIC={music_game:1,music_menu:1};
+// The music tracks are most of the sound: they wait their turn.
+const SOUND_MUSIC={music_game:1,music_menu:1,music_labyrinth:1,music_labyrinth2:1,music_escalation1:1,music_escalation2:1};
 const _soundAsked={}; // name -> the one promise for that file (settles either way)
 // Loudness: a sound listed here is brought to this average level (dB below full scale) when it loads,
 // with a soft limiter so a quiet recording can be lifted without clipping. The footsteps were recorded
@@ -3042,9 +3056,7 @@ function loadSound(name){
     .then(decoded=>{
       sounds[name]=levelSound(name,decoded);
       if(name==='minotaur_rumble') startMinotaurLoop();
-      // Auto-start whichever music track is appropriate once loaded
-      if(name==='music_game'&&currentTrack==='game') startMusicTrack('game');
-      if(name==='music_menu'&&currentTrack==='menu') startMusicTrack('menu');
+      if(SOUND_MUSIC[name]) musicLanded(name); // start it if a scene is waiting for it
     })
     .catch(()=>{ useStandIn(name); }); // no recording (yet): play the one made in code, if there is one
 }
@@ -3222,25 +3234,21 @@ function initAudio(){
     // never pays for the run's music and a run never waits behind the menu's.
     const fx=Object.keys(SOUND_FILES).filter(n=>!SOUND_MUSIC[n]);
     Promise.all(fx.map(loadSound)).then(()=>{
-      if(currentTrack) loadSound(currentTrack==='game'?'music_game':'music_menu');
+      if(currentTrack) musicSync();
     });
     // Minotaur proximity gain
     minoGain=audioCtx.createGain();
     minoGain.gain.value=0;
     minoGain.connect(audioCtx.destination);
     // Music node graph:
-    //   musicGameSrc → musicGameGain ─┐
-    //                                  ├→ musicGain → destination
-    //   musicMenuSrc → musicMenuGain ─┘
+    //   source → its own gain → slot gain (menu | game | danger) ─┐
+    //                                                              ├→ musicGain → destination
     musicGain=audioCtx.createGain();
     musicGain.gain.value=0.35; // master music volume
     musicGain.connect(audioCtx.destination);
-    musicGameGain=audioCtx.createGain();
-    musicGameGain.gain.value=0;
-    musicGameGain.connect(musicGain);
-    musicMenuGain=audioCtx.createGain();
-    musicMenuGain.gain.value=0;
-    musicMenuGain.connect(musicGain);
+    for(const k of Object.keys(MUSIC_SLOTS)){
+      const g=audioCtx.createGain(); g.gain.value=0; g.connect(musicGain); MUSIC_SLOTS[k].gain=g;
+    }
   }catch(e){}
 }
 
@@ -3849,48 +3857,135 @@ function updateMinotaurProximityAudio(){
 }
 
 // ─── Music control ────────────────────
+function musicPick(slot){ // the next track of the slot's pool (the first time: any)
+  const pool=MUSIC_POOLS[slot], S=MUSIC_SLOTS[slot], i=pool.indexOf(S.key);
+  return pool[i<0?Math.floor(Math.random()*pool.length):(i+1)%pool.length];
+}
+// Is the slot meant to be sounding right now?
+function musicWanted(slot){
+  if(slot==='danger') return currentTrack==='game'&&_dgr.on;
+  return currentTrack===slot;
+}
+function musicDiscard(S,sec){ // stop a source: its own gain goes to 0 first, so it never ends on a click
+  const src=S.src, sg=S.sg; S.src=null; S.sg=null; S.srcKey=null;
+  if(!src||!audioCtx) return;
+  try{
+    const t=audioCtx.currentTime;
+    if(sg){ sg.gain.cancelScheduledValues(t); sg.gain.setValueAtTime(sg.gain.value,t); sg.gain.linearRampToValueAtTime(0,t+sec); }
+    src.stop(t+sec+0.05);
+  }catch(e){}
+}
+// Which decoded tracks to keep: the ones a scene needs now, then the most recently wanted
+function musicEvict(){
+  const have=Object.keys(SOUND_MUSIC).filter(k=>sounds[k]);
+  if(have.length<=MUSIC_MAX_DECODED) return;
+  const need={};
+  for(const slot of Object.keys(MUSIC_SLOTS)){
+    if(musicWanted(slot)||(slot==='danger'&&currentTrack==='game')) need[MUSIC_SLOTS[slot].key]=1;
+  }
+  const out=have.filter(k=>!need[k]).sort((x,y)=>(_musicUsed[x]||0)-(_musicUsed[y]||0));
+  while(have.length>MUSIC_MAX_DECODED&&out.length){
+    const k=out.shift();
+    for(const slot of Object.keys(MUSIC_SLOTS)){ const S=MUSIC_SLOTS[slot]; if(S.srcKey===k) musicDiscard(S,0.3); }
+    delete sounds[k]; delete _soundAsked[k]; // fetched again from the browser's cache if it is wanted later
+    have.splice(have.indexOf(k),1);
+  }
+}
+// Bring every slot to what the scene wants: start a source that is wanted and loaded, fade the rest out.
+function musicSync(){
+  if(!audioCtx) return;
+  const now=audioCtx.currentTime;
+  let dangerLive=false;
+  for(const slot of ['danger','menu','game']){ // danger first: the game slot is ducked only once the danger track is really sounding
+    const S=MUSIC_SLOTS[slot]; if(!S.gain) continue;
+    if(slot==='game') dangerLive=_dgr.on&&currentTrack==='game'&&!!MUSIC_SLOTS.danger.src;
+    const want=musicWanted(slot);
+    if(want){
+      if(!S.key) S.key=musicPick(slot);
+      _musicUsed[S.key]=performance.now();
+      if(S.src&&S.srcKey!==S.key) musicDiscard(S,0.3);
+      if(!sounds[S.key]) loadSound(S.key); // it starts when it lands (musicLanded)
+      else if(!S.src){
+        try{
+          const src=audioCtx.createBufferSource(); src.buffer=sounds[S.key]; src.loop=true;
+          const sg=audioCtx.createGain(); src.connect(sg); sg.connect(S.gain);
+          src.start(0); S.src=src; S.sg=sg; S.srcKey=S.key;
+        }catch(e){}
+      }
+    }
+    let target=want?1:0;
+    if(slot==='game'&&dangerLive) target=0; // ducked while the danger track plays
+    // quick in and slow out for danger; the same 1.8 s everywhere else
+    const sec=(slot==='danger'?(want?0.9:2.5):(dangerLive?1.0:(slot==='game'&&_dgr.wasOn?2.5:MUSIC_FADE_MS/1000)));
+    S.gain.gain.setTargetAtTime(target,now,sec/3);
+    // a slot that is not wanted and has faded out lets its source go (the danger track restarts from its start next time)
+    if(!want&&S.src&&!S._rel){
+      const src=S.src; S._rel=true;
+      setTimeout(()=>{ S._rel=false; if(S.src===src&&!musicWanted(slot)) musicDiscard(S,0.2); },Math.round(sec*1000)+600);
+    }
+  }
+  _dgr.wasOn=_dgr.on;
+  musicEvict();
+}
+// A track has been fetched and decoded
+function musicLanded(name){
+  for(const slot of Object.keys(MUSIC_SLOTS)){
+    if(MUSIC_SLOTS[slot].key===name) musicSync();
+  }
+  // the run's own track is in: bring the danger track too, so the first danger does not wait for a download
+  if(currentTrack==='game'&&MUSIC_SLOTS.game.key===name&&MUSIC_SLOTS.danger.key&&!sounds[MUSIC_SLOTS.danger.key]) loadSound(MUSIC_SLOTS.danger.key);
+}
 function startMusicTrack(track){
   // track: 'game' | 'menu'
   if(!audioCtx) return;
-  currentTrack=track;
-  const key=track==='game'?'music_game':'music_menu';
-  const gainNode=track==='game'?musicGameGain:musicMenuGain;
-  const otherGain=track==='game'?musicMenuGain:musicGameGain;
-  let srcRef=track==='game'?musicGameSrc:musicMenuSrc;
-
-  // Fade out the other track (even while this one is still downloading, so
-  // the menu music does not play on into a run)
-  if(otherGain&&audioCtx){
-    otherGain.gain.setTargetAtTime(0, audioCtx.currentTime, MUSIC_FADE_MS/1000/3);
+  const was=currentTrack; currentTrack=track;
+  if(was!==track){
+    // a new scene: its slot moves on to the next track of its pool, and a new run starts with the danger music off
+    MUSIC_SLOTS[track].key=musicPick(track);
+    if(track==='game'){ MUSIC_SLOTS.danger.key=musicPick('danger'); }
+    musicDangerReset();
   }
-
-  if(!sounds[key]){ loadSound(key); return; } // not loaded yet: ask for it now, it auto-starts when it lands
-
-  // If this track is already playing, just fade it back in
-  if(srcRef){
-    gainNode.gain.setTargetAtTime(1, audioCtx.currentTime, MUSIC_FADE_MS/1000/3);
-    return;
-  }
-
-  // Start new looping source
-  try{
-    const src=audioCtx.createBufferSource();
-    src.buffer=sounds[key];
-    src.loop=true;
-    src.connect(gainNode);
-    gainNode.gain.value=0;
-    gainNode.gain.setTargetAtTime(1, audioCtx.currentTime, MUSIC_FADE_MS/1000/3);
-    src.start(0);
-    if(track==='game') musicGameSrc=src;
-    else musicMenuSrc=src;
-  }catch(e){}
+  musicSync();
+  if(track==='game'&&sounds[MUSIC_SLOTS.game.key]&&!sounds[MUSIC_SLOTS.danger.key]) loadSound(MUSIC_SLOTS.danger.key);
 }
 
 function stopAllMusic(fadeSec=1.2){
   if(!audioCtx) return;
-  if(musicGameGain) musicGameGain.gain.setTargetAtTime(0, audioCtx.currentTime, fadeSec/3);
-  if(musicMenuGain) musicMenuGain.gain.setTargetAtTime(0, audioCtx.currentTime, fadeSec/3);
+  for(const k of Object.keys(MUSIC_SLOTS)){ const g=MUSIC_SLOTS[k].gain; if(g) g.gain.setTargetAtTime(0, audioCtx.currentTime, fadeSec/3); }
   currentTrack=null;
+  musicDangerReset();
+}
+
+// ─── Danger music ─────────────────────
+// On while: a Minotaur that is hunting you (it has your scent, or for the Blind One a sound to follow) is within
+// DANGER_MUSIC_ON tiles of walking, or a trap has just been sprung, or you are sealed in a trap room.
+// Off once none of that has held for DANGER_MUSIC_CALM_MS. Evaluated five times a second.
+const DANGER_MUSIC_ON=12, DANGER_MUSIC_OFF=16, DANGER_MUSIC_CALM_MS=6000, DANGER_MUSIC_TRAP_MS=12000;
+const DANGER_MUSIC_SEALED=true; // a sealed room (gas meter running) counts as danger
+const _dgr={on:false,wasOn:false,lastTrue:0,trapUntil:0,at:0};
+function musicDangerReset(){ _dgr.on=false; _dgr.wasOn=false; _dgr.lastTrue=0; _dgr.trapUntil=0; }
+function musicDangerTrap(){ _dgr.trapUntil=performance.now()+DANGER_MUSIC_TRAP_MS; } // a trap went off
+function minoHasFix(E){ return E.scentR>=0||!!(E.vDef&&E.vDef.soundHunter&&E.soundR>=0&&E.cachedPath&&E.cachedPath.length); }
+function dangerWantedNow(now){
+  if(!P||!P.alive||hunterMode||tutorialMode) return false;
+  if(now<_dgr.trapUntil) return true;
+  if(DANGER_MUSIC_SEALED&&trapRooms.some(t=>t.sealed&&!t.cleared)) return true;
+  const lim=_dgr.on?DANGER_MUSIC_OFF:DANGER_MUSIC_ON;
+  for(const E of enemies){
+    if(!E.alive||E.stunned||!minoHasFix(E)) continue;
+    if(reachTilesCached(E)<=lim) return true;
+  }
+  return false;
+}
+function musicDangerTick(){
+  if(!audioCtx||currentTrack!=='game'||phase!=='PLAY') return;
+  const now=performance.now();
+  if(now-_dgr.at<200) return; _dgr.at=now;
+  const want=dangerWantedNow(now);
+  if(want) _dgr.lastTrue=now;
+  if(want&&!_dgr.on){ _dgr.on=true; musicSync(); }
+  else if(!want&&_dgr.on&&now-_dgr.lastTrue>DANGER_MUSIC_CALM_MS){ _dgr.on=false; musicSync(); }
+  else if(_dgr.on&&!MUSIC_SLOTS.danger.src) musicSync(); // the danger track was still downloading: start it when it is in
 }
 
 // ═══════════════════════════════════════
@@ -5947,6 +6042,7 @@ function drawTrapHud(){
 // A trap went off: it is loud (the one way a room makes noise), and the room remembers it.
 function trapNoise(room,r,c,scale){
   if(room) room.sprung=(room.sprung||0)+1;
+  musicDangerTrap();
   try{ loudNoise(r,c,Math.round(NOISE_RANGE.trap*(scale||1))); }catch(e){}
 }
 // A trap hit the player: one hit point, like a mine (docs/TRAP_ROOMS_DESIGN.md, question 1).
@@ -11361,6 +11457,7 @@ function update(dt){
   fogX=lr(fogX,_fa.rx-camX,fogSpeed);
   fogY=lr(fogY,_fa.ry-camY,fogSpeed);
   updateMinotaurProximityAudio();
+  musicDangerTick();
 
   // Status bar
   // (Hunter Mode: you are the Minotaur; the label keeps its old tile distances to the prey)
