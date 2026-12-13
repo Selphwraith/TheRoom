@@ -62,7 +62,7 @@ A **pressure** is a rule that changes the maze or the hunt. Each has three **str
 
 Twin wardens (an extra hunter), swift death (hunters 15 percent quicker) and sealed exit from `ASCENSION_MODS` move into this table as pressures 11 to 13, with swift death capped by the speed ceiling in section 2 (it only applies where it keeps a hunter at or above 259 ms). Fading light and veiled mines become 1 and 2 with strengths.
 
-**Open for Alex:** order of the list; whether three at once is right; which of these feel like his game and which do not.
+**Decided 13 Dec (Alex): all 13 pressures are approved as written.** Still open: the order of the list, and whether three at once is right.
 
 ## 4. Milestones
 
@@ -134,7 +134,7 @@ After step 5, run a whole-game check as after the trap rooms: many generated maz
 
 1. Should the Scout stay faster than the player? (Today it is, with half damage.)
 2. Is three pressures at once right, or should it be two?
-3. Which pressures does Alex want, drop or add?
+3. Decided 13 Dec: all 13 pressures stay. More can be added later.
 4. Titles for the milestones.
 5. Which hosted store, if any, for shared boards.
 6. Whether a named boss at 50 and 100 is wanted.
