@@ -130,7 +130,7 @@ function rec(g) {
   g.eval(`globalThis._rec=[]; TrapArt.draw=function(n,d,x,y,o){ _rec.push({n:n,d:d,o:o}); return true; }; TrapArt.ready=function(){ return true; }; TrapArt.want=function(){};`);
 }
 function demo(g, kind, tierN) {
-  g.eval(`_trapDemo=true; _trapDemoOnly=${JSON.stringify(kind)}; tier=${tierN || 3}; totalRuns=0; initGame(); phase='PLAY';`);
+  g.eval(`_trapDemo=true; _trapDemoOnly=${JSON.stringify(kind)}; tier=${tierN || 3}; totalRuns=0; initGame(); for(let k=0;k<30&&!trapRooms.length;k++) initGame(); phase='PLAY';`); // a wide hallway does not fit every maze: try the next
   assert(g.eval('trapRooms.length') > 0, kind + ' placed');
 }
 

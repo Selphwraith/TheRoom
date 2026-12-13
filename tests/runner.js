@@ -58,6 +58,7 @@ const FILES = [
   'plates_blocks.test.js',
   'interaction_doors.test.js',
   'guarded_vault.test.js',
+  'trap_contracts.test.js',
 ];
 
 const filter = process.argv[2] || '';
