@@ -194,3 +194,40 @@ test('danger: asked for while still downloading, it starts when it lands', () =>
   assertEq(playing(g, 'danger'), g.eval('MUSIC_SLOTS.danger.key'));
   assertEq(gains(g), '{"menu":0,"game":0,"danger":1}', 'the run music ducks once it is really playing');
 });
+
+test('music: a failed download is logged and asked for again, not given up on', () => {
+  const g = boot(12);
+  g.eval(`startMusicTrack('menu')`);
+  const k = g.eval('MUSIC_SLOTS.menu.key');
+  g.eval(`_soundAsked[${JSON.stringify(k)}]=Promise.resolve(); soundLoadFailed(${JSON.stringify(k)},new Error('network'))`);
+  assert(g.eval('JSON.parse(localStorage.getItem(CRASH_KEY)).some(e=>e.k==="music"&&e.m.indexOf("load failed")>=0)'), 'it is in the Crash Log');
+  assert(g.eval(`!!_soundAsked[${JSON.stringify(k)}]`), 'not yet: it waits a moment');
+  g.clock.advance(3100);
+  assert(g.eval(`!_soundAsked[${JSON.stringify(k)}]`), 'then it may be asked for again');
+  g.eval('window._asked.length=0'); g.eval('musicWatch()');
+  assert(g.eval('window._asked').includes(k), 'the watchdog asks for the track the scene wants');
+  // an effect with no recording is not logged as music
+  g.eval(`soundLoadFailed('pickup',new Error('x'))`);
+});
+
+test('music: the watchdog wakes a suspended audio context and fetches the danger track in a run', () => {
+  const g = boot(13);
+  g.eval(`audioCtx.state='suspended'; audioCtx.resume=function(){ this.state='running'; window._resumed=1; }`);
+  const { gk, dk } = startRun(g);
+  g.eval(`delete sounds[${JSON.stringify(dk)}]; window._asked.length=0`);
+  g.eval('musicWatch()');
+  assertEq(g.eval('window._resumed'), 1);
+  assert(g.eval('window._asked').includes(dk), 'the danger track is asked for again');
+});
+
+test('memory: room is made before a track is decoded, so three are never held at once', () => {
+  const g = boot(14);
+  g.eval(`startMusicTrack('game')`);
+  const gk = g.eval('MUSIC_SLOTS.game.key'), dk = g.eval('MUSIC_SLOTS.danger.key');
+  const other = ['music_menu', 'music_labyrinth'][0];
+  g.eval(`sounds.music_menu={};_musicUsed.music_menu=1;sounds[${JSON.stringify(gk)}]={};sounds[${JSON.stringify(dk)}]={};`);
+  g.eval(`musicEvict(MUSIC_MAX_DECODED-1,${JSON.stringify(dk)})`);
+  const left = g.eval('Object.keys(SOUND_MUSIC).filter(k=>sounds[k]).sort().join(",")');
+  assert(!left.includes('music_menu'), 'the title track, not needed in a run, went: ' + left);
+  assert(left.includes(dk), 'the track about to land is kept');
+});

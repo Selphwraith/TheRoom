@@ -106,4 +106,7 @@ Made from Labyrinth.wav, Labyrinth_II.wav, Escalation_I.wav and Escalation_II.wa
 ### Memory
 A decoded track is about 75 MB, so the game keeps **at most two decoded** (`MUSIC_MAX_DECODED`): a run needs its own and the danger one. Going back to the title drops the one used longest ago, and the title track is fetched again from the browser's cache (a moment of silence at most). The danger track is fetched as soon as the run's own track is in, so the first danger does not wait for a download.
 
+### When a track does not load
+A music download that fails (a weak signal) is written to the Crash Log (kind `music`, "load failed ...") and asked for again after 3 s, up to 6 times (`soundLoadFailed`). Before this a failed download was never retried, so one bad fetch meant no music until the page was reloaded. `musicWatch` runs every 2 s: it wakes a suspended audio context (also woken on any touch), asks again for a track the scene wants that is not playing, and fetches the danger track if the run music is in and it is not. Room is made before a track is decoded (`musicEvict(MUSIC_MAX_DECODED-1)`), so a phone never holds three at once.
+
 Tests: `tests/music_pools.test.js` (fake audio context).

@@ -3052,13 +3052,30 @@ function loadSound(name){
   if(!audioCtx||!path) return Promise.resolve();
   return _soundAsked[name]=fetch(path)
     .then(r=>{ if(!r.ok) throw new Error('missing'); return r.arrayBuffer(); })
-    .then(buf=>audioCtx.decodeAudioData(buf))
+    .then(buf=>{
+      // a decoded track is about 75 MB: make room BEFORE decoding another, so a phone never holds three at once
+      if(SOUND_MUSIC[name]) musicEvict(MUSIC_MAX_DECODED-1,name);
+      return audioCtx.decodeAudioData(buf);
+    })
     .then(decoded=>{
       sounds[name]=levelSound(name,decoded);
       if(name==='minotaur_rumble') startMinotaurLoop();
-      if(SOUND_MUSIC[name]) musicLanded(name); // start it if a scene is waiting for it
+      if(SOUND_MUSIC[name]){ // start it if a scene is waiting for it
+        try{ musicLanded(name); }catch(e){ try{ crashLog('music','landed '+name+': '+(e&&e.message),e&&e.stack); }catch(e2){} }
+      }
     })
-    .catch(()=>{ useStandIn(name); }); // no recording (yet): play the one made in code, if there is one
+    .catch(err=>{ soundLoadFailed(name,err); });
+}
+// A sound did not load. An effect with no recording plays its stand-in. A music track is asked for again a little later
+// (before this it was never asked for again: one bad download meant no music until the page was reloaded) and the
+// failure goes in the Crash Log, so it can be seen.
+const _musicFails={};
+function soundLoadFailed(name,err){
+  useStandIn(name); // no recording (yet): play the one made in code, if there is one
+  if(!SOUND_MUSIC[name]) return;
+  _musicFails[name]=(_musicFails[name]||0)+1;
+  try{ crashLog('music','load failed '+name+' (try '+_musicFails[name]+'): '+((err&&err.message)||err)); }catch(e){}
+  if(_musicFails[name]<=6) setTimeout(()=>{ if(!sounds[name]) delete _soundAsked[name]; },3000); // the watchdog asks again
 }
 
 // ─── Stand-in sounds ───────────────────────────────────────────────
@@ -3249,6 +3266,10 @@ function initAudio(){
     for(const k of Object.keys(MUSIC_SLOTS)){
       const g=audioCtx.createGain(); g.gain.value=0; g.connect(musicGain); MUSIC_SLOTS[k].gain=g;
     }
+    // A phone can suspend the audio context (a call, the app in the background): wake it on any touch, and check every 2 s
+    const _wake=()=>{ try{ if(audioCtx&&audioCtx.state==='suspended') audioCtx.resume(); }catch(e){} };
+    for(const ev of ['pointerdown','touchend','keydown']) document.addEventListener(ev,_wake,{passive:true});
+    setInterval(musicWatch,2000);
   }catch(e){}
 }
 
@@ -3876,15 +3897,16 @@ function musicDiscard(S,sec){ // stop a source: its own gain goes to 0 first, so
   }catch(e){}
 }
 // Which decoded tracks to keep: the ones a scene needs now, then the most recently wanted
-function musicEvict(){
+function musicEvict(limit,keep){
+  if(limit===undefined) limit=MUSIC_MAX_DECODED;
   const have=Object.keys(SOUND_MUSIC).filter(k=>sounds[k]);
-  if(have.length<=MUSIC_MAX_DECODED) return;
-  const need={};
+  if(have.length<=limit) return;
+  const need={}; if(keep) need[keep]=1;
   for(const slot of Object.keys(MUSIC_SLOTS)){
     if(musicWanted(slot)||(slot==='danger'&&currentTrack==='game')) need[MUSIC_SLOTS[slot].key]=1;
   }
   const out=have.filter(k=>!need[k]).sort((x,y)=>(_musicUsed[x]||0)-(_musicUsed[y]||0));
-  while(have.length>MUSIC_MAX_DECODED&&out.length){
+  while(have.length>limit&&out.length){
     const k=out.shift();
     for(const slot of Object.keys(MUSIC_SLOTS)){ const S=MUSIC_SLOTS[slot]; if(S.srcKey===k) musicDiscard(S,0.3); }
     delete sounds[k]; delete _soundAsked[k]; // fetched again from the browser's cache if it is wanted later
@@ -3926,6 +3948,17 @@ function musicSync(){
   }
   _dgr.wasOn=_dgr.on;
   musicEvict();
+}
+// Every two seconds: wake a suspended audio context, and make sure what a scene wants is loading or playing
+function musicWatch(){
+  if(!audioCtx) return;
+  try{ if(audioCtx.state==='suspended'&&audioCtx.resume) audioCtx.resume(); }catch(e){}
+  if(!currentTrack) return;
+  if(Object.keys(MUSIC_SLOTS).some(k=>musicWanted(k)&&!MUSIC_SLOTS[k].src)) musicSync(); // asks for the file if it is not in flight
+  if(currentTrack==='game'){
+    const gk=MUSIC_SLOTS.game.key, dk=MUSIC_SLOTS.danger.key;
+    if(gk&&dk&&sounds[gk]&&!sounds[dk]) loadSound(dk);
+  }
 }
 // A track has been fetched and decoded
 function musicLanded(name){
