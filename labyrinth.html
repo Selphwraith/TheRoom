@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
-<title>THE LABYRINTH</title>
+<title>HORNFALL</title>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700;900&family=Cinzel+Decorative:wght@700&display=swap" rel="stylesheet">
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
@@ -560,7 +560,7 @@ html.uiS #hideWrap,html.uiS #defuseWrap,html.uiS #digWrap{bottom:calc((var(--hbB
 </head>
 <body>
 <div id="splashOv" style="display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:clamp(40px,10vh,80px);">
-  <img src="splash.jpg" alt="The Labyrinth" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;display:block;z-index:0;pointer-events:none;">
+  <img src="splash.jpg" alt="Hornfall" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;display:block;z-index:0;pointer-events:none;">
   <div style="position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:16px;width:100%;max-width:320px;">
     <div class="splashTap" id="splashTapHint">TAP TO BEGIN</div>
     <div id="splashButtons" style="display:flex;flex-direction:column;align-items:center;gap:12px;width:100%;"></div>
@@ -596,7 +596,7 @@ html.uiS #hideWrap,html.uiS #defuseWrap,html.uiS #digWrap{bottom:calc((var(--hbB
   <div class="lb-list" id="lbList"></div>
   <button id="btnCloseLb" style="margin-top:16px;padding:9px 28px;background:transparent;border:1px solid var(--gold);color:var(--gold);font-family:Cinzel,serif;font-size:11px;letter-spacing:4px;cursor:pointer;border-radius:3px;">CLOSE</button>
 </div>
-<div id="hdr"><h1>THE LABYRINTH</h1></div>
+<div id="hdr"><h1>HORNFALL</h1></div>
 <div id="statusbar">
   <div class="sbItem" id="sbRunItem"><span id="sRun">R1 TIER I</span></div>
   <div class="sbItem" id="sbHpItem"><div id="healthWrap"><div class="hpip" id="hp1"></div></div></div>
@@ -839,9 +839,9 @@ html.uiS #hideWrap,html.uiS #defuseWrap,html.uiS #digWrap{bottom:calc((var(--hbB
 </div>
 <div id="ov">
   <div class="rune">🏛️</div>
-  <h2>THE LABYRINTH</h2>
+  <h2>HORNFALL</h2>
   <p style="font-size:9px;letter-spacing:2px;color:var(--dim);text-align:center;max-width:260px;line-height:1.9">You are hunted by something ancient.<br>Find the exit before it finds you.</p>
-  <button id="btnStart">ENTER THE LABYRINTH</button>
+  <button id="btnStart">ENTER HORNFALL</button>
   <button id="btnHowTo" style="margin-top:4px;padding:7px 20px;background:transparent;border:1px solid rgba(201,168,76,.5);color:#c9a84c;font-family:'Cinzel',serif;font-size:10px;letter-spacing:3px;cursor:pointer;border-radius:3px;">HOW TO PLAY</button>
 </div>
 <div id="shopOv">
@@ -877,7 +877,7 @@ html.uiS #hideWrap,html.uiS #defuseWrap,html.uiS #digWrap{bottom:calc((var(--hbB
     <div id="stashGrid"></div>
   </div>
   <div id="shopBtns">
-    <button id="shopEnter">ENTER LABYRINTH</button>
+    <button id="shopEnter">ENTER HORNFALL</button>
     <button id="shopSkip" class="skip">SKIP SHOP</button>
   </div>
 </div>
@@ -995,7 +995,7 @@ function diagBtnHTML(){
 }
 function crashEntries(){ try{ return JSON.parse(localStorage.getItem(CRASH_KEY))||[]; }catch(e){ return []; } }
 function crashReportText(){
-  var arr=crashEntries(), out=['THE LABYRINTH — diagnostics','build '+BUILD_ID,'entries: '+arr.length,''];
+  var arr=crashEntries(), out=['HORNFALL — diagnostics','build '+BUILD_ID,'entries: '+arr.length,''];
   for(var i=arr.length-1;i>=0;i--){
     var e=arr[i];
     out.push('['+new Date(e.t).toISOString()+'] '+e.k.toUpperCase()+' — '+e.m);
@@ -2130,7 +2130,7 @@ function showDailyResult(type,reason){
   const survived=Math.max(1,Math.round((performance.now()-_runStartTs)/1000));
   const won=type==='win';
   setDailyRecord(_dailyDate,{done:true,won:won,time:survived,stuns:_runWarden.stuns});
-  _shareText='THE LABYRINTH — DAILY '+_dailyDate+
+  _shareText='HORNFALL — DAILY '+_dailyDate+
     '\n'+(won?('🏛️ ESCAPED in '+survived+'s'):('💀 FALLEN — survived '+survived+'s'))+
     '\n⭐ '+_runWarden.stuns+' stuns · TIER III · one attempt';
   activePowerups=[];try{updatePowerupBar();}catch(e){}
@@ -2776,7 +2776,7 @@ function endlessTick(dt){
       // a defusing enemy parks its true speed in _savedMoveDur — quicken that too
       if(E._savedMoveDur!=null) E._savedMoveDur=Math.max(fl,Math.round(E._savedMoveDur*0.94));
     }
-    if(_esQuickens%4===0) showToast('⏳ THE LABYRINTH QUICKENS',1400);
+    if(_esQuickens%4===0) showToast('⏳ HORNFALL QUICKENS',1400);
   }
   if(now>=_esNextWaveAt){
     _esNextWaveAt=now+Math.max(30000,75000-_esWaves*5000); // waves come faster as they stack
@@ -2793,7 +2793,7 @@ function endEndless(reason){
   const best=endlessBest();
   _esRestore();
   activePowerups=[];try{updatePowerupBar();}catch(e){}
-  _shareText='THE LABYRINTH — ENDLESS SIEGE'+
+  _shareText='HORNFALL — ENDLESS SIEGE'+
     '\n⏳ survived '+survived+'s · 🐂 '+waves+' wave'+(waves===1?'':'s')+' · ⭐ '+stuns+' stun'+(stuns===1?'':'s');
   const ov=document.getElementById('ov');ov.style.display='flex';
   ov.innerHTML=
@@ -3301,11 +3301,11 @@ function wardenMessage(){
   if(dailyMode) return null;
   const s=wardenSignals();
   if(!s) return null;
-  if(s.minesPR>1.2)   return '🧠 THE LABYRINTH REMEMBERS YOUR TRAPS';
-  if(s.fastR>0.5)     return '🧠 THE LABYRINTH REMEMBERS YOUR HASTE';
-  if(s.stillR>0.30)   return '🧠 THE LABYRINTH REMEMBERS YOUR PATIENCE';
-  if(s.stunsPR>2)     return '🧠 THE LABYRINTH REMEMBERS YOUR VIOLENCE';
-  if(s.defusesPR>0.8) return '🧠 THE LABYRINTH REMEMBERS YOUR STEADY HANDS';
+  if(s.minesPR>1.2)   return '🧠 HORNFALL REMEMBERS YOUR TRAPS';
+  if(s.fastR>0.5)     return '🧠 HORNFALL REMEMBERS YOUR HASTE';
+  if(s.stillR>0.30)   return '🧠 HORNFALL REMEMBERS YOUR PATIENCE';
+  if(s.stunsPR>2)     return '🧠 HORNFALL REMEMBERS YOUR VIOLENCE';
+  if(s.defusesPR>0.8) return '🧠 HORNFALL REMEMBERS YOUR STEADY HANDS';
   return null;
 }
 function weightedVariantPick(w){
@@ -4049,7 +4049,7 @@ function renderLeaderboard(){
   const medals=['🥇','🥈','🥉'];
   const listEl=document.getElementById('lbList');
   if(board.length===0){
-    listEl.innerHTML='<div style="text-align:center;color:var(--dim);font-size:9px;letter-spacing:2px;padding:32px 0">NO SCORES YET — ESCAPE THE LABYRINTH</div>';
+    listEl.innerHTML='<div style="text-align:center;color:var(--dim);font-size:9px;letter-spacing:2px;padding:32px 0">NO SCORES YET — ESCAPE HORNFALL</div>';
     return;
   }
   listEl.innerHTML=board.slice(0,10).map((e,i)=>{
@@ -6293,7 +6293,7 @@ function tutorialFinish(){
       row('THE TACTICIAN','Lays mines on your way to the exit. Defuse them or go round.')+
       row('THE BLIND ONE','Cannot see you. Hears every step. Stand still and it loses you.')+
     `</div>`+
-    `<button id="btnTutDone">TO THE LABYRINTH</button>`;
+    `<button id="btnTutDone">TO HORNFALL</button>`;
   wireOvButtons();
 }
 // ═══════════════════════════════════════
@@ -11360,7 +11360,7 @@ function showOverlay(type,reason=''){
     syncProfileFromGame();
     saveProfiles();
     saveProgress();
-    _shareText='THE LABYRINTH — RUN '+totalRuns+' ESCAPED · '+getTier().label+
+    _shareText='HORNFALL — RUN '+totalRuns+' ESCAPED · '+getTier().label+
       '\n⏱ '+survived+'s · ⭐ '+_runWarden.stuns+' stuns · +'+earned+' pts'+
       (activePressures.length?('\n☠ '+pressureNames()):'')+
       (_mile?('\n🏅 '+_mile.title):'')+
@@ -11423,7 +11423,7 @@ function showOverlay(type,reason=''){
     const survived=Math.max(1,Math.round((performance.now()-_runStartTs)/1000));
     const _ep=astar(P.r,P.c,EXIT.r,EXIT.c);
     const tilesLeft=_ep?Math.max(0,_ep.length-1):md(P.r,P.c,EXIT.r,EXIT.c);
-    _shareText='THE LABYRINTH — '+getTier().label+
+    _shareText='HORNFALL — '+getTier().label+
       '\n💀 '+(reason||'The labyrinth claims another')+
       '\n⏱ '+survived+'s · 🗺 '+tilesLeft+' tiles from the exit · ⭐ '+_runWarden.stuns+' stuns'+
       (activePressures.length?('\n☠ '+pressureNames()):'')+
@@ -13192,7 +13192,7 @@ function buildTitleScreen(){
     // Save exists — show CONTINUE and NEW GAME
     ov.innerHTML=
       `<div class="rune">🏛️</div>`+
-      `<h2>THE LABYRINTH</h2>`+
+      `<h2>HORNFALL</h2>`+
       `<div id="saveInfo">`+
         `<div class="si-label">SAVED PROGRESS</div>`+
         `<div class="si-run">RUN ${totalRuns} · <span style="color:${tierCfg.color}">${tierCfg.label}</span></div>`+
@@ -13209,12 +13209,12 @@ function buildTitleScreen(){
       `<button id="btnMenuLb" style="padding:6px 14px;background:transparent;border:1px solid rgba(255,255,255,.2);color:var(--dim);font-family:'Cinzel',serif;font-size:8px;letter-spacing:2px;cursor:pointer;border-radius:3px;">🏅 LEADERBOARD</button>`+
       `</div>`;
   } else {
-    // No save — show ENTER THE LABYRINTH only
+    // No save — show ENTER HORNFALL only
     ov.innerHTML=
       `<div class="rune">🏛️</div>`+
-      `<h2>THE LABYRINTH</h2>`+
+      `<h2>HORNFALL</h2>`+
       `<p style="font-size:9px;letter-spacing:2px;color:var(--dim);text-align:center;max-width:260px;line-height:1.9">You are hunted by something ancient.<br>Find the exit before it finds you.</p>`+
-      `<button id="btnStart">ENTER THE LABYRINTH</button>`+
+      `<button id="btnStart">ENTER HORNFALL</button>`+
       `<button id="btnHowTo" style="margin-top:4px;padding:7px 20px;background:transparent;border:1px solid rgba(201,168,76,.5);color:#c9a84c;font-family:'Cinzel',serif;font-size:10px;letter-spacing:3px;cursor:pointer;border-radius:3px;">HOW TO PLAY</button>`+
       tutorialBtnHTML()+dailyBtnHTML()+ironmanBtnHTML()+endlessBtnHTML()+hunterBtnHTML()+diagBtnHTML();
   }

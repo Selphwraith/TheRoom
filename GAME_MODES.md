@@ -1,4 +1,4 @@
-# THE LABYRINTH — Game Mode Pitches
+# HORNFALL — Game Mode Pitches
 
 Unlockable alternate modes gated behind run/tier milestones. Constraints honored:
 **no new art, no new audio** — every mode below reuses existing variants, AI, weapons,

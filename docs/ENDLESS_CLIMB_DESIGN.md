@@ -4,7 +4,7 @@
 
 ## 1. The goal and the problem
 
-The Labyrinth is meant to get harder and harder without end, and later to have Minotaur players and adventurer players against each other. A game like that is complete when the climb never goes flat and never becomes impossible, and when there is always a number to chase.
+Hornfall is meant to get harder and harder without end, and later to have Minotaur players and adventurer players against each other. A game like that is complete when the climb never goes flat and never becomes impossible, and when there is always a number to chase.
 
 **Speed cannot be the lever.** The player walks at `PSPEED` 4.2 tiles a second (a speed powerup doubles it, the Fleet Foot perk adds 30 percent). Once a hunter is faster than that there is nothing left to play, only luck.
 

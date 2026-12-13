@@ -1,4 +1,4 @@
-# THE LABYRINTH — What To Touch Next
+# HORNFALL — What To Touch Next
 
 Ordered by (player pain × fix cost). IDs reference `AUDIT.md`. After each fix, run
 `node tests/runner.js` — the five KNOWN-BUG tests flip to `FIXED?` automatically when their

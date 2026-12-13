@@ -1,4 +1,4 @@
-# THE LABYRINTH — Shipping Guide (PC + Android)
+# HORNFALL — Shipping Guide (PC + Android)
 
 `labyrinth.html` stays the single source of truth. Both apps wrap the exact same
 bundle, assembled by `node scripts/build-www.js <target>` (game → `index.html`
@@ -11,8 +11,8 @@ packaging** — the npm scripts below do it automatically.
 
 | What | Where |
 |---|---|
-| Portable exe (itch.io upload) | `desktop/dist/TheLabyrinth-portable-1.0.0.exe` |
-| One-click installer | `desktop/dist/TheLabyrinth-setup-1.0.0.exe` |
+| Portable exe (itch.io upload) | `desktop/dist/Hornfall-portable-1.0.0.exe` |
+| One-click installer | `desktop/dist/Hornfall-setup-1.0.0.exe` |
 
 **Rebuild after a game change:**
 ```

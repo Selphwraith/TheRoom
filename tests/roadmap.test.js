@@ -114,13 +114,13 @@ test('P2: trapper fingerprint boosts Tacticians; statue fingerprint culls Blind 
   g.eval(`getActiveProfile().warden={mines:10,stuns:0,defuses:0,still:10,move:300,fast:0,n:5}`);
   let w = g.eval('JSON.parse(JSON.stringify(wardenWeights()))');
   assert(w.tactician >= 3, `tactician not boosted: ${w.tactician}`);
-  assertEq(g.eval('wardenMessage()'), '🧠 THE LABYRINTH REMEMBERS YOUR TRAPS');
+  assertEq(g.eval('wardenMessage()'), '🧠 HORNFALL REMEMBERS YOUR TRAPS');
   // statue: 40% stillness
   g.eval(`getActiveProfile().warden={mines:0,stuns:0,defuses:0,still:200,move:300,fast:0,n:5}`);
   w = g.eval('JSON.parse(JSON.stringify(wardenWeights()))');
   assert(w.blind < 1, `blind not culled: ${w.blind}`);
   assert(w.classic > 3, `classic not boosted: ${w.classic}`);
-  assertEq(g.eval('wardenMessage()'), '🧠 THE LABYRINTH REMEMBERS YOUR PATIENCE');
+  assertEq(g.eval('wardenMessage()'), '🧠 HORNFALL REMEMBERS YOUR PATIENCE');
 });
 
 test('P2: adaptive picks measurably shift variant composition', () => {
@@ -276,7 +276,7 @@ test('P4: death screen shows the stats that sting and builds a share string', ()
   assert(html.includes('TILES FROM THE EXIT'), 'death overlay missing distance stat');
   assert(html.includes('btnShare'), 'death overlay missing share button');
   const share = g.eval('_shareText');
-  assert(share.includes('THE LABYRINTH'), 'share missing title');
+  assert(share.includes('HORNFALL'), 'share missing title');
   assert(share.includes('💀 CAUGHT BY THE SCOUT'), 'share missing cause');
   assert(/🗺 \d+ tiles from the exit/.test(share), 'share missing distance: ' + share);
 });
