@@ -291,7 +291,8 @@ canvas{display:block}
 }
 #interactBtn:active{background:rgba(40,160,80,.5);transform:scale(0.93);}
 @media(pointer:coarse){#joystickWrap{display:block}#fireBtn{display:flex}#interactBtn{display:flex}#menuBtn{display:flex}}
-#toast{position:fixed;top:72px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.88);border:1px solid rgba(201,168,76,.5);padding:8px 20px;font-size:11px;letter-spacing:3px;color:var(--fg);pointer-events:none;z-index:600;opacity:0;transition:opacity .25s;border-radius:3px;white-space:normal;width:max-content;max-width:92vw;box-sizing:border-box;line-height:1.5;text-align:center;}
+/* Messages show low on the board, just above the hotbar, so they do not cover the way ahead. Under the hold boxes (dig, hide, defuse), which sit in the same place. */
+#toast{position:fixed;bottom:226px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.88);border:1px solid rgba(201,168,76,.5);padding:8px 20px;font-size:11px;letter-spacing:3px;color:var(--fg);pointer-events:none;z-index:599;opacity:0;transition:opacity .25s;border-radius:3px;white-space:normal;width:max-content;max-width:92vw;box-sizing:border-box;line-height:1.5;text-align:center;}
 /* Achievement popup — slides up from bottom, never covers canvas centre */
 #achPopup{
   position:fixed;bottom:-120px;left:50%;transform:translateX(-50%);
@@ -533,7 +534,7 @@ html.uiS #tutBar,html.uiS #toast,html.uiS #stunWrap,
 html.uiS #hideWrap,html.uiS #defuseWrap,html.uiS #digWrap,html.uiS #achPopup,
 html.uiS #ov,html.uiS #shopOv,html.uiS #achOv,html.uiS #profileOv,html.uiS #lbOv,
 html.uiS #levelUpOv,html.uiS #pausePanel,html.uiS #diagPanel{zoom:var(--uiz);}
-html.uiS #toast{white-space:normal;max-width:84%;width:max-content;top:calc((var(--mapT) + 46px)/var(--uiz));}
+html.uiS #toast{white-space:normal;max-width:84%;width:max-content;top:auto;bottom:calc((var(--hbB) + var(--hbS) + 34px)/var(--uiz));}
 /* toasts and the stun bar sit over the top of the map, not over the status bar */
 html.uiS #stunWrap{top:calc((var(--mapT) + 8px)/var(--uiz));}
 html.uiS #ov{justify-content:safe center;overflow-y:auto;touch-action:pan-y;padding:14px 10px;box-sizing:border-box;}
