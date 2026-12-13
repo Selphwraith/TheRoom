@@ -44,6 +44,7 @@ and not louder than the existing effects (the game sets the volume).
 | `pad_note.mp3` | A memory pad rings, in the tune and when you step on it (played at four pitches) | One clear bell | about 0.9 s |
 | `rune_turn.mp3` | You turn a rune wheel to its next rune | A short stone click with a small ring | about 0.3 s |
 | `glyph_step.mp3` | You hop onto a right glyph tile in the hopscotch room | A soft stone tick and a faint chime | about 0.25 s |
+| `hound_howl.mp3` | The Hound (a pressure past Tier V) has found the trail you walked: it howls, stands a moment, then comes | A long wolf howl that climbs, holds and sinks, heard from far off | about 1.5 s |
 | `block_push.mp3` | A stone block slides one tile in the plates and blocks room (played lower when the blocks slide back) | A short heavy scrape of stone on stone, ending in a dull stop | about 0.3 s |
 
 A file of the same name must be an MP3 that the browser can decode. `tests/shop_sounds.test.js`

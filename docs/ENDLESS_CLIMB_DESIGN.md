@@ -1,6 +1,6 @@
 # The Endless Climb (design)
 
-**Status: written 13 Dec 2026. Step 1 (the speed ceiling, section 11) step 2 (the pressure framework and the first five pressures, section 12) and the first two new pressures of step 3 (Fog of Memory and Quiet Feet, section 13) are built. The rest is design only.**
+**Status: written 13 Dec 2026. Step 1 (the speed ceiling, section 11) step 2 (the pressure framework and the first five pressures, section 12) and four new pressures of step 3 (Fog of Memory and Quiet Feet, section 13; the Hound and Famine, section 14) are built. The rest is design only.**
 
 ## 1. The goal and the problem
 
@@ -112,7 +112,7 @@ Hunter Mode already lets a person play the Minotaur against an AI adventurer. Th
 |---|---|---|
 | 1 (**built**) | The speed ceiling (`HUNTER_MIN_MS`), the Siege floor, tests. See section 11 | Sonnet (built on Fable) |
 | 2 (**built**) | The pressure framework, `registerPressure(def)`, the ladder, save and restore, the route check, and the five old rites moved onto it. See section 12 | **Fable** |
-| 3 (**3 and 4 built**, section 13) | Pressures 3 to 10, one or two at a time, each with its own test. Left: shifting walls, lockdown, hounds, famine, moving exit, the Warden's memory | Sonnet each (5 and 6 are Fable-sized) |
+| 3 (**3, 4, 7 and 8 built**, sections 13 and 14) | Pressures 3 to 10, one or two at a time, each with its own test. Left: shifting walls, lockdown, moving exit, the Warden's memory | Sonnet each (5 and 6 are Fable-sized) |
 | 4 | Depth, milestones, titles, achievements, Depth on the leaderboard | Sonnet |
 | 5 | The Siege rework (section 6) | Fable |
 | 6 | Player growth (section 5) | Sonnet |
@@ -166,14 +166,16 @@ In `labyrinth.html`, the block headed `PRESSURES`, where the Ascension rites wer
 | 30 to 34 | 2 | Fading Light, Veiled Mines |
 | 35 to 39 | 3 | Fading Light, Veiled Mines, Fog of Memory |
 | 40 to 44 | 4 | Veiled Mines, Fog of Memory, Quiet Feet |
-| 45 to 49 | 5 | Fog of Memory, Quiet Feet, Twin Wardens |
-| 50 to 54 | 6 | Quiet Feet, Twin Wardens, Swift Death |
-| 55 to 59 | 7 | Twin Wardens, Swift Death, Sealed Exit |
-| 60 to 64 | 8 | Swift Death, Sealed Exit, **Fading Light II** |
+| 45 to 49 | 5 | Fog of Memory, Quiet Feet, The Hound |
+| 50 to 54 | 6 | Quiet Feet, The Hound, Famine |
+| 55 to 59 | 7 | The Hound, Famine, Twin Wardens |
+| 60 to 64 | 8 | Famine, Twin Wardens, Swift Death |
+| 65 to 69 | 9 | Twin Wardens, Swift Death, Sealed Exit |
+| 70 to 74 | 10 | Swift Death, Sealed Exit, **Fading Light II** |
 | ... | ... | round again, one strength up |
-| 130 on | 22 on | three drawn for each step, each at its full strength |
+| 160 on | 28 on | three drawn for each step, each at its full strength |
 
-(As of section 13, with seven pressures. With the first five alone, Twin Wardens came at 35.)
+(As of section 14, with nine pressures.)
 
 This table moves as pressures 3 to 10 are built: each takes its place by `order`.
 
@@ -256,3 +258,39 @@ Tests: `tests/pressures_fog_quiet.test.js` (10). The ladder table in section 12.
 - Full suite. The soak from section 12.4 again with drawing on: 38 runs at 19 escape counts, about 62,000 frames, a save and restore in each, no errors. It found that a saved age did not round-trip exactly (fixed: rounded, not floored).
 - A phone-size look at the plan fading toward its edges.
 - **Not checked by a person:** whether 40 seconds feels fair, and how Quiet Feet sounds, since the hunter's sound is judged by ear.
+
+## 14. As built: the Hound and Famine (step 3, second pair, 13 Dec 2026)
+
+Tests: `tests/pressures_famine_hounds.test.js` (12).
+
+### 14.1 The Hound (`hounds`, order 7): changed from the design
+
+**What I found in the code:** every Classic and Scout already "has your scent". A hunter wanders until you come within 12 tiles of it (walls do not matter), and from then on it knows where you are for the rest of the run, until a shadow. So "a hunter that tracks your scent" as section 3.1 put it would have added nothing. A first build (follow a trail only when it happens to cross it) fired in none of ten simulated runs.
+
+**What it is now:** one hunter does not wait to see you.
+
+- You leave a **trail**: every tile you step on, for 20 seconds (35, then 50 at higher strengths).
+- The Hound is **drawn to the freshest trail tile within 24 tiles** (`HOUND_SEEK`), so it comes after you from the start of the run, and again after every shadow, while the others still wander.
+- When it reaches the trail (2 tiles, `HOUND_NOSE`) or sees you, it has your scent: **it howls and stands for 1.6 seconds first** (the warning: a sound heard from far off, a toast, and its ring brightens). Then it hunts as any hunter does.
+- **A stun holds it twice as long** (`HOUND_STUN_MULT`).
+- **Answers:** stun it; the shadow wipes the whole trail and you leave none while it lasts; **standing still lets the trail go cold**; beyond 24 tiles of your trail it does not know.
+- **Which hunter:** the first Classic, or else a Scout (`houndFit`; a Bruiser, Blind One or Tactician hunts in its own way and is never the Hound). If the Warden sends none that fits, the first hunter is made a Classic.
+- **Seen:** a pale dashed ring at its feet. (A mark over its head was hidden by the dark above it, so it was dropped. There is no Hound sprite.)
+- **Saved:** the trail, the clock and which hunter it is (`p.st`, its place in `enemies`).
+- **Sound:** `hound_howl.mp3`, a stand-in made in code, row in `docs/SOUNDS.md`.
+- In a simulation of ten 90 second runs with a player walking with purpose, it howled in seven. In the wandering soak it howled 3 times in 38 runs.
+- **Tuning knobs:** `HOUND_TRAIL`, `HOUND_SEEK`, `HOUND_NOSE`, `HOUND_HOWL_MS`, `HOUND_STUN_MULT`.
+
+### 14.2 Famine (`famine`, order 8)
+
+- When the maze has been stocked, each **gold pile and boon on the open floor** is kept with a chance of 60 percent (40, then 25). **Vault gold is worth 1.5 times as much** (2, then 2.5).
+- Not touched: weapons and tools, the exit key, the rare Aegis, every trap room's prize (it is paid for in risk), the number of vault piles.
+- It is applied last (`famineApply`, after the powerups), with `_rand`, so nothing else in the maze moves (tested against the same seed without it).
+- **The warning is the shop.** New for every pressure: **the shop now shows the run to come**, "NEXT RUN, DEPTH 6: Quiet Feet, The Hound, Famine", and on the first escape count of a step a second line with the new pressure's rule and its answer (`pressureShopLines`, the `shopPressure` box above the contracts).
+- No state, nothing saved (the items are in the run save as they are).
+
+### 14.3 Checked
+
+- Full suite; the soak of sections 12.4 and 13.3 again (38 runs, about 62,000 frames, save and restore in each, no errors).
+- Phone-size looks at the shop box and the Hound's ring.
+- **Not checked by a person:** whether the Hound is fair or frightening, how the howl sounds, and whether Famine at 40 percent less is felt at all.
