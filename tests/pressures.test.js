@@ -23,12 +23,13 @@ test('ladder: one more each step, three at most, the oldest gives way, then roun
   assertEq(at(g, 3), 'fading1,veiled1,fogmem1');
   assertEq(at(g, 4), 'veiled1,fogmem1,quiet1');
   assertEq(at(g, 5), 'fogmem1,quiet1,hounds1');
-  assertEq(at(g, 7), 'hounds1,famine1,twin1');
-  assertEq(at(g, 9), 'twin1,swift1,sealed1');
-  assertEq(at(g, 10), 'swift1,sealed1,fading2');
-  assertEq(at(g, 12), 'fading2,veiled2,fogmem2');
-  assertEq(at(g, 19), 'swift2,sealed1,fading3', 'a pressure with one strength stays at it');
-  assertEq(at(g, 27), 'twin2,swift3,sealed1');
+  assertEq(at(g, 7), 'hounds1,famine1,movexit1');
+  assertEq(at(g, 9), 'movexit1,wmem1,twin1');
+  assertEq(at(g, 11), 'twin1,swift1,sealed1');
+  assertEq(at(g, 12), 'swift1,sealed1,fading2');
+  assertEq(at(g, 14), 'fading2,veiled2,fogmem2');
+  assertEq(at(g, 23), 'swift2,sealed1,fading3', 'a pressure with one strength stays at it');
+  assertEq(at(g, 33), 'twin2,swift3,sealed1');
 });
 
 test('ladder: at every depth the set is three or fewer, all different, strengths in range, and always the same', () => {
@@ -40,10 +41,10 @@ test('ladder: at every depth the set is three or fewer, all different, strengths
     assertEq(new Set(set.map(p => p.id)).size, set.length, 'depth ' + d + ' repeats one');
     for (const p of set) assert(p.s >= 1 && p.s <= g.eval(`PRESSURES.${p.id}.max`), 'depth ' + d + ' ' + p.id + p.s);
     assertEq(at(h, d), set.map(p => p.id + p.s).join(','), 'depth ' + d + ' differs between two games');
-    if (d >= 28) { assertEq(set.length, 3); for (const p of set) assertEq(p.s, g.eval(`PRESSURES.${p.id}.max`), 'full strength past the third round'); }
+    if (d >= 34) { assertEq(set.length, 3); for (const p of set) assertEq(p.s, g.eval(`PRESSURES.${p.id}.max`), 'full strength past the third round'); }
   }
   // past the third round the three change from step to step
-  const seen = new Set(); for (let d = 28; d <= 90; d++) seen.add(at(g, d).split(',').sort().join(','));
+  const seen = new Set(); for (let d = 34; d <= 100; d++) seen.add(at(g, d).split(',').sort().join(','));
   assert(seen.size >= 5, 'different combinations: ' + seen.size);
 });
 
@@ -54,7 +55,7 @@ test('ladder: a run gets its set from the escape count, and nothing before 25 es
   assertEq(on(run(g, 29)), 'fading1');
   assertEq(on(run(g, 30)), 'fading1,veiled1');
   assertEq(on(run(g, 47)), 'fogmem1,quiet1,hounds1');
-  assertEq(on(run(g, 67)), 'twin1,swift1,sealed1');
+  assertEq(on(run(g, 77)), 'twin1,swift1,sealed1');
   assertEq(on(run(g, 40, 4)), '', 'Tier IV');
 });
 
@@ -142,7 +143,7 @@ test('swift death: quicker by strength, never past the speed ceiling, never a Sc
 
 test('sealed exit: a keyed run with a key on the floor', () => {
   const g = createGame({ seed: 34 });
-  run(g, 67);
+  run(g, 77);
   assert(on(g).includes('sealed1'));
   assertEq(g.eval('exitLocked'), true);
   assert(g.eval(`items.some(i=>i.type==='exitkey')`));
@@ -188,7 +189,7 @@ test('framework: a new pressure takes its place on the ladder and its hooks are 
   };
   const g = mk(41);
   assertEq(at(g, 3), 'fading1,veiled1,probe1', 'third on the ladder by its order');
-  assertEq(at(g, 13), 'fading2,veiled2,probe2');
+  assertEq(at(g, 15), 'fading2,veiled2,probe2');
   g.eval('tier=5; totalRuns=35; syncProfileFromGame(); saveProfiles(); initGame()');
   assertEq(g.eval('LOG.join()'), 'start1');
   g.clearEnemies(); for (let i = 0; i < 20; i++) g.tick(16);
@@ -232,7 +233,7 @@ test('told: a new step names the new pressure and its answer; other runs list wh
   lines = JSON.parse(g.eval('JSON.stringify(pressureAnnounceLines())'));
   assertEq(lines.length, 1);
   assert(lines[0].includes('FADING LIGHT') && lines[0].includes('VEILED MINES') && lines[0].includes('FOG OF MEMORY'), lines[0]);
-  run(g, 71);
+  run(g, 81);
   assert(g.eval('pressureAnnounceLines()[0]').includes('FADING LIGHT II'), 'the strength is shown');
   run(g, 24);
   assertEq(g.eval('pressureAnnounceLines().length'), 0);
@@ -246,7 +247,7 @@ test('told: a new step names the new pressure and its answer; other runs list wh
 test('told: every pressure has a name, a mark, a rule for each strength and an answer, with no dash in them', () => {
   const g = createGame({ seed: 46 });
   const rows = JSON.parse(g.eval(`JSON.stringify(pressureList().map(d=>({id:d.id,name:d.name,icon:d.icon,counter:d.counter,max:d.max,descs:[1,2,3].slice(0,d.max).map(s=>d.desc(s))})))`));
-  assertEq(rows.map(r => r.id).join(','), 'fading,veiled,fogmem,quiet,hounds,famine,twin,swift,sealed');
+  assertEq(rows.map(r => r.id).join(','), 'fading,veiled,fogmem,quiet,hounds,famine,movexit,wmem,twin,swift,sealed');
   for (const r of rows) {
     assert(r.name && r.icon && r.counter, r.id);
     for (const t of [r.name, r.counter, ...r.descs]) { assert(t && t.length > 3, r.id + ': ' + t); assert(!/[\u2014\u2013]/.test(t), r.id + ' has a dash: ' + t); }

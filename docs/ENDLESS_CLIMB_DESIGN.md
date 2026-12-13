@@ -1,6 +1,6 @@
 # The Endless Climb (design)
 
-**Status: written 13 Dec 2026. Step 1 (the speed ceiling, section 11) step 2 (the pressure framework and the first five pressures, section 12) and four new pressures of step 3 (Fog of Memory and Quiet Feet, section 13; the Hound and Famine, section 14) are built. The rest is design only.**
+**Status: written 13 Dec 2026. Step 1 (the speed ceiling, section 11) step 2 (the pressure framework and the first five pressures, section 12) and six new pressures of step 3 (Fog of Memory and Quiet Feet, section 13; the Hound and Famine, section 14; Moving Exit and the Warden's Memory, section 15) are built. The rest is design only.**
 
 ## 1. The goal and the problem
 
@@ -112,7 +112,7 @@ Hunter Mode already lets a person play the Minotaur against an AI adventurer. Th
 |---|---|---|
 | 1 (**built**) | The speed ceiling (`HUNTER_MIN_MS`), the Siege floor, tests. See section 11 | Sonnet (built on Fable) |
 | 2 (**built**) | The pressure framework, `registerPressure(def)`, the ladder, save and restore, the route check, and the five old rites moved onto it. See section 12 | **Fable** |
-| 3 (**3, 4, 7 and 8 built**, sections 13 and 14) | Pressures 3 to 10, one or two at a time, each with its own test. Left: shifting walls, lockdown, moving exit, the Warden's memory | Sonnet each (5 and 6 are Fable-sized) |
+| 3 (**all but 5 and 6 built**, sections 13 to 15) | Pressures 3 to 10, one or two at a time, each with its own test. Left: shifting walls and lockdown, the two that change routes | Sonnet each (5 and 6 are Fable-sized) |
 | 4 | Depth, milestones, titles, achievements, Depth on the leaderboard | Sonnet |
 | 5 | The Siege rework (section 6) | Fable |
 | 6 | Player growth (section 5) | Sonnet |
@@ -168,14 +168,16 @@ In `labyrinth.html`, the block headed `PRESSURES`, where the Ascension rites wer
 | 40 to 44 | 4 | Veiled Mines, Fog of Memory, Quiet Feet |
 | 45 to 49 | 5 | Fog of Memory, Quiet Feet, The Hound |
 | 50 to 54 | 6 | Quiet Feet, The Hound, Famine |
-| 55 to 59 | 7 | The Hound, Famine, Twin Wardens |
-| 60 to 64 | 8 | Famine, Twin Wardens, Swift Death |
-| 65 to 69 | 9 | Twin Wardens, Swift Death, Sealed Exit |
-| 70 to 74 | 10 | Swift Death, Sealed Exit, **Fading Light II** |
+| 55 to 59 | 7 | The Hound, Famine, Moving Exit |
+| 60 to 64 | 8 | Famine, Moving Exit, The Warden's Memory |
+| 65 to 69 | 9 | Moving Exit, The Warden's Memory, Twin Wardens |
+| 70 to 74 | 10 | The Warden's Memory, Twin Wardens, Swift Death |
+| 75 to 79 | 11 | Twin Wardens, Swift Death, Sealed Exit |
+| 80 to 84 | 12 | Swift Death, Sealed Exit, **Fading Light II** |
 | ... | ... | round again, one strength up |
-| 160 on | 28 on | three drawn for each step, each at its full strength |
+| 190 on | 34 on | three drawn for each step, each at its full strength |
 
-(As of section 14, with nine pressures.)
+(As of section 15, with eleven pressures.)
 
 This table moves as pressures 3 to 10 are built: each takes its place by `order`.
 
@@ -294,3 +296,34 @@ Tests: `tests/pressures_famine_hounds.test.js` (12).
 - Full suite; the soak of sections 12.4 and 13.3 again (38 runs, about 62,000 frames, save and restore in each, no errors).
 - Phone-size looks at the shop box and the Hound's ring.
 - **Not checked by a person:** whether the Hound is fair or frightening, how the howl sounds, and whether Famine at 40 percent less is felt at all.
+
+## 15. As built: Moving Exit and the Warden's Memory (step 3, third pair, 13 Dec 2026)
+
+Tests: `tests/pressures_exit_memory.test.js` (12).
+
+### 15.1 Moving Exit (`movexit`, order 9, two strengths)
+
+- **The exit is locked** (the run is always keyed, as with Sealed Exit). **When he takes the key the exit moves far off.** At strength II it moves **once more, the first time he comes within 8 tiles of it** (`MOVEX_NEAR`), and then stays.
+- **Where to:** floor he can walk to from where he stands **with every trap room shut**, outside the vault, not on an item or a mine, at least 18 tiles (or 35 percent of the maze's width) from him and 12 from where it was. One of the farthest third. If the maze has nothing that far it settles for less, and with nowhere at all it stays (`exitMoveSpots`, `exitMove`).
+- **Told:** "THE EXIT HAS MOVED: IT LIES TO THE NORTH EAST" (after the key's own line), the grinding door sound, and **an amber arrowhead beside him pointing to it for 10 seconds** of play (`MOVEX_MARK_MS`).
+- **Saved:** how often it has moved and the clock (`p.st`); the exit's place was already in the run save. After a restart on strength II the second move still comes.
+- The exit is only a floor tile and everything that uses it reads `EXIT` live (the Tactician's sealing, guard posts, the pace line), so nothing else had to change. The player to exit path cache is dropped on a move.
+- **Audit:** 150 generated mazes with trap rooms, heavy doors and guarded vaults, both moves in each: 300 moves, every one landed on open floor reachable with all rooms shut, the nearest 49 tiles from him.
+- **Not done:** a third strength. The pace ghost still measures against the first exit.
+
+### 15.2 The Warden's Memory (`wmem`, order 10): changed from the design
+
+**What the design missed:** the maze is new every run, so "the route you took last run" has no tiles to be drawn on. A route is therefore kept as **sectors**: the map cut 8 by 6 whatever its size (`wmemSector`).
+
+- At the end of every normal run (escape or death) the sectors he passed through go on the profile, newest first, three kept (`lastRoutes`, written in `foldWardenStats`). Recording is always on, so a profile has routes by the time the pressure arrives.
+- With the pressure on, **a hunter with nothing to hunt picks 65 percent of its patrol targets from the sectors of his last run** (two runs at II, three at III), `wardenMemPick`, asked by all four places a patrol target is chosen.
+- **The warning:** the floor of those sectors carries faint amber marks (`pressureDrawWorld`, a new world space hook drawn over the floor and under everything else).
+- **The answer:** cross the map another way.
+- **Saved:** the marked sectors are fixed when the run starts and kept in the run save, so a suspended run does not change when another run ends.
+- **Honest size of it:** a hunter only patrols until he first comes within 12 tiles of you; after that it hunts. So this changes where you are likely to be found first, and no more. On a profile with no run recorded yet it does nothing.
+
+### 15.3 Checked
+
+- Full suite; the soak of section 12.4 again (38 runs, about 62,000 frames, a save and restore in each, no errors); the Moving Exit audit above.
+- A phone-size look at the marked floor, the arrowhead and the toast. A first arrow drawn as a text character read badly, so it is a drawn shape.
+- **Not checked by a person:** whether the second move feels cruel or fair, and whether the floor marks are noticed at all.

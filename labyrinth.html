@@ -808,7 +808,7 @@ html.uiS #hideWrap,html.uiS #defuseWrap,html.uiS #digWrap{bottom:calc((var(--hbB
         <div class="htRow"><div class="htKey" style="color:#a030a0">VARIANTS</div><div class="htDesc"><b><span class="htHead" data-head="classic"></span> Classic</b> — armed with a club, predicts your path. &nbsp;<b><span class="htHead" data-head="bruiser"></span> Bruiser</b> — slow, no weapons, breaks walls. &nbsp;<b><span class="htHead" data-head="scout"></span> Scout</b> — fast, ranged only, half damage. &nbsp;<b><span class="htHead" data-head="blind"></span> Blind One</b> — hears movement anywhere on the map; standing still loses it completely. &nbsp;<b><span class="htHead" data-head="tactician"></span> Tactician</b> — looks like the Classic but ignores you — it's busy laying mines on your path to the exit every 10 seconds. Composition is random each run. <b>They arrive one at a time:</b> only the Classic at first, the Tactician after 5 escapes, the Bruiser after 10, the Scout after 15 and the Blind One after 20 (each starts rare and becomes common over a few runs).</div></div>
         <div class="htRow"><div class="htKey" style="color:#a030a0">TIER IV</div><div class="htDesc">3 Minotaurs · Fast · Aggressive · Short shoot cooldown</div></div>
         <div class="htRow"><div class="htKey" style="color:#4080e0">TIER V</div><div class="htDesc">4 Minotaurs · Maximum speed · Near-constant pressure from multiple angles</div></div>
-        <div class="htRow"><div class="htKey" style="color:#e0d0f0">THE DEEP</div><div class="htDesc">Beyond 25 escapes the labyrinth gains a new <b>pressure</b> every 5 escapes: 🕯️ fading light, 🫥 veiled mines, 🌫️ fog of memory, 🤫 quiet feet, 🐺 the hound, 🥀 famine, 👥 twin wardens, ⚡ swift death, 🔒 sealed exit. Up to <b>three</b> are on at once, the oldest gives way to the newest, and each comes back stronger. A new one is named as the run starts, with what answers it. The status bar shows their marks.</div></div>
+        <div class="htRow"><div class="htKey" style="color:#e0d0f0">THE DEEP</div><div class="htDesc">Beyond 25 escapes the labyrinth gains a new <b>pressure</b> every 5 escapes: 🕯️ fading light, 🫥 veiled mines, 🌫️ fog of memory, 🤫 quiet feet, 🐺 the hound, 🥀 famine, 🚪 moving exit, 🧠 the Warden's memory, 👥 twin wardens, ⚡ swift death, 🔒 sealed exit. Up to <b>three</b> are on at once, the oldest gives way to the newest, and each comes back stronger. A new one is named as the run starts, with what answers it. The status bar shows their marks.</div></div>
       </div>
       <div class="htSection">
         <h3>THE MAZE</h3>
@@ -1593,6 +1593,98 @@ function pressureShopLines(){
   const out=['☠ NEXT RUN, DEPTH '+depth+': '+set.map(lab).join(' · ')];
   if((totalRuns-PRESSURE_FROM)%PRESSURE_STEP===0){ const o=set[set.length-1], d=PRESSURES[o.id]; out.push('NEW: '+String(d.desc(o.s)).toUpperCase()+'. ANSWER: '+String(d.counter).toUpperCase()); }
   return out;
+}
+// 9. Moving exit: the exit is locked (as Sealed Exit), and when he takes the key it moves far from him. At strength II
+// it moves once more, the first time he comes within MOVEX_NEAR tiles of it. Each move is told: a toast naming the
+// side, the grinding door, and an arrow by him for MOVEX_MARK_MS. Never mandatory: it only moves to a tile he can
+// walk to without entering a trap room or the vault.
+const MOVEX_NEAR=8, MOVEX_MARK_MS=10000;
+registerPressure({id:'movexit', order:9, max:2, name:'MOVING EXIT', icon:'🚪',
+  desc:s=>s>1?'the exit is locked, moves far off when you take the key, and once more as you near it':'the exit is locked, and moves far off when you take the key',
+  counter:'an arrow shows where it went: plan the way from the key, not to the door',
+  start(p){ p.st.moves=0; p.st.ms=0; p.st.mark=-1e9; },
+  tick(p,dt){
+    p.st.ms+=dt;
+    if(p.s>=2&&p.st.moves===1&&P&&P.alive&&P.hasExitKey&&md(P.r,P.c,EXIT.r,EXIT.c)<=MOVEX_NEAR) exitMove(p);
+  }});
+// Where the exit may go: floor he can reach from where he stands with every trap room shut, outside the vault
+function exitMoveSpots(){
+  const shut=new Set();
+  for(const t of trapRooms){
+    for(let r=t.r0;r<=t.r1;r++) for(let c=t.c0;c<=t.c1;c++) shut.add(r*COLS+c);
+    for(const d of t.doors) for(const cell of d.cells) shut.add(cell[0]*COLS+cell[1]);
+  }
+  const inV=(r,c)=>!!(vaultRect&&r>=vaultRect.r0&&r<=vaultRect.r1&&c>=vaultRect.c0&&c<=vaultRect.c1);
+  const seen=new Set(), q=[[P.r,P.c]], out=[]; seen.add(P.r*COLS+P.c);
+  while(q.length){
+    const cur=q.shift();
+    for(const d of [[0,1],[0,-1],[1,0],[-1,0]]){
+      const nr=cur[0]+d[0], nc=cur[1]+d[1], k=nr*COLS+nc;
+      if(seen.has(k)||shut.has(k)||!wk(nr,nc)) continue;
+      seen.add(k); q.push([nr,nc]);
+      if(nr>0&&nr<ROWS-1&&nc>0&&nc<COLS-1&&grid[nr][nc]===FLOOR&&!inV(nr,nc)) out.push([nr,nc]);
+    }
+  }
+  return out;
+}
+function exitMove(p){
+  p.st.moves++;
+  const free=(r,c)=>!items.some(i=>i.r===r&&i.c===c)&&!powerupItems.some(i=>i.r===r&&i.c===c)&&!traps.some(t=>t.r===r&&t.c===c);
+  const spots=exitMoveSpots().filter(([r,c])=>free(r,c)&&!(r===EXIT.r&&c===EXIT.c));
+  let cands=[];
+  for(const far of [Math.max(18,Math.floor(COLS*0.35)),12,6]){ // far from him and from where it was; less far only if the maze has nothing better
+    cands=spots.filter(([r,c])=>md(r,c,P.r,P.c)>=far&&md(r,c,EXIT.r,EXIT.c)>=Math.min(12,far));
+    if(cands.length) break;
+  }
+  if(!cands.length) return false; // nowhere to go: it stays
+  cands.sort((a,b)=>md(b[0],b[1],P.r,P.c)-md(a[0],a[1],P.r,P.c));
+  const top=cands.slice(0,Math.max(1,Math.floor(cands.length/3)));
+  const t=top[ri(0,top.length-1)];
+  EXIT.r=t[0]; EXIT.c=t[1]; _exitPathGen++;
+  p.st.mark=p.st.ms;
+  const ang=Math.atan2(EXIT.r-P.r,EXIT.c-P.c), side=['EAST','SOUTH EAST','SOUTH','SOUTH WEST','WEST','NORTH WEST','NORTH','NORTH EAST'][((Math.round(ang/(Math.PI/4))%8)+8)%8];
+  const first=p.st.moves===1;
+  setTimeout(()=>{ try{ showToast('🚪 THE EXIT HAS MOVED: IT LIES TO THE '+side,2600); playSound('door_open',0.7); }catch(e){} },first?1900:0); // after the key's own line
+  return true;
+}
+// 10. The Warden's memory: hunters with nothing to hunt patrol the parts of the labyrinth he walked through on his
+// last run (two runs at strength II, three at III). The maze is new every run, so a route is kept as SECTORS:
+// the map cut 8 by 6, whatever its size. Those sectors' floor is marked faintly (the warning).
+const WMEM_COLS=8, WMEM_ROWS=6, WMEM_BIAS=0.65; // the share of patrol targets drawn from the remembered sectors
+function wmemSector(r,c){ return Math.max(0,Math.min(WMEM_ROWS-1,Math.floor(r/ROWS*WMEM_ROWS)))*WMEM_COLS+Math.max(0,Math.min(WMEM_COLS-1,Math.floor(c/COLS*WMEM_COLS))); }
+// At the end of a run: the sectors he passed through go on the profile, newest first, three kept
+function wmemRecord(){
+  const p=getActiveProfile(); if(!p||!_runPath||_runPath.length<2) return;
+  const set={}; for(const st of _runPath) set[wmemSector(st[1],st[2])]=1;
+  p.lastRoutes=[Object.keys(set).map(Number)].concat(Array.isArray(p.lastRoutes)?p.lastRoutes:[]).slice(0,3);
+}
+registerPressure({id:'wmem', order:10, name:"THE WARDEN'S MEMORY", icon:'🧠',
+  desc:s=>'hunters patrol where you walked on your last '+(s>1?s+' runs':'run'),
+  counter:'the marked floor is where they look: take another way',
+  start(p){
+    const pr=getActiveProfile(), routes=(pr&&Array.isArray(pr.lastRoutes)?pr.lastRoutes:[]).slice(0,p.s), set={};
+    for(const rt of routes) for(const k of rt) set[k]=1;
+    p.st.hot=Object.keys(set).map(Number);
+  }});
+function wmemIsHot(r,c){ const p=pressureGet('wmem'); return !!p&&p.st.hot.indexOf(wmemSector(r,c))>=0; }
+// A patrol target: mostly from the remembered sectors, when the pressure is on and there are any in the pool
+function wardenMemPick(pool){
+  const p=pressureGet('wmem');
+  if(p&&p.st.hot.length&&Math.random()<WMEM_BIAS){ const hot=pool.filter(t=>p.st.hot.indexOf(wmemSector(t[0],t[1]))>=0); if(hot.length) pool=hot; }
+  return pool[ri(0,pool.length-1)];
+}
+// World space, over the floor and under everything else: what a pressure marks on the ground
+function pressureDrawWorld(){
+  const p=pressureGet('wmem'); if(!p||!p.st.hot.length) return;
+  const r0=Math.max(1,Math.floor(camY/T)-1), r1=Math.min(ROWS-2,Math.ceil((camY+viewH())/T)+1);
+  const c0=Math.max(1,Math.floor(camX/T)-1), c1=Math.min(COLS-2,Math.ceil((camX+viewW())/T)+1);
+  ctx.save(); ctx.fillStyle='rgba(214,160,70,0.22)';
+  for(let r=r0;r<=r1;r++) for(let c=c0;c<=c1;c++){
+    if(((r+c)&1)||grid[r][c]!==FLOOR||!wmemIsHot(r,c)) continue;
+    const x=c*T+T/2, y=r*T+T/2, h=T*0.13;
+    ctx.beginPath(); ctx.moveTo(x,y-h); ctx.lineTo(x+h,y); ctx.lineTo(x,y+h); ctx.lineTo(x-h,y); ctx.closePath(); ctx.fill();
+  }
+  ctx.restore();
 }
 // 11. Twin wardens: more hunters
 const TWIN_EXTRA=[0,1,2];
@@ -2912,6 +3004,7 @@ function foldWardenStats(won){
     W.move=W.move*d+_runMoveTime;
     W.fast=W.fast*d+((won&&_runMoveTime<90)?1:0);
     W.n=W.n*d+1;
+    wmemRecord(); // the route of this run, for the pressure THE WARDEN'S MEMORY
     saveProfiles();
   }catch(e){}
 }
@@ -8862,7 +8955,7 @@ function initGame(){
   // The key spawns far from BOTH spawn and exit — or, cruelly, inside the
   // vault — forcing a real route plan instead of a beeline right.
   exitLocked=false;
-  if((dailyMode||totalRuns>=2)&&(_rand()<0.30||pressureOn('sealed'))){
+  if((dailyMode||totalRuns>=2)&&(_rand()<0.30||pressureOn('sealed')||pressureOn('movexit'))){
     let keySpot=null;
     if(vaultRect&&!trapVaultGuard()&&_rand()<0.4){ // a guarded vault never holds the key: the trap must stay a choice
       const vFree=[];
@@ -9695,7 +9788,7 @@ function minotaurAI(E,dt){
       if(ft.length){
         const farTiles=ft.filter(([r,c])=>md(r,c,P.r,P.c)>=8);
         const pool=farTiles.length?farTiles:ft;
-        const[wr,wc]=pool[ri(0,pool.length-1)];
+        const[wr,wc]=wardenMemPick(pool);
         E._wanderTarget=[wr,wc];
         E.cachedPath=astar(E.r,E.c,wr,wc,null,false,2)||[];
       }
@@ -9759,7 +9852,7 @@ function minotaurAI(E,dt){
               // Prefer tiles that are at least 8 tiles from player
               const farTiles=ft.filter(([r,c])=>md(r,c,P.r,P.c)>=8);
               const pool=farTiles.length?farTiles:ft;
-              const[wr,wc]=pool[ri(0,pool.length-1)];
+              const[wr,wc]=wardenMemPick(pool);
               E.cachedPath=astar(E.r,E.c,wr,wc,null,false,2)||[];
             }
           }
@@ -9811,7 +9904,7 @@ function minotaurAI(E,dt){
               if(ft.length){
                 const farTiles=ft.filter(([r,c])=>md(r,c,P.r,P.c)>=6);
                 const pool=farTiles.length?farTiles:ft;
-                const[wr,wc]=pool[ri(0,pool.length-1)];
+                const[wr,wc]=wardenMemPick(pool);
                 E.soundR=-1;E.soundC=-1;
                 E.cachedPath=astar(E.r,E.c,wr,wc,null,false,2)||[];
               }
@@ -9820,7 +9913,7 @@ function minotaurAI(E,dt){
               if(ft.length){
                 const farTiles=ft.filter(([r,c])=>md(r,c,P.r,P.c)>=8);
                 const pool=farTiles.length?farTiles:ft;
-                const[wr,wc]=pool[ri(0,pool.length-1)];
+                const[wr,wc]=wardenMemPick(pool);
                 E.cachedPath=astar(E.r,E.c,wr,wc,null,false,2)||[];
               }
             }
@@ -10043,6 +10136,7 @@ function movePlayer(dt){
         showToast('🗝️ THE EXIT KEY — THE DOOR WILL OPEN',1800);
         pxPickup(); playSoundAt('pickup',0.95,0,P.r,P.c);
         exitDoorUnlockSound();
+        { const mx=pressureGet('movexit'); if(mx&&mx.st.moves===0) exitMove(mx); } // pressure MOVING EXIT
         return;
       }
       const nw={...it};
@@ -11841,7 +11935,7 @@ function drawAll(){
   ctx.scale(viewZ,viewZ); // zoomed out while his light is wider than the screen
   ctx.translate(-camX+skx/viewZ,-camY+sky/viewZ);
   ctx.fillStyle='#07060400';ctx.fillRect(camX,camY,viewW(),viewH());
-  drawMaze();drawTrapRooms();drawTraps();drawItems();drawProjectiles();drawExit();
+  drawMaze();drawTrapRooms();pressureDrawWorld();drawTraps();drawItems();drawProjectiles();drawExit();
   if(tutorialMode) drawTutorial();
   // A Minotaur is drawn only while part of the floor it stands on is in sight (never in Hunter Mode: he IS one)
   const _seeE=E=>hunterMode||losSeesBody(E.rx,E.ry,T*0.85);
@@ -12747,6 +12841,18 @@ function drawFog(){
   // Draw player on top of fog so they're always visible
   if((P.alive||P.pxOver)&&!hunterMode) drawPlayerOnFog(); // Hunter Mode: no fog, so the prey is drawn by drawPlayer() with everything else
 
+  // Pressure MOVING EXIT: for a while after the exit moves, an amber arrow by him points to where it went
+  { const mx=pressureGet('movexit');
+    if(mx&&P.alive&&mx.st.ms-mx.st.mark<MOVEX_MARK_MS){
+      const bleed=4/viewZ, ang=Math.atan2(ty(EXIT.r)-P.ry,tx(EXIT.c)-P.rx), d=fogInnerTiles()*T*0.5;
+      fogCtx.save();
+      fogCtx.translate(P.rx-camX+bleed+Math.cos(ang)*d,P.ry-camY+bleed+Math.sin(ang)*d); fogCtx.rotate(ang);
+      fogCtx.globalAlpha=0.6+0.4*Math.sin(Date.now()/180);
+      fogCtx.fillStyle='rgba(240,190,70,0.95)'; const h=T*0.34; // a drawn triangle (a text arrow came out turned in one browser)
+      fogCtx.beginPath(); fogCtx.moveTo(h*1.5,0); fogCtx.lineTo(-h*0.7,-h*0.7); fogCtx.lineTo(-h*0.25,0); fogCtx.lineTo(-h*0.7,h*0.7); fogCtx.closePath(); fogCtx.fill(); // an arrowhead, long in the way it points
+      fogCtx.restore();
+    }
+  }
   // Hunter's Eye perk — viewport-space arrow toward nearest Minotaur
   if(P.perks&&P.perks.compass&&P.alive){
     const ne=nearestEnemy();
