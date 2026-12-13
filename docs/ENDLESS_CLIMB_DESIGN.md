@@ -1,6 +1,6 @@
 # The Endless Climb (design)
 
-**Status: written 13 Dec 2026. Steps 1 to 3 are built: the speed ceiling (section 11), the pressure framework (12) and all thirteen pressures (12 to 16), with a whole-game check (17). Steps 4 to 8 (milestones, the Siege rework, player growth, multiplayer) are design only.**
+**Status: written 13 Dec 2026. Steps 1 to 3 are built: the speed ceiling (section 11), the pressure framework (12) and all thirteen pressures (12 to 16), with a whole-game check (17), and step 4, the milestones (18). Steps 5 to 8 (the Siege rework, player growth, multiplayer) are design only.**
 
 ## 1. The goal and the problem
 
@@ -113,7 +113,7 @@ Hunter Mode already lets a person play the Minotaur against an AI adventurer. Th
 | 1 (**built**) | The speed ceiling (`HUNTER_MIN_MS`), the Siege floor, tests. See section 11 | Sonnet (built on Fable) |
 | 2 (**built**) | The pressure framework, `registerPressure(def)`, the ladder, save and restore, the route check, and the five old rites moved onto it. See section 12 | **Fable** |
 | 3 (**built**, sections 13 to 16) | Pressures 3 to 10, one or two at a time, each with its own test | Sonnet each (5 and 6 are Fable-sized) |
-| 4 | Depth, milestones, titles, achievements, Depth on the leaderboard | Sonnet |
+| 4 (**built**, section 18) | Depth, milestones, titles, achievements, Depth on the leaderboard | Sonnet (built on Fable) |
 | 5 | The Siege rework (section 6) | Fable |
 | 6 | Player growth (section 5) | Sonnet |
 | 7 | Share codes, then Trail Hunt | Sonnet |
@@ -385,3 +385,27 @@ Done after the last pair, over sections 11 to 16. The scripts were throwaway.
 - A Blind One can stand in a wall while it phases.
 
 **Not checked by a person:** how any of this feels on a phone. Every number named in sections 11 to 16 is a single constant.
+
+## 18. As built: milestones (step 4, 13 Dec 2026)
+
+In `labyrinth.html`, the block headed `MILESTONES`, above the pressures. Tests: `tests/milestones.test.js` (9).
+
+| Escapes | Title | Gold |
+|---|---|---|
+| 25 | DELVER | 100 |
+| 50 | DEEPWALKER | 200 |
+| 75 | WALLREADER | 250 |
+| 100 | MAZEBREAKER | 400 |
+| 150 | UNCAUGHT | 300 |
+| 200 | THREADLESS | 300 |
+| 250 | MAZEBORN | 300 |
+| 300, 350, ... | MAZEBORN II, III, ... | 300 |
+
+**The titles are my placeholders and Alex's to rename.** Only the text: change `title` in `MILESTONES` and `name` in the matching `ACH_DEFS` row (a test holds them equal). The ids (`deep_25` and so on) are achievement ids and never change.
+
+- **On the escape that reaches one:** the gold is paid, the Escaped screen shows "ESCAPE 50: DEEPWALKER, TITLE EARNED, +200", the share text carries it, and its achievement unlocks (a new THE DEEP tab, seven of them). At 25 the screen also says the Deep begins.
+- **The title is the profile's**, from the furthest it has ever climbed (`deepest`, kept through NEW GAME). It shows on the profile card and on the leaderboard. A profile from before this build gets the title its escape count has already earned.
+- **The leaderboard** shows "50 RUNS · DEPTH 6" and the title. Its run count was one short (it read the profile before the escape was written to it): fixed.
+- **Not in** the Daily, Ironman, the Siege or Hunter Mode (they never reach this code).
+- The 25 banner is shown each time a climb reaches 25, so again after NEW GAME. A named hunter at 50 and 100 (section 4, optional) is not built.
+- Section 4 said milestones at "25, 50, 75, 100 and then every 50": that is what is built. The gold figures are mine.
