@@ -389,55 +389,7 @@ test('P5: title screen carries the daily button with state-aware label', () => {
   assert(g.document.getElementById('ov').innerHTML.includes('DAILY ✓ 88s'), 'label not state-aware');
 });
 
-// ═══ Phase 6 — Ascension modifiers ═══
-
-test('P6: ascension activates at 25 wins on tier V, rotates deterministically', () => {
-  const g = createGame({ seed: 270 });
-  g.eval('tier=5; totalRuns=24; initGame()');
-  assertEq(g.eval('activeMod'), null, 'active before 25 wins');
-  g.eval('totalRuns=25; initGame()');
-  assertEq(g.eval('activeMod.id'), 'fading', '25 % 5 = 0 → fading');
-  g.eval('totalRuns=26; initGame()');
-  assertEq(g.eval('activeMod.id'), 'veiled');
-  // fading: fog penalty grows with run time
-  g.eval('totalRuns=25; initGame()');
-  g.clearEnemies();
-  for (let i = 0; i < 10; i++) g.tick(16);
-  const early = g.eval('fogBonus()');
-  g.clock.advance(90000); // 90s into the run
-  const late = g.eval('fogBonus()');
-  assert(late < early, `fog did not fade: ${early} → ${late}`);
-  assert(late >= -2.5, 'fade exceeded its cap');
-});
-
-test('P6: TWIN WARDENS adds a hunter, SWIFT DEATH quickens them', () => {
-  const g = createGame({ seed: 271 });
-  g.eval('tier=5; totalRuns=27; initGame()'); // 27 % 5 = 2 → twin
-  assertEq(g.eval('activeMod.id'), 'twin');
-  assertEq(g.eval('enemies.length'), g.eval('TIERS[5].minos') + 1, 'no extra hunter');
-  g.eval('totalRuns=28; initGame()'); // 28 % 5 = 3 → swift
-  assertEq(g.eval('activeMod.id'), 'swift');
-  // 15 percent quicker, but never past the speed ceiling (tests/speed_ceiling.test.js)
-  const expected = g.eval(`Math.max(HUNTER_MIN_MS,Math.round(TIERS[5].moveDur*VARIANTS.classic.moveDurMult*0.85))`);
-  const actual = g.eval(`makeEnemy(10,10,'classic').moveDur`);
-  assertEq(actual, expected, 'swift moveDur wrong');
-  assert(actual < g.eval(`Math.round(TIERS[5].moveDur*VARIANTS.classic.moveDurMult)`), 'swift still quickens a Classic');
-});
-
-test('P6: SEALED EXIT forces a keyed run with a key on the floor', () => {
-  const g = createGame({ seed: 272 });
-  g.eval('tier=5; totalRuns=29; initGame()'); // 29 % 5 = 4 → sealed
-  assertEq(g.eval('activeMod.id'), 'sealed');
-  assertEq(g.eval('exitLocked'), true, 'sealed run not locked');
-  assert(g.eval(`items.some(i=>i.type==='exitkey')`), 'no key in a sealed run');
-});
-
-test('P6: dailies never carry ascension modifiers', () => {
-  const g = createGame({ seed: 273 });
-  g.eval('tier=5; totalRuns=27;');
-  g.eval('startDailyRun()');
-  assertEq(g.eval('activeMod'), null, 'ascension leaked into the daily');
-});
+// ═══ Phase 6: the Ascension rites became pressures (13 Dec 2026). Their tests are in tests/pressures.test.js ═══
 
 // ═══ Field fixes (2026-06-11 playtest report) ═══
 
