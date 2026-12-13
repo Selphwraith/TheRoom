@@ -94,9 +94,9 @@ test('lazy: a missing WebP falls back to the PNG; a missing sheet falls back to 
 
 test('lazy: the music is not in the first batch of sounds', () => {
   const g = boot(15);
-  assertEq(g.eval('Object.keys(SOUND_MUSIC).sort().join(",")'), 'music_game,music_menu');
+  assertEq(g.eval('Object.keys(SOUND_MUSIC).sort().join(",")'), 'music_escalation1,music_escalation2,music_game,music_labyrinth,music_labyrinth2,music_menu');
   assert(g.eval('Object.keys(SOUND_FILES).filter(n=>!SOUND_MUSIC[n]).length') >= 14, 'the effects load first');
-  for (const k of ['music_game', 'music_menu']) assert(g.eval(`!!SOUND_FILES.${k}`), k + ' is still a sound');
+  for (const k of ['music_game', 'music_menu', 'music_labyrinth', 'music_labyrinth2', 'music_escalation1', 'music_escalation2']) assert(g.eval(`!!SOUND_FILES.${k}`), k + ' is still a sound');
   // with no audio (this test world) asking for a sound is a quiet no-op
   assert(g.eval(`typeof loadSound('music_game').then`) === 'function');
 });

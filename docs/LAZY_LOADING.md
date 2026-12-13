@@ -7,8 +7,8 @@ The game downloads what it needs when it needs it, so the title screen is light 
 | Moment | Before | Now |
 |---|---|---|
 | Title screen, before any tap | about 18.8 MB (6.8 MB splash, every sprite sheet) | about 1.4 MB |
-| First tap (sound starts) | 8.3 MB (all 18 sounds at once) | 1.4 MB of effects, then the menu music (2.7 MB) |
-| A run starts | nothing new | the game music (4.4 MB), the sheets of the weapons in that maze (about 0.4 MB) |
+| First tap (sound starts) | 8.3 MB (all 18 sounds at once) | 1.4 MB of effects, then the menu music (2.7 or 3.4 MB, whichever is next in its pool) |
+| A run starts | nothing new | the game music (3.4 or 4.4 MB), then the danger music (3.5 or 3.6 MB) once that is in, the sheets of the weapons in that maze (about 0.4 MB) |
 | A new Minotaur kind turns up | nothing new | its sheet, 0.4 to 0.6 MB, once |
 
 ## How
@@ -20,7 +20,7 @@ The game downloads what it needs when it needs it, so the title screen is light 
   - Until a sheet lands the drawn shape shows, as it always did for a missing file.
 - **WebP.** `scripts/make_webp.py` writes a lossless `.webp` beside every `sprites/px/*.png` (a third of the bytes, every pixel the same). The game tries the `.webp`, then the `.png`. `sprites/px/webp.json` records which PNG each WebP came from and `tests/lazy_assets.test.js` fails if one is out of date. **After every `import-pixellab.js` run: `python3 scripts/make_webp.py`.**
 - **Old 4x4 sheets (`sprites/*.png`).** Only a stand-in. `askOldSheet` fetches one only if its id has no Pixellab sheet or that download failed.
-- **Sounds.** `loadSound(name)` fetches and decodes one file, once. `initAudio` loads the small effects first, then the music track that is wanted now. The other track is fetched the first time it is played (`startMusicTrack`), and the track that was playing fades out straight away.
+- **Sounds.** `loadSound(name)` fetches and decodes one file, once. `initAudio` loads the small effects first, then the music track that is wanted now. The other tracks are fetched the first time they are played (`startMusicTrack`), and the track that was playing fades out straight away. The music has pools and a cap of two decoded tracks at once: see `docs/SOUNDS.md`, Music.
 - **Item icons** (`sprites/icons`, about 60 KB in all) still load at boot.
 
 ## Rules
@@ -33,4 +33,5 @@ The game downloads what it needs when it needs it, so the title screen is light 
 
 - On a very weak signal the first sight of a new Minotaur kind can be the drawn shape for a moment.
 - The game music starts a few seconds into the first run on a slow connection (silence until then, not the menu track).
-- The mp3s are not re-encoded.
+- The first mp3s are not re-encoded; the four newer ones are about 135 kbps.
+- Back at the title after a run, the title track is decoded again (the cap of two), so it can start a moment late.

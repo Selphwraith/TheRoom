@@ -17,6 +17,7 @@ const FILES = [
   'ai_scout_lane.test.js',
   'save_restore.test.js',
   'profile_legacy_import.test.js',
+  'music_pools.test.js',
   'achievements.test.js',
   'ai_tactician_reacts.test.js',
   'contracts_test.js',
