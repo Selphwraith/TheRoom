@@ -27,6 +27,7 @@ const FILES = [
   'endless_test.js',
   'speed_ceiling.test.js',
   'pressures.test.js',
+  'pressures_fog_quiet.test.js',
   'audit_fixes.test.js',
   'crash_recorder.test.js',
   'pixellab.test.js',

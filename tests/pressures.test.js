@@ -20,13 +20,14 @@ test('ladder: one more each step, three at most, the oldest gives way, then roun
   assertEq(at(g, 0), '');
   assertEq(at(g, 1), 'fading1');
   assertEq(at(g, 2), 'fading1,veiled1');
-  assertEq(at(g, 3), 'fading1,veiled1,twin1');
-  assertEq(at(g, 4), 'veiled1,twin1,swift1');
-  assertEq(at(g, 5), 'twin1,swift1,sealed1');
-  assertEq(at(g, 6), 'swift1,sealed1,fading2');
-  assertEq(at(g, 8), 'fading2,veiled2,twin2');
-  assertEq(at(g, 11), 'swift2,sealed1,fading3', 'a pressure with one strength stays at it');
-  assertEq(at(g, 15), 'twin2,swift3,sealed1');
+  assertEq(at(g, 3), 'fading1,veiled1,fogmem1');
+  assertEq(at(g, 4), 'veiled1,fogmem1,quiet1');
+  assertEq(at(g, 5), 'fogmem1,quiet1,twin1');
+  assertEq(at(g, 7), 'twin1,swift1,sealed1');
+  assertEq(at(g, 8), 'swift1,sealed1,fading2');
+  assertEq(at(g, 10), 'fading2,veiled2,fogmem2');
+  assertEq(at(g, 15), 'swift2,sealed1,fading3', 'a pressure with one strength stays at it');
+  assertEq(at(g, 21), 'twin2,swift3,sealed1');
 });
 
 test('ladder: at every depth the set is three or fewer, all different, strengths in range, and always the same', () => {
@@ -38,10 +39,10 @@ test('ladder: at every depth the set is three or fewer, all different, strengths
     assertEq(new Set(set.map(p => p.id)).size, set.length, 'depth ' + d + ' repeats one');
     for (const p of set) assert(p.s >= 1 && p.s <= g.eval(`PRESSURES.${p.id}.max`), 'depth ' + d + ' ' + p.id + p.s);
     assertEq(at(h, d), set.map(p => p.id + p.s).join(','), 'depth ' + d + ' differs between two games');
-    if (d >= 16) { assertEq(set.length, 3); for (const p of set) assertEq(p.s, g.eval(`PRESSURES.${p.id}.max`), 'full strength past the third round'); }
+    if (d >= 22) { assertEq(set.length, 3); for (const p of set) assertEq(p.s, g.eval(`PRESSURES.${p.id}.max`), 'full strength past the third round'); }
   }
   // past the third round the three change from step to step
-  const seen = new Set(); for (let d = 16; d <= 60; d++) seen.add(at(g, d).split(',').sort().join(','));
+  const seen = new Set(); for (let d = 22; d <= 80; d++) seen.add(at(g, d).split(',').sort().join(','));
   assert(seen.size >= 5, 'different combinations: ' + seen.size);
 });
 
@@ -51,7 +52,8 @@ test('ladder: a run gets its set from the escape count, and nothing before 25 es
   assertEq(on(run(g, 25)), 'fading1');
   assertEq(on(run(g, 29)), 'fading1');
   assertEq(on(run(g, 30)), 'fading1,veiled1');
-  assertEq(on(run(g, 47)), 'twin1,swift1,sealed1');
+  assertEq(on(run(g, 47)), 'fogmem1,quiet1,twin1');
+  assertEq(on(run(g, 57)), 'twin1,swift1,sealed1');
   assertEq(on(run(g, 40, 4)), '', 'Tier IV');
 });
 
@@ -139,7 +141,7 @@ test('swift death: quicker by strength, never past the speed ceiling, never a Sc
 
 test('sealed exit: a keyed run with a key on the floor', () => {
   const g = createGame({ seed: 34 });
-  run(g, 47);
+  run(g, 57);
   assert(on(g).includes('sealed1'));
   assertEq(g.eval('exitLocked'), true);
   assert(g.eval(`items.some(i=>i.type==='exitkey')`));
@@ -158,7 +160,7 @@ test('veiled mines: two tiles, one at strength II, and it has no third strength'
 test('save: what a pressure remembers comes back after a restart, and the set is the same', () => {
   const storage = makeStorage();
   const g1 = createGame({ seed: 40, storage });
-  g1.eval('tier=5; totalRuns=36; syncProfileFromGame(); saveProfiles(); initGame()');
+  g1.eval('tier=5; totalRuns=56; syncProfileFromGame(); saveProfiles(); _pressureForced=[{id:"fading",s:1},{id:"veiled",s:1},{id:"twin",s:1}]; initGame()');
   assertEq(on(g1), 'fading1,veiled1,twin1');
   g1.eval('P.hp=9; for(let i=0;i<70;i++) pressureTick(1000)');
   const fog = g1.eval('pressureFadeTiles()');
@@ -166,7 +168,7 @@ test('save: what a pressure remembers comes back after a restart, and the set is
   g1.eval('saveRunState(true)');
   const g2 = createGame({ seed: 999, storage });
   assertEq(g2.eval('hasRunSave()'), true);
-  g2.eval('restoreRun()');
+  g2.eval('_pressureForced=[{id:"fading",s:1},{id:"veiled",s:1},{id:"twin",s:1}]; restoreRun()');
   assertEq(on(g2), 'fading1,veiled1,twin1');
   assert(Math.abs(g2.eval('pressureFadeTiles()') - fog) < 1e-6, 'the fade did not start again');
   assertEq(g2.eval('enemies.length'), g1.eval('enemies.length'), 'the extra hunter is still there');
@@ -178,14 +180,14 @@ test('framework: a new pressure takes its place on the ladder and its hooks are 
   const storage = makeStorage();
   const mk = (seed) => {
     const g = createGame({ seed, storage });
-    g.eval(`globalThis.LOG=[]; registerPressure({id:'probe', order:3, max:2, name:'PROBE', icon:'P', desc:s=>'probe '+s, counter:'nothing',
+    g.eval(`globalThis.LOG=[]; registerPressure({id:'probe', order:2.5, max:2, name:'PROBE', icon:'P', desc:s=>'probe '+s, counter:'nothing',
       start(p){ p.st.n=0; LOG.push('start'+p.s); }, tick(p,dt){ p.st.n+=dt; },
       save(p){ return {n:p.st.n,x:1}; }, load(p,d){ p.st.n=d.n; p.st.loaded=d.x; } });`);
     return g;
   };
   const g = mk(41);
   assertEq(at(g, 3), 'fading1,veiled1,probe1', 'third on the ladder by its order');
-  assertEq(at(g, 9), 'fading2,veiled2,probe2');
+  assertEq(at(g, 11), 'fading2,veiled2,probe2');
   g.eval('tier=5; totalRuns=35; syncProfileFromGame(); saveProfiles(); initGame()');
   assertEq(g.eval('LOG.join()'), 'start1');
   g.clearEnemies(); for (let i = 0; i < 20; i++) g.tick(16);
@@ -223,13 +225,13 @@ test('told: a new step names the new pressure and its answer; other runs list wh
   run(g, 35);
   let lines = JSON.parse(g.eval('JSON.stringify(pressureAnnounceLines())'));
   assertEq(lines.length, 2);
-  assert(lines[0].startsWith('☠ DEPTH 3: TWIN WARDENS. ONE ADDITIONAL HUNTER'), lines[0]);
+  assert(lines[0].startsWith('☠ DEPTH 3: FOG OF MEMORY. THE MAP FORGETS A PLACE 40 SECONDS'), lines[0]);
   assert(lines[1].startsWith('ANSWER: '), lines[1]);
   run(g, 37);
   lines = JSON.parse(g.eval('JSON.stringify(pressureAnnounceLines())'));
   assertEq(lines.length, 1);
-  assert(lines[0].includes('FADING LIGHT') && lines[0].includes('VEILED MINES') && lines[0].includes('TWIN WARDENS'), lines[0]);
-  run(g, 56);
+  assert(lines[0].includes('FADING LIGHT') && lines[0].includes('VEILED MINES') && lines[0].includes('FOG OF MEMORY'), lines[0]);
+  run(g, 61);
   assert(g.eval('pressureAnnounceLines()[0]').includes('FADING LIGHT II'), 'the strength is shown');
   run(g, 24);
   assertEq(g.eval('pressureAnnounceLines().length'), 0);
@@ -237,13 +239,13 @@ test('told: a new step names the new pressure and its answer; other runs list wh
   run(g, 37);
   g.eval('updateRosterDisplay()');
   const bar = g.eval(`document.getElementById('sRun').innerHTML`);
-  for (const ic of ['🕯️', '🫥', '👥']) assert(bar.includes(ic), 'status bar: ' + bar.slice(0, 60));
+  for (const ic of ['🕯️', '🫥', '🌫️']) assert(bar.includes(ic), 'status bar: ' + bar.slice(0, 60));
 });
 
 test('told: every pressure has a name, a mark, a rule for each strength and an answer, with no dash in them', () => {
   const g = createGame({ seed: 46 });
   const rows = JSON.parse(g.eval(`JSON.stringify(pressureList().map(d=>({id:d.id,name:d.name,icon:d.icon,counter:d.counter,max:d.max,descs:[1,2,3].slice(0,d.max).map(s=>d.desc(s))})))`));
-  assertEq(rows.map(r => r.id).join(','), 'fading,veiled,twin,swift,sealed');
+  assertEq(rows.map(r => r.id).join(','), 'fading,veiled,fogmem,quiet,twin,swift,sealed');
   for (const r of rows) {
     assert(r.name && r.icon && r.counter, r.id);
     for (const t of [r.name, r.counter, ...r.descs]) { assert(t && t.length > 3, r.id + ': ' + t); assert(!/[\u2014\u2013]/.test(t), r.id + ' has a dash: ' + t); }
