@@ -383,6 +383,7 @@ canvas{display:block}
 .lb-profile{font-size:11px;letter-spacing:2px;color:var(--fg);font-family:'Cinzel',serif;}
 .lb-score{font-size:13px;letter-spacing:2px;color:var(--gold);}
 .lb-runs{font-size:7px;letter-spacing:1px;color:var(--dim);}
+.lb-title,.pc-title{font-size:7px;letter-spacing:2px;color:var(--gold);opacity:.85;margin-top:1px;}
 
 /* Shop overlay */
 #shopOv{position:fixed;inset:0;background:rgba(8,6,3,.97);display:none;flex-direction:column;align-items:center;justify-content:flex-start;padding:18px 12px;z-index:998;overflow-y:scroll;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;}
@@ -808,7 +809,7 @@ html.uiS #hideWrap,html.uiS #defuseWrap,html.uiS #digWrap{bottom:calc((var(--hbB
         <div class="htRow"><div class="htKey" style="color:#a030a0">VARIANTS</div><div class="htDesc"><b><span class="htHead" data-head="classic"></span> Classic</b> — armed with a club, predicts your path. &nbsp;<b><span class="htHead" data-head="bruiser"></span> Bruiser</b> — slow, no weapons, breaks walls. &nbsp;<b><span class="htHead" data-head="scout"></span> Scout</b> — fast, ranged only, half damage. &nbsp;<b><span class="htHead" data-head="blind"></span> Blind One</b> — hears movement anywhere on the map; standing still loses it completely. &nbsp;<b><span class="htHead" data-head="tactician"></span> Tactician</b> — looks like the Classic but ignores you — it's busy laying mines on your path to the exit every 10 seconds. Composition is random each run. <b>They arrive one at a time:</b> only the Classic at first, the Tactician after 5 escapes, the Bruiser after 10, the Scout after 15 and the Blind One after 20 (each starts rare and becomes common over a few runs).</div></div>
         <div class="htRow"><div class="htKey" style="color:#a030a0">TIER IV</div><div class="htDesc">3 Minotaurs · Fast · Aggressive · Short shoot cooldown</div></div>
         <div class="htRow"><div class="htKey" style="color:#4080e0">TIER V</div><div class="htDesc">4 Minotaurs · Maximum speed · Near-constant pressure from multiple angles</div></div>
-        <div class="htRow"><div class="htKey" style="color:#e0d0f0">THE DEEP</div><div class="htDesc">Beyond 25 escapes the labyrinth gains a new <b>pressure</b> every 5 escapes: 🕯️ fading light, 🫥 veiled mines, 🌫️ fog of memory, 🤫 quiet feet, 🧱 shifting walls, ⛓️ lockdown, 🐺 the hound, 🥀 famine, 🚪 moving exit, 🧠 the Warden's memory, 👥 twin wardens, ⚡ swift death, 🔒 sealed exit. Up to <b>three</b> are on at once, the oldest gives way to the newest, and each comes back stronger. A new one is named as the run starts, with what answers it. The status bar shows their marks.</div></div>
+        <div class="htRow"><div class="htKey" style="color:#e0d0f0">THE DEEP</div><div class="htDesc">Beyond 25 escapes the labyrinth gains a new <b>pressure</b> every 5 escapes: 🕯️ fading light, 🫥 veiled mines, 🌫️ fog of memory, 🤫 quiet feet, 🧱 shifting walls, ⛓️ lockdown, 🐺 the hound, 🥀 famine, 🚪 moving exit, 🧠 the Warden's memory, 👥 twin wardens, ⚡ swift death, 🔒 sealed exit. Up to <b>three</b> are on at once, the oldest gives way to the newest, and each comes back stronger. A new one is named as the run starts, with what answers it. The status bar shows their marks. <b>Milestones</b> at 25, 50, 75, 100 escapes and every 50 after pay gold and give your profile a title.</div></div>
       </div>
       <div class="htSection">
         <h3>THE MAZE</h3>
@@ -1349,6 +1350,46 @@ const TIERS={
   4:{moveDur:320, stateMs:[200,380],  shootCd:900,  minos:3, doors:4, label:'TIER IV',  color:'#a030a0'},
   5:{moveDur:260, stateMs:[150,280],  shootCd:650,  minos:4, doors:5, label:'TIER V',   color:'#4080e0'},
 };
+
+// ═══ MILESTONES (docs/ENDLESS_CLIMB_DESIGN.md, sections 4 and 18) ═══
+// An endless climb has no ending, so it has places to reach: an escape count that pays gold, names the profile with
+// a TITLE and unlocks an achievement. Past the last named one there is another every 50 escapes.
+// The id is the achievement's id: never rename it. The titles are Alex's to rename (only the text).
+const MILESTONES=[
+  {at:25,  id:'deep_25',  title:'DELVER',      gold:100},
+  {at:50,  id:'deep_50',  title:'DEEPWALKER',  gold:200},
+  {at:75,  id:'deep_75',  title:'WALLREADER',  gold:250},
+  {at:100, id:'deep_100', title:'MAZEBREAKER', gold:400},
+  {at:150, id:'deep_150', title:'UNCAUGHT',    gold:300},
+  {at:200, id:'deep_200', title:'THREADLESS',  gold:300},
+  {at:250, id:'deep_250', title:'MAZEBORN',    gold:300},
+];
+const MILESTONE_EVERY=50, MILESTONE_GOLD=300;
+function _roman(n){ let o=''; for(const [v,t] of [[100,'C'],[90,'XC'],[50,'L'],[40,'XL'],[10,'X'],[9,'IX'],[5,'V'],[4,'IV'],[1,'I']]) while(n>=v){ o+=t; n-=v; } return o; }
+// The milestone that sits exactly on this escape count, or null
+function milestoneAt(runs){
+  const m=MILESTONES.find(x=>x.at===runs); if(m) return m;
+  const last=MILESTONES[MILESTONES.length-1];
+  if(runs>last.at&&(runs-last.at)%MILESTONE_EVERY===0) return {at:runs,id:null,title:last.title+' '+_roman((runs-last.at)/MILESTONE_EVERY+1),gold:MILESTONE_GOLD};
+  return null;
+}
+// The title earned by this many escapes ('' below the first)
+function milestoneTitle(runs){
+  const last=MILESTONES[MILESTONES.length-1];
+  if(runs>=last.at+MILESTONE_EVERY) return milestoneAt(runs-((runs-last.at)%MILESTONE_EVERY)).title;
+  let t=''; for(const m of MILESTONES) if(runs>=m.at) t=m.title; return t;
+}
+// A profile keeps the title of the furthest it has ever climbed (NEW GAME does not take it away)
+function profileDeepest(p){ return p?Math.max(p.deepest||0,p.totalRuns||0):0; }
+function profileTitle(p){ return milestoneTitle(profileDeepest(p)); }
+// Called by an escape once the count has gone up. Returns the milestone reached, or null.
+function milestoneOnEscape(){
+  const p=getActiveProfile(); if(p) p.deepest=Math.max(p.deepest||0,totalRuns);
+  achSet('deep',totalRuns);
+  const m=milestoneAt(totalRuns);
+  if(m) addGold(m.gold);
+  return m;
+}
 
 // ═══ PRESSURES: the climb past Tier V (docs/ENDLESS_CLIMB_DESIGN.md, sections 3 and 12) ═══
 // Past 25 escapes the stat curve is finished, so the climb goes on with PRESSURES: rules that change the maze or
@@ -2031,10 +2072,11 @@ function submitLeaderboardEntry(sc){
     let board=JSON.parse(localStorage.getItem(LEADERBOARD_KEY)||'[]');
     // One entry per profile — keep best score
     const idx=board.findIndex(e=>e.profileId===p.id);
+    const runsNow=Math.max(p.totalRuns||0,totalRuns||0); // the escape just made is not on the profile yet (it used to be one short)
     if(idx>=0){
-      if(sc>board[idx].score){ board[idx].score=sc; board[idx].runs=p.totalRuns; board[idx].ts=Date.now(); }
+      if(sc>board[idx].score){ board[idx].score=sc; board[idx].runs=runsNow; board[idx].ts=Date.now(); }
     } else {
-      board.push({profileId:p.id,profileName:p.profileName,playerName:p.playerName,score:sc,runs:p.totalRuns,ts:Date.now()});
+      board.push({profileId:p.id,profileName:p.profileName,playerName:p.playerName,score:sc,runs:runsNow,ts:Date.now()});
     }
     board.sort((a,b)=>b.score-a.score);
     board=board.slice(0,20); // keep top 20
@@ -2778,6 +2820,14 @@ const ACH_DEFS=[
   {id:'runs_30',  cat:'runs', icon:'🏅', name:'HARDENED',           desc:'Complete 30 runs',                       req:30, type:'runs'},
   {id:'runs_50',  cat:'runs', icon:'🥇', name:'LEGEND OF THE MAZE', desc:'Complete 50 runs',                       req:50, type:'runs'},
   {id:'runs_100', cat:'runs', icon:'👑', name:'ETERNAL RUNNER',     desc:'Complete 100 runs',                      req:100,type:'runs'},
+  // ── The Deep: escapes on one climb (the milestones, MILESTONES) ──
+  {id:'deep_25',  cat:'deep', icon:'🕯️', name:'DELVER',      desc:'Reach 25 escapes on one climb: the Deep begins', req:25, type:'deep'},
+  {id:'deep_50',  cat:'deep', icon:'🏅', name:'DEEPWALKER',  desc:'Reach 50 escapes on one climb',                 req:50, type:'deep'},
+  {id:'deep_75',  cat:'deep', icon:'🏅', name:'WALLREADER',  desc:'Reach 75 escapes on one climb',                 req:75, type:'deep'},
+  {id:'deep_100', cat:'deep', icon:'🥇', name:'MAZEBREAKER', desc:'Reach 100 escapes on one climb',                req:100,type:'deep'},
+  {id:'deep_150', cat:'deep', icon:'🥇', name:'UNCAUGHT',    desc:'Reach 150 escapes on one climb',                req:150,type:'deep'},
+  {id:'deep_200', cat:'deep', icon:'👑', name:'THREADLESS',  desc:'Reach 200 escapes on one climb',                req:200,type:'deep'},
+  {id:'deep_250', cat:'deep', icon:'👑', name:'MAZEBORN',    desc:'Reach 250 escapes on one climb',                req:250,type:'deep'},
 
   // ── Stun kills — Classic ──
   {id:'stun_classic_5',  cat:'stun', icon:'🐂', name:'BEAST TAMER',     desc:'Stun the Minotaur 5 times',              req:5,  type:'stun_classic'},
@@ -3932,6 +3982,7 @@ const ACH_CATS=[
   {id:'weapons',label:'WEAPONS'},
   {id:'perks', label:'PERKS'},
   {id:'traps', label:'TRAPS'},
+  {id:'deep',  label:'THE DEEP'},
 ];
 
 function openAchievements(onClose){
@@ -3990,6 +4041,8 @@ let _lbReturnFn=null;
 // stored XSS the day a shared leaderboard lands). Escape at render.
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));}
 
+// A row's title: the profile's own if it is still on this device, or else what its escape count earned
+function lbTitle(e){ const p=profiles.find(x=>x.id===e.profileId); return p?profileTitle(p):milestoneTitle(e.runs||0); }
 function renderLeaderboard(){
   const board=getLeaderboard();
   const activeId=activeProfileId;
@@ -4007,7 +4060,8 @@ function renderLeaderboard(){
       <div class="lb-names">
         ${(e.playerName&&e.playerName!==e.profileName)?`<div class="lb-player">${esc(e.playerName)}</div>`:''}
         <div class="lb-profile">${esc(e.profileName||e.playerName||'HERO')}</div>
-        <div class="lb-runs">${e.runs||0} RUNS</div>
+        ${lbTitle(e)?`<div class="lb-title">${esc(lbTitle(e))}</div>`:''}
+        <div class="lb-runs">${e.runs||0} RUNS${pressureDepth(e.runs||0)?' · DEPTH '+pressureDepth(e.runs||0):''}</div>
       </div>
       <div style="text-align:right">
         <div class="lb-score">${(e.score||0).toLocaleString()}</div>
@@ -4069,6 +4123,7 @@ function renderProfiles(expandedId, confirmDeleteId){
       `<div class="pc-avatar">${avatars[i%avatars.length]}</div>`+
       `<div class="pc-info">`+
         `<div class="pc-name">${esc(p.profileName||p.playerName||'HERO')}</div>`+
+        (profileTitle(p)?`<div class="pc-title">${esc(profileTitle(p))}</div>`:'')+
         `<div class="pc-stats">RUN ${p.totalRuns||0} · ${(p.highScore||0).toLocaleString()} BEST</div>`+
       `</div>`+
       (isActive?'<div class="pc-active">✓ ACTIVE</div>':'');
@@ -11273,6 +11328,7 @@ function showOverlay(type,reason=''){
     addScore(earned);
     totalRuns++; // now totalRuns = number of wins completed including this one
     if(totalRuns%5===0) tier=Math.min(tier+1,5);
+    const _mile=milestoneOnEscape(); // gold, a title and an achievement at 25, 50, 75, 100 and on
     // Achievements: runs milestone
     achProgress('runs',1);
     // Achievements: survival (movement time)
@@ -11307,6 +11363,7 @@ function showOverlay(type,reason=''){
     _shareText='THE LABYRINTH — RUN '+totalRuns+' ESCAPED · '+getTier().label+
       '\n⏱ '+survived+'s · ⭐ '+_runWarden.stuns+' stuns · +'+earned+' pts'+
       (activePressures.length?('\n☠ '+pressureNames()):'')+
+      (_mile?('\n🏅 '+_mile.title):'')+
       '\n🏆 '+score+' pts total';
     // Pace ghost: record a new best clear time for the bracket this run was played at
     try{
@@ -11348,6 +11405,7 @@ function showOverlay(type,reason=''){
       `<span style="color:var(--gold)">${score} total</span>`+
       `<br><span style="font-size:9px;color:#9fd0ff;letter-spacing:2px">⏱ ${survived}s · ⭐ ${_runWarden.stuns} STUN${_runWarden.stuns===1?'':'S'}</span>`+
       (tierUp?`<br><br><span style="color:${nextTier.color};font-size:11px;letter-spacing:3px">⬆ ${nextTier.label} — THE MINOTAUR GROWS STRONGER</span>`:'')
+      +(_mile?`<br><br><span style="color:var(--gold);font-size:12px;letter-spacing:3px">🏅 ESCAPE ${_mile.at}: ${_mile.title}</span><br><span style="color:#e8d9a8;font-size:9px;letter-spacing:2px">TITLE EARNED · +${_mile.gold}💰</span>`+(_mile.at===PRESSURE_FROM?`<br><span style="color:#c9a0a0;font-size:9px;letter-spacing:2px">THE DEEP BEGINS: A NEW PRESSURE EVERY 5 ESCAPES</span>`:''):'')
       +(stashedN?`<br><span style="color:#9fd0ff;font-size:9px;letter-spacing:2px">🎒 ${stashedN} ITEM${stashedN>1?'S':''} STASHED</span>`:'')
       +(offerLevelUp?`<br><span style="color:var(--gold);font-size:9px;letter-spacing:2px">✨ LEVEL UP AVAILABLE</span>`:'')
       +(_contractReport.length?('<br><br>'+_contractReport.map(r=>
