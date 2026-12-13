@@ -808,7 +808,7 @@ html.uiS #hideWrap,html.uiS #defuseWrap,html.uiS #digWrap{bottom:calc((var(--hbB
         <div class="htRow"><div class="htKey" style="color:#a030a0">VARIANTS</div><div class="htDesc"><b><span class="htHead" data-head="classic"></span> Classic</b> — armed with a club, predicts your path. &nbsp;<b><span class="htHead" data-head="bruiser"></span> Bruiser</b> — slow, no weapons, breaks walls. &nbsp;<b><span class="htHead" data-head="scout"></span> Scout</b> — fast, ranged only, half damage. &nbsp;<b><span class="htHead" data-head="blind"></span> Blind One</b> — hears movement anywhere on the map; standing still loses it completely. &nbsp;<b><span class="htHead" data-head="tactician"></span> Tactician</b> — looks like the Classic but ignores you — it's busy laying mines on your path to the exit every 10 seconds. Composition is random each run. <b>They arrive one at a time:</b> only the Classic at first, the Tactician after 5 escapes, the Bruiser after 10, the Scout after 15 and the Blind One after 20 (each starts rare and becomes common over a few runs).</div></div>
         <div class="htRow"><div class="htKey" style="color:#a030a0">TIER IV</div><div class="htDesc">3 Minotaurs · Fast · Aggressive · Short shoot cooldown</div></div>
         <div class="htRow"><div class="htKey" style="color:#4080e0">TIER V</div><div class="htDesc">4 Minotaurs · Maximum speed · Near-constant pressure from multiple angles</div></div>
-        <div class="htRow"><div class="htKey" style="color:#e0d0f0">THE DEEP</div><div class="htDesc">Beyond 25 escapes the labyrinth gains a new <b>pressure</b> every 5 escapes: 🕯️ fading light, 🫥 veiled mines, 🌫️ fog of memory, 🤫 quiet feet, 👥 twin wardens, ⚡ swift death, 🔒 sealed exit. Up to <b>three</b> are on at once, the oldest gives way to the newest, and each comes back stronger. A new one is named as the run starts, with what answers it. The status bar shows their marks.</div></div>
+        <div class="htRow"><div class="htKey" style="color:#e0d0f0">THE DEEP</div><div class="htDesc">Beyond 25 escapes the labyrinth gains a new <b>pressure</b> every 5 escapes: 🕯️ fading light, 🫥 veiled mines, 🌫️ fog of memory, 🤫 quiet feet, 🐺 the hound, 🥀 famine, 👥 twin wardens, ⚡ swift death, 🔒 sealed exit. Up to <b>three</b> are on at once, the oldest gives way to the newest, and each comes back stronger. A new one is named as the run starts, with what answers it. The status bar shows their marks.</div></div>
       </div>
       <div class="htSection">
         <h3>THE MAZE</h3>
@@ -853,6 +853,7 @@ html.uiS #hideWrap,html.uiS #defuseWrap,html.uiS #digWrap{bottom:calc((var(--hbB
     <span style="color:var(--dim)">·</span>
     <span>RUN <span class="val" id="shopRunVal">1</span></span>
   </div>
+  <div id="shopPressure" style="display:none;margin:10px auto 2px;max-width:360px;font-size:9px;letter-spacing:1.5px;line-height:1.6;color:#c9a0a0;border:1px solid rgba(160,60,60,.35);border-radius:3px;padding:6px 10px;"></div>
   <div id="contractSection" style="display:none;margin:10px auto 2px;max-width:360px;">
     <h3 style="font-size:11px;letter-spacing:3px;color:#cdb978;margin:0 0 3px;">📜 MERCHANT CONTRACTS</h3>
     <div id="contractHint" style="font-size:9px;letter-spacing:1px;color:#8a7a5a;margin-bottom:7px;">TAP TO ACCEPT · PAID IN GOLD ON ESCAPE · FAIL = NO PAY</div>
@@ -1516,6 +1517,83 @@ function quietMult(){ return QUIET_MULT[pressureOn('quiet')]; }
 registerPressure({id:'quiet', order:4, name:'QUIET FEET', icon:'🤫',
   desc:s=>'you hear and feel a hunter from '+['','half','a third','a fifth'][s]+' as far',
   counter:'the danger warning still shows at 8 tiles: watch it'});
+// 7. The Hound: one hunter does not wait to see him, it follows the trail he walks. (Every other hunter wanders until
+// he comes within its sight, and from then on knows where he is until a shadow.) A tile he stood on in the last
+// HOUND_TRAIL seconds draws the Hound from HOUND_SEEK tiles off, freshest first, so it comes after him from the start
+// of a run and again after every shadow. When it reaches the trail (HOUND_NOSE tiles) or sees him it has his scent:
+// it howls and stands for HOUND_HOWL_MS first (the warning). A stun holds it HOUND_STUN_MULT times as long.
+// A shadow wipes the trail, and standing still lets it go cold.
+const HOUND_TRAIL=[0,20,35,50], HOUND_NOSE=2, HOUND_SEEK=24, HOUND_HOWL_MS=1600, HOUND_STUN_MULT=2;
+function houndFit(variantId){ const v=VARIANTS[variantId]||VARIANTS.classic; return !v.soundHunter&&!v.mineLayer&&!v.wallBreaker; } // Classic and Scout: the kinds that hunt by scent and go to look
+registerPressure({id:'hounds', order:7, name:'THE HOUND', icon:'🐺',
+  desc:s=>'one hunter follows the trail you walked in the last '+HOUND_TRAIL[s]+' seconds, from the start',
+  counter:'it howls before it comes. A stun holds it twice as long, the shadow wipes your trail',
+  start(p){ p.st.ms=0; p.st.trail={}; p.st.hi=-1; p.st.pr=0; },
+  tick(p,dt){
+    p.st.ms+=dt;
+    if(activePowerups.some(a=>a.type==='shadow')){ p.st.trail={}; return; }
+    if(p.st.ms-p.st.pr>=1000){ // forget the old end of the trail
+      p.st.pr=p.st.ms; const life=HOUND_TRAIL[p.s]*1000, tr=p.st.trail;
+      for(const k in tr) if(p.st.ms-tr[k]>life) delete tr[k];
+    }
+  }});
+// Which hunter is the Hound: the first Classic, or else the first that hunts by scent. Its place in `enemies` is saved.
+function houndEnemy(){
+  const p=pressureGet('hounds'); if(!p||!enemies.length) return null;
+  if(!(p.st.hi>=0)||!enemies[p.st.hi]){
+    let i=enemies.findIndex(e=>e.variant==='classic'); if(i<0) i=enemies.findIndex(e=>houndFit(e.variant));
+    p.st.hi=i;
+  }
+  return p.st.hi>=0?enemies[p.st.hi]:null;
+}
+function houndIs(E){ return activePressures.length>0&&!!E&&houndEnemy()===E; }
+function houndTrailMark(){ const p=pressureGet('hounds'); if(p&&P&&!activePowerups.some(a=>a.type==='shadow')) p.st.trail[P.r*COLS+P.c]=p.st.ms; }
+function houndSmells(E){
+  const p=pressureGet('hounds'); if(!p) return false;
+  const life=HOUND_TRAIL[p.s]*1000, tr=p.st.trail;
+  for(let r=E.r-HOUND_NOSE;r<=E.r+1+HOUND_NOSE;r++) for(let c=E.c-HOUND_NOSE;c<=E.c+1+HOUND_NOSE;c++){
+    const t=tr[r*COLS+c]; if(t!==undefined&&p.st.ms-t<=life) return true;
+  }
+  return false;
+}
+// With no scent and nowhere to look: the freshest trail tile within HOUND_SEEK becomes the place it goes to look
+function houndSeek(E){
+  const p=pressureGet('hounds'); if(!p||E.lastKnownR>=0) return;
+  const life=HOUND_TRAIL[p.s]*1000, tr=p.st.trail; let best=-1,bt=-1;
+  for(const k in tr){
+    const t=tr[k]; if(p.st.ms-t>life||t<=bt) continue;
+    const r=Math.floor(k/COLS), c=k%COLS;
+    if(md(r,c,E.r,E.c)<=HOUND_SEEK){ bt=t; best=+k; }
+  }
+  if(best>=0){ E.lastKnownR=Math.floor(best/COLS); E.lastKnownC=best%COLS; E.cachedPath=[]; E._wanderTarget=null; }
+}
+function houndHowl(E){
+  E.scentR=P.r; E.scentC=P.c; E.lastKnownR=P.r; E.lastKnownC=P.c; E._wanderTarget=null; E.cachedPath=[]; E.pathStale=true;
+  E._howlUntil=performance.now()+HOUND_HOWL_MS;
+  try{ playSoundAt('hound_howl',1,0.04,E.r,E.c,40,1); showToast('🐺 THE HOUND HAS YOUR TRAIL',1800); }catch(e){}
+}
+// 8. Famine: the floor holds less gold and fewer boons, the vault pays more. Applied once, when the maze is stocked.
+const FAMINE_KEEP=[1,0.6,0.4,0.25], FAMINE_VAULT=[1,1.5,2,2.5];
+registerPressure({id:'famine', order:8, name:'FAMINE', icon:'🥀',
+  desc:s=>'the floor holds '+Math.round((1-FAMINE_KEEP[s])*100)+'% less gold and fewer boons, vault gold is worth '+FAMINE_VAULT[s]+' times as much',
+  counter:'take the vault, and spend with care'});
+function famineApply(){
+  const s=pressureOn('famine'); if(!s) return;
+  const inV=(r,c)=>!!(vaultRect&&r>=vaultRect.r0&&r<=vaultRect.r1&&c>=vaultRect.c0&&c<=vaultRect.c1);
+  const floor=(i)=>!inV(i.r,i.c)&&!trapRoomAt(i.r,i.c); // a trap room keeps its prize: it is paid for in risk
+  items=items.filter(i=>i.type!=='gold'||!floor(i)||_rand()<FAMINE_KEEP[s]);
+  powerupItems=powerupItems.filter(pu=>pu.type==='aegis'||!floor(pu)||_rand()<FAMINE_KEEP[s]);
+  for(const i of items) if(i.type==='gold'&&inV(i.r,i.c)) i.amount=Math.round(i.amount*FAMINE_VAULT[s]/5)*5;
+}
+// What the shop shows about the run to come (the pressures are worked out from the escape count, so they are known)
+function pressureShopLines(){
+  if(_pressureForced||!pressuresAllowed()) return [];
+  const depth=pressureDepth(), set=pressuresAtDepth(depth); if(!set.length) return [];
+  const lab=o=>{ const d=PRESSURES[o.id]; return d.icon+' '+d.name+(d.max>1&&o.s>1?' '+_ROMAN[o.s]:''); };
+  const out=['☠ NEXT RUN, DEPTH '+depth+': '+set.map(lab).join(' · ')];
+  if((totalRuns-PRESSURE_FROM)%PRESSURE_STEP===0){ const o=set[set.length-1], d=PRESSURES[o.id]; out.push('NEW: '+String(d.desc(o.s)).toUpperCase()+'. ANSWER: '+String(d.counter).toUpperCase()); }
+  return out;
+}
 // 11. Twin wardens: more hunters
 const TWIN_EXTRA=[0,1,2];
 registerPressure({id:'twin', order:11, max:2, name:'TWIN WARDENS', icon:'👥',
@@ -3157,6 +3235,7 @@ const SOUND_FILES={
   pad_note:        'sounds/pad_note.mp3',        // a memory pad rings (played at four pitches): a clear bell
   rune_turn:       'sounds/rune_turn.mp3',       // a rune wheel clicks round to its next rune
   glyph_step:      'sounds/glyph_step.mp3',      // a right glyph tile in the hopscotch room: a soft stone tick and a faint chime
+  hound_howl:      'sounds/hound_howl.mp3',      // pressure THE HOUND: it has found the trail, a long rising howl
   block_push:      'sounds/block_push.mp3',      // a stone block slides one tile in the plates and blocks room: a short heavy scrape
   // Music
   music_game:      'sounds/music_game.mp3',
@@ -3410,6 +3489,13 @@ SOUND_STANDIN.puzzle_wrong=()=>synthBuf(0.45,t=>{
 SOUND_STANDIN.pad_note=()=>synthBuf(0.9,t=>_bell(t,0,523.25,6,0.7)+_note(t,0,261.6,8,0.15)); // one clear bell, played at four pitches
 SOUND_STANDIN.rune_turn=()=>synthBuf(0.3,t=>_note(t,0,150,35,0.5)+_noise(t,0,40,0.3)+_note(t,0.09,420,40,0.25)+_noise(t,0.09,60,0.15));
 SOUND_STANDIN.glyph_step=()=>synthBuf(0.25,t=>_note(t,0,180,40,0.35)+_noise(t,0,90,0.12)+_bell(t,0.01,880,14,0.18));
+SOUND_STANDIN.hound_howl=()=>synthBuf(1.5,t=>{
+  // a howl: the pitch climbs fast (300 to 540 Hz), holds, then sinks
+  const u=t-1.0;
+  const ph=_TAU*(t<0.35?300*t+(240/0.35)*t*t/2:t<1.0?147+540*(t-0.35):498+540*u-160*u*u);
+  const env=Math.min(1,t/0.08)*Math.min(1,(1.5-t)/0.4);
+  return (Math.sin(ph)*0.34+Math.sin(ph*2)*0.12+Math.sin(ph*3)*0.05+(Math.random()*2-1)*0.02)*env;
+});
 SOUND_STANDIN.block_push=()=>synthBuf(0.32,t=>_noise(t,0,9,0.5)*Math.min(1,t/0.03)*(0.6+0.4*Math.sin(_TAU*38*t))+_note(t,0,70,10,0.35)+_note(t,0.24,95,30,0.3));
 function useStandIn(name){
   try{
@@ -8627,6 +8713,7 @@ function initGame(){
   // Count is TIER-driven (was: totalRuns/10, decoupled from tier)
   const minoCount=getTier().minos+TWIN_EXTRA[pressureOn('twin')];
   const variantIds=pickWardenVariants(minoCount);
+  if(pressureOn('hounds')&&variantIds.length&&!variantIds.some(houndFit)) variantIds[0]='classic'; // the Hound must be one that hunts by scent
   variantFirstMeet(variantIds);
 
   // Difficulty tier scaling
@@ -8842,6 +8929,7 @@ function initGame(){
       usedCells.add(r*COLS+c);break;
     }
   }
+  famineApply(); // pressure FAMINE: after everything is stocked, so nothing else shifts
   updateRosterDisplay();
   document.getElementById('scoreDisplay').textContent=goldHud();
   updateHUD();
@@ -9371,6 +9459,13 @@ function minotaurAI(E,dt){
   const canSeePlayer=dToPlayer<=vr;
   const hasShadow=activePowerups.some(a=>a.type==='shadow');
 
+  // Pressure THE HOUND: it finds the trail he walked, howls, then comes
+  if(E._howlUntil){ if(performance.now()<E._howlUntil){ faceEnemy(E,P.r,P.c); return; } E._howlUntil=0; }
+  if(activePressures.length&&!hasShadow&&E.scentR<0&&houndIs(E)){
+    if(canSeePlayer||houndSmells(E)){ houndHowl(E); return; } // it has him: the howl comes first
+    houndSeek(E); // not on the trail yet: go to where he walked
+  }
+
   // ── Bruiser wall-break AI — handled entirely here before standard rules ──
   if(E.vDef?.wallBreaker){
     // Update scent when visible
@@ -9895,6 +9990,7 @@ function movePlayer(dt){
     }
     if(phase==='PLAY'&&_runPath.length<REPLAY_PATH_CAP)
       _runPath.push([Math.round(performance.now()-_runStartTs),P.r,P.c]); // Ghost Replay record
+      houndTrailMark(); // pressure THE HOUND: the trail he leaves
     saveRunState(); // mid-run autosave — internally throttled to one write per 2.5s
     if(_paceBest){const _pp=playerExitPath();if(_pp)_paceCurDist=_pp.length;}
 
@@ -10424,7 +10520,7 @@ function stunEnemy(E,ms,reason){
   // interrupting a defuse lets the mine survive — and restores the normal move cadence
   E._defuseTarget=null;
   if(E._savedMoveDur!=null){ E.moveDur=E._savedMoveDur; E._savedMoveDur=null; }
-  const stunMult=(P.perks&&P.perks.longStun?1.5:1.0)*permStunMult();
+  const stunMult=(P.perks&&P.perks.longStun?1.5:1.0)*permStunMult()*(houndIs(E)?HOUND_STUN_MULT:1); // pressure THE HOUND: held twice as long
   E.stunned=true; E._pauseMs=0;
   // Use per-enemy stun timers stored on E itself
   E.stunTimer=ms*stunMult;E.stunMax=ms*stunMult;
@@ -10592,6 +10688,10 @@ function openShop(preserveScroll){
   document.getElementById('shopTierLabel').textContent=getTier().label;
   document.getElementById('shopTierLabel').style.color=getTier().color;
   document.getElementById('shopRunVal').textContent=totalRuns;
+  try{ // the pressures of the run to come
+    const el=document.getElementById('shopPressure'), lines=pressureShopLines();
+    el.style.display=lines.length?'':'none'; el.textContent=''; lines.forEach(ln=>{ const d=document.createElement('div'); d.textContent=ln; el.appendChild(d); });
+  }catch(e){}
   // Build grid
   const grid=document.getElementById('shopGrid');
   grid.innerHTML='';
@@ -12065,6 +12165,12 @@ function drawMinotaur(E){
   // Sprite drawn centered would put feet at anchor + drawSize/2 = anchor + T*1.5
   // We want feet at anchor + T*0.5, so shift up by T*1.0
   const y=E.ry - T*1.0;
+  if(activePressures.length&&houndIs(E)){ // pressure THE HOUND: a pale dashed ring at its feet, bright while it howls
+    ctx.save();
+    ctx.strokeStyle='rgba(150,210,255,'+(E._howlUntil?0.95:0.6)+')'; ctx.lineWidth=3; ctx.setLineDash([7,5]);
+    ctx.beginPath(); ctx.ellipse(E.rx,E.ry+T*0.45,T*1.1,T*0.6,0,0,Math.PI*2); ctx.stroke();
+    ctx.restore();
+  }
 
   // Pick glow color by variant
   const baseGlow=E.vDef?E.vDef.color:'rgba(160,25,25,0.22)';
