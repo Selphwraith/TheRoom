@@ -1,4 +1,4 @@
-﻿# THE LABYRINTH — Code Audit
+﻿# HORNFALL — Code Audit
 
 **File audited:** `labyrinth.html` (6,211 lines: ~790 CSS, ~290 HTML, ~5,120 JS)
 **Date:** 2026-06-11

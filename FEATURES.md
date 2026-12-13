@@ -1,4 +1,4 @@
-# THE LABYRINTH — Feature Pitches
+# HORNFALL — Feature Pitches
 
 Constraints honored: **no new art, no new audio** — game logic + DOM/canvas UI only.
 Ranked by how much each changes the meta-loop relative to its balance risk.

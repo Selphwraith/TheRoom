@@ -1,7 +1,17 @@
-# TheRoom — THE LABYRINTH
+# TheRoom — HORNFALL
 
 A roguelite maze game with a hunting AI, shipped as a single self-contained HTML5 canvas
 file: open `labyrinth.html` in a browser. No build system, no dependencies.
+
+## Naming (renamed to Hornfall, December 2026)
+
+The player-facing name is **Hornfall**. These internal names still say "labyrinth" on
+purpose, because changing them would break saves, daily mazes or the build: the
+`labyrinth_*` localStorage keys, `music_labyrinth*` sound ids, the file name
+`labyrinth.html`, the daily-maze seed string, and the app id `com.theroom.labyrinth`
+(permanent once uploaded to Google Play). The desktop wrapper pins its save folder to
+`The Labyrinth` for the same reason (see `desktop/main.js`). In-game prose that says
+"the labyrinth" as a place is intentional. Store title: `Hornfall: Maze Roguelite`.
 
 ## Repository map
 

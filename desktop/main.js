@@ -1,9 +1,15 @@
 'use strict';
-// The Labyrinth — Electron shell.
+// Hornfall — Electron shell.
 // The game itself is the untouched web bundle in www/ (built from
 // ../labyrinth.html by scripts/build-www.js). This file only makes a window.
 const { app, BrowserWindow, Menu } = require('electron');
 const path = require('path');
+
+// The game was first packaged as "The Labyrinth". Electron keeps localStorage (every
+// save, profile and leaderboard) in a folder named after the app, so pin that folder
+// to the old name. Without this, renaming the app would start every PC player on an
+// empty save. Do not change this string.
+app.setPath('userData', path.join(app.getPath('appData'), 'The Labyrinth'));
 
 // LAB_SMOKE=1: boot, probe the game booted correctly, print a verdict, exit.
 // Used by automated verification — keep it cheap and side-effect free.
@@ -18,7 +24,7 @@ function createWindow() {
     show: !SMOKE,
     autoHideMenuBar: true,
     backgroundColor: '#0a0806',
-    title: 'The Labyrinth',
+    title: 'Hornfall',
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,

@@ -1,7 +1,7 @@
 {
-  "name": "the-labyrinth-mobile",
+  "name": "hornfall-mobile",
   "version": "1.0.0",
-  "description": "The Labyrinth — Android wrapper (Capacitor)",
+  "description": "Hornfall — Android wrapper (Capacitor)",
   "private": true,
   "scripts": {
     "www": "node ../scripts/build-www.js mobile/www",

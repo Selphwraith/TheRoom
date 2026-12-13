@@ -1,4 +1,4 @@
-# THE LABYRINTH — Architecture Guide
+# HORNFALL — Architecture Guide
 
 One file, no build system: `labyrinth.html` (6,211 lines pre-P0-fixes; the 2026-06-11 P0
 batch added a net +4 lines, so citations after `:1226` may be offset by up to 4). Lines
