@@ -132,6 +132,8 @@ Hunter Mode screens (class select, Prey caught, boon pick, Devoured), the Hunt t
 ## Gold and the end of a map
 Gold piles are 5 to 150 (about 210 a map, was about 700) and the flat contract payouts are 60, 80 and 50. See `docs/GOLD.md`. Reaching the exit cuts every sound of the map at once (rumble, noisemaker ring, heartbeat, steps), then the menu music starts. See `docs/SOUNDS.md`.
 
+**Speed ceiling:** nothing that quickens a hunter (the Swift Death rite, the Siege's quickens) takes it past 259 ms a tile, 92 percent of the player's base speed; a Scout that is already quicker is never quickened. In the Endless Siege every hunter now stays slower than the player however long it lasts. See `docs/ENDLESS_CLIMB_DESIGN.md`, sections 2 and 11 (`tests/speed_ceiling.test.js`).
+
 Music has pools: the title and shop alternate between `music_menu` and the new Labyrinth track, a run between `music_game` and Labyrinth II, and the next track of the pool plays each time. When a Minotaur that is hunting you is within 12 tiles of walking, a trap goes off, or you are sealed in a puzzle room, an Escalation track fades in over the run music (from its start) and fades out about 6 s after the danger is over. At most two tracks stay decoded at once. See `docs/SOUNDS.md`, Music.
 
 ## Trap rooms

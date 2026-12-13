@@ -417,9 +417,11 @@ test('P6: TWIN WARDENS adds a hunter, SWIFT DEATH quickens them', () => {
   assertEq(g.eval('enemies.length'), g.eval('TIERS[5].minos') + 1, 'no extra hunter');
   g.eval('totalRuns=28; initGame()'); // 28 % 5 = 3 → swift
   assertEq(g.eval('activeMod.id'), 'swift');
-  const expected = g.eval(`Math.round(TIERS[5].moveDur*VARIANTS.classic.moveDurMult*0.85)`);
+  // 15 percent quicker, but never past the speed ceiling (tests/speed_ceiling.test.js)
+  const expected = g.eval(`Math.max(HUNTER_MIN_MS,Math.round(TIERS[5].moveDur*VARIANTS.classic.moveDurMult*0.85))`);
   const actual = g.eval(`makeEnemy(10,10,'classic').moveDur`);
   assertEq(actual, expected, 'swift moveDur wrong');
+  assert(actual < g.eval(`Math.round(TIERS[5].moveDur*VARIANTS.classic.moveDurMult)`), 'swift still quickens a Classic');
 });
 
 test('P6: SEALED EXIT forces a keyed run with a key on the floor', () => {

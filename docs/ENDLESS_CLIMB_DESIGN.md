@@ -1,6 +1,6 @@
 # The Endless Climb (design)
 
-**Status: design only, written 13 Dec 2026. Nothing here is built.** A design turn changes no code until Alex says "go".
+**Status: written 13 Dec 2026. Step 1 (the speed ceiling) is built, see section 11. The rest is design only.**
 
 ## 1. The goal and the problem
 
@@ -27,7 +27,7 @@ The Labyrinth is meant to get harder and harder without end, and later to have M
 
 ## 2. Principles (decided)
 
-1. **Speed has a ceiling below the player.** No hunter except the Scout is ever quicker than 92 percent of the player's base speed (step time never under 259 ms, `HUNTER_MIN_MS`). The Scout is never quickened beyond its own base. Speed stays on the old gentle curve up to Tier V and stops.
+1. **Speed has a ceiling below the player.** Nothing that quickens a hunter takes it past 92 percent of the player's base speed (step time never under 259 ms, `HUNTER_MIN_MS`). A hunter whose own base is already quicker than that (the Scout on Tier IV and V) keeps its base and is never quickened. Speed stays on the old gentle curve up to Tier V and stops.
 2. **Every step adds a different problem, not more of the same one.** A step is something you must change how you play for.
 3. **Every pressure is readable and has a counter.** A tell before it bites, and an item, perk, route or habit that answers it. Nothing kills from out of sight with no warning.
 4. **Nothing makes a run unwinnable.** Every pressure passes the same never mandatory checks as the trap rooms (spawn reaches the exit, key and every item with the pressure on).
@@ -62,7 +62,7 @@ A **pressure** is a rule that changes the maze or the hunt. Each has three **str
 
 Twin wardens (an extra hunter), swift death (hunters 15 percent quicker) and sealed exit from `ASCENSION_MODS` move into this table as pressures 11 to 13, with swift death capped by the speed ceiling in section 2 (it only applies where it keeps a hunter at or above 259 ms). Fading light and veiled mines become 1 and 2 with strengths.
 
-**Open for Alex:** order of the list; whether three at once is right; which of these feel like his game and which do not.
+**Decided 13 Dec (Alex): all 13 pressures are approved as written.** Still open: the order of the list, and whether three at once is right.
 
 ## 4. Milestones
 
@@ -87,7 +87,7 @@ Unlimited pressure with a fixed player is attrition. So deeper floors pay more:
 
 Today the Siege climbs by speed alone (section 1.2). New rule:
 
-1. Hunter quickening stops at the speed ceiling (section 2). The 0.94 step every 30 s stays, but the floor becomes `HUNTER_MIN_MS` (259 ms) for everyone except the Scout, which is not quickened. A Classic reaches that after 9 quickens, about 4.5 minutes, and stops. The slow variants (Bruiser, Blind One) stop at the same ceiling, so late in a Siege they move at about one pace and are told apart by what they do.
+1. **(Built, section 11.)** Hunter quickening stops at the speed ceiling (section 2). The 0.94 step every 30 s stays, but the floor is `HUNTER_MIN_MS` (259 ms). The Siege runs at Tier III pace, where a Scout starts at 281 ms, so it quickens to the same ceiling. A Classic reaches that after 9 quickens, about 4.5 minutes, and stops. The slow variants (Bruiser, Blind One) stop at the same ceiling, so late in a Siege they move at about one pace and are told apart by what they do.
 2. After that, **every 90 s a pressure from the ladder switches on** (same order, strength I, at most three at once, camping still doubles the clock).
 3. Score stays seconds survived. A second number, **pressures survived**, is shown with it.
 
@@ -110,7 +110,7 @@ Hunter Mode already lets a person play the Minotaur against an AI adventurer. Th
 
 | Step | What | Model |
 |---|---|---|
-| 1 | The speed ceiling (`HUNTER_MIN_MS`), the Siege floor, tests that no hunter except the Scout drops under it | Sonnet |
+| 1 (**built**) | The speed ceiling (`HUNTER_MIN_MS`), the Siege floor, tests. See section 11 | Sonnet (built on Fable) |
 | 2 | The pressure framework, `registerPressure(def)` like `registerTrapKind`: id (never renamed), tell, counter, strengths, save and restore in `saveRunState`, Daily excluded, the never mandatory check for every pressure. Move the five existing rites onto it. | **Fable** |
 | 3 | Pressures 3 to 10, one or two at a time, each with its own test | Sonnet each (5 and 6 are Fable-sized) |
 | 4 | Depth, milestones, titles, achievements, Depth on the leaderboard | Sonnet |
@@ -134,8 +134,19 @@ After step 5, run a whole-game check as after the trap rooms: many generated maz
 
 1. Should the Scout stay faster than the player? (Today it is, with half damage.)
 2. Is three pressures at once right, or should it be two?
-3. Which pressures does Alex want, drop or add?
+3. Decided 13 Dec: all 13 pressures stay. More can be added later.
 4. Titles for the milestones.
 5. Which hosted store, if any, for shared boards.
 6. Whether a named boss at 50 and 100 is wanted.
 7. In the Siege, should the slow variants (Bruiser, Blind One) keep their slowness by flooring at a share of their own start time instead of the shared ceiling?
+
+## 11. As built: the speed ceiling (step 1, 13 Dec 2026)
+
+In `labyrinth.html`, just above `makeEnemy`. Tests: `tests/speed_ceiling.test.js` (6).
+
+- `HUNTER_MIN_MS = 259`. `hunterBaseMs(variant)` is tier time times the variant. `hunterFloorMs(variant)` is the smaller of that and 259. `hunterQuickened(variant, ms)` clamps a quickened step time to the floor. **A new thing that speeds a hunter up must go through `hunterQuickened`.**
+- **With no rite, nothing changed:** every hunter has exactly its old tier speed (tested for all five tiers and variants).
+- **Swift Death** is clamped. On Tier V a Classic goes from 286 to 259 ms (it was 243), a Tactician from 260 to 259 (it was 221), a Bruiser to 298 and a Blind One to 276 as before, and the Scout stays at 187 (it was 159). Its line now reads "hunters move up to 15% faster".
+- **Endless Siege:** the floor of a quicken was 45 percent of the start time (a Classic ended at 193 ms, 5.2 tiles a second). It is now the ceiling: a Classic rests at 259 ms after nine quickens, about 4.5 minutes, and every variant stays slower than the player for the whole siege. Late arrivals inherit the quickens down to the same ceiling. Until section 6 step 2 is built (pressures in the Siege), the Siege after 4.5 minutes climbs only by hunters arriving (up to 7).
+- **Left alone:** Hunter Mode (the person is the Minotaur, its own 45 percent floor), the tier table, the player's speed, the Daily.
+- **Not decided:** whether the Scout should stay faster than the player on Tier IV and V (open question 1).
