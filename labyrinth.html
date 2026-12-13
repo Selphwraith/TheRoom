@@ -1362,6 +1362,7 @@ const ASCENSION_MODS=[
 ];
 let activeMod=null;
 const SAVE_KEY='labyrinth_save';
+const LEGACY_IMPORTED_KEY='labyrinth_save_imported'; // the old single save has been looked at (see loadProgress)
 
 // ═══════════════════════════════════════
 // PROFILES  (max 3 free slots)
@@ -2416,8 +2417,14 @@ function loadProgress(){
   applyProfileToGame();
   // Also try legacy single-save migration
   try{
+    // The old single save (before profiles existed) is imported ONCE, and only into the profile the game made
+    // for it (PLAYER / HERO). It used to be poured into any lone profile with no wins on every launch, and
+    // saveProgress keeps writing that slot for whichever profile saved last: a new account took another
+    // profile's runs and score.
     const raw=localStorage.getItem(SAVE_KEY);
-    if(raw&&profiles.length===1&&profiles[0].totalRuns===0){
+    const _migrated=localStorage.getItem(LEGACY_IMPORTED_KEY);
+    const _only=profiles.length===1?profiles[0]:null;
+    if(raw&&!_migrated&&_only&&_only.totalRuns===0&&isPristineDefaultProfile(_only)){
       const data=JSON.parse(raw);
       const p=getActiveProfile();
       if(typeof data.score==='number')     p.score=score=data.score;
@@ -2431,6 +2438,7 @@ function loadProgress(){
       }
       saveProfiles();
     }
+    if(profiles.length&&!_migrated) localStorage.setItem(LEGACY_IMPORTED_KEY,'1'); // looked once: never again
   }catch(e){}
 }
 
