@@ -158,7 +158,7 @@ test('arrow wall: taking the whole prize clears the room, but the plates stay li
   const g = demo(920);
   g.eval(`var t=trapRooms[0]; P.r=t.r0+1;P.c=t.c0+1; t.entered=true; trapRoomsTick(16);`);
   assertEq(g.eval('t.cleared'), false);
-  g.eval(`items=items.filter(i=>!t.st.prize.some(p=>p[0]===i.r&&p[1]===i.c)); trapRoomsTick(16);`);
+  g.eval(`items=items.filter(i=>!t.st.prize.some(p=>p[0]===i.r&&p[1]===i.c)); powerupItems=powerupItems.filter(i=>!t.st.prize.some(p=>p[0]===i.r&&p[1]===i.c)); trapRoomsTick(16);`);
   assertEq(g.eval('t.cleared'), true);
   assertEq(g.eval('trapArmed(t)'), true, 'still armed');
 });

@@ -1,6 +1,6 @@
 # Trap Rooms
 
-Status: **steps 1 to 6c are built: six hazards, all six puzzle rooms, the heavy door and the guarded vault** (framework, arrow wall, hallway of blades, pitfall, rolling stone, spiked hinge door, fire vents, statues, levers, memory tiles, rune wheels, glyph hopscotch, plates and blocks). They can appear from 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48 and 52 escapes, Tier II up. To look at rooms on a phone, add `?trapdemo=1` (every kind, unlocks ignored) or `?trapdemo=<kind id>` (`arrow_wall`, `blades`, `pitfall`, `rolling_stone`, `hinge_door`, `fire_vents`, `statues`, `levers`, `memory`, `runes`, `glyphs`, `plates`; that kind only) to the address. See sections 13, 15 to 27.
+Status: **steps 1 to 7 are built: six hazards, all six puzzle rooms, the heavy door, the guarded vault, the contracts and achievements** (framework, arrow wall, hallway of blades, pitfall, rolling stone, spiked hinge door, fire vents, statues, levers, memory tiles, rune wheels, glyph hopscotch, plates and blocks). They can appear from 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48 and 52 escapes, Tier II up. To look at rooms on a phone, add `?trapdemo=1` (every kind, unlocks ignored) or `?trapdemo=<kind id>` (`arrow_wall`, `blades`, `pitfall`, `rolling_stone`, `hinge_door`, `fire_vents`, `statues`, `levers`, `memory`, `runes`, `glyphs`, `plates`; that kind only) to the address. See sections 13, 15 to 29.
 
 The idea: later in the climb, some mazes get a special room stamped in, a dungeon trap room, the way the treasure
 vault is stamped in today. Blades, a rolling stone, pits, arrows, fire, a gas room that seals itself and wants a
@@ -167,7 +167,7 @@ interaction to open were added. All three are in section 14.
 | 6. Puzzle rooms (**all six are built**) | The statue puzzle (section 21), the shell, levers, memory tiles and rune wheels (section 22), glyph hopscotch (section 23), plates and blocks (section 25) | Fable for the first and the last, Sonnet between |
 | 6b. Interaction doors (**built**) | Hold-to-open heavy door on treasure rooms, see section 26 | Sonnet |
 | 6c. Guarded vault (**built**) | A trap room in front of the vault door, see section 27 | Fable (it touches vault, key and contract rules) |
-| 7. Contracts, achievements | New entries | Sonnet |
+| 7. Contracts, achievements (**built**) | Light Foot, Untouched, 15 achievements, see section 28. The whole-game check is section 29 | Fable (with the check) |
 | 4c. Trap art import (**built**) | The sword, door and vent strips imported, the sword used by the blades. See section 19 | Sonnet |
 | 8. Real art and sounds | Pixellab import for the rest, recordings | Sonnet |
 | 9. (maybe) Levers that spring a room on the Minotaur | A balance step | Fable |
@@ -631,3 +631,60 @@ Some vaults are not reached straight from the maze. A **guard chamber**, a trap 
 - **Tuning knobs:** `trapGuardChance`, `guard: true` on a kind, the 16 tries a kind in `stampVaultGuard`.
 - **Not done:** hallway kinds (blades, hinge door, rolling stone) and puzzle rooms as guards. A hallway needs its far door narrowed to the vault's one tile; a puzzle room needs its far wall (prize line, rune wheels) cleared for the door. Each is its own step.
 - Tests: `tests/guarded_vault.test.js` (13). The Daily maze changes with this step.
+
+## 28. As built: contracts and achievements (step 7)
+
+### 28.1 When a room counts
+
+One event, `trapRoomDone(room)`, fired once a room (`room.done`, saved) from `trapRoomsTick`:
+
+| Room | Done when |
+|---|---|
+| Treasure hazard (arrow wall, pitfall, fire vents) | The whole prize is taken (`room.cleared`). An Aegis on a prize tile must be taken too (the arrow wall and the vents used to forget it) |
+| Shortcut (blades, hinge door, rolling stone) | He walks out by the other door than the one he came in by (`room.crossed`). In and back out the same way, or dying inside, is not a crossing |
+| Puzzle room | Solved |
+| Guard chamber | He stands in the vault |
+
+Nothing counts in the tutorial or the look-at modes (`?trapdemo=...`).
+
+### 28.2 Contracts
+
+| Contract | Pays | Needs |
+|---|---|---|
+| **Light Foot** 🪶 | +60 | A room done without being hurt in it (`room.hurt` is 0) |
+| **Untouched** 🕊️ | +90 | An arrow wall, pitfall or puzzle room done **without one mistake** (`trapRoomClean`) |
+
+- A mistake: an arrow plate set off, a pitfall tile broken, a wrong lever, pad or glyph, a reset of the blocks, or any hit. The statue and rune rooms have no wrong move, so unhurt is clean. Timing rooms (blades, hinge door, vents, the stone) have no mistake to make short of a hit, so they never pay Untouched: it would only be Light Foot again.
+- **Offered only when a trap room can appear** next run (`needs: 'traps'`, read from `trapKindsOpen()`): never on Tier I or before 8 escapes. Like Tomb Raider, the maze may still not hold the right room.
+- The run's counts (`_runTrapClears`, `_runTrapLight`, `_runTrapClean`) are in the run save (`ctrap`).
+
+### 28.3 Achievements (a new TRAPS tab, 15)
+
+One for each kind (type `trap_<kind id>`): ARROW DODGER, BETWEEN THE BLADES, SURE FOOTED, STONE RUNNER, DOOR DANCER, FIREWALKER, FACE TO FACE, IN ORDER, PERFECT RECALL, RUNE READER, HOPSCOTCH, HEAVY LIFTING. Then **VAULT BREAKER** (reach a vault through its guard chamber), **DUNGEONEER** (10 rooms) and **GRAVE ROBBER** (every one of the twelve kinds, `TRAP_ACH_KINDS`). A new kind needs its row in `ACH_DEFS` and its id in `TRAP_ACH_KINDS` (a test checks both).
+
+- The How To Play screen has a TRAP ROOMS section (Modes tab) and the two contracts in its list.
+- Tests: `tests/trap_contracts.test.js` (14).
+
+## 29. The whole-game check (12 Dec 2026)
+
+Done after step 7, over everything from section 13 on. The scripts were throwaway; what they proved is now in tests where a bug was found.
+
+**What was run**
+- **150 generated mazes** (Tiers II to V and 30 Daily dates, every kind unlocked, guards met), then 200 more after the fixes (487 rooms, 47 guarded vaults, 192 heavy doors): with every room shut the exit, the key and every outside item are reached; every ring is whole; every room's inside and prize can be walked to; no stray item, weapon or Minotaur in a room; rooms keep clear of the spawn, the exit, the vault, each other and secret doors; a Minotaur fits through every shortcut; every Minotaur is in the one enemy graph (counting secret doors).
+- **The real game loop** (`update`, with the Minotaurs hunting) through every room of 20 mazes, 59 rooms, about 60,000 frames: heavy doors opened by the hold, hazards wandered with hits allowed (259 taken), puzzles sealed, flailed at with random presses and pushes, gassed, solved and left. **A save and restore in the middle of every room.** Every kind's `update`, `draw`, `hud` and `interact` was wrapped so an error could not be swallowed: none.
+- Every place that turns wall into floor during play was read: the dig, dynamite and the Bruiser's charge ask `trapWallLocked`.
+- Phone-size looks at the achievements tab and the contract offers.
+
+**Found and fixed**
+1. **About one vault in six could not be walked to at all** (not a trap room bug: it predates them). The vault's gap could open onto a crumb of floor its own ring had pinched off. The vault now only keeps a spot whose gap opens onto the maze (`re2.has(...)` in `initGame`). Mazes on those seeds changed, the Daily too.
+2. **A blink could land inside a trap room** (on a plate, a hollow tile, under a blade) **or in a vault behind its guard**, skipping the trap. `blinkBarred`.
+3. **The pitfall's climb out** pulled the player back from wherever he was when it ended. Now only if he is still in the room.
+4. **A prize Aegis** did not hold an arrow wall or fire vents room open as "not cleared" (above).
+5. Three old tests were lucky with their seeds and moved when the vault fix changed mazes: the camping test counted "the nearest spot a Minotaur fits beside the player" as a post in a narrow corridor, the siege test needed an idle player to live 100 seconds, and an art test needed a hallway to fit one maze. Each is now sound for any maze.
+
+**Looked at and left**
+- A restored run shuts every secret door (old behaviour, B9). A Minotaur saved standing in one opens it again on its next step.
+- A Bruiser can smash into a treasure room or round a guard into the vault. Decided in section 14.2.
+- The interact press in a sealed block room is the reset even with a pickaxe in hand (the stone would not break anyway).
+- `room.sprung` counts noises, not mistakes, which is why Untouched reads each kind's own state.
+- Not checked by a person: how any of it feels on a phone, and every sound (all stand-ins).

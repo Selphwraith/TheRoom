@@ -37,7 +37,8 @@ test('no camping: a post is never within 6 tiles of the exit or of the key', () 
         const[pr,pc]=all[n]; P.r=pr;P.c=pc; P.lastCellMove=performance.now();
         for(const E of enemies){
           const t=packTarget(E);
-          if(md(t[0],t[1],P.r,P.c)<=4) continue; // that is the player himself, not a post
+          const np=nearestValid2x2(P.r,P.c,E.r,E.c); // in a narrow corridor the nearest spot a Minotaur fits can be over 4 tiles from him
+          if(md(t[0],t[1],P.r,P.c)<=4||(t[0]===np[0]&&t[1]===np[1])) continue; // that is the player himself, not a post
           posts++;
           if(md(t[0],t[1],EXIT.r,EXIT.c)<6) bad.push('exit '+t);
           if(key&&md(t[0],t[1],key.r,key.c)<6) bad.push('key '+t);

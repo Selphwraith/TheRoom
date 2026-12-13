@@ -756,6 +756,15 @@ html.uiS #hideWrap,html.uiS #defuseWrap,html.uiS #digWrap{bottom:calc((var(--hbB
     <!-- MODES -->
     <div class="htPane" id="htPane-modes">
       <div class="htSection">
+        <h3>🗝️ TRAP ROOMS</h3>
+        <p style="font-size:13px;letter-spacing:0.3px;color:#a89060;margin-bottom:10px;line-height:1.85">From <b>Tier II</b>, after 8 escapes, some mazes hold dungeon rooms. They are <b>never on the only way out</b>: each is a risk you choose. New kinds arrive as you escape more.</p>
+        <div class="htRow"><div class="htIcon">💰</div><div class="htDesc"><b>Treasure rooms</b> have one narrow door no Minotaur fits through and gold on the far side. Arrows, hollow floor or fire stand between. Every danger shows a tell first.</div></div>
+        <div class="htRow"><div class="htIcon">↔️</div><div class="htDesc"><b>Shortcut hallways</b> (blades, a spiked door, a rolling stone) join two parts of the maze. A Minotaur can follow, but slowly.</div></div>
+        <div class="htRow"><div class="htIcon">🧩</div><div class="htDesc"><b>Puzzle rooms</b> seal behind you and fill with gas. The clue is on the plaque inside the door: read it before you step past. Solve it and the door opens.</div></div>
+        <div class="htRow"><div class="htIcon">🚪</div><div class="htDesc"><b>Heavy doors</b>: hold interact beside a shut door for a second. Once open it stays open, for a Minotaur too.</div></div>
+        <div class="htRow"><div class="htIcon">⚰️</div><div class="htDesc"><b>Guarded vault</b>: from Tier III some vaults can only be reached through a trap room. The exit key is never inside one.</div></div>
+      </div>
+      <div class="htSection">
         <h3>📜 MERCHANT CONTRACTS</h3>
         <p style="font-size:13px;letter-spacing:0.3px;color:#a89060;margin-bottom:10px;line-height:1.85">At the Merchant you're offered <b>2 optional contracts</b>. Tap to accept a constraint or objective; satisfy it on your next escape and it pays out in <b>gold</b> (never score, so the leaderboard stays clean). Fail it and you simply earn nothing — risk-free to attempt.</p>
         <div class="htRow"><div class="htIcon">☮️</div><div class="htDesc"><b>Pacifist</b> — escape without stunning anything · <b>×1.6 gold</b></div></div>
@@ -764,6 +773,8 @@ html.uiS #hideWrap,html.uiS #defuseWrap,html.uiS #digWrap{bottom:calc((var(--hbB
         <div class="htRow"><div class="htIcon">🧰</div><div class="htDesc"><b>Bomb Disposal</b> — defuse 2 enemy mines · <b>+60</b></div></div>
         <div class="htRow"><div class="htIcon">⚰️</div><div class="htDesc"><b>Tomb Raider</b> — enter the treasure vault, then escape · <b>+80</b></div></div>
         <div class="htRow"><div class="htIcon">📢</div><div class="htDesc"><b>Loud</b> — carry no noisemaker and never stand still over 3s · <b>+50</b></div></div>
+        <div class="htRow"><div class="htIcon">🪶</div><div class="htDesc"><b>Light Foot</b>: clear a trap room without being hurt in it · <b>+60</b></div></div>
+        <div class="htRow"><div class="htIcon">🕊️</div><div class="htDesc"><b>Untouched</b>: clear an arrow, pitfall or puzzle room without one mistake · <b>+90</b></div></div>
       </div>
       <div class="htSection">
         <h3>👻 GHOST REPLAY</h3>
@@ -2288,7 +2299,26 @@ const ACH_DEFS=[
   {id:'perk_precision_max', cat:'perks', icon:'🎯', name:'DEAD EYE',         desc:'Max out Precision (2 stacks)',   req:2, type:'perk_precision'},
   {id:'perk_nimble_max',    cat:'perks', icon:'🤲', name:'NIMBLE MASTER',    desc:'Max out Nimble Fingers (3 stacks)',req:3,type:'perk_nimble'},
   {id:'perk_all_max',       cat:'perks', icon:'👑', name:'ASCENDED',         desc:'Max out every permanent perk',   req:1, type:'perksAllMaxed'},
+
+  // ── Trap rooms: one for each kind (the type is 'trap_' + the kind id), the guarded vault, and all twelve ──
+  {id:'trap_arrow_wall',   cat:'traps', icon:'🏹', name:'ARROW DODGER',      desc:'Take the prize from an Arrow Wall room',      req:1, type:'trap_arrow_wall'},
+  {id:'trap_blades',       cat:'traps', icon:'🗡️', name:'BETWEEN THE BLADES',desc:'Cross a Hallway of Blades',                   req:1, type:'trap_blades'},
+  {id:'trap_pitfall',      cat:'traps', icon:'🕳️', name:'SURE FOOTED',       desc:'Take the prize from a Pitfall room',          req:1, type:'trap_pitfall'},
+  {id:'trap_rolling_stone',cat:'traps', icon:'🪨', name:'STONE RUNNER',      desc:'Cross a Rolling Stone hallway',               req:1, type:'trap_rolling_stone'},
+  {id:'trap_hinge_door',   cat:'traps', icon:'🚪', name:'DOOR DANCER',       desc:'Cross a Spiked Hinge Door hallway',           req:1, type:'trap_hinge_door'},
+  {id:'trap_fire_vents',   cat:'traps', icon:'🔥', name:'FIREWALKER',        desc:'Take the prize from a Fire Vents room',       req:1, type:'trap_fire_vents'},
+  {id:'trap_statues',      cat:'traps', icon:'🗿', name:'FACE TO FACE',      desc:'Solve a Statue Room',                         req:1, type:'trap_statues'},
+  {id:'trap_levers',       cat:'traps', icon:'🎚️', name:'IN ORDER',          desc:'Solve a Lever Room',                          req:1, type:'trap_levers'},
+  {id:'trap_memory',       cat:'traps', icon:'🔔', name:'PERFECT RECALL',    desc:'Solve a Memory Tiles room',                   req:1, type:'trap_memory'},
+  {id:'trap_runes',        cat:'traps', icon:'🌀', name:'RUNE READER',       desc:'Solve a Rune Wheels room',                    req:1, type:'trap_runes'},
+  {id:'trap_glyphs',       cat:'traps', icon:'🔣', name:'HOPSCOTCH',         desc:'Solve a Glyph Hopscotch room',                req:1, type:'trap_glyphs'},
+  {id:'trap_plates',       cat:'traps', icon:'🧱', name:'HEAVY LIFTING',     desc:'Solve a Plates and Blocks room',              req:1, type:'trap_plates'},
+  {id:'trap_guard',        cat:'traps', icon:'⚰️', name:'VAULT BREAKER',     desc:'Reach a vault through its guard chamber',     req:1, type:'trapGuard'},
+  {id:'trap_10',           cat:'traps', icon:'🧭', name:'DUNGEONEER',        desc:'Clear 10 trap rooms',                         req:10,type:'trapClears'},
+  {id:'trap_all',          cat:'traps', icon:'💀', name:'GRAVE ROBBER',      desc:'Clear every kind of trap room',               req:12,type:'trapEverSet'},
 ];
+// The twelve room kinds GRAVE ROBBER counts (ids are saved: never rename).
+const TRAP_ACH_KINDS=['arrow_wall','blades','pitfall','rolling_stone','hinge_door','fire_vents','statues','levers','memory','runes','glyphs','plates'];
 
 // The 7 canonical weapon types ARSENAL/COLLECTOR track — exotics (dynamite,
 // stun bows, slayer) do not count toward "every weapon type"
@@ -2339,7 +2369,7 @@ function checkAchievements(type){
     }
   }
   // Special composite checks
-  if(type.startsWith('weapon_')||type==='weaponRunSet'||type==='weaponEverSet'||type.startsWith('perk_')||type==='perksAllMaxed'){
+  if(type.startsWith('weapon_')||type==='weaponRunSet'||type==='weaponEverSet'||type.startsWith('perk_')||type==='perksAllMaxed'||type.startsWith('trap_')){
     checkCompositeAchievements();
   }
 }
@@ -2350,6 +2380,12 @@ function checkCompositeAchievements(){
   if(!achUnlocked['weapon_all_ever']){
     achCounters['weaponEverSet']=everCount;
     if(everCount>=7){ achUnlocked['weapon_all_ever']=Date.now(); saveAchievements(); showAchievementPopup(ACH_DEFS.find(a=>a.id==='weapon_all_ever')); }
+  }
+  // trap_all: every kind of trap room cleared at least once
+  if(!achUnlocked['trap_all']){
+    const kinds=TRAP_ACH_KINDS.filter(k=>(achCounters['trap_'+k]||0)>=1).length;
+    achCounters['trapEverSet']=kinds;
+    if(kinds>=TRAP_ACH_KINDS.length){ achUnlocked['trap_all']=Date.now(); saveAchievements(); showAchievementPopup(ACH_DEFS.find(a=>a.id==='trap_all')); }
   }
   // perksAllMaxed: all perks at max
   const allMaxed=PERM_PERKS.every(p=>getPermStack(p.id)>=p.maxStacks);
@@ -2468,6 +2504,7 @@ function saveRunState(force){
       // run resumes with them intact (otherwise an accepted contract silently drops).
       contracts:runContracts.map(c=>c.id),
       cgold:_runGoldEarned, cvault:_runEnteredVault, cstill:_runMaxStillMs, cnoise:_runCarriedNoisemaker,
+      ctrap:[_runTrapClears,_runTrapLight,_runTrapClean],
     };
     localStorage.setItem(runSaveKey(),JSON.stringify(data));
   }catch(e){warnStorageFail();}
@@ -2551,6 +2588,7 @@ function restoreRun(){
     runContracts=(data.contracts||[]).map(contractById).filter(Boolean);
     _runGoldEarned=data.cgold||0; _runEnteredVault=!!data.cvault;
     _runMaxStillMs=data.cstill||0; _runCarriedNoisemaker=!!data.cnoise;
+    { const ct=data.ctrap||[0,0,0]; _runTrapClears=ct[0]||0; _runTrapLight=ct[1]||0; _runTrapClean=ct[2]||0; }
     saveRunState();
     // Enemies — rebuild the saved roster
     enemies=data.en.map(e=>{
@@ -2750,6 +2788,7 @@ let _runGoldEarned=0;         // gold picked up THIS run — multiplier contract
 let _runEnteredVault=false;   // Tomb Raider
 let _runMaxStillMs=0;         // Loud — longest motionless streak
 let _runCarriedNoisemaker=false; // Loud
+let _runTrapClears=0,_runTrapLight=0,_runTrapClean=0; // trap rooms done this run: all, unhurt (Light Foot), without one mistake (Untouched)
 let _contractReport=[];       // last win's per-contract outcome, for the win overlay
 function contractActive(id){return runContracts.some(c=>c.id===id);}
 // Each `check()` reads only state the game already tracks. `mult` scales the gold
@@ -2762,6 +2801,9 @@ const CONTRACTS=[
   {id:'bombsquad', icon:'🧰',  name:'BOMB DISPOSAL', desc:'Defuse 2 enemy mines before you escape',       flat:60, check:()=>_runWarden.defuses>=2},
   {id:'tombraider',icon:'⚰️',  name:'TOMB RAIDER',   desc:'Enter the treasure vault, then escape alive',  flat:80, check:()=>_runEnteredVault},
   {id:'loud',      icon:'📢',  name:'LOUD',          desc:'Carry no noisemaker; never stand still over 3s',flat:50, check:()=>!_runCarriedNoisemaker&&_runMaxStillMs<=3000},
+  // the two trap room contracts are only offered once a trap room can appear (needs:'traps', docs/TRAP_ROOMS_DESIGN.md section 28)
+  {id:'lightfoot', icon:'🪶',  name:'LIGHT FOOT',    desc:'Clear a trap room without being hurt in it',   flat:60, needs:'traps', check:()=>_runTrapLight>0},
+  {id:'untouched', icon:'🕊️',  name:'UNTOUCHED',     desc:'Clear an arrow, pitfall or puzzle room without one mistake', flat:90, needs:'traps', check:()=>_runTrapClean>0},
 ];
 function contractById(id){return CONTRACTS.find(c=>c.id===id)||null;}
 var vaultRect=null;    // treasure vault bounds for current maze (or null)
@@ -3314,6 +3356,7 @@ const ACH_CATS=[
   {id:'survival',label:'SURVIVAL'},
   {id:'weapons',label:'WEAPONS'},
   {id:'perks', label:'PERKS'},
+  {id:'traps', label:'TRAPS'},
 ];
 
 function openAchievements(onClose){
@@ -6004,17 +6047,56 @@ function trapRoomsTick(dt){
   const cur=(at&&trapInside(at,P.r,P.c))?at:null; // a doorway is not inside yet
   if(cur!==_trapPlayerRoom){
     const was=_trapPlayerRoom; _trapPlayerRoom=cur;
-    if(was){ const k=trapKind(was); try{ if(k&&k.onLeave) k.onLeave(was); }catch(e){} }
+    if(was){
+      const k=trapKind(was); try{ if(k&&k.onLeave) k.onLeave(was); }catch(e){}
+      // a shortcut room is done when he walks out by the other door than the one he came in by
+      if(was.job==='shortcut'&&!was.crossed&&P.alive&&was._in!=null&&trapNearDoor(was)!==was._in) was.crossed=true;
+      was._in=null;
+    }
     if(cur){
       const k=trapKind(cur);
       if(!cur.entered){ cur.entered=true; trapFirstMeet(k); if(cur.guard){ try{ showToast('THE VAULT LIES BEYOND THIS ROOM',2200); }catch(e){} } }
       try{ if(k&&k.onEnter) k.onEnter(cur); }catch(e){}
+      cur._in=trapNearDoor(cur);
     }
   }
   for(const t of trapRooms){
     const k=trapKind(t);
     if(k&&k.update){ try{ k.update(t,dt); }catch(e){} }
+    if(!t.done&&(t.cleared||t.crossed)){ t.done=true; trapRoomDone(t); }
   }
+}
+// Which of a room's doors the player is nearest (its index).
+function trapNearDoor(room){
+  let best=0,bd=Infinity;
+  room.doors.forEach((d,i)=>{ for(const[r,c] of d.cells){ const q=Math.abs(r-P.r)+Math.abs(c-P.c); if(q<bd){ bd=q; best=i; } } });
+  return best;
+}
+// Was the room done without one mistake? Only the kinds where a mistake can be made count: the arrow wall (no plate set
+// off), the pitfall (no tile broken) and the puzzle rooms (no wrong lever, pad or glyph, no reset of the blocks). Never hurt.
+function trapRoomClean(room){
+  if(room.hurt) return false;
+  const st=room.st||{};
+  switch(room.kind){
+    case 'arrow_wall': return !room.sprung;
+    case 'pitfall': return !(st.tiles||[]).some(t=>t.k>=3);
+    case 'levers': case 'memory': case 'glyphs': return !st.wrongs;
+    case 'plates': return !st.resets;
+    case 'statues': case 'runes': return true;
+  }
+  return false;
+}
+// A room has just been cleared (prize taken, puzzle solved, the vault reached) or crossed (a shortcut): once a room.
+// Counts for the contracts and the achievements. Not in the tutorial, not in the look-at modes.
+function trapRoomDone(room){
+  if(tutorialMode||_trapDemo) return;
+  _runTrapClears++;
+  if(!room.hurt) _runTrapLight++;
+  if(trapRoomClean(room)) _runTrapClean++;
+  try{
+    achProgress('trap_'+room.kind); achProgress('trapClears');
+    if(room.guard) achProgress('trapGuard');
+  }catch(e){}
 }
 // The Minotaur is not hurt by a room, it is slowed: an armed room costs extra to path through
 // (so the long way round often wins) and it walks slower inside one.
@@ -6082,7 +6164,7 @@ function trapRoomsSave(){
     const k=trapKind(t); let extra=null;
     try{ if(k&&k.save) extra=k.save(t); }catch(e){}
     return {k:t.kind,j:t.job,b:[t.r0,t.c0,t.r1,t.c1],d:t.doors.map(d=>({c:d.cells,o:d.out,s:d.side,op:d.open?1:0,lk:d.lock||0,sh:d.shut?1:0,v:d.vault?1:0})),
-            ob:t.objs,st:t.st,e:t.entered?1:0,cl:t.cleared?1:0,sl:t.sealed?1:0,sp:t.sprung||0,h:t.hurt||0,x:extra,g:t.guard||0};
+            ob:t.objs,st:t.st,e:t.entered?1:0,cl:t.cleared?1:0,sl:t.sealed?1:0,sp:t.sprung||0,h:t.hurt||0,x:extra,g:t.guard||0,dn:t.done?1:0,cr:t.crossed?1:0};
   });
 }
 function trapRoomsLoad(list){
@@ -6093,6 +6175,7 @@ function trapRoomsLoad(list){
              doors:(s.d||[]).map(d=>{ const o={cells:d.c,out:d.o,side:d.s,open:!!d.op}; if(d.lk){ o.lock=d.lk; o.shut=!!d.sh; } if(d.v) o.vault=true; return o; }),
              objs:s.ob||[],st:s.st||{},entered:!!s.e,cleared:!!s.cl,sealed:!!s.sl,sprung:s.sp||0,hurt:s.h||0};
     if(s.g) t.guard=s.g;
+    if(s.dn) t.done=true; if(s.cr) t.crossed=true;
     trapRooms.push(t);
     try{ const k=TRAP_KINDS[s.k]; if(k.load) k.load(t,s.x); }catch(e){}
   }
@@ -6184,7 +6267,7 @@ function arrowWallUpdate(room,dt){
     }
   }
   // the prize taken: the room counts as cleared (the plates stay live, so the way out is no safer)
-  if(!room.guard&&!room.cleared&&room.entered&&!items.some(it=>st.prize.some(p=>p[0]===it.r&&p[1]===it.c))) room.cleared=true;
+  if(!room.guard&&!room.cleared&&room.entered&&!items.some(it=>st.prize.some(p=>p[0]===it.r&&p[1]===it.c))&&!powerupItems.some(it=>st.prize.some(p=>p[0]===it.r&&p[1]===it.c))) room.cleared=true;
 }
 function arrowWallDraw(room){
   const st=room.st; if(!st||!st.plates) return;
@@ -6485,7 +6568,7 @@ function pitfallUpdate(room,dt){
     st.fall.t-=dt; _trapLockMs=Math.max(0,st.fall.t);
     if(st.fall.t<=0){
       st.fall=null; _trapLockMs=0;
-      if(P&&P.alive){ P.r=st.start[0];P.c=st.start[1];P.rx=tx(P.c);P.ry=ty(P.r); } // out at the first solid tile inside the door
+      if(P&&P.alive&&trapInside(room,P.r,P.c)){ P.r=st.start[0];P.c=st.start[1];P.rx=tx(P.c);P.ry=ty(P.r); } // out at the first solid tile inside the door (only if he is still in the room: a blink can take him out mid climb)
     }
   }
   // crumbling tiles become holes
@@ -6907,7 +6990,7 @@ function ventsUpdate(room,dt){
     if(now.ph==='fire'&&inside&&!P.invincible&&phase==='PLAY'&&P.r===v.r&&P.c===v.c) trapHurt(room,'BURNED BY A FIRE VENT');
   }
   // the prize taken: the room counts as cleared (the vents keep burning, so the way out is no safer)
-  if(!room.guard&&!room.cleared&&room.entered&&!items.some(it=>st.prize.some(p=>p[0]===it.r&&p[1]===it.c))) room.cleared=true;
+  if(!room.guard&&!room.cleared&&room.entered&&!items.some(it=>st.prize.some(p=>p[0]===it.r&&p[1]===it.c))&&!powerupItems.some(it=>st.prize.some(p=>p[0]===it.r&&p[1]===it.c))) room.cleared=true;
 }
 function ventsDraw(room){
   const st=room.st; if(!st||!st.vents) return;
@@ -7316,7 +7399,7 @@ function leversInteract(room){
   } else {
     // wrong: everything springs back, the order starts again, and the gas takes a share of the meter
     for(const o of st.lv){ o.pulled=false; o.wrong=450; }
-    st.prog=0;
+    st.prog=0; st.wrongs=(st.wrongs||0)+1;
     try{ playSoundAt('puzzle_wrong',0.9,0.03,l.wr,l.wc,12); showToast('WRONG LEVER. THE ORDER STARTS AGAIN',1500); }catch(e){}
     puzzlePenalty(room,LEVER_WRONG_COST);
   }
@@ -8000,7 +8083,7 @@ function initGame(){
   // accepted contracts go live for this run, then the pending list is consumed.
   runContracts=dailyMode?[]:pendingContracts.map(contractById).filter(Boolean);
   pendingContracts=[];
-  _runGoldEarned=0;_runEnteredVault=false;_runMaxStillMs=0;_runCarriedNoisemaker=false;_contractReport=[];
+  _runGoldEarned=0;_runEnteredVault=false;_runMaxStillMs=0;_runCarriedNoisemaker=false;_contractReport=[];_runTrapClears=0;_runTrapLight=0;_runTrapClean=0;
   _runStartTs=performance.now();
   clearRunSave(); // a fresh run invalidates any suspended one
   try{const _bp=getActiveProfile();if(_bp&&_bp.atMerchant){_bp.atMerchant=false;saveProfiles();}}catch(e){}
@@ -8054,7 +8137,9 @@ function initGame(){
       // Connectivity guard: sealing the ring must not split the maze
       const anyK=[...reachable][0];
       const re2=flood(Math.floor(anyK/COLS),anyK%COLS);
-      if(re2.size>=oldSize*0.92){
+      // ...and the gap must open onto the maze itself, not onto a crumb of floor the ring pinched off (about one vault
+      // in six used to be shut away from the player like that: found by the whole-game check, section 29)
+      if(re2.size>=oldSize*0.92&&re2.has(r0*COLS+c0)){
         reachable=re2;
         vaultRect={r0,c0,r1:r0+VH-1,c1:c0+VW-1};
       } else {
@@ -8489,7 +8574,7 @@ function applyPowerup(type){
       const reach=flood(EXIT.r,EXIT.c);
       const ne=nearestEnemy();
       const safe=[...reach].map(k=>[Math.floor(k/COLS),k%COLS])
-        .filter(([r,c])=>(!ne||md(r,c,ne.r,ne.c)>6)&&grid[r][c]===FLOOR);
+        .filter(([r,c])=>(!ne||md(r,c,ne.r,ne.c)>6)&&grid[r][c]===FLOOR&&!blinkBarred(r,c));
       if(safe.length){
         const[nr,nc]=safe[ri(0,safe.length-1)];
         P.r=nr;P.c=nc;P.rx=tx(nc);P.ry=ty(nr);
@@ -9855,6 +9940,13 @@ function playerFire(aimAng){
   }
 }
 
+// A blink never lands inside a trap room (on a plate, a hollow tile, under a blade) or in a vault behind its guard chamber
+// (that would skip the trap). Found by the whole-game check, docs/TRAP_ROOMS_DESIGN.md section 29.
+function blinkBarred(r,c){
+  if(!trapRooms.length) return false;
+  if(trapRoomAt(r,c)) return true;
+  return !!(trapVaultGuard()&&vaultRect&&r>=vaultRect.r0&&r<=vaultRect.r1&&c>=vaultRect.c0&&c<=vaultRect.c1);
+}
 // Interact = defuse enemy mines or start hide mode for player mines
 // Triggered by E key or the dedicated interact button — never fires weapons
 function playerInteract(){
@@ -10288,7 +10380,8 @@ function setupContractsUI(preserveScroll){
   // Re-roll the 2 offered contracts only on a FRESH shop open — keep them across
   // buy/sell re-renders (openShop(true)) so acceptances and the offer stay put.
   if(!preserveScroll || _offeredContracts.length!==2){
-    const pool=CONTRACTS.map(c=>c.id);
+    let trapsOpen=false; try{ trapsOpen=Object.keys(trapKindsOpen()).length>0; }catch(e){}
+    const pool=CONTRACTS.filter(c=>c.needs!=='traps'||trapsOpen).map(c=>c.id);
     for(let i=pool.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [pool[i],pool[j]]=[pool[j],pool[i]]; }
     _offeredContracts=pool.slice(0,2);
     pendingContracts=[]; // a new visit resets acceptances
