@@ -808,7 +808,7 @@ html.uiS #hideWrap,html.uiS #defuseWrap,html.uiS #digWrap{bottom:calc((var(--hbB
         <div class="htRow"><div class="htKey" style="color:#a030a0">VARIANTS</div><div class="htDesc"><b><span class="htHead" data-head="classic"></span> Classic</b> — armed with a club, predicts your path. &nbsp;<b><span class="htHead" data-head="bruiser"></span> Bruiser</b> — slow, no weapons, breaks walls. &nbsp;<b><span class="htHead" data-head="scout"></span> Scout</b> — fast, ranged only, half damage. &nbsp;<b><span class="htHead" data-head="blind"></span> Blind One</b> — hears movement anywhere on the map; standing still loses it completely. &nbsp;<b><span class="htHead" data-head="tactician"></span> Tactician</b> — looks like the Classic but ignores you — it's busy laying mines on your path to the exit every 10 seconds. Composition is random each run. <b>They arrive one at a time:</b> only the Classic at first, the Tactician after 5 escapes, the Bruiser after 10, the Scout after 15 and the Blind One after 20 (each starts rare and becomes common over a few runs).</div></div>
         <div class="htRow"><div class="htKey" style="color:#a030a0">TIER IV</div><div class="htDesc">3 Minotaurs · Fast · Aggressive · Short shoot cooldown</div></div>
         <div class="htRow"><div class="htKey" style="color:#4080e0">TIER V</div><div class="htDesc">4 Minotaurs · Maximum speed · Near-constant pressure from multiple angles</div></div>
-        <div class="htRow"><div class="htKey" style="color:#e0d0f0">THE DEEP</div><div class="htDesc">Beyond 25 escapes the labyrinth gains a new <b>pressure</b> every 5 escapes: 🕯️ fading light, 🫥 veiled mines, 👥 twin wardens, ⚡ swift death, 🔒 sealed exit. Up to <b>three</b> are on at once, the oldest gives way to the newest, and each comes back stronger. A new one is named as the run starts, with what answers it. The status bar shows their marks.</div></div>
+        <div class="htRow"><div class="htKey" style="color:#e0d0f0">THE DEEP</div><div class="htDesc">Beyond 25 escapes the labyrinth gains a new <b>pressure</b> every 5 escapes: 🕯️ fading light, 🫥 veiled mines, 🌫️ fog of memory, 🤫 quiet feet, 👥 twin wardens, ⚡ swift death, 🔒 sealed exit. Up to <b>three</b> are on at once, the oldest gives way to the newest, and each comes back stronger. A new one is named as the run starts, with what answers it. The status bar shows their marks.</div></div>
       </div>
       <div class="htSection">
         <h3>THE MAZE</h3>
@@ -1474,6 +1474,48 @@ const VEIL_RANGE=[0,2,1];
 registerPressure({id:'veiled', order:2, max:2, name:'VEILED MINES', icon:'🫥',
   desc:s=>'enemy mines visible only within '+VEIL_RANGE[s]+(VEIL_RANGE[s]>1?' tiles':' tile'),
   counter:'the Sixth Sense perk shows them all'});
+// 3. Fog of memory: the grey plan of what he has seen forgets a tile this long after he last saw it. A tile fades
+// through the last FOGMEM_FADE of its life (the warning), then goes black. Looking at it again renews it.
+// The clock is play time (p.st.ms). Only with walls blocking sight: the old round light keeps no plan at all.
+const FOGMEM_LIFE=[0,40,25,15], FOGMEM_FADE=0.3; // seconds a tile is remembered, and the share of that spent fading
+let _memNow=0;                        // the play clock the tiles are stamped with (losCast)
+let _seenAt=new Float32Array(0);      // when each tile was last seen, on that clock
+function fogMemLifeMs(){ const s=pressureOn('fogmem'); return s?FOGMEM_LIFE[s]*1000:0; }
+// How strongly a remembered tile is drawn: 1, falling to 0 over the last part of its life
+function fogMemAlpha(k){
+  const life=fogMemLifeMs(); if(!life) return 1;
+  const left=1-(_memNow-_seenAt[k])/life;
+  return left>=FOGMEM_FADE?1:left<=0?0:left/FOGMEM_FADE;
+}
+function fogMemSweep(){ // forget what is too old
+  const life=fogMemLifeMs(); if(!life||_seenAt.length!==_seen.length) return;
+  for(let k=0;k<_seen.length;k++) if(_seen[k]&&_memNow-_seenAt[k]>life) _seen[k]=0;
+}
+registerPressure({id:'fogmem', order:3, name:'FOG OF MEMORY', icon:'🌫️',
+  desc:s=>'the map forgets a place '+FOGMEM_LIFE[s]+' seconds after you saw it',
+  counter:'look again: what you see is remembered afresh',
+  start(p){ p.st.ms=0; p.st.sw=0; _memNow=0; },
+  tick(p,dt){ p.st.ms+=dt; _memNow=p.st.ms; if(p.st.ms-p.st.sw>=500){ p.st.sw=p.st.ms; fogMemSweep(); } },
+  // each tile's age, as one base 36 digit of its life (the seen plan itself is saved by the line of sight code)
+  save(p){
+    const life=FOGMEM_LIFE[p.s]*1000; let age='';
+    if(_seenAt.length===_seen.length) for(let k=0;k<_seen.length;k++) age+=_seen[k]?Math.max(0,Math.min(35,Math.round((p.st.ms-_seenAt[k])/life*35))).toString(36):'0';
+    return {ms:p.st.ms,age};
+  },
+  load(p,d){
+    if(!d) return;
+    p.st.ms=d.ms||0; p.st.sw=p.st.ms; _memNow=p.st.ms;
+    const life=FOGMEM_LIFE[p.s]*1000;
+    if(typeof d.age==='string'&&d.age.length===_seenAt.length) for(let k=0;k<_seenAt.length;k++) _seenAt[k]=p.st.ms-(parseInt(d.age[k],36)||0)/35*life;
+    else _seenAt.fill(p.st.ms); // no ages in the save: everything he remembers counts as just seen
+  }});
+// 4. Quiet feet: a hunter is heard, and shakes the screen, from a share of the usual distance.
+// The DANGER NEARBY warning (8 tiles of walking) is untouched: it is the answer.
+const QUIET_MULT=[1,1/2,1/3,1/5];
+function quietMult(){ return QUIET_MULT[pressureOn('quiet')]; }
+registerPressure({id:'quiet', order:4, name:'QUIET FEET', icon:'🤫',
+  desc:s=>'you hear and feel a hunter from '+['','half','a third','a fifth'][s]+' as far',
+  counter:'the danger warning still shows at 8 tiles: watch it'});
 // 11. Twin wardens: more hunters
 const TWIN_EXTRA=[0,1,2];
 registerPressure({id:'twin', order:11, max:2, name:'TWIN WARDENS', icon:'👥',
@@ -3992,7 +4034,8 @@ function minoSoundTarget(){
   const ne=nearestEnemy();
   if(!ne||!P) return {vol:0,muffled:false};
   const dist=md(P.r,P.c,ne.r,ne.c);
-  let vol=clamp(1-(dist-2)/(SOUND_RANGE-2),0,1);
+  const range=Math.max(3,SOUND_RANGE*quietMult()); // pressure QUIET FEET: heard from less far
+  let vol=clamp(1-(dist-2)/(range-2),0,1);
   const muffled=vol>0&&!(ne.vDef&&ne.vDef.wallBreaker)&&!hasLOS(ne.r,ne.c,P.r,P.c)&&reachTilesCached(ne)>DANGER_TILES;
   if(muffled) vol*=SOUND_MUFFLE;
   if(enemies.every(e=>!e.alive||e.stunned)) vol*=0.2;
@@ -11596,7 +11639,7 @@ function update(dt){
     if(!allStunned){
       // by tiles he must WALK to reach you, not straight distance: see SOUND vs DANGER
       const th=threatNow(), tiles=th.tiles;
-      const rumbleStart=(th.by&&th.by.vDef&&th.by.vDef.id==='scout')?RUMBLE_TILES_SCOUT:RUMBLE_TILES;
+      const rumbleStart=Math.max(1.5,((th.by&&th.by.vDef&&th.by.vDef.id==='scout')?RUMBLE_TILES_SCOUT:RUMBLE_TILES)*quietMult()); // pressure QUIET FEET
       const t2=clamp((rumbleStart-tiles)/(rumbleStart-1),0,1);
       const targetRumble=t2*t2*t2*4.5;
       const riseRate=dt*0.006, fallRate=dt*0.0018;
@@ -12334,7 +12377,7 @@ function fogInnerTiles(){ return losOn()?LOS_INNER_TILES:FOG_INNER_TILES; }
 
 // What he has seen this run: 0 never, 1 floor, 2 wall (as it was when he saw it)
 let _seen=new Uint8Array(0), _seenCols=0;
-function losReset(){ _seen=new Uint8Array(ROWS*COLS); _seenCols=COLS; _los.ok=false; }
+function losReset(){ _seen=new Uint8Array(ROWS*COLS); _seenAt=new Float32Array(ROWS*COLS); _seenCols=COLS; _los.ok=false; }
 function losMemoryOn(){ return !ironmanMode; } // Ironman: what he cannot see now is black
 function losSeenString(){ let o=''; for(let i=0;i<_seen.length;i++) o+=_seen[i]; return o; }
 function losSeenLoad(str){
@@ -12371,12 +12414,12 @@ function losCast(src,ox,oy,dx,dy,R,mark){
     if(r<0||c<0||r>=ROWS||c>=COLS) return t;
     const k=r*COLS+c;
     if(grid[r][c]===WALL){
-      if(_trapGlass.size&&_trapGlass.has(k)){ if(mark&&t<markR) _seen[k]=1; continue; } // a statue: solid, but he sees past it
+      if(_trapGlass.size&&_trapGlass.has(k)){ if(mark&&t<markR){ _seen[k]=1; _seenAt[k]=_memNow; } continue; } // a statue: solid, but he sees past it
       if(_los.stamp[k]!==_los.tick){ _los.stamp[k]=_los.tick; src.hits.push(k); }
-      if(mark&&t<markR) _seen[k]=2;
+      if(mark&&t<markR){ _seen[k]=2; _seenAt[k]=_memNow; }
       return t;
     }
-    if(mark&&t<markR) _seen[k]=1;
+    if(mark&&t<markR){ _seen[k]=1; _seenAt[k]=_memNow; }
   }
   return R;
 }
@@ -12400,7 +12443,7 @@ function losUpdate(){
     s.ox=ox; s.oy=oy; s.hits.length=0;
     _los.tick=(_los.tick+1)|0; if(_los.tick===0) _los.tick=1;
     const mark=(j===0);
-    if(mark){ const r0=Math.floor(oy/T),c0=Math.floor(ox/T); if(r0>=0&&c0>=0&&r0<ROWS&&c0<COLS) _seen[r0*COLS+c0]=grid[r0][c0]===WALL?2:1; }
+    if(mark){ const r0=Math.floor(oy/T),c0=Math.floor(ox/T); if(r0>=0&&c0>=0&&r0<ROWS&&c0<COLS){ _seen[r0*COLS+c0]=grid[r0][c0]===WALL?2:1; _seenAt[r0*COLS+c0]=_memNow; } }
     for(let i=0;i<s.n;i++) s.d[i]=losCast(s,ox,oy,s.cos[i],s.sin[i],R,mark);
   }
   _los.ok=true;
@@ -12465,16 +12508,22 @@ function drawFogLOS(w,h){
   if(losMemoryOn()&&_seen.length===ROWS*COLS){
     const r0=Math.max(0,Math.floor(camY/T)-1), r1=Math.min(ROWS-1,Math.ceil((camY+viewH())/T)+1);
     const c0=Math.max(0,Math.floor(camX/T)-1), c1=Math.min(COLS-1,Math.ceil((camX+viewW())/T)+1);
+    const fading=fogMemLifeMs()>0&&_seenAt.length===_seen.length; // pressure FOG OF MEMORY: an old tile fades out
     for(let pass=1;pass<=2;pass++){
       fogCtx.fillStyle=pass===1?LOS_MEM_FLOOR:LOS_MEM_WALL;
       for(let r=r0;r<=r1;r++) for(let c=c0;c<=c1;c++){
-        if(_seen[r*COLS+c]===pass) fogCtx.fillRect(c*T-camX+bleed,r*T-camY+bleed,T+0.5,T+0.5);
+        const k=r*COLS+c;
+        if(_seen[k]!==pass) continue;
+        if(fading){ const a=fogMemAlpha(k); if(a<=0) continue; fogCtx.globalAlpha=a; }
+        fogCtx.fillRect(c*T-camX+bleed,r*T-camY+bleed,T+0.5,T+0.5);
       }
     }
     if(!endlessMode&&EXIT&&_seen[EXIT.r*COLS+EXIT.c]){
+      if(fading) fogCtx.globalAlpha=fogMemAlpha(EXIT.r*COLS+EXIT.c);
       fogCtx.fillStyle=LOS_MEM_EXIT;
       fogCtx.fillRect(EXIT.c*T-camX+bleed+T*0.2,EXIT.r*T-camY+bleed+T*0.2,T*0.6,T*0.6);
     }
+    fogCtx.globalAlpha=1;
   }
   if(!_los.ok) return;
   _losRenderMask();

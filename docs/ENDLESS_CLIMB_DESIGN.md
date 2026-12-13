@@ -1,6 +1,6 @@
 # The Endless Climb (design)
 
-**Status: written 13 Dec 2026. Step 1 (the speed ceiling, section 11) and step 2 (the pressure framework and the first five pressures, section 12) are built. The rest is design only.**
+**Status: written 13 Dec 2026. Step 1 (the speed ceiling, section 11) step 2 (the pressure framework and the first five pressures, section 12) and the first two new pressures of step 3 (Fog of Memory and Quiet Feet, section 13) are built. The rest is design only.**
 
 ## 1. The goal and the problem
 
@@ -112,7 +112,7 @@ Hunter Mode already lets a person play the Minotaur against an AI adventurer. Th
 |---|---|---|
 | 1 (**built**) | The speed ceiling (`HUNTER_MIN_MS`), the Siege floor, tests. See section 11 | Sonnet (built on Fable) |
 | 2 (**built**) | The pressure framework, `registerPressure(def)`, the ladder, save and restore, the route check, and the five old rites moved onto it. See section 12 | **Fable** |
-| 3 | Pressures 3 to 10, one or two at a time, each with its own test | Sonnet each (5 and 6 are Fable-sized) |
+| 3 (**3 and 4 built**, section 13) | Pressures 3 to 10, one or two at a time, each with its own test. Left: shifting walls, lockdown, hounds, famine, moving exit, the Warden's memory | Sonnet each (5 and 6 are Fable-sized) |
 | 4 | Depth, milestones, titles, achievements, Depth on the leaderboard | Sonnet |
 | 5 | The Siege rework (section 6) | Fable |
 | 6 | Player growth (section 5) | Sonnet |
@@ -164,13 +164,16 @@ In `labyrinth.html`, the block headed `PRESSURES`, where the Ascension rites wer
 |---|---|---|
 | 25 to 29 | 1 | Fading Light |
 | 30 to 34 | 2 | Fading Light, Veiled Mines |
-| 35 to 39 | 3 | Fading Light, Veiled Mines, Twin Wardens |
-| 40 to 44 | 4 | Veiled Mines, Twin Wardens, Swift Death |
-| 45 to 49 | 5 | Twin Wardens, Swift Death, Sealed Exit |
-| 50 to 54 | 6 | Swift Death, Sealed Exit, **Fading Light II** |
-| 55 to 59 | 7 | Sealed Exit, Fading Light II, Veiled Mines II |
+| 35 to 39 | 3 | Fading Light, Veiled Mines, Fog of Memory |
+| 40 to 44 | 4 | Veiled Mines, Fog of Memory, Quiet Feet |
+| 45 to 49 | 5 | Fog of Memory, Quiet Feet, Twin Wardens |
+| 50 to 54 | 6 | Quiet Feet, Twin Wardens, Swift Death |
+| 55 to 59 | 7 | Twin Wardens, Swift Death, Sealed Exit |
+| 60 to 64 | 8 | Swift Death, Sealed Exit, **Fading Light II** |
 | ... | ... | round again, one strength up |
-| 100 on | 16 on | three drawn for each step, each at its full strength |
+| 130 on | 22 on | three drawn for each step, each at its full strength |
+
+(As of section 13, with seven pressures. With the first five alone, Twin Wardens came at 35.)
 
 This table moves as pressures 3 to 10 are built: each takes its place by `order`.
 
@@ -225,3 +228,31 @@ This table moves as pressures 3 to 10 are built: each takes its place by `order`
 - The id is in run saves: never rename it.
 - It needs a warning before it bites, a `counter` line, a test, and (if it changes routes) a call to `pressureRouteOk`.
 - Random draws at build time use `_rand`/`ri`.
+
+## 13. As built: Fog of Memory and Quiet Feet (step 3, first two, 13 Dec 2026)
+
+Tests: `tests/pressures_fog_quiet.test.js` (10). The ladder table in section 12.1 shows where they fall.
+
+### 13.1 Fog of Memory (`fogmem`, order 3)
+
+- The grey plan of what he has seen (the line of sight memory, `_seen`) **forgets a tile 40 seconds after he last saw it** (25 at strength II, 15 at III).
+- **The warning:** a tile fades through the last 30 percent of its life (`FOGMEM_FADE`), so the far end of the plan dims before it goes black. The remembered exit square fades with its tile.
+- **The answer:** look again. Anything in sight is stamped fresh every frame, so where he stands never fades.
+- The clock is play time (`p.st.ms`), so a pause forgets nothing.
+- **Saved:** every remembered tile's age goes in the run save as one base 36 digit of its life (one character a tile, beside the plan itself). After a restart the fading goes on where it was. A save with no ages counts everything as just seen.
+- `_seenAt` (when each tile was last seen) is stamped in `losCast` whether or not the pressure is on; `fogMemSweep` runs twice a second; `fogMemAlpha(k)` is what the fog draw asks.
+- **Limits:** it only acts with walls blocking sight (the default). The old round light keeps no plan, and Ironman has no memory at all, so there is nothing to forget. **The map scroll powerup from section 3.1 is not built**: the answer today is to look again.
+
+### 13.2 Quiet Feet (`quiet`, order 4)
+
+- A hunter's sound (`minoSoundTarget`, 16 tiles) and the screen shake (`RUMBLE_TILES` 12 of walking, 9 for a Scout) both start from **a half** of that distance (a third at II, a fifth at III).
+- Floors: the sound range is never under 3 tiles and the shake never under 1.5, so a hunter on top of you is always heard and felt.
+- **The answer:** the DANGER NEARBY warning (8 tiles of walking) and IT IS CLOSE (3) are untouched. At strength I the shake now starts at 6 tiles, inside the warning.
+- **Honest limit:** the danger music from `docs/SOUNDS.md` still comes in when a hunter with your scent is within 12 tiles of walking. Quiet Feet does not change that, so music can give away a hunter that is on your trail. If that feels wrong, `DANGER_MUSIC_ON` can be scaled by `quietMult()` in one line.
+- No state, nothing saved.
+
+### 13.3 Checked
+
+- Full suite. The soak from section 12.4 again with drawing on: 38 runs at 19 escape counts, about 62,000 frames, a save and restore in each, no errors. It found that a saved age did not round-trip exactly (fixed: rounded, not floored).
+- A phone-size look at the plan fading toward its edges.
+- **Not checked by a person:** whether 40 seconds feels fair, and how Quiet Feet sounds, since the hunter's sound is judged by ear.
