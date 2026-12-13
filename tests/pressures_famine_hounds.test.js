@@ -52,13 +52,13 @@ test('famine: a sealed exit still has its key, and the shop tells of the run to 
   g.eval('tier=5; totalRuns=45; _pressureForced=[{id:"famine",s:3},{id:"sealed",s:1}]; initGame()');
   assert(g.eval(`exitLocked&&items.some(i=>i.type==='exitkey')`), 'the key is there');
   assertEq(g.eval('pressureRouteOk()'), true);
-  // the shop: escape 50 is the first of depth 6, where Famine is new
-  g.eval('_pressureForced=null; tier=5; totalRuns=50;');
+  // the shop: escape 60 is the first of depth 8, where Famine is new
+  g.eval('_pressureForced=null; tier=5; totalRuns=60;');
   const lines = JSON.parse(g.eval('JSON.stringify(pressureShopLines())'));
   assertEq(lines.length, 2);
-  assert(lines[0].startsWith('☠ NEXT RUN, DEPTH 6: ') && lines[0].includes('FAMINE'), lines[0]);
+  assert(lines[0].startsWith('☠ NEXT RUN, DEPTH 8: ') && lines[0].includes('FAMINE'), lines[0]);
   assert(lines[1].startsWith('NEW: THE FLOOR HOLDS 40% LESS GOLD') && lines[1].includes('ANSWER: TAKE THE VAULT'), lines[1]);
-  g.eval('totalRuns=52'); assertEq(g.eval('pressureShopLines().length'), 1, 'not new: one line');
+  g.eval('totalRuns=62'); assertEq(g.eval('pressureShopLines().length'), 1, 'not new: one line');
   g.eval('totalRuns=20'); assertEq(g.eval('pressureShopLines().length'), 0, 'nothing before 25 escapes');
   g.eval('totalRuns=52; tier=4'); assertEq(g.eval('pressureShopLines().length'), 0, 'nothing below Tier V');
 });

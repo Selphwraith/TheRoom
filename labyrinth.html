@@ -808,7 +808,7 @@ html.uiS #hideWrap,html.uiS #defuseWrap,html.uiS #digWrap{bottom:calc((var(--hbB
         <div class="htRow"><div class="htKey" style="color:#a030a0">VARIANTS</div><div class="htDesc"><b><span class="htHead" data-head="classic"></span> Classic</b> — armed with a club, predicts your path. &nbsp;<b><span class="htHead" data-head="bruiser"></span> Bruiser</b> — slow, no weapons, breaks walls. &nbsp;<b><span class="htHead" data-head="scout"></span> Scout</b> — fast, ranged only, half damage. &nbsp;<b><span class="htHead" data-head="blind"></span> Blind One</b> — hears movement anywhere on the map; standing still loses it completely. &nbsp;<b><span class="htHead" data-head="tactician"></span> Tactician</b> — looks like the Classic but ignores you — it's busy laying mines on your path to the exit every 10 seconds. Composition is random each run. <b>They arrive one at a time:</b> only the Classic at first, the Tactician after 5 escapes, the Bruiser after 10, the Scout after 15 and the Blind One after 20 (each starts rare and becomes common over a few runs).</div></div>
         <div class="htRow"><div class="htKey" style="color:#a030a0">TIER IV</div><div class="htDesc">3 Minotaurs · Fast · Aggressive · Short shoot cooldown</div></div>
         <div class="htRow"><div class="htKey" style="color:#4080e0">TIER V</div><div class="htDesc">4 Minotaurs · Maximum speed · Near-constant pressure from multiple angles</div></div>
-        <div class="htRow"><div class="htKey" style="color:#e0d0f0">THE DEEP</div><div class="htDesc">Beyond 25 escapes the labyrinth gains a new <b>pressure</b> every 5 escapes: 🕯️ fading light, 🫥 veiled mines, 🌫️ fog of memory, 🤫 quiet feet, 🐺 the hound, 🥀 famine, 🚪 moving exit, 🧠 the Warden's memory, 👥 twin wardens, ⚡ swift death, 🔒 sealed exit. Up to <b>three</b> are on at once, the oldest gives way to the newest, and each comes back stronger. A new one is named as the run starts, with what answers it. The status bar shows their marks.</div></div>
+        <div class="htRow"><div class="htKey" style="color:#e0d0f0">THE DEEP</div><div class="htDesc">Beyond 25 escapes the labyrinth gains a new <b>pressure</b> every 5 escapes: 🕯️ fading light, 🫥 veiled mines, 🌫️ fog of memory, 🤫 quiet feet, 🧱 shifting walls, ⛓️ lockdown, 🐺 the hound, 🥀 famine, 🚪 moving exit, 🧠 the Warden's memory, 👥 twin wardens, ⚡ swift death, 🔒 sealed exit. Up to <b>three</b> are on at once, the oldest gives way to the newest, and each comes back stronger. A new one is named as the run starts, with what answers it. The status bar shows their marks.</div></div>
       </div>
       <div class="htSection">
         <h3>THE MAZE</h3>
@@ -1398,7 +1398,7 @@ function pressuresAtDepth(depth){
 }
 // Called by initGame before anything is placed
 function pressureSetup(){
-  let want=[];
+  let want=[]; _gateCells=new Set();
   if(_pressureForced&&!dailyMode&&!hunterMode&&!endlessMode&&!tutorialMode) want=_pressureForced;
   else if(pressuresAllowed()) want=pressuresAtDepth(pressureDepth());
   activePressures=want.filter(w=>PRESSURES[w.id]).map(w=>{ const def=PRESSURES[w.id]; return {id:w.id,def,s:Math.max(1,Math.min(def.max,w.s||1)),st:{}}; });
@@ -1415,11 +1415,15 @@ function pressuresSave(){
   return o;
 }
 function pressuresLoad(data){ // after initGame has worked the set out again: give each its memory back
-  if(!data) return;
+  if(!data) data={};
   for(const p of activePressures){
-    const d=data[p.id]; if(!d) continue;
-    try{ if(p.def.load) p.def.load(p,d.st); else if(d.st&&typeof d.st==='object') p.st=d.st; }catch(e){}
+    const d=data[p.id];
+    try{
+      if(!d){ if(p.def.noSave) p.def.noSave(p); continue; } // the save has no record of it (an older build)
+      if(p.def.load) p.def.load(p,d.st); else if(d.st&&typeof d.st==='object') p.st=d.st;
+    }catch(e){}
   }
+  lockGatesSync();
 }
 const _ROMAN=['','I','II','III'];
 function pressureLabel(p){ return p.def.name+(p.def.max>1&&p.s>1?' '+_ROMAN[p.s]:''); }
@@ -1517,6 +1521,137 @@ function quietMult(){ return QUIET_MULT[pressureOn('quiet')]; }
 registerPressure({id:'quiet', order:4, name:'QUIET FEET', icon:'🤫',
   desc:s=>'you hear and feel a hunter from '+['','half','a third','a fifth'][s]+' as far',
   counter:'the danger warning still shows at 8 tiles: watch it'});
+// 5. Shifting walls: a piece of wall between two corridors slides open, and later shut again, on a clock. Each piece
+// is a 2 by 2 block chosen like a secret door (two wide floor on both sides, a long way round), and it STARTS SHUT,
+// so shut is always the maze as it was made: opening can only add a way, and closing can never take one the maze
+// did not already lack. It glows and grinds for WALLS_TELL_MS before it moves, never closes on anyone or anything,
+// and asks pressureRouteOk before it closes all the same.
+const WALLS_COUNT=[0,1,2,3], WALLS_EVERY=[0,45,30,20], WALLS_TELL_MS=3000; // pieces, and seconds between one piece's moves
+registerPressure({id:'walls', order:5, name:'SHIFTING WALLS', icon:'🧱',
+  desc:s=>(s>1?WALLS_COUNT[s]+' pieces of wall slide':'a piece of wall slides')+' open or shut every '+WALLS_EVERY[s]+' seconds',
+  counter:'it glows and grinds for 3 seconds first: a way that opens for you opens for them',
+  start(p){ p.st.ms=0; p.st.segs=[]; },
+  noSave(p){ p.st.segs=[]; }, // an older save: the pieces picked for the maze that was thrown away do not fit this one
+  tick(p,dt){
+    p.st.ms+=dt;
+    for(const g of p.st.segs){
+      if(!g.warn&&p.st.ms>=g.t-WALLS_TELL_MS){ g.warn=true; try{ playSoundAt('door_open',0.55,0.02,g.cells[0][0],g.cells[0][1],18,0.6); }catch(e){} }
+      if(p.st.ms<g.t) continue;
+      if(g.open?wallsClose(g):wallsOpen(g)){ g.t=p.st.ms+WALLS_EVERY[p.s]*1000; g.warn=false; }
+      else g.t=p.st.ms+600; // something stands in it: wait, still glowing
+    }
+  }});
+function wallsCellsFree(g){ // nobody and nothing in or beside the piece
+  const near=(x,y)=>g.cells.some(([r,c])=>Math.abs(x-(c*T+T/2))<T*1.2&&Math.abs(y-(r*T+T/2))<T*1.2);
+  if(P&&near(P.rx,P.ry)) return false;
+  for(const E of enemies){ if(E.alive&&(near(E.rx,E.ry)||g.cells.some(([r,c])=>r>=E.r-1&&r<=E.r&&c>=E.c-1&&c<=E.c))) return false; }
+  const on=(o)=>g.cells.some(([r,c])=>o.r===r&&o.c===c);
+  return !items.some(on)&&!powerupItems.some(on)&&!traps.some(on)&&!(EXIT.r>=0&&on(EXIT));
+}
+function wallsOpen(g){
+  for(const[r,c] of g.cells) grid[r][c]=FLOOR;
+  g.open=true; invalidateFloorCache(); for(const E of enemies) E.pathStale=true;
+  try{ playSoundAt('door_open',0.8,0.03,g.cells[0][0],g.cells[0][1],18); }catch(e){}
+  return true;
+}
+function wallsClose(g){
+  if(!wallsCellsFree(g)) return false;
+  if(!pressureRouteOk(new Set(g.cells.map(([r,c])=>r*COLS+c)))) return false; // never mandatory (it cannot fail: shut is the maze as made)
+  for(const[r,c] of g.cells) grid[r][c]=WALL;
+  g.open=false; invalidateFloorCache(); for(const E of enemies){ E.pathStale=true; E.cachedPath=[]; }
+  try{ playSoundAt('stone_break',0.45,0,g.cells[0][0],g.cells[0][1],18); }catch(e){}
+  return true;
+}
+// Chosen when the maze is finished (pressureStock). The same test a secret door passes, away from everything else.
+function wallsPick(){
+  const p=pressureGet('walls'); if(!p) return;
+  const want=WALLS_COUNT[p.s], picked=[], reach=flood(P.r,P.c);
+  const f2=(r,c)=>inB(r,c)&&grid[r][c]===FLOOR&&!trapRoomAt(r,c);
+  const inVz=(r,c)=>!!(vaultRect&&r>=vaultRect.r0-2&&r<=vaultRect.r1+2&&c>=vaultRect.c0-2&&c<=vaultRect.c1+2);
+  for(let att=0;att<400&&picked.length<want;att++){
+    const r0=ri(4,ROWS-6), c0=ri(4,COLS-6);
+    const cells=[[r0,c0],[r0,c0+1],[r0+1,c0],[r0+1,c0+1]];
+    if(!cells.every(([r,c])=>grid[r][c]===WALL&&!_secretDoorCells.has(r*COLS+c))) continue;
+    if(inVz(r0,c0)||trapRooms.some(t=>_trapRectDist(r0,c0,t.r0,t.c0,t.r1,t.c1)<5)) continue;
+    const wOpen=f2(r0,c0-1)&&f2(r0+1,c0-1)&&f2(r0,c0-2)&&f2(r0+1,c0-2), eOpen=f2(r0,c0+2)&&f2(r0+1,c0+2)&&f2(r0,c0+3)&&f2(r0+1,c0+3);
+    const nOpen=f2(r0-1,c0)&&f2(r0-1,c0+1)&&f2(r0-2,c0)&&f2(r0-2,c0+1), sOpen=f2(r0+2,c0)&&f2(r0+2,c0+1)&&f2(r0+3,c0)&&f2(r0+3,c0+1);
+    let a=null,b=null;
+    if(wOpen&&eOpen){ a=[r0,c0-2]; b=[r0,c0+3]; } else if(nOpen&&sOpen){ a=[r0-2,c0]; b=[r0+3,c0+1]; } else continue;
+    if(!reach.has(a[0]*COLS+a[1])||!reach.has(b[0]*COLS+b[1])) continue;
+    const detour=astar(a[0],a[1],b[0],b[1],null,false,1);
+    if(detour&&detour.length<16) continue; // it must be worth a walk round
+    if(md(r0,c0,P.r,P.c)<8||md(r0,c0,EXIT.r,EXIT.c)<6) continue;
+    if(secretDoors.some(d=>md(d.cells[0][0],d.cells[0][1],r0,c0)<8)||picked.some(d=>md(d.cells[0][0],d.cells[0][1],r0,c0)<12)) continue;
+    picked.push({cells,open:false,warn:false,t:0});
+  }
+  picked.forEach((g,i)=>{ g.t=Math.round(WALLS_EVERY[p.s]*1000*(1+i/Math.max(1,picked.length))); }); // staggered
+  p.st.segs=picked;
+}
+// 6. Lockdown: a while into the run a bell rings and, LOCK_TELL_MS later, gates fall across corridors. A gate bars HIM
+// only: he lifts it by holding interact beside it (the heavy door hold, with its creak), and then it stays up.
+// The hunters walk through (the gates are the Warden's), sight and shots pass the bars. The grid is never changed,
+// so nothing can be cut off: a gate costs time, with his back to the maze.
+const LOCK_AT=[0,60,45,30], LOCK_GATES=[0,4,6,8], LOCK_TELL_MS=4000; // seconds of play before they fall, and how many
+let _gateCells=new Set(); // the cells a fallen gate bars to the player (rebuilt every tick from the pressure's record)
+registerPressure({id:'lockdown', order:6, name:'LOCKDOWN', icon:'⛓️',
+  desc:s=>LOCK_GATES[s]+' gates fall across the corridors '+LOCK_AT[s]+' seconds into the run',
+  counter:'a bell rings 4 seconds before. Hold interact beside a gate to lift it',
+  start(p){ p.st.ms=0; p.st.phase=0; p.st.gates=[]; _gateCells=new Set(); },
+  noSave(p){ p.st.gates=[]; },
+  tick(p,dt){
+    p.st.ms+=dt;
+    const at=LOCK_AT[p.s]*1000;
+    if(p.st.phase===0&&p.st.gates.length&&p.st.ms>=at-LOCK_TELL_MS){
+      p.st.phase=1;
+      try{ showToast('🔔 THE GATES ARE FALLING',2400); playSoundAt('pad_note',0.9,0,P.r,P.c,20,0.5); setTimeout(()=>{ try{ playSoundAt('pad_note',0.9,0,P.r,P.c,20,0.5); }catch(e){} },700); }catch(e){}
+    }
+    if(p.st.phase===1&&p.st.ms>=at){
+      p.st.phase=2;
+      for(const g of p.st.gates){ g.shut=true; g.open=false; g.pend=true; }
+      try{ playSound('door_slam',0.8); }catch(e){}
+    }
+    if(p.st.phase===2){
+      for(const g of p.st.gates){ // a gate he stands under waits until he is clear of it
+        if(g.shut&&g.pend&&!g.cells.some(([r,c])=>Math.abs(P.rx-(c*T+T/2))<T*0.95&&Math.abs(P.ry-(r*T+T/2))<T*0.95)) g.pend=false;
+      }
+    }
+    lockGatesSync();
+  }});
+function lockGatesSync(){
+  const p=pressureGet('lockdown'); _gateCells=new Set();
+  if(p&&p.st.phase===2) for(const g of p.st.gates) if(g.shut&&!g.pend) for(const[r,c] of g.cells) _gateCells.add(r*COLS+c);
+}
+function pwk(r,c){ return wk(r,c)&&!(_gateCells.size&&_gateCells.has(r*COLS+c)); } // walkable for the PLAYER: a fallen gate bars him
+function lockGateNear(){ // the fallen gate he stands beside
+  const p=pressureGet('lockdown'); if(!p||p.st.phase!==2||!P||!P.alive) return null;
+  for(const g of p.st.gates){ if(!g.shut||g.pend) continue; for(const[r,c] of g.cells) if(Math.abs(r-P.r)+Math.abs(c-P.c)===1) return {room:null,d:g,r,c}; }
+  return null;
+}
+// Chosen when the maze is finished: straight pieces of two wide corridor, spread out, clear of everything else
+function lockPick(){
+  const p=pressureGet('lockdown'); if(!p) return;
+  const want=LOCK_GATES[p.s], picked=[];
+  const F=(r,c)=>inB(r,c)&&grid[r][c]===FLOOR, W=(r,c)=>!inB(r,c)||grid[r][c]===WALL;
+  const busy=(r,c)=>items.some(i=>i.r===r&&i.c===c)||powerupItems.some(i=>i.r===r&&i.c===c)||_secretDoorCells.has(r*COLS+c);
+  const inVz=(r,c)=>!!(vaultRect&&r>=vaultRect.r0-3&&r<=vaultRect.r1+3&&c>=vaultRect.c0-3&&c<=vaultRect.c1+3);
+  for(let att=0;att<900&&picked.length<want;att++){
+    const r=ri(3,ROWS-5), c=ri(3,COLS-5); let cells=null, side='';
+    // across a corridor that runs east and west: two floor tiles one above the other, wall above and below, the same on both sides
+    if(F(r,c)&&F(r+1,c)&&W(r-1,c)&&W(r+2,c)&&[-1,1].every(d=>F(r,c+d)&&F(r+1,c+d)&&W(r-1,c+d)&&W(r+2,c+d))){ cells=[[r,c],[r+1,c]]; side='w'; }
+    else if(F(r,c)&&F(r,c+1)&&W(r,c-1)&&W(r,c+2)&&[-1,1].every(d=>F(r+d,c)&&F(r+d,c+1)&&W(r+d,c-1)&&W(r+d,c+2))){ cells=[[r,c],[r,c+1]]; side='n'; }
+    if(!cells) continue;
+    if(cells.some(([a,b])=>busy(a,b)||trapRoomAt(a,b))) continue;
+    if(inVz(r,c)||trapRooms.some(t=>_trapRectDist(r,c,t.r0,t.c0,t.r1,t.c1)<4)) continue;
+    if(md(r,c,P.r,P.c)<8||md(r,c,EXIT.r,EXIT.c)<5) continue;
+    if(picked.some(g=>md(g.cells[0][0],g.cells[0][1],r,c)<12)) continue;
+    picked.push({cells,side,lock:'gate',shut:false,open:false,pend:false});
+  }
+  p.st.gates=picked;
+}
+// When the maze is finished and stocked: what the pressures place in it. Their draws come last, so nothing else shifts.
+function pressureStock(){
+  lockPick(); wallsPick(); famineApply();
+}
 // 7. The Hound: one hunter does not wait to see him, it follows the trail he walks. (Every other hunter wanders until
 // he comes within its sight, and from then on knows where he is until a shadow.) A tile he stood on in the last
 // HOUND_TRAIL seconds draws the Hound from HOUND_SEEK tiles off, freshest first, so it comes after him from the start
@@ -1614,6 +1749,7 @@ function exitMoveSpots(){
     for(let r=t.r0;r<=t.r1;r++) for(let c=t.c0;c<=t.c1;c++) shut.add(r*COLS+c);
     for(const d of t.doors) for(const cell of d.cells) shut.add(cell[0]*COLS+cell[1]);
   }
+  { const w=pressureGet('walls'); if(w) for(const g of w.st.segs) for(const cell of g.cells) shut.add(cell[0]*COLS+cell[1]); } // a shifting wall counts as shut: it will be
   const inV=(r,c)=>!!(vaultRect&&r>=vaultRect.r0&&r<=vaultRect.r1&&c>=vaultRect.c0&&c<=vaultRect.c1);
   const seen=new Set(), q=[[P.r,P.c]], out=[]; seen.add(P.r*COLS+P.c);
   while(q.length){
@@ -1675,6 +1811,8 @@ function wardenMemPick(pool){
 }
 // World space, over the floor and under everything else: what a pressure marks on the ground
 function pressureDrawWorld(){
+  if(!activePressures.length) return;
+  wallsDraw(); lockDraw();
   const p=pressureGet('wmem'); if(!p||!p.st.hot.length) return;
   const r0=Math.max(1,Math.floor(camY/T)-1), r1=Math.min(ROWS-2,Math.ceil((camY+viewH())/T)+1);
   const c0=Math.max(1,Math.floor(camX/T)-1), c1=Math.min(COLS-2,Math.ceil((camX+viewW())/T)+1);
@@ -1685,6 +1823,51 @@ function pressureDrawWorld(){
     ctx.beginPath(); ctx.moveTo(x,y-h); ctx.lineTo(x+h,y); ctx.lineTo(x,y+h); ctx.lineTo(x-h,y); ctx.closePath(); ctx.fill();
   }
   ctx.restore();
+}
+function wallsDraw(){ // a piece about to move glows
+  const p=pressureGet('walls'); if(!p) return;
+  for(const g of p.st.segs){
+    if(!g.warn) continue;
+    const a=0.25+0.25*Math.sin(Date.now()/110);
+    ctx.save(); ctx.fillStyle='rgba(255,170,60,'+a+')'; ctx.strokeStyle='rgba(255,200,110,0.9)'; ctx.lineWidth=2;
+    const r=g.cells[0][0], c=g.cells[0][1];
+    ctx.fillRect(c*T,r*T,2*T,2*T); ctx.strokeRect(c*T+1,r*T+1,2*T-2,2*T-2);
+    ctx.restore();
+  }
+}
+function lockDraw(){
+  const p=pressureGet('lockdown'); if(!p) return;
+  const ph=p.st.phase;
+  for(const g of p.st.gates){
+    if(ph===2&&!g.shut) continue; // lifted: gone
+    const down=ph===2&&g.shut&&!g.pend, flash=ph===1||(ph===2&&g.pend);
+    const op=(doorOpening&&doorOpening.d===g)?Math.min(1,doorOpening.t/doorOpening.need):0;
+    ctx.save();
+    for(const[r,c] of g.cells){
+      const x=c*T, y=r*T;
+      if(!onScreen(x+T/2,y+T/2,T*2)) continue;
+      if(down){ // iron bars
+        ctx.globalAlpha=1-0.6*op;
+        ctx.strokeStyle='#8f8a82'; ctx.lineWidth=Math.max(2,T*0.07);
+        for(let i=0;i<4;i++){ const o=T*(0.14+i*0.24); ctx.beginPath(); if(g.side==='w'){ ctx.moveTo(x+T*0.2,y+o); ctx.lineTo(x+T*0.8,y+o); } else { ctx.moveTo(x+o,y+T*0.2); ctx.lineTo(x+o,y+T*0.8); } ctx.stroke(); }
+        ctx.strokeStyle='#4a4640'; ctx.lineWidth=Math.max(3,T*0.1);
+        ctx.beginPath(); if(g.side==='w'){ ctx.moveTo(x+T*0.2,y); ctx.lineTo(x+T*0.2,y+T); ctx.moveTo(x+T*0.8,y); ctx.lineTo(x+T*0.8,y+T); } else { ctx.moveTo(x,y+T*0.2); ctx.lineTo(x+T,y+T*0.2); ctx.moveTo(x,y+T*0.8); ctx.lineTo(x+T,y+T*0.8); } ctx.stroke();
+      } else { // raised: a mark on the floor where it will fall, flashing once the bell has rung
+        ctx.globalAlpha=flash?(0.45+0.4*Math.sin(Date.now()/120)):0.3;
+        ctx.strokeStyle=flash?'#ffb050':'#8f8a82'; ctx.lineWidth=2; ctx.setLineDash([4,4]);
+        ctx.strokeRect(x+T*0.18,y+T*0.18,T*0.64,T*0.64);
+      }
+    }
+    ctx.restore();
+  }
+  const n=lockGateNear();
+  if(n&&!doorOpening){
+    const x=n.c*T+T/2, y=n.r*T+T/2-T*0.8;
+    ctx.save(); ctx.font='bold '+Math.round(T*0.34)+'px Georgia,serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    const txt=holdKey+' TO LIFT', w=ctx.measureText(txt).width+T*0.3;
+    ctx.fillStyle='rgba(10,8,6,0.8)'; ctx.fillRect(x-w/2,y-T*0.22,w,T*0.44);
+    ctx.fillStyle='#f0d9a0'; ctx.fillText(txt,x,y); ctx.restore();
+  }
 }
 // 11. Twin wardens: more hunters
 const TWIN_EXTRA=[0,1,2];
@@ -6457,7 +6640,7 @@ function trapRoomClear(room){
 // ── Interaction doors (docs/TRAP_ROOMS_DESIGN.md section 26) ──
 // A treasure room's front door may be a heavy door: shut (a wall cell, to the player and to every Minotaur) until the player
 // holds the interact button beside it. Once open it stays open, so a Minotaur that follows can use it.
-const DOOR_TYPES={ heavy:{holdMs:1000,noise:0.4,label:'OPENING THE DOOR'} }; // noise: share of the trap noise range, made when it gives
+const DOOR_TYPES={ heavy:{holdMs:1000,noise:0.4,label:'OPENING THE DOOR'}, gate:{holdMs:1000,noise:0.4,label:'LIFTING THE GATE',done:'THE GATE LIFTS'} }; // noise: share of the trap noise range, made when it gives
 let HEAVY_DOOR_CHANCE=50; // percent of single door treasure rooms
 function trapDoorShut(d){ return !!(d&&d.lock&&d.shut); }
 // Called by initGame once every item is placed (a shut door would make the room look unreachable to the placing code).
@@ -6487,7 +6670,7 @@ function trapDoorNear(){
     if(!trapDoorShut(d)) continue;
     for(const[r,c] of d.cells) if(Math.abs(r-P.r)+Math.abs(c-P.c)===1) return {room:t,d,r,c};
   }
-  return null;
+  return lockGateNear(); // pressure LOCKDOWN: a fallen gate is opened the same way
 }
 function trapDoorStartOpen(){
   const n=trapDoorNear(); if(!n) return false;
@@ -6527,7 +6710,7 @@ function trapDoorOpenTick(dt){
   o.t+=dt;
   document.getElementById('digFill').style.width=(Math.min(1,o.t/o.need)*100)+'%';
   document.getElementById('digCountdown').textContent=Math.max(0,(o.need-o.t)/1000).toFixed(1);
-  if(o.t>=o.need){ const rm=o.room, d=o.d; cancelDoorOpen(); trapDoorOpen(rm,d); showToast('THE DOOR GIVES WAY',1000); }
+  if(o.t>=o.need){ const rm=o.room, d=o.d; cancelDoorOpen(); trapDoorOpen(rm,d); lockGatesSync(); showToast((DOOR_TYPES[d.lock]&&DOOR_TYPES[d.lock].done)||'THE DOOR GIVES WAY',1000); }
 }
 // The first time a profile walks into a kind, a toast names it.
 function trapFirstMeet(kind){
@@ -9022,7 +9205,7 @@ function initGame(){
       usedCells.add(r*COLS+c);break;
     }
   }
-  famineApply(); // pressure FAMINE: after everything is stocked, so nothing else shifts
+  pressureStock(); // the pressures' own placing (gates, shifting walls, famine): last, so nothing else shifts
   updateRosterDisplay();
   document.getElementById('scoreDisplay').textContent=goldHud();
   updateHUD();
@@ -10031,7 +10214,7 @@ function movePlayer(dt){
   const col=Math.floor((newRx+(nx>0?hw:-hw))/T);
   const rowTop=Math.floor((P.ry-hw)/T);
   const rowBot=Math.floor((P.ry+hw)/T);
-  if(wk(rowTop,col)&&wk(rowBot,col)){
+  if(pwk(rowTop,col)&&pwk(rowBot,col)){
     P.rx=newRx;
   }
 
@@ -10040,7 +10223,7 @@ function movePlayer(dt){
   const row=Math.floor((newRy+(ny>0?hw:-hw))/T);
   const colLeft=Math.floor((P.rx-hw)/T);
   const colRight=Math.floor((P.rx+hw)/T);
-  if(wk(row,colLeft)&&wk(row,colRight)){
+  if(pwk(row,colLeft)&&pwk(row,colRight)){
     P.ry=newRy;
   }
 
@@ -10454,6 +10637,7 @@ function playerFire(aimAng){
 // A blink never lands inside a trap room (on a plate, a hollow tile, under a blade) or in a vault behind its guard chamber
 // (that would skip the trap). Found by the whole-game check, docs/TRAP_ROOMS_DESIGN.md section 29.
 function blinkBarred(r,c){
+  if(_gateCells.size&&_gateCells.has(r*COLS+c)) return true; // not onto a fallen gate
   if(!trapRooms.length) return false;
   if(trapRoomAt(r,c)) return true;
   return !!(trapVaultGuard()&&vaultRect&&r>=vaultRect.r0&&r<=vaultRect.r1&&c>=vaultRect.c0&&c<=vaultRect.c1);
