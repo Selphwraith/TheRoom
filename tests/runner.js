@@ -29,6 +29,8 @@ const FILES = [
   'pressures.test.js',
   'pressures_fog_quiet.test.js',
   'pressures_famine_hounds.test.js',
+  'pressures_exit_memory.test.js',
+  'pressures_walls_lockdown.test.js',
   'audit_fixes.test.js',
   'crash_recorder.test.js',
   'pixellab.test.js',

@@ -1,6 +1,6 @@
 # The Endless Climb (design)
 
-**Status: written 13 Dec 2026. Step 1 (the speed ceiling, section 11) step 2 (the pressure framework and the first five pressures, section 12) and four new pressures of step 3 (Fog of Memory and Quiet Feet, section 13; the Hound and Famine, section 14) are built. The rest is design only.**
+**Status: written 13 Dec 2026. Steps 1 to 3 are built: the speed ceiling (section 11), the pressure framework (12) and all thirteen pressures (12 to 16), with a whole-game check (17). Steps 4 to 8 (milestones, the Siege rework, player growth, multiplayer) are design only.**
 
 ## 1. The goal and the problem
 
@@ -112,7 +112,7 @@ Hunter Mode already lets a person play the Minotaur against an AI adventurer. Th
 |---|---|---|
 | 1 (**built**) | The speed ceiling (`HUNTER_MIN_MS`), the Siege floor, tests. See section 11 | Sonnet (built on Fable) |
 | 2 (**built**) | The pressure framework, `registerPressure(def)`, the ladder, save and restore, the route check, and the five old rites moved onto it. See section 12 | **Fable** |
-| 3 (**3, 4, 7 and 8 built**, sections 13 and 14) | Pressures 3 to 10, one or two at a time, each with its own test. Left: shifting walls, lockdown, moving exit, the Warden's memory | Sonnet each (5 and 6 are Fable-sized) |
+| 3 (**built**, sections 13 to 16) | Pressures 3 to 10, one or two at a time, each with its own test | Sonnet each (5 and 6 are Fable-sized) |
 | 4 | Depth, milestones, titles, achievements, Depth on the leaderboard | Sonnet |
 | 5 | The Siege rework (section 6) | Fable |
 | 6 | Player growth (section 5) | Sonnet |
@@ -166,16 +166,20 @@ In `labyrinth.html`, the block headed `PRESSURES`, where the Ascension rites wer
 | 30 to 34 | 2 | Fading Light, Veiled Mines |
 | 35 to 39 | 3 | Fading Light, Veiled Mines, Fog of Memory |
 | 40 to 44 | 4 | Veiled Mines, Fog of Memory, Quiet Feet |
-| 45 to 49 | 5 | Fog of Memory, Quiet Feet, The Hound |
-| 50 to 54 | 6 | Quiet Feet, The Hound, Famine |
-| 55 to 59 | 7 | The Hound, Famine, Twin Wardens |
-| 60 to 64 | 8 | Famine, Twin Wardens, Swift Death |
-| 65 to 69 | 9 | Twin Wardens, Swift Death, Sealed Exit |
-| 70 to 74 | 10 | Swift Death, Sealed Exit, **Fading Light II** |
+| 45 to 49 | 5 | Fog of Memory, Quiet Feet, Shifting Walls |
+| 50 to 54 | 6 | Quiet Feet, Shifting Walls, Lockdown |
+| 55 to 59 | 7 | Shifting Walls, Lockdown, The Hound |
+| 60 to 64 | 8 | Lockdown, The Hound, Famine |
+| 65 to 69 | 9 | The Hound, Famine, Moving Exit |
+| 70 to 74 | 10 | Famine, Moving Exit, The Warden's Memory |
+| 75 to 79 | 11 | Moving Exit, The Warden's Memory, Twin Wardens |
+| 80 to 84 | 12 | The Warden's Memory, Twin Wardens, Swift Death |
+| 85 to 89 | 13 | Twin Wardens, Swift Death, Sealed Exit |
+| 90 to 94 | 14 | Swift Death, Sealed Exit, **Fading Light II** |
 | ... | ... | round again, one strength up |
-| 160 on | 28 on | three drawn for each step, each at its full strength |
+| 220 on | 40 on | three drawn for each step, each at its full strength |
 
-(As of section 14, with nine pressures.)
+(Final, with all thirteen pressures.)
 
 This table moves as pressures 3 to 10 are built: each takes its place by `order`.
 
@@ -294,3 +298,90 @@ Tests: `tests/pressures_famine_hounds.test.js` (12).
 - Full suite; the soak of sections 12.4 and 13.3 again (38 runs, about 62,000 frames, save and restore in each, no errors).
 - Phone-size looks at the shop box and the Hound's ring.
 - **Not checked by a person:** whether the Hound is fair or frightening, how the howl sounds, and whether Famine at 40 percent less is felt at all.
+
+## 15. As built: Moving Exit and the Warden's Memory (step 3, third pair, 13 Dec 2026)
+
+Tests: `tests/pressures_exit_memory.test.js` (12).
+
+### 15.1 Moving Exit (`movexit`, order 9, two strengths)
+
+- **The exit is locked** (the run is always keyed, as with Sealed Exit). **When he takes the key the exit moves far off.** At strength II it moves **once more, the first time he comes within 8 tiles of it** (`MOVEX_NEAR`), and then stays.
+- **Where to:** floor he can walk to from where he stands **with every trap room shut**, outside the vault, not on an item or a mine, at least 18 tiles (or 35 percent of the maze's width) from him and 12 from where it was. One of the farthest third. If the maze has nothing that far it settles for less, and with nowhere at all it stays (`exitMoveSpots`, `exitMove`).
+- **Told:** "THE EXIT HAS MOVED: IT LIES TO THE NORTH EAST" (after the key's own line), the grinding door sound, and **an amber arrowhead beside him pointing to it for 10 seconds** of play (`MOVEX_MARK_MS`).
+- **Saved:** how often it has moved and the clock (`p.st`); the exit's place was already in the run save. After a restart on strength II the second move still comes.
+- The exit is only a floor tile and everything that uses it reads `EXIT` live (the Tactician's sealing, guard posts, the pace line), so nothing else had to change. The player to exit path cache is dropped on a move.
+- **Audit:** 150 generated mazes with trap rooms, heavy doors and guarded vaults, both moves in each: 300 moves, every one landed on open floor reachable with all rooms shut, the nearest 49 tiles from him.
+- **Not done:** a third strength. The pace ghost still measures against the first exit.
+
+### 15.2 The Warden's Memory (`wmem`, order 10): changed from the design
+
+**What the design missed:** the maze is new every run, so "the route you took last run" has no tiles to be drawn on. A route is therefore kept as **sectors**: the map cut 8 by 6 whatever its size (`wmemSector`).
+
+- At the end of every normal run (escape or death) the sectors he passed through go on the profile, newest first, three kept (`lastRoutes`, written in `foldWardenStats`). Recording is always on, so a profile has routes by the time the pressure arrives.
+- With the pressure on, **a hunter with nothing to hunt picks 65 percent of its patrol targets from the sectors of his last run** (two runs at II, three at III), `wardenMemPick`, asked by all four places a patrol target is chosen.
+- **The warning:** the floor of those sectors carries faint amber marks (`pressureDrawWorld`, a new world space hook drawn over the floor and under everything else).
+- **The answer:** cross the map another way.
+- **Saved:** the marked sectors are fixed when the run starts and kept in the run save, so a suspended run does not change when another run ends.
+- **Honest size of it:** a hunter only patrols until he first comes within 12 tiles of you; after that it hunts. So this changes where you are likely to be found first, and no more. On a profile with no run recorded yet it does nothing.
+
+### 15.3 Checked
+
+- Full suite; the soak of section 12.4 again (38 runs, about 62,000 frames, a save and restore in each, no errors); the Moving Exit audit above.
+- A phone-size look at the marked floor, the arrowhead and the toast. A first arrow drawn as a text character read badly, so it is a drawn shape.
+- **Not checked by a person:** whether the second move feels cruel or fair, and whether the floor marks are noticed at all.
+
+## 16. As built: Shifting Walls and Lockdown (step 3, last pair, 13 Dec 2026)
+
+Tests: `tests/pressures_walls_lockdown.test.js` (14). Both are safe by how they are made, not only by a check.
+
+### 16.1 Shifting Walls (`walls`, order 5)
+
+- **A piece of wall between two corridors slides open, and later shut again, on a clock.** One piece every 45 seconds (two pieces every 30, three every 20), staggered.
+- A piece is a 2 by 2 block of wall chosen by the same test as a secret door: two wide floor on both sides (so a hunter fits), both sides already part of the maze, and a walk round of at least 16 tiles. It keeps clear of secret doors, trap rooms, the vault, the start and the exit (`wallsPick`).
+- **Why it cannot cut him off: every piece starts shut.** Shut is the maze exactly as it was made, which was already checked. Opening can only add a way. Shutting only returns to the made maze. It asks `pressureRouteOk` before shutting all the same, and stays open if that ever said no.
+- **It never shuts on anyone or anything:** not while he or a hunter is within about a tile of it, nor on an item, a boon, a mine or the exit (`wallsCellsFree`). It waits, still glowing, and tries again.
+- **The warning:** for 3 seconds before it moves, a low grind from where it is and an amber glow on the piece (`wallsDraw`). The answer on the screen: "a way that opens for you opens for them".
+- **Saved:** every piece, open or shut, its clock and its glow (`p.st.segs`). The grid with an open piece is in the run save as it is.
+- **Older saves:** a pressure may now give `noSave(p)`, called when a run save has no record of it. Walls and Lockdown use it to drop the pieces picked for the maze that restore throws away. Without it, pieces from one maze would have moved walls in another.
+- A Bruiser or dynamite can break part of a shut piece. That is as before; when the piece next shuts it is whole again.
+
+### 16.2 Lockdown (`lockdown`, order 6): changed from the design
+
+**The design said doors shut and open only by a hold, as heavy doors do.** A heavy door is a wall to the hunters. Gates like that across the corridors would have fenced the hunters into pens until he let them out, which makes the run easier. So:
+
+- **A gate bars him only.** The grid is never changed. The hunters walk through (the gates are the Warden's), and sight and shots pass the bars. Since nothing is ever walled, nothing can be cut off: a gate costs time, with his back to the maze.
+- 60 seconds into the run (45, then 30) **a bell rings twice and "THE GATES ARE FALLING" shows; 4 seconds later** 4 gates (6, then 8) fall across straight pieces of two wide corridor (`lockPick`: wall at both ends, the same on both sides, 12 apart, clear of rooms, the vault, items, the start and the exit).
+- Before they fall, each gate's place is marked on the floor (a dashed square, flashing once the bell has rung), so they can be learned.
+- **He lifts a gate by holding interact beside it for a second**, the heavy door hold with its creak and its small noise (`DOOR_TYPES.gate`, `lockGateNear` feeds `trapDoorNear`). Then it stays up for the run.
+- A gate he is standing under waits until he is clear. A blink does not land on a fallen gate.
+- The player's own walkability is now `pwk(r, c)`: `wk` and not a fallen gate. Only `movePlayer` asks it.
+- **Saved:** the phase and every gate (`p.st`); the bars are back before the first frame after a restart.
+
+### 16.3 Also changed
+
+- `pressureStock()` is the one place the pressures put things in a finished maze (gates, wall pieces, then Famine), last, so nothing else shifts.
+- A moved exit never depends on an open wall piece (`exitMoveSpots` counts every piece as shut).
+
+## 17. The whole-game check of the pressures (13 Dec 2026)
+
+Done after the last pair, over sections 11 to 16. The scripts were throwaway.
+
+**What was run**
+- **200 generated mazes** on Tier V with trap rooms met, Shifting Walls III, Lockdown III, Moving Exit II and Famine III together: 600 wall pieces, 1,600 gates, 200 exit moves. No gate or piece on a secret door, a room door or in a room; with every room shut the exit and the key were reached at the start, with pieces moving, and after the exit moved; no moved exit needed an open piece; in 198 mazes the grid came back exactly to the maze as made (in the other two the script's player stood beside a piece, which holds it open, as it should).
+- **The real game loop**, drawing included, with a player who walks with purpose, takes the key and lifts gates: 22 runs at escape counts from 25 to 300, about 66,000 frames, **a save and restore in the middle of every run**. Every 20 frames: he is not in a wall, no walking hunter is in a wall, the exit and key are reachable, an open piece is wholly open, the sight floor holds. No errors, nothing in the Crash Log. 6 gates lifted, 3 exit moves, wall pieces in 7 runs.
+- The same loop found that **my first soak walker was stuck in a corner for most of each run**, so the soaks reported in sections 12 to 15 covered less than I said. With the walker fixed, the Hound simulation of section 14.1 howled 12 times in ten runs (it was 7).
+- The full test suite.
+
+**Found and fixed**
+1. A saved Fog of Memory age did not come back exactly (section 13).
+2. The Hound as designed did nothing (section 14.1), and the Warden's Memory as designed had no tiles to be drawn on (15.2).
+3. An older run save would have kept wall pieces and gates picked for another maze (`noSave`, 16.1).
+4. A moved exit could have come to depend on an open wall piece (16.3).
+5. The exit arrow read wrongly as a text character (15.3).
+
+**False alarms worth knowing**
+- A secret door that is open when a run is saved is shut by the restore. That is older behaviour, not a pressure.
+- The route check says no while he is sealed in a puzzle room. So a wall piece will not shut while he is sealed in one. Harmless.
+- A Blind One can stand in a wall while it phases.
+
+**Not checked by a person:** how any of this feels on a phone. Every number named in sections 11 to 16 is a single constant.
