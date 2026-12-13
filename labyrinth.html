@@ -291,7 +291,7 @@ canvas{display:block}
 }
 #interactBtn:active{background:rgba(40,160,80,.5);transform:scale(0.93);}
 @media(pointer:coarse){#joystickWrap{display:block}#fireBtn{display:flex}#interactBtn{display:flex}#menuBtn{display:flex}}
-#toast{position:fixed;top:72px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.88);border:1px solid rgba(201,168,76,.5);padding:8px 20px;font-size:11px;letter-spacing:3px;color:var(--fg);pointer-events:none;z-index:600;opacity:0;transition:opacity .25s;border-radius:3px;white-space:nowrap;text-align:center;}
+#toast{position:fixed;top:72px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.88);border:1px solid rgba(201,168,76,.5);padding:8px 20px;font-size:11px;letter-spacing:3px;color:var(--fg);pointer-events:none;z-index:600;opacity:0;transition:opacity .25s;border-radius:3px;white-space:normal;width:max-content;max-width:92vw;box-sizing:border-box;line-height:1.5;text-align:center;}
 /* Achievement popup — slides up from bottom, never covers canvas centre */
 #achPopup{
   position:fixed;bottom:-120px;left:50%;transform:translateX(-50%);
@@ -808,7 +808,7 @@ html.uiS #hideWrap,html.uiS #defuseWrap,html.uiS #digWrap{bottom:calc((var(--hbB
         <div class="htRow"><div class="htKey" style="color:#a030a0">VARIANTS</div><div class="htDesc"><b><span class="htHead" data-head="classic"></span> Classic</b> — armed with a club, predicts your path. &nbsp;<b><span class="htHead" data-head="bruiser"></span> Bruiser</b> — slow, no weapons, breaks walls. &nbsp;<b><span class="htHead" data-head="scout"></span> Scout</b> — fast, ranged only, half damage. &nbsp;<b><span class="htHead" data-head="blind"></span> Blind One</b> — hears movement anywhere on the map; standing still loses it completely. &nbsp;<b><span class="htHead" data-head="tactician"></span> Tactician</b> — looks like the Classic but ignores you — it's busy laying mines on your path to the exit every 10 seconds. Composition is random each run. <b>They arrive one at a time:</b> only the Classic at first, the Tactician after 5 escapes, the Bruiser after 10, the Scout after 15 and the Blind One after 20 (each starts rare and becomes common over a few runs).</div></div>
         <div class="htRow"><div class="htKey" style="color:#a030a0">TIER IV</div><div class="htDesc">3 Minotaurs · Fast · Aggressive · Short shoot cooldown</div></div>
         <div class="htRow"><div class="htKey" style="color:#4080e0">TIER V</div><div class="htDesc">4 Minotaurs · Maximum speed · Near-constant pressure from multiple angles</div></div>
-        <div class="htRow"><div class="htKey" style="color:#e0d0f0">ASCENSION</div><div class="htDesc">Beyond 25 wins every run carries a rotating rite — 🕯️ fading light, 🫥 veiled mines, 👥 twin wardens, ⚡ swift death, or a 🔒 sealed exit. The status bar shows the active rite's mark.</div></div>
+        <div class="htRow"><div class="htKey" style="color:#e0d0f0">THE DEEP</div><div class="htDesc">Beyond 25 escapes the labyrinth gains a new <b>pressure</b> every 5 escapes: 🕯️ fading light, 🫥 veiled mines, 👥 twin wardens, ⚡ swift death, 🔒 sealed exit. Up to <b>three</b> are on at once, the oldest gives way to the newest, and each comes back stronger. A new one is named as the run starts, with what answers it. The status bar shows their marks.</div></div>
       </div>
       <div class="htSection">
         <h3>THE MAZE</h3>
@@ -1349,18 +1349,149 @@ const TIERS={
   5:{moveDur:260, stateMs:[150,280],  shootCd:650,  minos:4, doors:5, label:'TIER V',   color:'#4080e0'},
 };
 
-// ═══ ASCENSION (post-tier-V) ═══
-// Past 25 wins the stat curve is maxed, so late-game variety comes from
-// rotating RULE modifiers instead. Deterministic per run count — a restored
-// run re-derives the same modifier.
-const ASCENSION_MODS=[
-  {id:'fading', name:'FADING LIGHT', icon:'🕯️', desc:'the dark closes in over time'},
-  {id:'veiled', name:'VEILED MINES', icon:'🫥', desc:'enemy mines visible only within 2 tiles'},
-  {id:'twin',   name:'TWIN WARDENS', icon:'👥', desc:'one additional hunter'},
-  {id:'swift',  name:'SWIFT DEATH',  icon:'⚡', desc:'hunters move up to 15% faster'},
-  {id:'sealed', name:'SEALED EXIT',  icon:'🔒', desc:'the exit is always locked'},
-];
-let activeMod=null;
+// ═══ PRESSURES: the climb past Tier V (docs/ENDLESS_CLIMB_DESIGN.md, sections 3 and 12) ═══
+// Past 25 escapes the stat curve is finished, so the climb goes on with PRESSURES: rules that change the maze or
+// the hunt. Every 5 escapes (a step of DEPTH) the next pressure of a fixed ladder switches on. At most three are on
+// at once (the oldest gives way), and when the ladder ends it starts again one strength higher.
+// The set is worked out from the escape count alone, so a restored run has the same one. What a pressure
+// remembers during a run (p.st, plain data) is in the run save.
+// Adding one is one call, registerPressure({...}):
+//   id       saved in runs: NEVER rename it
+//   order    its place on the ladder (lowest first)
+//   max      how many strengths it has (default 3)
+//   name, icon, desc(s), counter   what the player reads: the rule at strength s, and what answers it
+//   start(p), tick(p,dt), save(p), load(p,data)   optional hooks; p is {id,def,s,st}
+// Rules: random draws use _rand/ri only. A pressure that opens or closes a route asks pressureRouteOk first.
+// A pressure warns before it bites. Never in the Daily, Hunter Mode, the Siege or the tutorial.
+const PRESSURES={};
+const PRESSURE_FROM=25, PRESSURE_STEP=5, PRESSURE_MAX_ON=3;
+let activePressures=[];     // this run's: [{id,def,s,st}], oldest first
+var _pressureForced=null;   // ?pressures=fading2,twin in the address (or a test): exactly these, whatever the escape count
+function registerPressure(def){ if(def.max===undefined) def.max=3; PRESSURES[def.id]=def; return def; }
+function pressureList(){ return Object.keys(PRESSURES).map(k=>PRESSURES[k]).sort((x,y)=>x.order-y.order); }
+function pressuresAllowed(){ return !dailyMode&&!hunterMode&&!endlessMode&&!tutorialMode&&tier>=5&&totalRuns>=PRESSURE_FROM; }
+// Depth: 0 before 25 escapes, 1 from 25, 2 from 30, and so on
+function pressureDepth(runs){ if(runs===undefined) runs=totalRuns; return runs>=PRESSURE_FROM?Math.floor((runs-PRESSURE_FROM)/PRESSURE_STEP)+1:0; }
+// The k-th switch-on of the ladder (k from 0): which pressure, at what strength
+function pressureStepAt(k){
+  const L=pressureList(), N=L.length; if(!N||k<0) return null;
+  const d=L[k%N]; return {id:d.id,s:Math.min(Math.floor(k/N)+1,d.max)};
+}
+// What is on at a depth: the last three switch-ons. Once every pressure has been through three rounds, three are
+// drawn for each step at full strength (seeded by the step, so it is the same for everyone and after a restore).
+function pressuresAtDepth(depth){
+  const L=pressureList(), N=L.length; if(!N||depth<=0) return [];
+  const k=depth-1;
+  if(k>=3*N&&N>PRESSURE_MAX_ON){
+    const rnd=mulberry32(hashStr('PRESSURE:'+k)), pool=L.slice(), out=[];
+    while(out.length<PRESSURE_MAX_ON){ const d=pool.splice(Math.floor(rnd()*pool.length),1)[0]; out.push({id:d.id,s:d.max}); }
+    return out;
+  }
+  const out=[];
+  for(let j=Math.max(0,k-PRESSURE_MAX_ON+1);j<=k;j++){
+    const st=pressureStepAt(j), i=out.findIndex(o=>o.id===st.id);
+    if(i>=0) out.splice(i,1);
+    out.push(st);
+  }
+  return out;
+}
+// Called by initGame before anything is placed
+function pressureSetup(){
+  let want=[];
+  if(_pressureForced&&!dailyMode&&!hunterMode&&!endlessMode&&!tutorialMode) want=_pressureForced;
+  else if(pressuresAllowed()) want=pressuresAtDepth(pressureDepth());
+  activePressures=want.filter(w=>PRESSURES[w.id]).map(w=>{ const def=PRESSURES[w.id]; return {id:w.id,def,s:Math.max(1,Math.min(def.max,w.s||1)),st:{}}; });
+  for(const p of activePressures){ try{ if(p.def.start) p.def.start(p); }catch(e){ try{ crashLog('pressure','start '+p.id+': '+(e&&e.message),e&&e.stack); }catch(e2){} } }
+}
+function pressureGet(id){ for(const p of activePressures) if(p.id===id) return p; return null; }
+function pressureOn(id){ const p=pressureGet(id); return p?p.s:0; } // its strength, 0 when off
+function pressureTick(dt){
+  for(const p of activePressures){ if(p.def.tick) p.def.tick(p,dt); }
+}
+function pressuresSave(){
+  const o={};
+  for(const p of activePressures) o[p.id]={s:p.s,st:p.def.save?p.def.save(p):p.st};
+  return o;
+}
+function pressuresLoad(data){ // after initGame has worked the set out again: give each its memory back
+  if(!data) return;
+  for(const p of activePressures){
+    const d=data[p.id]; if(!d) continue;
+    try{ if(p.def.load) p.def.load(p,d.st); else if(d.st&&typeof d.st==='object') p.st=d.st; }catch(e){}
+  }
+}
+const _ROMAN=['','I','II','III'];
+function pressureLabel(p){ return p.def.name+(p.def.max>1&&p.s>1?' '+_ROMAN[p.s]:''); }
+function pressureIcons(){ return activePressures.map(p=>p.def.icon).join(''); }
+function pressureNames(){ return activePressures.map(pressureLabel).join(', '); }
+// Is this the first escape count of a step (so its pressure is new)?
+function pressureIsNewStep(){ return !_pressureForced&&pressuresAllowed()&&(totalRuns-PRESSURE_FROM)%PRESSURE_STEP===0; }
+// The lines shown as a run starts: on a new step what changed and what answers it, otherwise just what is on
+function pressureAnnounceLines(){
+  if(!activePressures.length) return [];
+  const depth=_pressureForced?0:pressureDepth();
+  const head='☠ '+(depth?'DEPTH '+depth+': ':'');
+  if(pressureIsNewStep()){
+    const p=activePressures[activePressures.length-1];
+    return [head+pressureLabel(p)+'. '+String(p.def.desc(p.s)).toUpperCase(), 'ANSWER: '+String(p.def.counter).toUpperCase()];
+  }
+  return [head+activePressures.map(p=>p.def.icon+' '+pressureLabel(p)).join(' · ')];
+}
+function pressureAnnounce(delay){
+  const lines=pressureAnnounceLines();
+  lines.forEach((ln,i)=>setTimeout(()=>{ try{ showToast(ln,2800); }catch(e){} },delay+i*2900));
+}
+// Never mandatory: with these cells shut (a Set of r*COLS+c), can he still walk from where he stands to the exit,
+// and to the exit key while it lies on the floor? A pressure that would close a route asks this first.
+function pressureRouteOk(blocked){
+  if(!P) return false;
+  const seen=new Set(), q=[[P.r,P.c]]; seen.add(P.r*COLS+P.c);
+  while(q.length){
+    const cur=q.shift();
+    for(const d of [[0,1],[0,-1],[1,0],[-1,0]]){
+      const nr=cur[0]+d[0], nc=cur[1]+d[1], k=nr*COLS+nc;
+      if(seen.has(k)||(blocked&&blocked.has(k))) continue;
+      if(!wk(nr,nc)&&!(nr===EXIT.r&&nc===EXIT.c)) continue;
+      seen.add(k); q.push([nr,nc]);
+    }
+  }
+  if(!endlessMode&&!seen.has(EXIT.r*COLS+EXIT.c)) return false;
+  if(exitLocked&&!P.hasExitKey){ const key=items.find(i=>i.type==='exitkey'); if(key&&!seen.has(key.r*COLS+key.c)) return false; }
+  return true;
+}
+
+// ─── The first five pressures: the old Ascension rites, now with strengths ───
+// 1. Fading light: sight shrinks as the run goes on (counted in play time, so a pause or a resume does not reset it)
+const FADE_RATE=[0,0.02,0.03,0.04], FADE_CAP=[0,2.5,3,3.5]; // tiles a second, and the most it takes
+registerPressure({id:'fading', order:1, name:'FADING LIGHT', icon:'🕯️',
+  desc:s=>s>1?'the dark closes in faster and deeper':'the dark closes in over time',
+  counter:'a torch or the lantern pushes it back',
+  start(p){ p.st.ms=0; },
+  tick(p,dt){ p.st.ms=(p.st.ms||0)+dt; }});
+function pressureFadeTiles(){ const p=pressureGet('fading'); return p?Math.min(FADE_CAP[p.s],(p.st.ms||0)/1000*FADE_RATE[p.s]):0; }
+// 2. Veiled mines: a hunter's mine is drawn only when this close
+const VEIL_RANGE=[0,2,1];
+registerPressure({id:'veiled', order:2, max:2, name:'VEILED MINES', icon:'🫥',
+  desc:s=>'enemy mines visible only within '+VEIL_RANGE[s]+(VEIL_RANGE[s]>1?' tiles':' tile'),
+  counter:'the Sixth Sense perk shows them all'});
+// 11. Twin wardens: more hunters
+const TWIN_EXTRA=[0,1,2];
+registerPressure({id:'twin', order:11, max:2, name:'TWIN WARDENS', icon:'👥',
+  desc:s=>TWIN_EXTRA[s]>1?'two additional hunters':'one additional hunter',
+  counter:'stun one and lose the other at a corner'});
+// 12. Swift death: hunters are quicker, never past the speed ceiling (hunterQuickened)
+const SWIFT_MULT=[1,0.85,0.80,0.75];
+registerPressure({id:'swift', order:12, name:'SWIFT DEATH', icon:'⚡',
+  desc:s=>'hunters move up to '+Math.round((1-SWIFT_MULT[s])*100)+'% faster',
+  counter:'none outruns you in the open: break their line of sight'});
+// 13. Sealed exit: the exit is always locked
+registerPressure({id:'sealed', order:13, max:1, name:'SEALED EXIT', icon:'🔒',
+  desc:s=>'the exit is always locked',
+  counter:'find the key before you run for the door'});
+try{
+  const m=/[?&]pressures=([a-z0-9_,]+)/.exec(String(location.search||''));
+  if(m) _pressureForced=m[1].split(',').map(t=>{ const x=/^([a-z_]+?)([1-3])?$/.exec(t); return x?{id:x[1],s:+(x[2]||1)}:null; }).filter(x=>x&&PRESSURES[x.id]);
+}catch(e){}
 const SAVE_KEY='labyrinth_save';
 const LEGACY_IMPORTED_KEY='labyrinth_save_imported'; // the old single save has been looked at (see loadProgress)
 
@@ -2513,6 +2644,7 @@ function saveRunState(force){
       contracts:runContracts.map(c=>c.id),
       cgold:_runGoldEarned, cvault:_runEnteredVault, cstill:_runMaxStillMs, cnoise:_runCarriedNoisemaker,
       ctrap:[_runTrapClears,_runTrapLight,_runTrapClean],
+      prs:pressuresSave(),
     };
     localStorage.setItem(runSaveKey(),JSON.stringify(data));
   }catch(e){warnStorageFail();}
@@ -2597,6 +2729,7 @@ function restoreRun(){
     _runGoldEarned=data.cgold||0; _runEnteredVault=!!data.cvault;
     _runMaxStillMs=data.cstill||0; _runCarriedNoisemaker=!!data.cnoise;
     { const ct=data.ctrap||[0,0,0]; _runTrapClears=ct[0]||0; _runTrapLight=ct[1]||0; _runTrapClean=ct[2]||0; }
+    pressuresLoad(data.prs);
     saveRunState();
     // Enemies — rebuild the saved roster
     enemies=data.en.map(e=>{
@@ -2825,13 +2958,14 @@ function permSpeedMult(){return dailyMode?1:1+getPermStack('swiftness')*0.08;}
 function permFogBonus(){return dailyMode?0:getPermStack('clarity')*0.5;}
 // All light bonuses in one place: LANTERN perk, CLARITY stacks,
 // and a held torch — it's literal fire, it lights the way (+2 tiles)
+const FOG_BONUS_MIN=-4.5; // however the dark is stacked (fading light, the Darkness contract) he keeps this much sight
 function fogBonus(){
-  return (P&&P.perks&&P.perks.wideFog?2:0)
+  return Math.max(FOG_BONUS_MIN,
+         (P&&P.perks&&P.perks.wideFog?2:0)
        + permFogBonus()
        + (P&&P.activeWeapon&&P.activeWeapon.type==='torch'?2:0)
-       // ASCENSION 'FADING LIGHT': -0.02 tiles/s, capped at -2.5 (~2 min in)
-       + ((activeMod&&activeMod.id==='fading'&&phase==='PLAY')?-Math.min(2.5,(performance.now()-_runStartTs)/1000*0.02):0)
-       + (contractActive('darkness')?-2:0); // Merchant Contract: DARKNESS
+       - pressureFadeTiles()                // pressure: FADING LIGHT
+       + (contractActive('darkness')?-2:0)); // Merchant Contract: DARKNESS
 }
 function permStunMult(){return dailyMode?1:1+getPermStack('breaker')*0.10;}
 function permRangeBonus(){return dailyMode?1:1+getPermStack('precision')*0.15;}
@@ -5142,7 +5276,7 @@ function makeEnemy(spawnR,spawnC,variantId='classic'){
       r:spawnR,c:spawnC,
       rx:tx(spawnC),ry:ty(spawnR),
       tx:tx(spawnC),ty:ty(spawnR),
-      moving:false,moveT:0,moveDur:(activeMod&&activeMod.id==='swift')?hunterQuickened(_variantId,tc.moveDur*vDef.moveDurMult*0.85):hunterBaseMs(_variantId),
+      moving:false,moveT:0,moveDur:pressureOn('swift')?hunterQuickened(_variantId,tc.moveDur*vDef.moveDurMult*SWIFT_MULT[pressureOn('swift')]):hunterBaseMs(_variantId),
       dir:'left',alive:true,
       weapon:variantId==='scout'?{r:-1,c:-1,type:'xbow',def:WEAPONS.xbow}:
              variantId==='classic'?{r:-1,c:-1,type:'club',def:WEAPONS.club}:null,stunned:false,
@@ -5268,7 +5402,7 @@ function updateRosterDisplay(){
   }
   const ids=enemies.filter(E=>E.alive!==false).map(E=>E.variant||'classic');
   const rosterStr=ids.length?' '+ids.map(v=>headHTML(v,14)).join(''):'';
-  el.innerHTML='R'+totalRuns+' '+getTier().label+(activeMod?' '+activeMod.icon:'')+rosterStr;
+  el.innerHTML='R'+totalRuns+' '+getTier().label+(activePressures.length?' '+pressureIcons():'')+rosterStr;
   el.style.color=getTier().color;
 }
 
@@ -8209,11 +8343,9 @@ function initGame(){
   // the identical maze. Restored to Math.random once generation completes.
   if(dailyMode) _rand=mulberry32(hashStr('LABYRINTH:'+_dailyDate));
   updateMazeSize();
-  // Ascension never fires in dailies (G15) or Hunter Mode (hunterNextRound fakes
-  // tier/totalRuns for difficulty ramp — deep hunts would trip the >=25 gate and
-  // e.g. SWIFT DEATH would buff the HUMAN hunter). Ironman lives keep it: a 25-win
-  // life at tier V has earned the rites.
-  activeMod=(!dailyMode&&!hunterMode&&tier>=5&&totalRuns>=25)?ASCENSION_MODS[totalRuns%ASCENSION_MODS.length]:null;
+  // Pressures never apply in dailies (G15) or Hunter Mode (hunterNextRound fakes tier/totalRuns for its ramp:
+  // deep hunts would trip the 25 gate and SWIFT DEATH would buff the HUMAN hunter). Ironman lives keep them.
+  pressureSetup();
   invalidateFloorCache();
   losReset(); // a new maze: nothing seen yet
   resizeCanvas();buildPalette();
@@ -8450,7 +8582,7 @@ function initGame(){
 
   // How many Minotaurs: 1 for runs 1-9, +1 every 10 wins
   // Count is TIER-driven (was: totalRuns/10, decoupled from tier)
-  const minoCount=getTier().minos+(activeMod&&activeMod.id==='twin'?1:0);
+  const minoCount=getTier().minos+TWIN_EXTRA[pressureOn('twin')];
   const variantIds=pickWardenVariants(minoCount);
   variantFirstMeet(variantIds);
 
@@ -8600,7 +8732,7 @@ function initGame(){
   // The key spawns far from BOTH spawn and exit — or, cruelly, inside the
   // vault — forcing a real route plan instead of a beeline right.
   exitLocked=false;
-  if((dailyMode||totalRuns>=2)&&(_rand()<0.30||(activeMod&&activeMod.id==='sealed'))){
+  if((dailyMode||totalRuns>=2)&&(_rand()<0.30||pressureOn('sealed'))){
     let keySpot=null;
     if(vaultRect&&!trapVaultGuard()&&_rand()<0.4){ // a guarded vault never holds the key: the trap must stay a choice
       const vFree=[];
@@ -8678,7 +8810,7 @@ function initGame(){
   _rand=Math.random; // generation done — gameplay RNG stays organic
   const _wMsg=wardenMessage();
   if(_wMsg) showToast(_wMsg,2400);
-  if(activeMod) setTimeout(()=>{try{showToast('☠ '+activeMod.name+' — '+activeMod.desc.toUpperCase(),2600);}catch(e){}},_wMsg?2500:0);
+  pressureAnnounce(_wMsg?2500:0);
   if(afId) cancelAnimationFrame(afId);
   lastT=performance.now();
   afId=requestAnimationFrame(loop);
@@ -10753,7 +10885,7 @@ function showOverlay(type,reason=''){
     saveProgress();
     _shareText='THE LABYRINTH — RUN '+totalRuns+' ESCAPED · '+getTier().label+
       '\n⏱ '+survived+'s · ⭐ '+_runWarden.stuns+' stuns · +'+earned+' pts'+
-      (activeMod?('\n☠ '+activeMod.name):'')+
+      (activePressures.length?('\n☠ '+pressureNames()):'')+
       '\n🏆 '+score+' pts total';
     // Pace ghost: record a new best clear time for the bracket this run was played at
     try{
@@ -10815,7 +10947,7 @@ function showOverlay(type,reason=''){
     _shareText='THE LABYRINTH — '+getTier().label+
       '\n💀 '+(reason||'The labyrinth claims another')+
       '\n⏱ '+survived+'s · 🗺 '+tilesLeft+' tiles from the exit · ⭐ '+_runWarden.stuns+' stuns'+
-      (activeMod?('\n☠ '+activeMod.name):'')+
+      (activePressures.length?('\n☠ '+pressureNames()):'')+
       (highScore>0?'\n🏆 BEST '+highScore+' pts':'');
     const ov=document.getElementById('ov');ov.style.display='flex';
     ov.innerHTML=
@@ -11135,6 +11267,7 @@ function update(dt){
   replayTrackFoes(); // Ghost Replay: where the Minotaurs are
   heartbeatTick(dt);
   trapRoomsTick(dt);
+  pressureTick(dt);
   P.movedThisFrame=false;
   // Continuous player movement (keyboard + joystick) — sets P.movedThisFrame
   movePlayer(dt); // continuous movement reads JOY directly — no legacy step-tick (A2 removed)
@@ -11715,9 +11848,9 @@ function drawTraps(){
     const x=tx(trap.c),y=ty(trap.r);
     if(!onScreen(x,y,T*3)) continue;
     const owned=trap.owner==='enemy';
-    // ASCENSION 'VEILED MINES': enemy mines render only within 2 tiles —
+    // Pressure VEILED MINES: enemy mines render only within 2 tiles (1 at strength II):
     // Sixth Sense still reveals them through the fog overlay
-    if(owned&&activeMod&&activeMod.id==='veiled'&&!(P.perks&&P.perks.mineDetect)&&md(P.r,P.c,trap.r,trap.c)>2) continue;
+    if(owned&&pressureOn('veiled')&&!(P.perks&&P.perks.mineDetect)&&md(P.r,P.c,trap.r,trap.c)>VEIL_RANGE[pressureOn('veiled')]) continue;
 
     // Noisemaker — draw as pulsing golden bell with expanding sound rings
     if(trap.def&&trap.def.isNoisemaker&&trap.active){

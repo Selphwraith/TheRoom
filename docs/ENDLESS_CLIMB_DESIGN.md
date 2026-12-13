@@ -1,6 +1,6 @@
 # The Endless Climb (design)
 
-**Status: written 13 Dec 2026. Step 1 (the speed ceiling) is built, see section 11. The rest is design only.**
+**Status: written 13 Dec 2026. Step 1 (the speed ceiling, section 11) and step 2 (the pressure framework and the first five pressures, section 12) are built. The rest is design only.**
 
 ## 1. The goal and the problem
 
@@ -111,7 +111,7 @@ Hunter Mode already lets a person play the Minotaur against an AI adventurer. Th
 | Step | What | Model |
 |---|---|---|
 | 1 (**built**) | The speed ceiling (`HUNTER_MIN_MS`), the Siege floor, tests. See section 11 | Sonnet (built on Fable) |
-| 2 | The pressure framework, `registerPressure(def)` like `registerTrapKind`: id (never renamed), tell, counter, strengths, save and restore in `saveRunState`, Daily excluded, the never mandatory check for every pressure. Move the five existing rites onto it. | **Fable** |
+| 2 (**built**) | The pressure framework, `registerPressure(def)`, the ladder, save and restore, the route check, and the five old rites moved onto it. See section 12 | **Fable** |
 | 3 | Pressures 3 to 10, one or two at a time, each with its own test | Sonnet each (5 and 6 are Fable-sized) |
 | 4 | Depth, milestones, titles, achievements, Depth on the leaderboard | Sonnet |
 | 5 | The Siege rework (section 6) | Fable |
@@ -150,3 +150,78 @@ In `labyrinth.html`, just above `makeEnemy`. Tests: `tests/speed_ceiling.test.js
 - **Endless Siege:** the floor of a quicken was 45 percent of the start time (a Classic ended at 193 ms, 5.2 tiles a second). It is now the ceiling: a Classic rests at 259 ms after nine quickens, about 4.5 minutes, and every variant stays slower than the player for the whole siege. Late arrivals inherit the quickens down to the same ceiling. Until section 6 step 2 is built (pressures in the Siege), the Siege after 4.5 minutes climbs only by hunters arriving (up to 7).
 - **Left alone:** Hunter Mode (the person is the Minotaur, its own 45 percent floor), the tier table, the player's speed, the Daily.
 - **Not decided:** whether the Scout should stay faster than the player on Tier IV and V (open question 1).
+
+## 12. As built: the pressure framework and the first five (step 2, 13 Dec 2026)
+
+In `labyrinth.html`, the block headed `PRESSURES`, where the Ascension rites were. `ASCENSION_MODS` and `activeMod` are gone. Tests: `tests/pressures.test.js` (19).
+
+### 12.1 What the player gets
+
+- **Before:** from 25 escapes, one of five rites a run, picked by `totalRuns % 5`, the same for ever.
+- **Now:** from 25 escapes on Tier V, a new pressure every 5 escapes, three at most, the oldest giving way:
+
+| Escapes | Depth | On |
+|---|---|---|
+| 25 to 29 | 1 | Fading Light |
+| 30 to 34 | 2 | Fading Light, Veiled Mines |
+| 35 to 39 | 3 | Fading Light, Veiled Mines, Twin Wardens |
+| 40 to 44 | 4 | Veiled Mines, Twin Wardens, Swift Death |
+| 45 to 49 | 5 | Twin Wardens, Swift Death, Sealed Exit |
+| 50 to 54 | 6 | Swift Death, Sealed Exit, **Fading Light II** |
+| 55 to 59 | 7 | Sealed Exit, Fading Light II, Veiled Mines II |
+| ... | ... | round again, one strength up |
+| 100 on | 16 on | three drawn for each step, each at its full strength |
+
+This table moves as pressures 3 to 10 are built: each takes its place by `order`.
+
+- **Told:** on the first escape count of a step the run opens with two lines, "DEPTH 3: TWIN WARDENS. ONE ADDITIONAL HUNTER" then "ANSWER: STUN ONE AND LOSE THE OTHER AT A CORNER". Other runs get one line listing what is on. The status bar shows every mark, and the share text names them. How To Play has a THE DEEP row.
+- **Toasts wrap now.** A long line used to run off both sides of a phone on the normal UI size (`#toast` was `nowrap`). This is for every toast in the game.
+
+### 12.2 The five, with strengths
+
+| Pressure (id, order) | I | II | III | Answer shown |
+|---|---|---|---|---|
+| Fading Light (`fading`, 1) | 0.02 tiles a second, 2.5 tiles at most | 0.03, 3 | 0.04, 3.5 | A torch or the lantern |
+| Veiled Mines (`veiled`, 2) | seen within 2 tiles | 1 tile | none | The Sixth Sense perk |
+| Twin Wardens (`twin`, 11) | 1 more hunter | 2 more | none | Stun one, lose the other |
+| Swift Death (`swift`, 12) | up to 15 percent quicker | 20 | 25 | Break their line of sight |
+| Sealed Exit (`sealed`, 13) | always locked | none | none | Find the key first |
+
+- Swift Death is always clamped by the speed ceiling, so on Tier V strengths II and III only change the slow hunters (a Bruiser at III is 263 ms).
+- **Fading Light counts play time** (`p.st.ms`, in the run save). It used to count from the wall clock, so it went on fading while paused and **started again from nothing when a run was resumed**. Both are fixed.
+- **Sight floor:** `FOG_BONUS_MIN = -4.5`. However the dark is stacked (Fading Light III with the Darkness contract would be 5.5) he keeps 3.5 tiles of sight.
+- Veiled Mines and Sealed Exit have fewer strengths because a stronger form would break principle 3 (a mine you cannot see at all) or does not exist. `max` on the definition says how many.
+
+### 12.3 The framework
+
+`registerPressure({id, order, max, name, icon, desc(s), counter, start(p), tick(p, dt), save(p), load(p, data)})`. `p` is `{id, def, s, st}`; `st` is plain data and is saved for you (key `prs` in the run save) unless the pressure gives its own `save` and `load`.
+
+| Function | Use |
+|---|---|
+| `pressureOn(id)` | Its strength this run, 0 when off. The one question game code asks |
+| `pressureGet(id)` | The live record, for its `st` |
+| `pressureDepth(runs)`, `pressuresAtDepth(d)`, `pressureStepAt(k)` | The ladder. Worked out from the escape count alone, so a restored run has the same set |
+| `pressureSetup()` | Called by `initGame` before anything is placed |
+| `pressureTick(dt)` | Called by `update` (so not while paused) |
+| `pressureRouteOk(blocked)` | **Never mandatory.** With those cells shut (a Set of `r*COLS+c`): can he still walk to the exit, and to the key while it lies on the floor? A pressure that closes a route asks this first |
+| `pressureAnnounceLines()` | The opening lines |
+
+- **Never** in the Daily, the Siege, Hunter Mode or the tutorial (`pressuresAllowed`), forced or not. Ironman keeps them.
+- **Past the third round** (depth 16 with five pressures) three are drawn for each step from a generator seeded by the step number, not `_rand`, so mazes do not shift and everyone has the same.
+- **A pressure whose `start` throws** is written to the Crash Log (kind `pressure`) and the run goes on.
+- **To look at one without 25 escapes:** `?pressures=fading3,twin2,sealed` in the address gives exactly those. Sealed Exit needs 2 escapes, as the key always did.
+- With nothing on, **no random draw is spent** and the maze is the one it was (tested). Fading Light and Veiled Mines change no placement either.
+
+### 12.4 Checked
+
+- Full suite. Old rite tests in `tests/roadmap.test.js` were replaced by `tests/pressures.test.js`.
+- A soak of the real loop: 36 runs at 18 escape counts from 25 to 300, about 58,000 frames, a wandering player, **a save and restore in the middle of each**: the pressure record came back identical every time, the route check held, nothing in the Crash Log.
+- Phone-size looks at the opening lines and the status bar with three marks and five hunters.
+- **Not checked by a person:** how the first 25 escapes past Tier V feel. `PRESSURE_STEP` (5), `PRESSURE_MAX_ON` (3) and each strength table are single numbers.
+
+### 12.5 Rules for the next pressures
+
+- A new one is `registerPressure` plus `pressureOn('id')` where it acts. Give it an `order` from section 3.1.
+- The id is in run saves: never rename it.
+- It needs a warning before it bites, a `counter` line, a test, and (if it changes routes) a call to `pressureRouteOk`.
+- Random draws at build time use `_rand`/`ri`.

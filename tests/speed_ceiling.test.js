@@ -17,7 +17,7 @@ test('ceiling: with no rite a hunter keeps its tier speed exactly', () => {
   const g = createGame({ seed: 2 });
   g.eval('initGame()');
   for (let t = 1; t <= 5; t++) for (const v of VARS) {
-    const got = g.eval(`(function(){ tier=${t}; activeMod=null; return makeEnemy(P.r,P.c,'${v}').moveDur; })()`);
+    const got = g.eval(`(function(){ tier=${t}; activePressures=[]; return makeEnemy(P.r,P.c,'${v}').moveDur; })()`);
     assertEq(got, g.eval(`Math.round(TIERS[${t}].moveDur*VARIANTS.${v}.moveDurMult)`), `tier ${t} ${v}`);
   }
 });
@@ -27,15 +27,15 @@ test('ceiling: Swift Death never takes a hunter past it, and never touches a Sco
   g.eval('initGame()');
   const MIN = g.eval('HUNTER_MIN_MS');
   for (let t = 1; t <= 5; t++) for (const v of VARS) {
-    const [base, swift] = g.eval(`(function(){ tier=${t}; activeMod=null; const b=makeEnemy(P.r,P.c,'${v}').moveDur;
-      activeMod=ASCENSION_MODS.find(m=>m.id==='swift'); const s=makeEnemy(P.r,P.c,'${v}').moveDur; activeMod=null; return [b,s]; })()`);
+    const [base, swift] = g.eval(`(function(){ tier=${t}; activePressures=[]; const b=makeEnemy(P.r,P.c,'${v}').moveDur;
+      activePressures=[{id:'swift',def:PRESSURES.swift,s:1,st:{}}]; const s=makeEnemy(P.r,P.c,'${v}').moveDur; activePressures=[]; return [b,s]; })()`);
     assert(swift <= base, `tier ${t} ${v}: the rite never slows`);
     assert(swift >= Math.min(base, MIN), `tier ${t} ${v}: ${swift} is past the ceiling`);
     if (base <= MIN) assertEq(swift, base, `tier ${t} ${v}: already quicker than the ceiling, so left alone`);
     else assertEq(swift, Math.max(MIN, g.eval(`Math.round(TIERS[${t}].moveDur*VARIANTS.${v}.moveDurMult*0.85)`)), `tier ${t} ${v}`);
   }
   // Tier V: the rite still bites on a Classic, and every hunter but the Scout can be outrun
-  const v5 = g.eval(`(function(){ tier=5; activeMod=ASCENSION_MODS.find(m=>m.id==='swift'); const o={}; for(const v of ${JSON.stringify(VARS)}) o[v]=makeEnemy(P.r,P.c,v).moveDur; activeMod=null; return JSON.stringify(o); })()`);
+  const v5 = g.eval(`(function(){ tier=5; activePressures=[{id:'swift',def:PRESSURES.swift,s:1,st:{}}]; const o={}; for(const v of ${JSON.stringify(VARS)}) o[v]=makeEnemy(P.r,P.c,v).moveDur; activePressures=[]; return JSON.stringify(o); })()`);
   const o = JSON.parse(v5);
   assertEq(o.classic, MIN); assertEq(o.tactician, MIN); assertEq(o.scout, 187);
   assert(o.bruiser > MIN && o.blind > MIN);

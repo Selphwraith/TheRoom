@@ -65,7 +65,7 @@ test('vault guard: the chamber has a narrow front door and the vault\'s only ope
 test('vault guard: never mandatory: with every room shut the exit, the key and every item outside the rooms and the vault are still reached', () => {
   let others = 0;
   for (let s = 0; s < 14; s++) {
-    const g = guarded(7400 + s * 53, 4, null, 'activeMod={id:"sealed"}');
+    const g = guarded(7400 + s * 53, 4, null, '_pressureForced=[{id:"sealed",s:1}]');
     g.eval('globalThis.shut=new Set(); for(const t of trapRooms) for(const d of t.doors) for(const [r,c] of d.cells) shut.add(r*COLS+c); globalThis.F=fl(P.spawnR,P.spawnC,shut);');
     assert(g.eval('F.has(EXIT.r*COLS+EXIT.c)'), 'the exit');
     assert(g.eval('items.concat(powerupItems).filter(i=>!inV(i.r,i.c)&&!trapRoomAt(i.r,i.c)).every(i=>F.has(i.r*COLS+i.c))'), 'every item outside');
@@ -76,8 +76,8 @@ test('vault guard: never mandatory: with every room shut the exit, the key and e
 });
 
 test('vault guard: a guarded vault never holds the key (an unguarded one sometimes does)', () => {
-  // the Sealed ascension locks every exit, so every run here has a key
-  const SEALED = 'totalRuns=25; while(ASCENSION_MODS[totalRuns%ASCENSION_MODS.length].id!=="sealed") totalRuns++;';
+  // the Sealed Exit pressure locks every exit, so every run here has a key
+  const SEALED = 'totalRuns=29; _pressureForced=[{id:"sealed",s:1}]';
   let keys = 0, plain = 0, plainIn = 0;
   for (let s = 0; s < 24; s++) {
     const g = guarded(7500 + s * 47, 5, null, SEALED);

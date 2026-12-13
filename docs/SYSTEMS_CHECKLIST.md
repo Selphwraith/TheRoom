@@ -89,7 +89,7 @@ enemies) · Aegis rare (30%/run): +1 HP + haste ✅.
 | Run stats + share | win/death overlays show ⏱ time, ⭐ stuns, 🗺 tiles-from-exit (death); `_shareText` + 📋 COPY RUN via clipboard with graceful fallback | ✅ |
 | Daily Gauntlet | date-seeded generation (identical maze for everyone), tier locked III, perm/shop perks neutralized, loaner bow, gold stays in the gauntlet, one attempt burned at start, no suspends, zero progression impact, result + share on finish | ✅ |
 | Pace ghost | per-bracket best clear time on profile (`ghosts`), 👻 ±s split in status bar, NEW BEST PACE toast, neutral on restore and in dailies | ✅ |
-| Ascension (tier 6+) | at ≥25 wins on tier V, rotating per-run modifier (`totalRuns % 5`): FADING LIGHT, VEILED MINES, TWIN WARDENS, SWIFT DEATH, SEALED EXIT; banner toast, status icon, share line; never in dailies | ✅ |
+| Pressures (past Tier V) | from 25 escapes on Tier V a new pressure every 5 escapes, three at most, strengths I to III (`pressuresAtDepth`): FADING LIGHT, VEILED MINES, TWIN WARDENS, SWIFT DEATH, SEALED EXIT. Replaced the rotating Ascension rite. See `docs/ENDLESS_CLIMB_DESIGN.md` section 12 | ✅ |
 
 ## Game modes (all isolated per G15 — own leaderboard slice, zero profile impact)
 
