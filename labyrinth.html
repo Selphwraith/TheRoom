@@ -1357,7 +1357,7 @@ const ASCENSION_MODS=[
   {id:'fading', name:'FADING LIGHT', icon:'🕯️', desc:'the dark closes in over time'},
   {id:'veiled', name:'VEILED MINES', icon:'🫥', desc:'enemy mines visible only within 2 tiles'},
   {id:'twin',   name:'TWIN WARDENS', icon:'👥', desc:'one additional hunter'},
-  {id:'swift',  name:'SWIFT DEATH',  icon:'⚡', desc:'hunters move 15% faster'},
+  {id:'swift',  name:'SWIFT DEATH',  icon:'⚡', desc:'hunters move up to 15% faster'},
   {id:'sealed', name:'SEALED EXIT',  icon:'🔒', desc:'the exit is always locked'},
 ];
 let activeMod=null;
@@ -2127,7 +2127,7 @@ function startEndlessRun(){
   _esWaves=0;_esQuickens=0;_esStillWarnAt=0;
   const t0=performance.now();
   _esNextWaveAt=t0+60000; _esNextDropAt=t0+60000; _esNextPuAt=t0+90000; _esNextQuickenAt=t0+30000;
-  for(const E of enemies) E._esFloor=Math.round(E.moveDur*0.45); // quicken never passes 45% of base
+  for(const E of enemies) E._esFloor=hunterFloorMs(E.variant); // a quicken never passes the speed ceiling
   showToast('⏳ ENDLESS SIEGE — SURVIVE. THERE IS NO EXIT.',2600);
   return true;
 }
@@ -2144,7 +2144,7 @@ function endlessSpawnEnemy(){
   if(!cands.length) return;
   const[sr,sc]=cands[ri(0,cands.length-1)];
   const E=makeEnemy(sr,sc,vid);
-  E._esFloor=Math.round(E.moveDur*0.45);
+  E._esFloor=hunterFloorMs(vid);
   E.moveDur=Math.max(E._esFloor,Math.round(E.moveDur*Math.pow(0.94,_esQuickens))); // late arrivals inherit the quickens
   enemies.push(E);
   _esWaves++;
@@ -2203,7 +2203,7 @@ function endlessTick(dt){
     _esNextQuickenAt=now+30000; _esQuickens++;
     for(const E of enemies){
       if(!E.alive) continue;
-      const fl=E._esFloor||(E._esFloor=Math.round(E.moveDur*0.45));
+      const fl=E._esFloor||(E._esFloor=hunterFloorMs(E.variant));
       E.moveDur=Math.max(fl,Math.round(E.moveDur*0.94));
       // a defusing enemy parks its true speed in _savedMoveDur — quicken that too
       if(E._savedMoveDur!=null) E._savedMoveDur=Math.max(fl,Math.round(E._savedMoveDur*0.94));
@@ -5125,6 +5125,15 @@ const VARIANTS={
     },
 };
 
+// ─── The speed ceiling (docs/ENDLESS_CLIMB_DESIGN.md, section 2) ───
+// Nothing that QUICKENS a hunter (the Swift Death rite, the Siege's quickens) may take its step time under
+// HUNTER_MIN_MS: 259 ms a tile is 92 percent of the player's base speed (PSPEED), so he can always be outrun
+// in the open. A hunter whose own base is already quicker (a Scout on Tier IV and V) keeps that base and is
+// never quickened at all. Hunter Mode is left alone: there the person IS the Minotaur.
+const HUNTER_MIN_MS=259;
+function hunterBaseMs(variantId){ const v=VARIANTS[variantId]||VARIANTS.classic; return Math.round(getTier().moveDur*v.moveDurMult); }
+function hunterFloorMs(variantId){ return Math.min(hunterBaseMs(variantId),HUNTER_MIN_MS); }
+function hunterQuickened(variantId,ms){ return Math.max(hunterFloorMs(variantId),Math.round(ms)); }
 function makeEnemy(spawnR,spawnC,variantId='classic'){
   const tc=getTier();
   const vDef=VARIANTS[variantId]||VARIANTS.classic;
@@ -5133,7 +5142,7 @@ function makeEnemy(spawnR,spawnC,variantId='classic'){
       r:spawnR,c:spawnC,
       rx:tx(spawnC),ry:ty(spawnR),
       tx:tx(spawnC),ty:ty(spawnR),
-      moving:false,moveT:0,moveDur:Math.round(tc.moveDur*vDef.moveDurMult*(activeMod&&activeMod.id==='swift'?0.85:1)),
+      moving:false,moveT:0,moveDur:(activeMod&&activeMod.id==='swift')?hunterQuickened(_variantId,tc.moveDur*vDef.moveDurMult*0.85):hunterBaseMs(_variantId),
       dir:'left',alive:true,
       weapon:variantId==='scout'?{r:-1,c:-1,type:'xbow',def:WEAPONS.xbow}:
              variantId==='classic'?{r:-1,c:-1,type:'club',def:WEAPONS.club}:null,stunned:false,

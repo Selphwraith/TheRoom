@@ -25,6 +25,7 @@ const FILES = [
   'ai_blind_listens.test.js',
   'hunter_test.js',
   'endless_test.js',
+  'speed_ceiling.test.js',
   'audit_fixes.test.js',
   'crash_recorder.test.js',
   'pixellab.test.js',
