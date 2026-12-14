@@ -14213,15 +14213,18 @@ function quitGame(){
 // ─── CREDITS (docs/CREDITS_ATTRIBUTIONS.md is the one list: a third party asset goes in both the same day) ───
 // Each entry: what it is, who made it, where it is from, its licence, what it is used for, and whether it was changed.
 const CREDITS=[
-  {title:'Monster Growls and Grunt',by:'LaurenPonder',url:'https://freesound.org/s/638897/',license:'Attribution 4.0',licenseUrl:'https://creativecommons.org/licenses/by/4.0/',
+  {kind:'SOUND',title:'Monster Growls and Grunt',by:'LaurenPonder',url:'https://freesound.org/s/638897/',license:'Attribution 4.0',licenseUrl:'https://creativecommons.org/licenses/by/4.0/',
    used:'The Minotaur snorts, growls, notice growls and roars.',changed:'Cut into ten short sounds, faded and made the same loudness.'},
+  {kind:'FONT',title:'Cinzel and Cinzel Decorative',by:'Natanael Gama',url:'https://fonts.google.com/specimen/Cinzel',license:'SIL Open Font License 1.1',licenseUrl:'https://openfontlicense.org/',
+   used:'All the lettering in the game.'},
 ];
 function creditsHTML(){
   const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const a=(u,t)=>'<a href="'+esc(u)+'" target="_blank" rel="noopener noreferrer" style="color:#e8c84a;word-break:break-all;">'+esc(t||u)+'</a>';
   let h='<div style="text-align:center;margin-bottom:14px;color:var(--gold);letter-spacing:3px;">HORNFALL<br><span style="font-size:9px;color:#cdb978;">A NATURAL 20 GAME</span></div>';
-  h+='<div style="text-align:center;letter-spacing:3px;color:var(--gold);margin:6px 0 8px;">SOUND</div>';
+  let kind=null;
   for(const c of CREDITS){
+    if(c.kind&&c.kind!==kind){ kind=c.kind; h+='<div style="text-align:center;letter-spacing:3px;color:var(--gold);margin:10px 0 8px;">'+esc(kind)+'</div>'; }
     h+='<div class="creditItem" style="border:1px solid rgba(201,168,76,.3);border-radius:3px;padding:9px 11px;margin-bottom:9px;">'
       +'<div style="color:#e6d9a8;">&ldquo;'+esc(c.title)+'&rdquo; by '+esc(c.by)+'</div>'
       +'<div>'+a(c.url)+'</div>'

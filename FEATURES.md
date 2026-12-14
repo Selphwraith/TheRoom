@@ -193,3 +193,4 @@ The machinery for dungeon trap rooms is in (`registerTrapKind`, `stampTrapRooms`
 ## Credits screen and the voice recordings (14 Dec 2026)
 - **CREDITS** button on the main menu (beside SETTINGS) and in SETTINGS, INFO: a screen listing every third party asset with author, source link, licence link, what it is used for and what was changed. The list is `CREDITS` in `labyrinth.html`; `docs/CREDITS_ATTRIBUTIONS.md` is the master list.
 - The ten Minotaur voice files are now real recordings, cut from "Monster Growls and Grunt" by LaurenPonder (CC BY 4.0). Tests: `tests/credits.test.js`.
+- The CREDITS screen now also credits the fonts (Cinzel and Cinzel Decorative, Natanael Gama, SIL OFL), under SOUND and FONT headings.

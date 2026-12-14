@@ -19,6 +19,15 @@ test('credits: the list holds the freesound growls with author, link, licence an
   for (const x of c) for (const k of ['title', 'by', 'url', 'license', 'licenseUrl', 'used']) assert(x[k], 'every credit has ' + k + ': ' + x.title);
 });
 
+test('credits: the fonts are credited to their designer, and the screen groups credits under SOUND and FONT headings', () => {
+  const g = createGame({ seed: 5 });
+  const f = g.eval('CREDITS').find(x => /Cinzel/.test(x.title));
+  assert(f, 'Cinzel is credited'); assertEq(f.by, 'Natanael Gama'); assert(/Open Font License/.test(f.license));
+  g.eval('openCredits()');
+  const t = g.eval(TEXT + '(document.getElementById("creditsBody"))');
+  assert(t.includes('SOUND') && t.includes('FONT') && t.indexOf('SOUND') < t.indexOf('FONT'), 'headings in order');
+});
+
 test('credits: the screen shows every credit with its link, and no raw HTML gets in', () => {
   const g = createGame({ seed: 2 });
   g.eval('openCredits()');
