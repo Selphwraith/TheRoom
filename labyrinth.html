@@ -1295,6 +1295,7 @@ function resizeCanvas(){
 }
 
 // Update camera target to keep player centred, clamped to maze bounds
+const CAM_MARGIN_TILES=5; // how far past the maze's edge the view may go
 function updateCamera(){
   const vw=viewW(),vh=viewH();
   const worldW=COLS*T,worldH=ROWS*T;
@@ -1302,9 +1303,11 @@ function updateCamera(){
   const cam=(hunterMode&&enemies[0])?enemies[0]:P;
   let tx2=cam.rx-vw/2;
   let ty2=cam.ry-vh/2;
-  // Clamp so we never show outside the maze
-  camTX=Math.max(0,Math.min(tx2,worldW-vw));
-  camTY=Math.max(0,Math.min(ty2,worldH-vh));
+  // The view may run CAM_MARGIN_TILES past each edge of the maze (black there), so at an edge he is not
+  // pressed against the side of the screen, under the HUD tags, with no room to see what comes
+  const mx=Math.min(CAM_MARGIN_TILES*T,vw/2), my=Math.min(CAM_MARGIN_TILES*T,vh/2);
+  camTX=Math.max(-mx,Math.min(tx2,worldW-vw+mx));
+  camTY=Math.max(-my,Math.min(ty2,worldH-vh+my));
 }
 
 window.addEventListener('resize',()=>{clearTimeout(resizeCanvas._t);resizeCanvas._t=setTimeout(resizeCanvas,120)});
@@ -12297,6 +12300,13 @@ function drawAll(){
   ctx.scale(viewZ,viewZ); // zoomed out while his light is wider than the screen
   ctx.translate(-camX+skx/viewZ,-camY+sky/viewZ);
   ctx.fillStyle='#07060400';ctx.fillRect(camX,camY,viewW(),viewH());
+  { // past the maze's edge there is only black
+    const W=COLS*T,H=ROWS*T,vw=viewW(),vh=viewH(); ctx.fillStyle='#000';
+    if(camX<0) ctx.fillRect(camX-T,camY-T,-camX+T,vh+2*T);
+    if(camY<0) ctx.fillRect(camX-T,camY-T,vw+2*T,-camY+T);
+    if(camX+vw>W) ctx.fillRect(W,camY-T,camX+vw-W+T,vh+2*T);
+    if(camY+vh>H) ctx.fillRect(camX-T,H,vw+2*T,camY+vh-H+T);
+  }
   drawMaze();drawTrapRooms();pressureDrawWorld();drawTraps();drawItems();drawProjectiles();drawExit();
   if(tutorialMode) drawTutorial();
   // A Minotaur is drawn only while part of the floor it stands on is in sight (never in Hunter Mode: he IS one)

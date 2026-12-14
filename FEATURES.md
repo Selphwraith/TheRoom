@@ -157,3 +157,6 @@ The machinery for dungeon trap rooms is in (`registerTrapKind`, `stampTrapRooms`
 
 ## Difficulty (built, docs/DIFFICULTY.md)
 - Chosen when a game begins: NORMAL (walls block sight) or EASY (the old round light). The SIGHT switch is gone from the menus. Ironman and the Daily are always NORMAL.
+
+## Room at the edge of the map
+- The view runs up to 5 tiles past each edge of the maze, black there, so at an edge you are no longer pressed against the top or side of the screen under the tags.

@@ -29,6 +29,7 @@ const FILES = [
   'pressures.test.js',
   'milestones.test.js',
   'toast_bottom.test.js',
+  'map_margin.test.js',
   'xray.test.js',
   'pc_polish.test.js',
   'pressures_fog_quiet.test.js',
