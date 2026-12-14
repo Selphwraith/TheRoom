@@ -32,7 +32,7 @@ const FILES = [
   'map_margin.test.js',
   'steps_even.test.js',
   'opening_video.test.js',
-  'contract_why.test.js', 'horn_mirror.test.js', 'minotaur_voices.test.js', 'credits.test.js', 'docs_master.test.js',
+  'contract_why.test.js', 'horn_mirror.test.js', 'minotaur_voices.test.js', 'credits.test.js', 'phone_layout.test.js', 'docs_master.test.js',
   'pickaxe_tink.test.js',
   'xray.test.js',
   'pc_polish.test.js',

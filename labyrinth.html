@@ -90,8 +90,10 @@ canvas{display:block}
 @keyframes tutPulse{0%,100%{opacity:.65}50%{opacity:1}}
 #tutSkip{pointer-events:auto;position:absolute;top:3px;right:4px;background:transparent;border:1px solid rgba(255,255,255,.22);color:var(--dim);font-family:'Cinzel',serif;font-size:7px;letter-spacing:2px;padding:2px 6px;border-radius:3px;cursor:pointer;}
 /* What you accepted for this map: contracts (challenges, gold border) and shop perks (buffs, blue border) */
-#runMods{position:absolute;top:6px;left:6px;display:none;flex-direction:row;flex-wrap:wrap;align-items:flex-start;gap:3px;pointer-events:none;z-index:11;max-width:calc(100% - 12px);}
-.rmChip{display:inline-flex;align-items:center;gap:4px;background:rgba(0,0,0,.62);border:1px solid rgba(255,255,255,.18);border-radius:4px;padding:1px 6px;font-size:clamp(9px,2.4vw,11px);letter-spacing:1px;color:var(--fg);white-space:nowrap;}
+#rmRow{width:100%;display:flex;justify-content:center;align-items:flex-start;overflow:hidden;box-sizing:border-box;margin-bottom:3px;height:calc(2*var(--chipH) + 6px);}
+@media(pointer:fine){#rmRow{height:calc(var(--chipH) + 3px);}}
+#runMods{display:none;flex-direction:row;flex-wrap:wrap;justify-content:center;align-items:flex-start;gap:3px;pointer-events:none;max-width:100%;}
+.rmChip{height:var(--chipH);box-sizing:border-box;line-height:1.2;display:inline-flex;align-items:center;gap:4px;background:rgba(0,0,0,.62);border:1px solid rgba(255,255,255,.18);border-radius:4px;padding:1px 6px;font-size:clamp(9px,2.4vw,11px);letter-spacing:1px;color:var(--fg);white-space:nowrap;}
 .rmChip.ch{border-color:rgba(201,168,76,.65);color:#e8d9a8;}
 .rmChip.bf{border-color:rgba(96,144,208,.65);color:#c8dcf4;}
 #weaponHUD{
@@ -317,7 +319,7 @@ canvas{display:block}
 #interactBtn:active{background:rgba(40,160,80,.5);transform:scale(0.93);}
 @media(pointer:coarse){#joystickWrap{display:block}#fireBtn{display:flex}#interactBtn{display:flex}#menuBtn{display:flex}}
 /* Messages show low on the board, just above the hotbar, so they do not cover the way ahead. Under the hold boxes (dig, hide, defuse), which sit in the same place. */
-#toast{position:fixed;bottom:226px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.88);border:1px solid rgba(201,168,76,.5);padding:8px 20px;font-size:11px;letter-spacing:3px;color:var(--fg);pointer-events:none;z-index:599;opacity:0;transition:opacity .25s;border-radius:3px;white-space:normal;width:max-content;max-width:92vw;box-sizing:border-box;line-height:1.5;text-align:center;}
+#toast{display:none;position:fixed;bottom:226px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.88);border:1px solid rgba(201,168,76,.5);padding:8px 20px;font-size:11px;letter-spacing:3px;color:var(--fg);pointer-events:none;z-index:599;opacity:0;transition:opacity .25s;border-radius:3px;white-space:normal;width:max-content;max-width:92vw;box-sizing:border-box;line-height:1.5;text-align:center;}
 /* Achievement popup — slides up from bottom, never covers canvas centre */
 #achPopup{
   position:fixed;bottom:-120px;left:50%;transform:translateX(-50%);
@@ -551,13 +553,13 @@ canvas{display:block}
    --ui scales the thumb controls and can come out smaller than the choice
    when the space under the map is short (uiFit). The map itself, the fog and
    the art never scale. Without the class everything is exactly as before. */
-:root{--ui:1;--uiz:1;--hbS:38px;--hbB:140px;--hbR:96px;--ctl:0px;--mbT:64px;--mapT:74px;}
+:root{--chipH:calc(clamp(9px,2.4vw,11px)*1.2 + 6px);--ui:1;--uiz:1;--hbS:38px;--hbB:140px;--hbR:96px;--ctl:0px;--mbT:64px;--mapT:74px;}
 /* the title, status bar and map centre in the space ABOVE the thumb controls */
 html.uiS body{padding-bottom:var(--ctl);}
 html.uiS #menuBtn{top:var(--mbT);right:6px;}
 html.uiS h1{letter-spacing:5px;}
 /* the status bar and the chips over the map stop growing at 1.25: past that they eat the map */
-html.uiS #statusbar,html.uiS #runMods{zoom:min(var(--uiz),1.25);}
+html.uiS #statusbar,html.uiS #rmRow{zoom:min(var(--uiz),1.25);}
 html.uiS #hdr{min-height:calc(34px*var(--uiz) + 4px);align-items:center;margin-bottom:2px;}
 html.uiS #tutBar,html.uiS #toast,html.uiS #stunWrap,
 html.uiS #hideWrap,html.uiS #defuseWrap,html.uiS #digWrap,html.uiS #achPopup,
@@ -587,6 +589,21 @@ html.uiS #weaponHUD .bagCount{font-size:calc(var(--hbS)*.24);min-width:calc(var(
 html.uiS #powerupBar{left:calc(40px + 110px*var(--ui));right:calc(24px + 80px*var(--ui));}
 html.uiS .puTimer{width:44px;}
 html.uiS #hideWrap,html.uiS #defuseWrap,html.uiS #digWrap{bottom:calc((var(--hbB) + var(--hbS) + 10px)/var(--uiz));}
+/* ── PHONE LAYOUT: nothing sits on the map (docs/HORNFALL_MASTER.md (UI_SCALE)) ───────────
+   html.ph is set on every touch device. The title, status bar and the row of chips are
+   anchored to the top of the screen, the map comes next, and the messages (tutorial, stun,
+   hold boxes, toasts) show in a strip directly under it. The thumb controls and the hotbar
+   take the rest, and calcTile() leaves them room, so the map is the only thing in its box. */
+html.ph body{justify-content:flex-start;padding-top:calc(env(safe-area-inset-top,0px) + 6px);padding-bottom:0;}
+html.ph #hdr{min-height:38px;align-items:center;margin-bottom:2px;}
+html.ph #menuBtn,html.ph.uiS #menuBtn{top:var(--mbT);right:6px;width:36px;height:36px;font-size:16px;}
+html.ph.uiS #statusbar,html.ph.uiS #rmRow{zoom:min(var(--uiz),1.1);}
+@media(max-width:380px){html.ph.uiS #statusbar,html.ph.uiS #rmRow{zoom:1;}}
+html.ph #msgStrip{position:fixed;left:0;right:0;top:calc(var(--mapB,0px) + 4px);display:flex;flex-direction:column;align-items:center;gap:4px;pointer-events:none;z-index:600;}
+html.ph #msgStrip>div{position:static;transform:none;left:auto;right:auto;top:auto;bottom:auto;margin:0;}
+html.ph #msgStrip>#tutBar{position:relative;}
+html.ph #defuseWrap,html.ph #hideWrap,html.ph #digWrap{padding:4px 14px 6px;min-width:150px;}
+html.ph #defuseLabel,html.ph #hideLabel,html.ph #digLabel,html.ph #defuseCountdown,html.ph #hideCountdown,html.ph #digCountdown{display:inline-block;vertical-align:middle;margin:0 6px 4px;}
 </style>
 </head>
 <body>
@@ -648,12 +665,13 @@ html.uiS #hideWrap,html.uiS #defuseWrap,html.uiS #digWrap{bottom:calc((var(--hbB
   <div class="sbItem" id="sbStatusItem"><span id="sStatus">FIND THE EXIT</span></div>
   <div class="sbItem" id="sbWeapItem"><span class="sbLbl">WPN</span><span id="sWeap">UNARMED</span></div>
 </div>
+<div id="rmRow"><div id="runMods"></div></div>
 <div id="wrap">
   <canvas id="cv"></canvas>
   <canvas id="fogCv"></canvas>
-  <div id="runMods"></div>
   <div id="tutBar"><span id="tutStep"></span><span id="tutText"></span><button id="tutSkip">SKIP</button><button id="tutGo">TAP HERE TO CONTINUE</button></div>
 </div>
+<div id="msgStrip"></div>
 <div id="stunWrap">STUNNED <div id="stunBar"><div id="stunFill" style="width:100%"></div></div></div>
 <div id="toast"></div>
 <div id="defuseWrap">
@@ -1298,11 +1316,28 @@ function viewZTarget(){
   return b>0?FOG_OUTER_TILES/(FOG_OUTER_TILES+b):1;
 }
 
+// Room the phone keeps under the map: the messages (PH_STRIP) and the thumb controls at their
+// smallest (PH_CTL: the hotbar and joystick as they are at Normal size, see uiFit).
+const PH_STRIP=56, PH_CTL=184;
+// Height above the map: title, status bar, chips. The page is anchored to the top on a phone
+// (html.ph), so the top of the map does not depend on the map's own size.
+function phoneChrome(){
+  try{ const t=wrap.getBoundingClientRect().top; if(t>40&&t<window.innerHeight*0.6) return t; }catch(e){}
+  return 165;
+}
 function calcTile(){
-  const mw=window.innerWidth-24, mh=window.innerHeight-130;
+  if(isTouchDevice){
+    const mw=window.innerWidth-24, mh=window.innerHeight-phoneChrome()-4-PH_CTL-PH_STRIP;
+    return Math.max(10,Math.min(Math.floor(Math.min(mw,mh)/VIEW_TILES),96));
+  }
+  const rm=document.getElementById('rmRow'), rmH=(rm&&rm.offsetHeight)||0;
+  const mw=window.innerWidth-24, mh=window.innerHeight-130-rmH;
   return Math.max(18,Math.min(Math.floor(Math.min(mw,mh)/VIEW_TILES),96));
 }
 function resizeCanvas(){
+  try{ if(typeof renderRunMods==='function'){ _runModsKey=null; renderRunMods(); } }catch(e){}
+  // the layout class and text size first, so the height above the map is the real one
+  try{ if(isTouchDevice&&typeof applyUiScale==='function') applyUiScale(); }catch(e){}
   T=calcTile();
   const vw=VIEW_TILES*T, vh=VIEW_TILES*T;
   cv.width=vw;cv.height=vh;
@@ -1332,6 +1367,20 @@ function updateCamera(){
 
 window.addEventListener('resize',()=>{clearTimeout(resizeCanvas._t);resizeCanvas._t=setTimeout(resizeCanvas,120)});
 window.addEventListener('orientationchange',()=>setTimeout(resizeCanvas,300));
+// The height above the map can change after the first layout (the font arrives, the status bar wraps
+// to another line): measure again, so the map never ends up under the thumb controls.
+try{ if(document.fonts&&document.fonts.ready) document.fonts.ready.then(()=>resizeCanvas()); }catch(e){}
+setTimeout(()=>{ // after the script has run: isTouchDevice is declared further down
+  try{
+    if(isTouchDevice&&typeof ResizeObserver==='function'){
+      let lastTop=Math.round(wrap.getBoundingClientRect().top);
+      new ResizeObserver(()=>{
+        const t=Math.round(wrap.getBoundingClientRect().top);
+        if(Math.abs(t-lastTop)>3){ lastTop=t; clearTimeout(resizeCanvas._t); resizeCanvas._t=setTimeout(resizeCanvas,120); }
+      }).observe(document.getElementById('statusbar'));
+    }
+  }catch(e){}
+},0);
 
 // ═══════════════════════════════════════
 // UTILS
@@ -9881,6 +9930,22 @@ function renderRunMods(){
   _runModsKey=key;
   el.innerHTML=list.map(m=>'<span class="rmChip '+m.cls+'">'+m.icon+' '+m.name+'</span>').join('');
   el.style.display=list.length?'flex':'none';
+  fitRunMods(el);
+}
+// The chips have a fixed row above the map (two lines on a phone). What does not fit is folded into one "+N" chip.
+function fitRunMods(el){
+  try{
+    const row=el.parentNode; if(!row||!el.children||!el.children.length) return;
+    const h=x=>x.getBoundingClientRect().height, lim=h(row);
+    if(!(lim>0)||h(el)<=lim+1) return;
+    const kids=Array.prototype.slice.call(el.children);
+    const more=document.createElement('span'); more.className='rmChip more'; el.appendChild(more);
+    let hid=0; const names=[];
+    for(let i=kids.length-1;i>0&&h(el)>lim+1;i--){
+      kids[i].style.display='none'; hid++; names.unshift(kids[i].textContent);
+      more.textContent='+'+hid; more.title=names.join(', ');
+    }
+  }catch(e){}
 }
 function updateHUD(){
   renderRunMods();
@@ -9918,13 +9983,18 @@ function updateHUD(){
 function showToastHead(kind,msg,dur=1400){
   const t=document.getElementById('toast');
   t.innerHTML=headHTML(kind,16)+' '+String(msg).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-  t.style.opacity='1';
-  clearTimeout(t._t);t._t=setTimeout(()=>t.style.opacity='0',dur);
+  _toastOn(t,dur);
 }
 function showToast(msg,dur=1400){
   const t=document.getElementById('toast');
-  t.textContent=msg;t.style.opacity='1';
-  clearTimeout(t._t);t._t=setTimeout(()=>t.style.opacity='0',dur);
+  t.textContent=msg;
+  _toastOn(t,dur);
+}
+// A toast takes room only while it shows (on a phone it sits in the strip under the map)
+function _toastOn(t,dur){
+  t.style.display='block'; t.style.opacity='1';
+  clearTimeout(t._t); clearTimeout(t._h);
+  t._t=setTimeout(()=>{ t.style.opacity='0'; t._h=setTimeout(()=>{ t.style.display='none'; },300); },dur);
 }
 
 // ═══════════════════════════════════════
@@ -12039,6 +12109,24 @@ function uiFit(want,W,free){
   return {ui:1,stack:false,slot:s1,hbB:140,hbR:96,need:Math.max(0,Math.min(Math.floor(free),140+s1+6))};
 }
 let _uiFit=null;
+// Phone: the messages that used to float over the map (tutorial banner, stun bar, hold boxes, toast)
+// live in #msgStrip, right under it. --mapB is where the map ends, --mbT where the title row starts.
+function phoneHome(on){
+  try{
+    const strip=document.getElementById('msgStrip'); if(!strip||!on) return;
+    for(const id of ['tutBar','stunWrap','defuseWrap','hideWrap','digWrap','toast']){
+      const e=document.getElementById(id); if(e&&e.parentNode!==strip) strip.appendChild(e);
+    }
+  }catch(e){}
+}
+function phoneVars(root){
+  try{
+    const hdr=document.getElementById('hdr'), wr=wrap.getBoundingClientRect();
+    root.style.setProperty('--mbT',Math.max(6,Math.round(hdr.getBoundingClientRect().top))+'px');
+    root.style.setProperty('--mapT',Math.max(40,Math.round(wr.top))+'px');
+    root.style.setProperty('--mapB',Math.round(wr.bottom)+'px');
+  }catch(e){}
+}
 function applyUiScale(){
   try{
     const root=document.documentElement;
@@ -12046,7 +12134,10 @@ function applyUiScale(){
     const z=UI_SCALES[pref]||1;
     const b=document.getElementById('pbUiSize');
     if(b){ b.style.display=isTouchDevice?'':'none'; b.textContent='UI SIZE: '+UI_SIZE_NAMES[pref]; }
-    if(z<=1){ root.classList.remove('uiS'); JMAX=38; _uiFit=null; return; }
+    const ph=!!isTouchDevice;
+    root.classList.toggle('ph',ph);
+    if(ph) phoneHome(true);
+    if(z<=1){ root.classList.remove('uiS'); root.style.setProperty('--uiz','1'); JMAX=38; _uiFit=null; if(ph) phoneVars(root); return; }
     root.classList.add('uiS');
     root.style.setProperty('--uiz',String(z));
     // Text first (a taller status bar makes the block taller), then: how much
@@ -12055,11 +12146,14 @@ function applyUiScale(){
     const H=window.innerHeight, W=window.innerWidth;
     const hdr=document.getElementById('hdr');
     let blockH=0; try{ blockH=wrap.getBoundingClientRect().bottom-hdr.getBoundingClientRect().top; }catch(e){}
-    const free=(blockH>0&&blockH<H)?H-blockH-8:H*0.4;
+    let free=(blockH>0&&blockH<H)?H-blockH-8:H*0.4;
+    // the page is anchored to the top: what is left is whatever is under the map, less the message strip
+    if(ph){ try{ free=H-wrap.getBoundingClientRect().bottom-8-PH_STRIP; }catch(e){} }
     const f=_uiFit=uiFit(z,W,free);
     root.style.setProperty('--ctl',f.need+'px');
     try{ root.style.setProperty('--mbT',Math.max(6,Math.round(hdr.getBoundingClientRect().top))+'px');
          root.style.setProperty('--mapT',Math.max(40,Math.round(wrap.getBoundingClientRect().top))+'px'); }catch(e){}
+    if(ph) phoneVars(root);
     root.style.setProperty('--ui',String(f.ui));
     root.style.setProperty('--hbS',f.slot+'px');
     root.style.setProperty('--hbB',f.hbB+'px');
