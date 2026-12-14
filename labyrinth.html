@@ -1432,6 +1432,97 @@ const easeInOutQuad=t=>t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
 // ═══════════════════════════════════════
 let grid=[],items=[],traps=[],projectiles=[];
 let P={},enemies=[];
+// ═══ PLAYERS (docs/HORNFALL_MASTER.md (MULTIPLAYER_DESIGN), step 1a) ═══
+// The game was written for one adventurer, `P`, and almost every function reads it. That stays:
+// `P` is now "the adventurer being worked on right now". `players` is everyone in the maze and
+// `ME` is the one this device shows (camera, fog, HUD, the keys and the stick). With one player,
+// players is [P], ME is P and usePlayer() does nothing, so single player runs exactly as before.
+// With more, the loops call usePlayer(pl) to point `P` (and the few globals that belong to one
+// adventurer, PLAYER_CTX) at each in turn, and always hand back to ME before drawing.
+let players=[], ME=null;
+function multiOn(){ return players.length>1; }
+function isMe(){ return players.length<=1||P===ME; } // is the adventurer being worked on the one on this screen?
+function playersSync(){ // single player: whatever P is, is the list (tests and old code replace P freely)
+  if(players.length<=1){ if(players[0]!==P) players=[P]; ME=P; }
+}
+function playerIn(pl){ return !!pl&&pl.alive&&!pl.out; } // still in the maze: not caught, not escaped
+// One adventurer's own copy of a global: [read, write, fresh value]
+const PLAYER_CTX=[
+  [()=>activePowerups,v=>{activePowerups=v;},()=>[]],
+  [()=>anim.player,v=>{anim.player=v;},()=>({frame:0,timer:0})],
+  [()=>_pIntX,v=>{_pIntX=v;},()=>0],[()=>_pIntY,v=>{_pIntY=v;},()=>0],
+  [()=>_preyPath,v=>{_preyPath=v;},()=>[]],[()=>_preyPlanAt,v=>{_preyPlanAt=v;},()=>0],
+  [()=>_preyPathIdx,v=>{_preyPathIdx=v;},()=>0],[()=>_preyThreatened,v=>{_preyThreatened=v;},()=>false],
+  [()=>_preyFoundExit,v=>{_preyFoundExit=v;},()=>false],[()=>_preyExploreGoal,v=>{_preyExploreGoal=v;},()=>null],
+  [()=>_preyExploreAt,v=>{_preyExploreAt=v;},()=>0],[()=>_preyPausedUntil,v=>{_preyPausedUntil=v;},()=>0],
+  [()=>_preyTrail,v=>{_preyTrail=v;},()=>[]],[()=>_preyVisited,v=>{_preyVisited=v;},()=>[]],
+  [()=>_preyKnownER,v=>{_preyKnownER=v;},()=>-1],[()=>_preyKnownEC,v=>{_preyKnownEC=v;},()=>-1],
+  [()=>_preyLostSightAt,v=>{_preyLostSightAt=v;},()=>-Infinity],
+];
+function usePlayer(pl){
+  if(!pl||pl===P||players.length<=1) return P;
+  if(players.indexOf(P)>=0) P._ctx=PLAYER_CTX.map(x=>x[0]());
+  P=pl;
+  if(!pl._ctx) pl._ctx=PLAYER_CTX.map(x=>x[2]());
+  for(let i=0;i<PLAYER_CTX.length;i++) PLAYER_CTX[i][1](pl._ctx[i]);
+  return pl;
+}
+// Run fn once for every adventurer still in the maze, with P pointed at each; always ends on ME.
+function eachPlayer(fn,all){
+  if(players.length<=1){ fn(P); return; }
+  const back=ME;
+  try{ for(const pl of players.slice()){ if(!all&&!playerIn(pl)) continue; usePlayer(pl); fn(pl); } }
+  finally{ usePlayer(back); }
+}
+function newPlayer(r,c,hp,perks){
+  return {
+    r:r,c:c,
+    rx:tx(c),ry:ty(r),
+    dir:'down',alive:true,
+    hasExitKey:false,
+    hp:hp,
+    weapons:[],activeWeapon:null,
+    hotbar:[null,null,null,null,null],
+    lastCellMove:performance.now(),
+    vr:0,vc:0,
+    lastVr:0,lastVc:0,momentum:0,
+    perks:perks,
+    spawnR:r, spawnC:c,
+  };
+}
+// Another adventurer joins the maze (a bot when opts.bot, else steered by pl.input = {x,y}: the hook for a remote player).
+function addPlayer(r,c,opts){
+  playersSync();
+  const o=opts||{}, pl=newPlayer(r,c,o.hp||1,o.perks||{});
+  pl.bot=!!o.bot; pl.input={x:0,y:0}; pl.name=o.name||('P'+(players.length+1)); pl.seat=players.length;
+  players.push(pl);
+  return pl;
+}
+// Which adventurer a Minotaur is after: the nearest one still in the maze. It holds on to the one it has
+// unless another is clearly nearer (4 tiles), so two adventurers side by side do not make it dither.
+function preyOf(E){
+  let best=null,bd=Infinity;
+  for(const pl of players){ if(!playerIn(pl)) continue; const dd=Math.abs(pl.r-E.r)+Math.abs(pl.c-E.c); if(dd<bd){bd=dd;best=pl;} }
+  const cur=E._prey;
+  if(cur&&playerIn(cur)&&players.indexOf(cur)>=0&&best&&best!==cur){
+    if(Math.abs(cur.r-E.r)+Math.abs(cur.c-E.c)-bd<4) best=cur;
+  }
+  if(best&&best!==cur){ E._prey=best; E.pathStale=true; }
+  return best||ME||P;
+}
+// An adventurer other than ME is caught or gets out: he leaves the maze and the run goes on. (Versus sets the hooks.)
+let mpHooks={down:null,escape:null};
+function playerDown(reason){
+  P.alive=false; P.out=true; P.outWhy='down';
+  try{ playSoundAt('hit_player',1.0,0,P.r,P.c); }catch(e){}
+  for(const e of enemies){ if(e._prey===P){ e._prey=null; e.scentR=-1; e.scentC=-1; e.cachedPath=[]; e.pathStale=true; } }
+  if(mpHooks.down) mpHooks.down(P,reason);
+}
+function playerEscaped(){
+  P.out=true; P.outWhy='escaped'; P.escaped=true;
+  for(const e of enemies){ if(e._prey===P){ e._prey=null; e.scentR=-1; e.scentC=-1; e.cachedPath=[]; e.pathStale=true; } }
+  if(mpHooks.escape) mpHooks.escape(P);
+}
 let EXIT={r:0,c:0};
 let exitLocked=false; // keyed-exit runs: the door is sealed until the key is found
 let _paceBest=0,_paceInitialDist=0,_paceCurDist=0; // pace ghost — race your best clear time
@@ -2586,8 +2677,12 @@ function planPreyPath(E, skill, threatened){
 // Three states: (1) threatened → flee toward exit with gap-preference; (2) knows exit → route
 // there with occasional hesitation pauses; (3) lost → wander/explore until exit comes into view.
 function huntPreyInput(){
-  if(!hunterMode||!P) return {x:0,y:0};
-  const E=enemies[0];
+  if(!(hunterMode||(P&&P.bot))||!P) return {x:0,y:0};
+  let E=enemies[0];
+  if(!hunterMode){ // a bot adventurer among several Minotaurs minds the nearest one
+    E=null; let bd=Infinity; for(const e of enemies){ if(!e.alive) continue; const dd=Math.abs(e.r-P.r)+Math.abs(e.c-P.c); if(dd<bd){bd=dd;E=e;} }
+    if(!_minoAccess||_minoAccess.length!==ROWS) computeMinoAccess();
+  }
   const now=performance.now();
   const skill=preySkill();
   // --- Pause: prey occasionally freezes to "look around" ---
@@ -5289,7 +5384,7 @@ function pxPlayerId(){
 //   digging                → player_dig      (the pickaxe is drawn into the sheet)
 //   defusing / camouflaging → player_interact (the crouch)
 function pxPlayerHold(){
-  if(!P.alive) return null;
+  if(!P.alive||!isMe()) return null;
   if(digging&&PX.ready('player_dig')) return 'player_dig';
   if((defusing||hidingMine)&&PX.ready('player_interact')) return 'player_interact';
   return null;
@@ -9411,20 +9506,8 @@ function initGame(){
   if(stampTrapRooms(pSpawn,exitR,exitC)){ repairEnemyGraph(); reachable=flood(exitR,exitC); }
 
   const baseHP=permMaxHP();
-  P={
-    r:pSpawn[0],c:pSpawn[1],
-    rx:tx(pSpawn[1]),ry:ty(pSpawn[0]),
-    dir:'down',alive:true,
-    hasExitKey:false,
-    hp:baseHP,
-    weapons:[],activeWeapon:null,
-    hotbar:[null,null,null,null,null],
-    lastCellMove:performance.now(),
-    vr:0,vc:0,
-    lastVr:0,lastVc:0,momentum:0,
-    perks:dailyMode?{}:{...pendingPerks}, // dailies: no shop perks
-    spawnR:pSpawn[0], spawnC:pSpawn[1],
-  };
+  P=newPlayer(pSpawn[0],pSpawn[1],baseHP,dailyMode?{}:{...pendingPerks}); // dailies: no shop perks
+  players=[P]; ME=P; mpHooks={down:null,escape:null};
   pendingPerks={}; // consumed — player must buy again next run
   if(typeof toggleBackpack==='function'&&backpackOpen) toggleBackpack(false);
   // The player starts UNARMED: no innate weapon. The first one he picks up
@@ -10724,6 +10807,8 @@ function movePlayer(dt){
   // Hunter Mode: P is the AI PREY — the prey AI drives it, human input is ignored here
   // (human input drives the minotaur instead, in the enemy loop).
   if(hunterMode){ const pv=huntPreyInput(); ix=pv.x; iy=pv.y; }
+  // Another adventurer: a bot thinks for itself, anyone else is steered by pl.input (never this device's keys)
+  else if(!isMe()){ const pv=P.bot?huntPreyInput():(P.input||{x:0,y:0}); ix=pv.x; iy=pv.y; }
   if(ix===0&&iy===0) return;
 
   // Speed boost from powerup or perk
@@ -10743,7 +10828,7 @@ function movePlayer(dt){
 
   // Player is moving (has real input past dead zone and step > 0)
   P.movedThisFrame=true;
-  _runMoveTime+=dt/1000; // real elapsed time — survival ach + warden fingerprint (was fixed 0.016/frame, wrong off 60fps)
+  if(isMe()) _runMoveTime+=dt/1000; // real elapsed time: survival ach + warden fingerprint (was fixed 0.016/frame, wrong off 60fps)
 
   const _ox=P.rx,_oy=P.ry; // for the walking beat below
   // Move X
@@ -10766,7 +10851,8 @@ function movePlayer(dt){
 
   // ── Walking beat: one footstep per STRIDE of ground really covered, not per tile edge crossed ──
   // (crossing a tile edge made diagonal and wobbling walks tap twice close together and straight walks uneven)
-  walkBeat(Math.hypot(P.rx-_ox,P.ry-_oy), PSPEED*(hunterMode?_preySpeedMult:1)*speedMult);
+  if(isMe()) walkBeat(Math.hypot(P.rx-_ox,P.ry-_oy), PSPEED*(hunterMode?_preySpeedMult:1)*speedMult);
+  else otherStepBeat(Math.hypot(P.rx-_ox,P.ry-_oy));
 
   // ── Update facing direction ──
   if(Math.abs(ix)>=Math.abs(iy)) P.dir=ix>0?'right':'left';
@@ -10783,7 +10869,7 @@ function movePlayer(dt){
     P.vr=newGridR-prevR; P.vc=newGridC-prevC;
     P.r=newGridR; P.c=newGridC;
     P.lastCellMove=performance.now();
-    if(vaultRect&&P.r>=vaultRect.r0&&P.r<=vaultRect.r1&&P.c>=vaultRect.c0&&P.c<=vaultRect.c1)
+    if(isMe()&&vaultRect&&P.r>=vaultRect.r0&&P.r<=vaultRect.r1&&P.c>=vaultRect.c0&&P.c<=vaultRect.c1)
       _runEnteredVault=true; // Merchant Contract: TOMB RAIDER
     // Track momentum — how many consecutive steps in same direction
     if(P.vr===P.lastVr&&P.vc===P.lastVc){
@@ -10793,22 +10879,26 @@ function movePlayer(dt){
       P.lastVr=P.vr; P.lastVc=P.vc;
     }
     for(const e of enemies) e.pathStale=true;
+    if(isMe()){
     if(defusing) cancelDefuse();
     if(hidingMine){cancelHide();showToast('CANCELLED — MOVED',700);}
     if(digging){cancelDig();showToast('DIG CANCELLED — MOVED',700);}
     if(doorOpening) cancelDoorOpen();
+    }
     const _stepNow=performance.now();
-    if(hunterMode){
+    if(hunterMode||(!isMe()&&P.bot)){
       _preyTrail.push({r:P.r,c:P.c,t:_stepNow}); if(_preyTrail.length>10) _preyTrail.shift();
       _preyVisited.push([P.r,P.c]); if(_preyVisited.length>50) _preyVisited.shift();
       // Prey discovers the exit when it wanders within sight range (skill-scaled)
       if(!_preyFoundExit){ const _sr=4+Math.round(preySkill()*8); if(Math.abs(P.r-EXIT.r)+Math.abs(P.c-EXIT.c)<=_sr){ _preyFoundExit=true; _preyPath=[]; _preyPlanAt=0; } }
     }
+    if(isMe()){
     if(phase==='PLAY'&&_runPath.length<REPLAY_PATH_CAP)
       _runPath.push([Math.round(performance.now()-_runStartTs),P.r,P.c]); // Ghost Replay record
       houndTrailMark(); // pressure THE HOUND: the trail he leaves
     saveRunState(); // mid-run autosave — internally throttled to one write per 2.5s
     if(_paceBest){const _pp=playerExitPath();if(_pp)_paceCurDist=_pp.length;}
+    }
 
     // Enemy mine
     if(traps.some(t=>t.r===P.r&&t.c===P.c&&t.owner==='enemy')){
@@ -10821,6 +10911,7 @@ function movePlayer(dt){
     // only way the run ends.
     if(!endlessMode&&P.r===EXIT.r&&P.c===EXIT.c){
       if(hunterMode){ phase='MENU'; endHunter(false,'THE PREY SLIPPED AWAY'); return; } // prey escaped → you lose
+      if(!isMe()){ if(!exitLocked||P.hasExitKey||players.some(q=>q.hasExitKey)) playerEscaped(); return; } // another adventurer walks out: the run goes on
       if(exitLocked&&!P.hasExitKey){
         showToast('🚪 THIS DOOR IS SEALED AND REQUIRES A KEY',2000);
       } else {
@@ -10829,7 +10920,7 @@ function movePlayer(dt){
       }
     }
     // Item pickup — prey is an AI actor in Hunter Mode; items pass through it
-    if(!hunterMode){
+    if(!hunterMode&&isMe()){
     const idx=items.findIndex(it=>it.r===P.r&&it.c===P.c);
     if(idx>=0){
       const it=items[idx];
@@ -11412,8 +11503,39 @@ function cancelHide(){
 // ═══════════════════════════════════════
 // WIN / LOSS
 // ═══════════════════════════════════════
+// The adventurers other than ME take their turn: movement (their own input), their powerups, their walk cycle.
+function othersTick(dt){
+  const back=ME;
+  for(const pl of players.slice()){
+    if(pl===back||!playerIn(pl)) continue;
+    usePlayer(pl);
+    P.movedThisFrame=false;
+    try{ movePlayer(dt); }catch(e){ crashLog('other',e&&e.message,e&&e.stack); }
+    if(P!==pl){ usePlayer(pl); }
+    const a=anim.player; // a plain walk cycle (the sheet actions belong to the one on this screen)
+    if(pl.movedThisFrame){ a.timer+=dt; if(a.timer>=ANIM_FRAME_MS){ a.timer=0; const wf=a.frame<1?1:a.frame; a.frame=(wf%(SPRITE.player.cols-1))+1; } pxTick(a,true,dt,1); }
+    else { a.frame=0; a.timer=0; pxTick(a,false,dt,1); }
+    for(let i=activePowerups.length-1;i>=0;i--){ activePowerups[i].timeLeft-=dt; if(activePowerups[i].timeLeft<=0) activePowerups.splice(i,1); }
+  }
+  usePlayer(back);
+}
+// Another adventurer's footsteps: heard like any sound in the maze (by distance and side), one per tile of ground
+function otherStepBeat(dist){
+  P._stepAcc=(P._stepAcc||0)+dist;
+  if(P._stepAcc>=T){ P._stepAcc=0; try{ playSoundAt(STEP_KEYS[(P.seat||0)%STEP_KEYS.length],0.5,0.08,P.r,P.c,16); }catch(e){} }
+}
 function killPlayer(reason,dmg=1){
   if(!P.alive) return;
+  if(!isMe()){ // another adventurer: the same HP rules, none of this screen's flashes, toasts or death screen
+    const pl=P;
+    if(pl.invincible) return;
+    if(dmg<1&&pl.hp>1){ pl.hpFrac=(pl.hpFrac||0)+dmg; if(pl.hpFrac>=1){ pl.hp--; pl.hpFrac-=1; } }
+    else if(pl.hp>1) pl.hp--;
+    else { playerDown(reason); return; }
+    try{ playSoundAt('hit_player',0.8,0.05,pl.r,pl.c); }catch(e){}
+    pl.invincible=true; setTimeout(()=>{ pl.invincible=false; },1100);
+    return;
+  }
   if(tutorialMode){ if(!P.invincible) tutorialCaught(); return; } // nobody dies in the tutorial
   if(dmg<1){
     // Glancing damage (Scout): accrue fractions, deduct a full HP only when
@@ -11428,7 +11550,7 @@ function killPlayer(reason,dmg=1){
       playSoundAt('hit_player',0.7,0.05,P.r,P.c);
       showToast('GLANCING HIT! '+(P.hpFrac>0?P.hp+'½':P.hp)+' HP (SCOUT)',1200);
       P.invincible=true;
-      setTimeout(()=>{if(P) P.invincible=false;},1000);
+      { const _p=P; setTimeout(()=>{_p.invincible=false; if(players.length<=1&&P&&P!==_p) P.invincible=false;},1000); }
       return;
     }
     // At 1 HP, a glancing hit still kills (falls through to the death path)
@@ -11441,7 +11563,7 @@ function killPlayer(reason,dmg=1){
     playSoundAt('hit_player',0.9,0.05,P.r,P.c);
     showToast('HIT! '+(P.hp)+' HP REMAINING',1200);
     P.invincible=true;
-    setTimeout(()=>{if(P) P.invincible=false;},1200);
+    { const _p=P; setTimeout(()=>{_p.invincible=false; if(players.length<=1&&P&&P!==_p) P.invincible=false;},1200); }
     return;
   }
   flashHit();
@@ -12268,11 +12390,13 @@ function update(dt){
   trapRoomsTick(dt);
   pressureTick(dt);
   seeingTick(dt);
+  playersSync();
   P.movedThisFrame=false;
   // Continuous player movement (keyboard + joystick) — sets P.movedThisFrame
   movePlayer(dt); // continuous movement reads JOY directly — no legacy step-tick (A2 removed)
   // Sprite animation tick — reads P.movedThisFrame set just above
   tickAnims(dt);
+  if(multiOn()) othersTick(dt); // the other adventurers: bots and remote players
   if(P.alive&&!P.movedThisFrame) _runStillTime+=dt/1000; // warden fingerprint
   // Merchant Contract LOUD: longest motionless streak + whether a noisemaker was ever held
   if(P.alive&&runContracts.length){
@@ -12289,6 +12413,7 @@ function update(dt){
   // Per-enemy: animation, stun countdown, AI
   for(const E of enemies){
     if(!E.alive) continue;
+    if(multiOn()) usePlayer(preyOf(E)); // this Minotaur's quarry is `P` for the whole of its turn
 
     // Animation — LINEAR constant-speed gait (no per-tile ease lurch),
     // with seamless chaining: when a step completes mid-frame, the AI
@@ -12372,6 +12497,9 @@ function update(dt){
     // (a deliberate step onto the prey); this proximity check must NOT also fire
     // killPlayer on the prey, or it schedules a stray death overlay over the win.
     const blindCatch=E.vDef&&E.vDef.soundHunter;
+    const _quarry=P;
+    for(const _pl of (multiOn()?players.filter(playerIn):[P])){ // it catches whoever it touches, not only the one it is after
+    if(multiOn()) usePlayer(_pl);
     if(P.alive&&!E.stunned&&!P.invincible&&((hunterMode&&E._human)||blindCatch||!activePowerups.some(a=>a.type==='shadow'))){
       const half=T*0.5;
       const bodyCorners=[[-half,-half],[-half,half],[half,-half],[half,half]];
@@ -12390,12 +12518,15 @@ function update(dt){
         killPlayer('CAUGHT BY THE '+name,dmg);
       }
     }
+    }
+    if(multiOn()) usePlayer(_quarry);
     // Track when the human minotaur has line-of-sight on the prey (drives the fog glow)
     if(hunterMode&&E._human&&P.alive){
       if(md(E.r,E.c,P.r,P.c)<=12&&hasLOS(E.r,E.c,P.r,P.c)) _preySightedAt=performance.now();
     }
   }
 
+  if(multiOn()) usePlayer(ME); // the Minotaurs have had their turns: back to the adventurer on this screen
   // Update stun HUD — show nearest stunned enemy's bar
   const stunnedEnemies=enemies.filter(e=>e.alive&&e.stunned);
   if(stunnedEnemies.length>0){
@@ -12553,8 +12684,10 @@ function update(dt){
       pr.gr=gr; pr.gc=gc;
     } else if(!wk(gr,gc)){projectiles.splice(i,1);continue;}
     if(pr.owner==='enemy'){
-      const dx=pr.x-P.rx,dy=pr.y-P.ry;
-      if(dx*dx+dy*dy<(T*.48)*(T*.48)){killPlayer('HIT BY PROJECTILE',pr.dmg||1);projectiles.splice(i,1);continue;}
+      let _hit=false;
+      eachPlayer(()=>{ if(_hit) return; const dx=pr.x-P.rx,dy=pr.y-P.ry;
+        if(dx*dx+dy*dy<(T*.48)*(T*.48)){ _hit=true; killPlayer('HIT BY PROJECTILE',pr.dmg||1); } });
+      if(_hit){projectiles.splice(i,1);continue;}
     } else {
       // Player projectile — hits any of the 4 body tiles of the 2×2 footprint (projEnemyAt)
       const E=projEnemyAt(pr.x,pr.y);
@@ -12721,6 +12854,7 @@ function drawAll(){
   for(const E of enemies) if(E.alive===false&&onScreen(E.rx,E.ry,T*4)&&_seeE(E)) drawMinotaur(E); // bodies first, under the living
   for(const E of enemies) if(E.alive&&onScreen(E.rx,E.ry,T*4)&&_seeE(E)) drawMinotaur(E);
   drawAimLine();
+  if(multiOn()) drawOthers();
   if(P.alive||P.pxOver) drawPlayer(); // dead with a death animation: he is drawn falling, then lying there
   ctx.restore();
   drawFog();
@@ -12947,6 +13081,17 @@ function drawProjectiles(){
   }
 }
 
+// The other adventurers, drawn in the world (under the fog) when the floor they stand on is in sight
+function drawOthers(){
+  const back=P;
+  for(const pl of players){
+    if(pl===back||!playerIn(pl)) continue;
+    if(!losSeesBody(pl.rx,pl.ry,T*0.4)) continue;
+    usePlayer(pl);
+    try{ drawPlayer(); }catch(e){}
+  }
+  usePlayer(back);
+}
 function drawPlayer(){
   ctx.save();
   const x=P.rx,y=P.ry;
