@@ -754,6 +754,7 @@ html.uiS #hideWrap,html.uiS #defuseWrap,html.uiS #digWrap{bottom:calc((var(--hbB
           <div class="htCard"><div class="ci">🔴</div><div class="cn">HUNTER'S EYE</div><div class="cd">Pulsing red arrow inside your light always pointing to the nearest Minotaur. Shows tile distance.</div><div class="cs">110 💰</div></div>
           <div class="htCard"><div class="ci">🕯️</div><div class="cn">LANTERN</div><div class="cd">You see 2 tiles farther</div><div class="cs">140 💰</div></div>
           <div class="htCard"><div class="ci">🔮</div><div class="cn">SIXTH SENSE</div><div class="cd">Enemy mines glow through the dark and through walls so you can see them before stepping on them</div><div class="cs">150 💰</div></div>
+          <div class="htCard"><div class="ci">👁️</div><div class="cn">X-RAY</div><div class="cd">Faint grey shapes of Minotaurs and items show through walls, inside your light. Not mines, and not the tunnels.</div><div class="cs">250 💰</div></div>
           <div class="htCard"><div class="ci">🧤</div><div class="cn">STEADY HANDS</div><div class="cd">Halves both defuse and camouflage time to 1 second each. Stacks with Nimble Fingers perm perk.</div><div class="cs">100 💰</div></div>
         </div>
       </div>
@@ -961,7 +962,7 @@ html.uiS #hideWrap,html.uiS #defuseWrap,html.uiS #digWrap{bottom:calc((var(--hbB
     </div>
     <div class="setSec" id="setSec-game" style="display:none">
       <button class="pauseBtn" id="pbUiSize" style="display:none">UI SIZE: LARGE</button>
-      <button class="pauseBtn" id="pbSight">SIGHT: WALLS BLOCK IT</button>
+      <div class="setNote" id="setDifficulty" style="text-align:center;letter-spacing:2px;color:#cdb978;">DIFFICULTY: NORMAL · CHOSEN AT NEW GAME</div>
       <button class="pauseBtn" id="pbAim">AIM LINE: ON</button>
       <button class="pauseBtn" id="setFs">FULLSCREEN: OFF</button>
       <button class="pauseBtn" id="setTips">SHOW THE FIRST RUN TIPS AGAIN</button>
@@ -1139,12 +1140,13 @@ const WEAPONS={
   dynamite:   {type:'dynamite',   name:'DYNAMITE',   icon:'🧨', stunMs:0,    range:0, proj:false, mine:true,  color:'#e03020',
                isDynamite:true, fuseMs:2000}, // placed like mine, detonates after fuse, 3w×2d blast
 };
+WEAPONS.seeingstone={type:'seeingstone',name:'SEEING STONE',icon:'💠',stunMs:0,range:0,proj:false,mine:false,color:'#9fd8ff',isSeeing:true}; // docs/XRAY_DESIGN.md: used, not swung
 const ITEM_TYPES=['knife','club','torch','bow','xbow','mine','noisemaker','dynamite'];
 // Stash entries are type strings (legacy) or {t,sl} objects carrying shot pools
 function stashType(s){return typeof s==='string'?s:(s&&s.t);}
 function stashShots(s){return (s&&typeof s==='object'&&typeof s.sl==='number')?s.sl:null;}
 // ─── Sell values: what the merchant pays for stash items ───
-const SELL_VALUES={knife:15,torch:25,bow:30,xbow:50,mine:35,noisemaker:20,dynamite:60,stunbow:120,stunxbow:250,slayer:400,pickaxe:0,club:10};
+const SELL_VALUES={seeingstone:90,knife:15,torch:25,bow:30,xbow:50,mine:35,noisemaker:20,dynamite:60,stunbow:120,stunxbow:250,slayer:400,pickaxe:0,club:10};
 // ─── Gold piles ───
 const GOLD_DEF={name:'GOLD',icon:'💰',color:'#e8c84a'};
 const PICKAXE_ITEM_DEF={name:'PICKAXE',icon:'⛏️',color:'#b08040'};
@@ -1158,7 +1160,7 @@ const ITEM_ICON_FILES={
   xbow:'sprites/icons/xbow.png',        mine:'sprites/icons/mine.png',
   noisemaker:'sprites/icons/noisemaker.png', dynamite:'sprites/icons/dynamite.png',
   stunbow:'sprites/icons/stunbow.png',  stunxbow:'sprites/icons/stunxbow.png',
-  slayer:'sprites/icons/slayer.png',
+  slayer:'sprites/icons/slayer.png',      seeingstone:'sprites/icons/seeingstone.png',
   gold:'sprites/wpn_gold.png',        pickaxe:'sprites/wpn_pickaxe.png',
   speed:'sprites/pu_speed.png',       shield:'sprites/pu_shield.png',
   shadow:'sprites/pu_shadow.png',     blink:'sprites/pu_blink.png',
@@ -2167,6 +2169,8 @@ function submitLeaderboardEntry(sc){
       if(sc>board[idx].score){ board[idx].score=sc; board[idx].runs=runsNow; board[idx].ts=Date.now(); }
     } else {
       board.push({profileId:p.id,profileName:p.profileName,playerName:p.playerName,score:sc,runs:runsNow,ts:Date.now()});
+    }
+    { const e=board.find(e=>e.profileId===p.id); if(e) e.diff=(p.difficulty==='easy')?'easy':'normal'; // the board says when a score was made on EASY
     }
     board.sort((a,b)=>b.score-a.score);
     board=board.slice(0,20); // keep top 20
@@ -3181,6 +3185,7 @@ function saveRunState(force){
       cgold:_runGoldEarned, cvault:_runEnteredVault, cstill:_runMaxStillMs, cnoise:_runCarriedNoisemaker,
       ctrap:[_runTrapClears,_runTrapLight,_runTrapClean],
       prs:pressuresSave(),
+      sg:Math.round(_seeingMs),
     };
     localStorage.setItem(runSaveKey(),JSON.stringify(data));
   }catch(e){warnStorageFail();}
@@ -3266,6 +3271,7 @@ function restoreRun(){
     _runMaxStillMs=data.cstill||0; _runCarriedNoisemaker=!!data.cnoise;
     { const ct=data.ctrap||[0,0,0]; _runTrapClears=ct[0]||0; _runTrapLight=ct[1]||0; _runTrapClean=ct[2]||0; }
     pressuresLoad(data.prs);
+    _seeingMs=(typeof data.sg==='number'&&data.sg>0)?Math.min(SEEING_MS,data.sg):0;
     saveRunState();
     // Enemies — rebuild the saved roster
     enemies=data.en.map(e=>{
@@ -3427,6 +3433,7 @@ const SHOP_ITEMS=[
   {id:'compass',    name:'HUNTER\'S EYE',icon:'🔴', cost:110, desc:'Arrow points to nearest Minotaur',color:'#e04040'},
   {id:'wideFog',    name:'LANTERN',      icon:'🕯️', cost:140, desc:'See 2 tiles farther',         color:'#e0a030'},
   {id:'mineDetect', name:'SIXTH SENSE',  icon:'🔮', cost:150, desc:'Enemy mines glow through the dark',   color:'#a040c0'},
+  {id:'xray',       name:'X-RAY',        icon:'👁️', cost:250, desc:'Faint shapes of Minotaurs and items show through walls', color:'#b9bcc4'},
   {id:'quickDefuse',name:'STEADY HANDS', icon:'🧤', cost:100, desc:'Defuse & hide time halved (1s each)', color:'#40a060'},
   {id:'pickaxe',    name:'PICKAXE',      icon:'⛏️', cost:200, desc:'Hold interact at a wall to dig through it — breaks after this run', color:'#b08040'},
   {id:'stunbow',    name:'STUN BOW',     icon:'🌟', cost:250,  desc:'3 shots — stuns as long as a mine, reloads every 3s', color:'#e0d020'},
@@ -3652,6 +3659,8 @@ const SOUND_FILES={
   pad_note:        'sounds/pad_note.mp3',        // a memory pad rings (played at four pitches): a clear bell
   rune_turn:       'sounds/rune_turn.mp3',       // a rune wheel clicks round to its next rune
   glyph_step:      'sounds/glyph_step.mp3',      // a right glyph tile in the hopscotch room: a soft stone tick and a faint chime
+  xray_on:         'sounds/xray_on.mp3',         // SEEING STONE used: a rising glassy tone
+  xray_off:        'sounds/xray_off.mp3',        // SEEING STONE ends: the same, falling
   hound_howl:      'sounds/hound_howl.mp3',      // pressure THE HOUND: it has found the trail, a long rising howl
   block_push:      'sounds/block_push.mp3',      // a stone block slides one tile in the plates and blocks room: a short heavy scrape
   // Music
@@ -3916,6 +3925,8 @@ SOUND_STANDIN.hound_howl=()=>synthBuf(1.5,t=>{
   const env=Math.min(1,t/0.08)*Math.min(1,(1.5-t)/0.4);
   return (Math.sin(ph)*0.34+Math.sin(ph*2)*0.12+Math.sin(ph*3)*0.05+(Math.random()*2-1)*0.02)*env;
 });
+SOUND_STANDIN.xray_on=()=>synthBuf(0.7,t=>{ const f=420+900*t*t, e=Math.min(1,t/0.04)*Math.min(1,(0.7-t)/0.3); return (Math.sin(_TAU*f*t)*0.22+Math.sin(_TAU*f*2.01*t)*0.1+Math.sin(_TAU*f*3.02*t)*0.05)*e; });
+SOUND_STANDIN.xray_off=()=>synthBuf(0.6,t=>{ const f=1100-800*t, e=Math.min(1,t/0.03)*Math.min(1,(0.6-t)/0.35); return (Math.sin(_TAU*f*t)*0.2+Math.sin(_TAU*f*2.01*t)*0.08)*e; });
 SOUND_STANDIN.block_push=()=>synthBuf(0.32,t=>_noise(t,0,9,0.5)*Math.min(1,t/0.03)*(0.6+0.4*Math.sin(_TAU*38*t))+_note(t,0,70,10,0.35)+_note(t,0.24,95,30,0.3));
 function useStandIn(name){
   try{
@@ -4156,7 +4167,7 @@ function renderLeaderboard(){
       <div class="lb-rank">${medals[i]||`#${i+1}`}</div>
       <div class="lb-names">
         ${(e.playerName&&e.playerName!==e.profileName)?`<div class="lb-player">${esc(e.playerName)}</div>`:''}
-        <div class="lb-profile">${esc(e.profileName||e.playerName||'HERO')}</div>
+        <div class="lb-profile">${esc(e.profileName||e.playerName||'HERO')}${e.diff==='easy'?' <span style="color:var(--dim);font-size:8px;letter-spacing:2px;">· EASY</span>':''}</div>
         ${lbTitle(e)?`<div class="lb-title">${esc(lbTitle(e))}</div>`:''}
         <div class="lb-runs">${e.runs||0} RUNS${pressureDepth(e.runs||0)?' · DEPTH '+pressureDepth(e.runs||0):''}</div>
       </div>
@@ -8904,6 +8915,7 @@ function initGame(){
   // Pressures never apply in dailies (G15) or Hunter Mode (hunterNextRound fakes tier/totalRuns for its ramp:
   // deep hunts would trip the 25 gate and SWIFT DEATH would buff the HUMAN hunter). Ironman lives keep them.
   pressureSetup();
+  _seeingMs=0;
   invalidateFloorCache();
   losReset(); // a new maze: nothing seen yet
   resizeCanvas();buildPalette();
@@ -9245,6 +9257,7 @@ function initGame(){
     items.push({r,c,type:wtype,def:WEAPONS[wtype]});
     usedCells.add(r*COLS+c);placed++;
   }
+  seeingStonePlace(reachArr,(r,c)=>itemSpotOK(r,c,2)); // rare, and laid without the maze's dice
 
   // ── Vault loot: a hoard of gold with the occasional rare prize ──
   if(vaultRect){
@@ -10721,6 +10734,12 @@ function playerFire(aimAng){
     return;
   }
 
+  if(w.isSeeing){
+    if(!losOn()){ showToast('NOTHING HIDES FROM YOUR LIGHT ALREADY',1200); return; }
+    if(seeingOn()){ showToast('THE WALLS ARE ALREADY GLASS',900); return; }
+    removePlayerWeapon(); seeingStart(); updateHUD();
+    return;
+  }
   if(w.mine){
     if(w.isNoisemaker){
       // Noisemaker: placed trap that rings for 5s, luring sound-hunting enemies
@@ -11128,6 +11147,7 @@ function openShop(preserveScroll){
   const grid=document.getElementById('shopGrid');
   grid.innerHTML='';
   for(const item of SHOP_ITEMS){
+    if(item.id==='xray'&&!losOn()) continue; // on EASY walls hide nothing, so there is nothing to sell
     const bought=!!pendingPerks[item.id];
     const afford=gold>=item.cost;
     const card=document.createElement('div');
@@ -11846,6 +11866,7 @@ function update(dt){
   heartbeatTick(dt);
   trapRoomsTick(dt);
   pressureTick(dt);
+  seeingTick(dt);
   P.movedThisFrame=false;
   // Continuous player movement (keyboard + joystick) — sets P.movedThisFrame
   movePlayer(dt); // continuous movement reads JOY directly — no legacy step-tick (A2 removed)
@@ -12906,13 +12927,15 @@ const LOS_MASK_PX=6;            // the lit shape is drawn at this many pixels pe
 const LOS_MEM_FLOOR='#121215', LOS_MEM_WALL='#2e2e35', LOS_MEM_EXIT='#4a3c16';
 let _losOn=null;
 function losPref(){ try{ return localStorage.getItem(SIGHT_KEY)==='classic'?'classic':'los'; }catch(e){ return 'los'; } }
-function losOn(){ if(_losOn===null) _losOn=(losPref()==='los'); return _losOn; }
-function toggleSight(){
-  try{ localStorage.setItem(SIGHT_KEY,losOn()?'classic':'los'); }catch(e){}
-  _losOn=null; losLabel();
+// Walls block sight unless the game is on EASY. Ironman and the Daily are never easy. (_losOn: a test may force it.)
+// losPref is the old per-machine switch, read once to place a game that began before DIFFICULTY existed.
+function losOn(){
+  if(_losOn!==null) return _losOn;
+  if(ironmanMode||dailyMode) return true;
+  return gameDifficulty()!=='easy';
 }
 function losLabel(){
-  try{ const b=document.getElementById('pbSight'); if(b) b.textContent=losOn()?'SIGHT: WALLS BLOCK IT':'SIGHT: OLD ROUND LIGHT'; }catch(e){}
+  try{ const b=document.getElementById('setDifficulty'); if(b) b.textContent='DIFFICULTY: '+DIFFICULTIES[gameDifficulty()].name+' · CHOSEN AT NEW GAME'; }catch(e){}
 }
 function fogInnerTiles(){ return losOn()?LOS_INNER_TILES:FOG_INNER_TILES; }
 
@@ -12940,6 +12963,7 @@ for(const s of _los.src){
 // (dx,dy), at most R long. Returns how far he sees along it: to the face of
 // the first wall, or R. `src.hits` collects each wall tile a ray stopped on
 // (once per cast), and with mark the tiles it crossed are remembered.
+let _losThrough=false; // set by losUpdate for the frame
 function losCast(src,ox,oy,dx,dy,R,mark){
   let c=Math.floor(ox/T), r=Math.floor(oy/T);
   const sc=dx>0?1:-1, sr=dy>0?1:-1;
@@ -12956,6 +12980,7 @@ function losCast(src,ox,oy,dx,dy,R,mark){
     const k=r*COLS+c;
     if(grid[r][c]===WALL){
       if(_trapGlass.size&&_trapGlass.has(k)){ if(mark&&t<markR){ _seen[k]=1; _seenAt[k]=_memNow; } continue; } // a statue: solid, but he sees past it
+      if(_losThrough){ if(mark&&t<markR){ _seen[k]=2; _seenAt[k]=_memNow; } continue; } // SEEING STONE: sight passes, and the wall is remembered
       if(_los.stamp[k]!==_los.tick){ _los.stamp[k]=_los.tick; src.hits.push(k); }
       if(mark&&t<markR){ _seen[k]=2; _seenAt[k]=_memNow; }
       return t;
@@ -12968,6 +12993,7 @@ function losCast(src,ox,oy,dx,dy,R,mark){
 function losUpdate(){
   _los.ok=false;
   if(!losOn()||!P||!grid||!grid.length) return;
+  _losThrough=seeingThrough()&&!hunterMode;
   const A=(hunterMode&&enemies[0])?enemies[0]:P;
   const R=(FOG_OUTER_TILES+fogBonus())*T;
   if(!(R>=1)||!isFinite(A.rx)||!isFinite(A.ry)) return;
@@ -13092,6 +13118,149 @@ function drawTrapLights(bleed){
   }
 }
 // ═══════════════════════════════════════
+// X-RAY and the SEEING STONE (docs/XRAY_DESIGN.md)
+// X-RAY: a shop perk for one run. Inside his light, Minotaurs and items that walls hide show as
+// faint grey shapes. Never mines, never the inside of a trap room, never the tunnels themselves.
+// SEEING STONE: a found, carried, one-use item. For SEEING_MS walls do not block his sight at all,
+// and what he sees is kept as memory afterwards.
+// Both need walls to block sight, so neither exists on EASY (the round light).
+// ═══════════════════════════════════════
+const XRAY_ALPHA=0.38;            // how strong a grey shape is at its strongest
+const SEEING_MS=10000;            // how long a stone lasts
+const SEEING_FLICKER_MS=2000;     // the end of it flickers, so the walls coming back is no surprise
+const SEEING_ONE_IN=3;            // a stone lies in about one maze in this many
+let _seeingMs=0;                  // time left on a stone in use (saved with the run as `sg`)
+function seeingOn(){ return _seeingMs>0; }
+// Do walls let sight through this frame? (steady, then flickering for the last two seconds)
+function seeingThrough(){ return _seeingMs>SEEING_FLICKER_MS||(_seeingMs>0&&(Math.floor(_seeingMs/125)%2===0)); }
+function seeingStart(){
+  _seeingMs=SEEING_MS;
+  try{ playSound('xray_on',0.9); }catch(e){}
+  showToast('💠 THE WALLS ARE GLASS FOR 10 SECONDS',1800);
+}
+function seeingTick(dt){
+  if(_seeingMs<=0) return;
+  _seeingMs-=dt;
+  if(_seeingMs<=0){
+    _seeingMs=0;
+    try{ playSound('xray_off',0.8); }catch(e){}
+    showToast('THE WALLS CLOSE IN AGAIN',1200);
+  }
+}
+function xrayOn(){ return !!(P&&P.perks&&P.perks.xray)&&losOn()&&!hunterMode; }
+// The stone is laid without touching the maze's own dice, so no existing maze or Daily changes by a tile.
+function seeingStonePlace(reachArr,spotOK){
+  if(!losOn()||hunterMode||tutorialMode||!reachArr||!reachArr.length) return false;
+  const h=hashStr('STONE:'+ROWS+'x'+COLS+':'+reachArr.length+':'+items.map(i=>i.r*COLS+i.c).join(','))>>>0;
+  if(h%SEEING_ONE_IN!==0) return false;
+  const start=(h>>>3)%reachArr.length;
+  for(let n=0;n<reachArr.length;n++){
+    const [r,c]=reachArr[(start+n)%reachArr.length];
+    if(!spotOK(r,c)) continue;
+    items.push({r,c,type:'seeingstone',def:WEAPONS.seeingstone});
+    return true;
+  }
+  return false;
+}
+function _xrayShape(c,kind,x,y,s){
+  c.beginPath();
+  if(kind==='mino'){            // a head with two horns, no face, no kind
+    c.arc(x,y+s*0.1,s*0.5,0,Math.PI*2);
+    c.moveTo(x-s*0.42,y-s*0.15); c.lineTo(x-s*0.85,y-s*0.8); c.lineTo(x-s*0.15,y-s*0.38); c.closePath();
+    c.moveTo(x+s*0.42,y-s*0.15); c.lineTo(x+s*0.85,y-s*0.8); c.lineTo(x+s*0.15,y-s*0.38); c.closePath();
+  } else if(kind==='exit'){     // a doorway
+    c.rect(x-s*0.4,y-s*0.55,s*0.8,s*1.1);
+  } else if(kind==='orb'){      // a powerup
+    c.arc(x,y,s*0.32,0,Math.PI*2);
+  } else {                      // an item: a small diamond
+    c.moveTo(x,y-s*0.38); c.lineTo(x+s*0.3,y); c.lineTo(x,y+s*0.38); c.lineTo(x-s*0.3,y); c.closePath();
+  }
+  c.fill();
+}
+// What X-RAY shows this frame: [{kind,x,y,a}] in world pixels. Kept apart from the drawing so a test can read it.
+function xrayList(){
+  const out=[];
+  if(!xrayOn()||!_los.ok||!P.alive||seeingThrough()) return out;
+  const R=_los.R, inner=_los.inner;
+  const str=(wx,wy)=>{ const d=Math.hypot(wx-P.rx,wy-P.ry); if(d>R) return 0; return XRAY_ALPHA*(d<=inner?1:1-0.65*(d-inner)/Math.max(1,R-inner)); };
+  const add=(kind,wx,wy)=>{ const a=str(wx,wy); if(a>0.02) out.push({kind,x:wx,y:wy,a}); };
+  for(const E of enemies){
+    if(!E.alive||trapRoomAt(E.r,E.c)) continue;
+    if(losSeesBody(E.rx,E.ry,T*0.85)) continue;           // in plain sight: drawn as itself
+    add('mino',E.rx,E.ry);
+  }
+  for(const it of items){ if(trapRoomAt(it.r,it.c)||losSees(tx(it.c),ty(it.r))) continue; add('item',tx(it.c),ty(it.r)); }
+  for(const pu of powerupItems){ if(trapRoomAt(pu.r,pu.c)||losSees(tx(pu.c),ty(pu.r))) continue; add('orb',tx(pu.c),ty(pu.r)); }
+  if(!endlessMode&&EXIT&&EXIT.r>=0&&!losSees(tx(EXIT.c),ty(EXIT.r))) add('exit',tx(EXIT.c),ty(EXIT.r));
+  return out;
+}
+function drawXray(){
+  const bleed=4/viewZ;
+  const L=xrayList();
+  if(L.length){
+    fogCtx.save(); fogCtx.globalCompositeOperation='source-over'; fogCtx.fillStyle='#b9bcc4';
+    for(const o of L){ fogCtx.globalAlpha=o.a; _xrayShape(fogCtx,o.kind,o.x-camX+bleed,o.y-camY+bleed,o.kind==='mino'?T*1.05:T*0.9); }
+    fogCtx.restore();
+  }
+  if(seeingOn()&&P.alive){     // the stone's clock: a thin bar under him
+    const w=T*1.6, x=P.rx-camX+bleed-w/2, y=P.ry-camY+bleed+T*0.75;
+    fogCtx.save(); fogCtx.globalCompositeOperation='source-over';
+    fogCtx.globalAlpha=0.85; fogCtx.fillStyle='rgba(0,0,0,0.7)'; fogCtx.fillRect(x-1,y-1,w+2,T*0.12+2);
+    fogCtx.fillStyle='#9fd8ff'; fogCtx.fillRect(x,y,w*Math.max(0,_seeingMs/SEEING_MS),T*0.12);
+    fogCtx.restore();
+  }
+}
+
+// ═══════════════════════════════════════
+// DIFFICULTY (docs/DIFFICULTY.md). Chosen when a game begins, kept on the profile.
+// easy: the old round light, walls hide nothing. normal: walls block sight (the game as designed).
+// Ironman and the Daily are always normal, so their boards are fair.
+// ═══════════════════════════════════════
+const DIFFICULTIES={
+  easy:  {name:'EASY',   icon:'🕯️', desc:'Your light is a round glow. Walls hide nothing inside it.'},
+  normal:{name:'NORMAL', icon:'🧱', desc:'Walls block your sight. What is behind them is hidden. This is the game as it is meant to be played.'},
+};
+function difficultyChosen(){
+  const p=getActiveProfile(); if(!p) return true;
+  if(DIFFICULTIES[p.difficulty]) return true;
+  if((p.totalRuns||0)>0||hasRunSave()){            // a game from before this choice existed: keep what he was playing with
+    p.difficulty=(losPref()==='classic')?'easy':'normal';
+    try{ saveProfiles(); }catch(e){}
+    return true;
+  }
+  return false;
+}
+function gameDifficulty(){ const p=getActiveProfile(); return (p&&p.difficulty==='easy')?'easy':'normal'; }
+function setDifficulty(d){
+  const p=getActiveProfile(); if(!p||!DIFFICULTIES[d]) return;
+  p.difficulty=d; try{ saveProfiles(); }catch(e){}
+  losLabel();
+}
+let _diffThen=null; // what follows the choice: 'new' (a fresh game) or null (the title's start button)
+function showDifficultyChoice(then){
+  _diffThen=then||null;
+  const ov=document.getElementById('ov'); ov.style.display='flex';
+  const card=(id,d,main)=>`<button id="${id}" style="display:block;width:100%;max-width:300px;box-sizing:border-box;margin:5px auto;padding:10px 14px;text-align:left;cursor:pointer;border-radius:4px;font-family:'Cinzel',serif;`+
+    (main?`background:rgba(201,168,76,.16);border:2px solid var(--gold);color:var(--gold);`:`background:transparent;border:1px solid rgba(201,168,76,.45);color:#c9a84c;`)+`">`+
+    `<span style="font-size:12px;letter-spacing:4px;pointer-events:none;">${d.icon} ${d.name}${main?' · RECOMMENDED':''}</span><br>`+
+    `<span style="font-size:9px;letter-spacing:1px;line-height:1.6;color:var(--fg);font-family:inherit;pointer-events:none;">${d.desc}</span></button>`;
+  ov.innerHTML=
+    `<div class="rune">⚖️</div>`+
+    `<h2>HOW HARD?</h2>`+
+    `<p style="font-size:9px;letter-spacing:2px;color:var(--dim);text-align:center;max-width:280px;line-height:1.8">This is set for the whole game. NEW GAME lets you choose again.</p>`+
+    card('btnDiffNormal',DIFFICULTIES.normal,true)+card('btnDiffEasy',DIFFICULTIES.easy,false);
+  wireOvButtons();
+}
+function difficultyPicked(d){
+  setDifficulty(d);
+  const ov=document.getElementById('ov'); ov.style.display='none';
+  if(_diffThen==='new'){ _diffThen=null; initGame(); return; }
+  _diffThen=null;
+  if(!tutorialSeen()){ showTutorialOffer(); return; }
+  enterFromTitle();
+}
+
+// ═══════════════════════════════════════
 // FOG OF WAR
 // ═══════════════════════════════════════
 function drawFog(){
@@ -13178,6 +13347,8 @@ function drawFog(){
       fogCtx.restore();
     }
   }
+
+  drawXray(); // grey shapes through walls, and the stone's clock
 
   // Draw player on top of fog so they're always visible
   if((P.alive||P.pxOver)&&!hunterMode) drawPlayerOnFog(); // Hunter Mode: no fog, so the prey is drawn by drawPlayer() with everything else
@@ -13562,6 +13733,7 @@ function wireOvButtons(){
       } else {
         // Title screen — resume a suspended run if one exists. The very first
         // time on this device: the headphones card and the tutorial offer first.
+        if(!difficultyChosen()){ showDifficultyChoice(); return; }
         if(!tutorialSeen()){ showTutorialOffer(); return; }
         enterFromTitle();
       }
@@ -13581,11 +13753,11 @@ function wireOvButtons(){
 
     if(id==='btnConfirmNew'){
       clearProgress();
-      newOv.style.display='none';
-      buildTitleScreen();
-      document.getElementById('ov').style.display='none';
-      initGame();
+      { const p=getActiveProfile(); if(p){ delete p.difficulty; try{saveProfiles();}catch(e){} } }
+      showDifficultyChoice('new'); // a new game chooses how hard again
+      return;
     }
+    if(id==='btnDiffEasy'||id==='btnDiffNormal'){ difficultyPicked(id==='btnDiffEasy'?'easy':'normal'); return; }
 
     if(id==='btnCancelNew'){
       buildTitleScreen();
@@ -13950,9 +14122,7 @@ function gpStart(){ if(GP._raf||typeof requestAnimationFrame!=='function') retur
   try{ const _am=document.getElementById('pbAim'); aimLabel();
     _am.addEventListener('click',e=>{e.preventDefault();toggleAimLine();});
     _am.addEventListener('touchend',e=>{e.preventDefault();toggleAimLine();},{passive:false}); }catch(e){}
-  try{ const _sg=document.getElementById('pbSight'); losLabel();
-    _sg.addEventListener('click',e=>{e.preventDefault();toggleSight();});
-    _sg.addEventListener('touchend',e=>{e.preventDefault();toggleSight();},{passive:false}); }catch(e){}
+  try{ losLabel(); }catch(e){}
   try{ const _us=document.getElementById('pbUiSize');
     _us.addEventListener('click',e=>{e.preventDefault();cycleUiSize();});
     _us.addEventListener('touchend',e=>{e.preventDefault();cycleUiSize();},{passive:false}); }catch(e){}

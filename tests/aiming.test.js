@@ -16,7 +16,7 @@ function world(seed, weapon = 'xbow', opts = {}) {
     give(${JSON.stringify(weapon)});
     globalThis.foe=function(r,c){ const E={alive:true,stunned:false,moving:false,_pauseMs:1e9,r,c,rx:tx(c),ry:ty(r),variant:'classic'}; enemies.push(E); return E; };
     try{ losReset(); losUpdate(); }catch(e){}`);
-  if (opts.classic) g.eval(`localStorage.setItem('labyrinth_sight','classic'); _losOn=null;`);
+  if (opts.classic) g.eval(`_losOn=false;`); // EASY: the old round light
   return g;
 }
 const deg = g => Math.round(((g.eval('projectiles[projectiles.length-1].angle') * 180 / Math.PI) % 360 + 360) % 360);
