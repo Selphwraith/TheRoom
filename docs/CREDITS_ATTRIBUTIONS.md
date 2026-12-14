@@ -7,12 +7,17 @@ The one list of every third party asset (sound, music, image, font, code) that n
 |---|---|---|---|---|---|
 | Monster Growls and Grunt | LaurenPonder | https://freesound.org/s/638897/ | Attribution 4.0 (CC BY 4.0, https://creativecommons.org/licenses/by/4.0/) | The ten Minotaur voice files: `mino_snort1..3`, `mino_growl1..3`, `mino_notice1..2`, `mino_roar1..2` | Yes: cut into ten short sounds, faded in and out, levelled to one loudness, saved as mono mp3. `scripts/cut_minotaur_voices.py` lists each cut by time. |
 
-The licence asks for the author's name, a link to the source, a link to the licence and a note of any changes. The CREDITS screen shows all four. It must stay in every build (web, PC app, phone apps).
+| Cinzel and Cinzel Decorative | Natanael Gama | https://fonts.google.com/specimen/Cinzel | SIL Open Font License 1.1 (https://openfontlicense.org/) | All the lettering in the game, loaded from Google Fonts | No |
+
+The sound licence asks for the author's name, a link to the source, a link to the licence and a note of any changes. The CREDITS screen shows all four. It must stay in every build (web, PC app, phone apps).
+
+The fonts: the OFL does not require a credit in the game, but they are another person's work, so they are listed anyway. Before the stores, bundle the font files in the app instead of loading them from Google Fonts (`docs/STORE_LISTING.md`); an OFL font may be bundled and sold with software if each copy carries the licence and the copyright line (Copyright 2012 Natanael Gama, Reserved Font Name Cinzel).
+
+## No credit needed
+- **The sprites and art made with Pixellab** are Alex's own work, made with that tool. No credit row. Before the stores, read Pixellab's terms once to be sure of the commercial use of what it made.
 
 ## To check before the stores (not yet listed)
 These are in the game and I could not tell their source from the repo. If any of them is from somebody else and needs credit, give Alex the row to fill in:
 - The older sound files in `sounds/` (steps, hits, mines, wall smash, the rumble loop, the stun and pickup sounds).
 - The six music tracks (`music_*`).
-- The sprites: the Pixellab art is made with the Pixellab tool (`docs/SPRITES_PIXELLAB.md`); check its terms for credit before the stores.
-- The fonts Cinzel and Cinzel Decorative, loaded from Google Fonts (SIL Open Font Licence). Credit is not required by that licence; `docs/STORE_LISTING.md` already notes bundling them before launch.
 - The opening video.
