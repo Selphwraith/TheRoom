@@ -649,9 +649,10 @@ Nothing counts in the tutorial or the look-at modes (`?trapdemo=...`).
 
 ### 28.2 Contracts
 
+**Light Foot was retired on 14 Dec 2026** (Alex): with Untouched paying for every kind of room, "done unhurt" was the same contract made easier. Its id is gone from `CONTRACTS`; an old saved run that names it simply drops it. `_runTrapLight` is still counted so saved runs keep their shape.
+
 | Contract | Pays | Needs |
 |---|---|---|
-| **Light Foot** 🪶 | +60 | A room done without being hurt in it (`room.hurt` is 0) |
 | **Untouched** 🕊️ | +90 | An arrow wall, pitfall or puzzle room done **without one mistake** (`trapRoomClean`) |
 
 - A mistake: an arrow plate set off, a pitfall tile broken, a wrong lever, pad or glyph, a reset of the blocks, or any hit. The statue and rune rooms have no wrong move, so unhurt is clean. **The timing rooms (blades, hinge door, vents, the stone) have no mistake short of a hit, so unhurt is clean there too: every kind can pay Untouched (Alex, 14 Dec 2026; it used to exclude them, which read as walking through a trap untouched and getting nothing).** In those rooms Untouched and Light Foot now pay on the same condition.

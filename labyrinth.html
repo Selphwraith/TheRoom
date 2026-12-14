@@ -812,7 +812,6 @@ html.uiS #hideWrap,html.uiS #defuseWrap,html.uiS #digWrap{bottom:calc((var(--hbB
         <div class="htRow"><div class="htIcon">🧰</div><div class="htDesc"><b>Bomb Disposal</b> — defuse 2 enemy mines · <b>+60</b></div></div>
         <div class="htRow"><div class="htIcon">⚰️</div><div class="htDesc"><b>Tomb Raider</b> — enter the treasure vault, then escape · <b>+80</b></div></div>
         <div class="htRow"><div class="htIcon">📢</div><div class="htDesc"><b>Loud</b> — carry no noisemaker and never stand still over 3s · <b>+50</b></div></div>
-        <div class="htRow"><div class="htIcon">🪶</div><div class="htDesc"><b>Light Foot</b>: clear a trap room without being hurt in it · <b>+60</b></div></div>
         <div class="htRow"><div class="htIcon">🕊️</div><div class="htDesc"><b>Untouched</b>: clear a trap room without one mistake · <b>+90</b></div></div>
       </div>
       <div class="htSection">
@@ -3490,7 +3489,7 @@ let _runGoldEarned=0;         // gold picked up THIS run — multiplier contract
 let _runEnteredVault=false;   // Tomb Raider
 let _runMaxStillMs=0;         // Loud — longest motionless streak
 let _runCarriedNoisemaker=false; // Loud
-let _runTrapClears=0,_runTrapLight=0,_runTrapClean=0; // trap rooms done this run: all, unhurt (Light Foot), without one mistake (Untouched)
+let _runTrapClears=0,_runTrapLight=0,_runTrapClean=0; // trap rooms done this run: all, unhurt (once Light Foot, retired 14 Dec 2026 and kept only so old saves load), without one mistake (Untouched)
 let _contractReport=[];       // last win's per-contract outcome, for the win overlay
 let _loudAcc=0,_loudX=null,_loudY=null; // Loud: the current motionless streak in GAME time (paused, in the pack or in the background does not count)
 let _runTrapLog=[];           // trap rooms done this run: {n:name, k:kind id, clean, hurt}, so the win screen can say why Untouched failed
@@ -3505,8 +3504,7 @@ const CONTRACTS=[
   {id:'bombsquad', icon:'🧰',  name:'BOMB DISPOSAL', desc:'Defuse 2 enemy mines before you escape',       flat:60, check:()=>_runWarden.defuses>=2},
   {id:'tombraider',icon:'⚰️',  name:'TOMB RAIDER',   desc:'Enter the treasure vault, then escape alive',  flat:80, check:()=>_runEnteredVault},
   {id:'loud',      icon:'📢',  name:'LOUD',          desc:'Carry no noisemaker; never stand still over 3s',flat:50, check:()=>!_runCarriedNoisemaker&&_runMaxStillMs<=3000},
-  // the two trap room contracts are only offered once a trap room can appear (needs:'traps', docs/TRAP_ROOMS_DESIGN.md section 28)
-  {id:'lightfoot', icon:'🪶',  name:'LIGHT FOOT',    desc:'Clear a trap room without being hurt in it',   flat:60, needs:'traps', check:()=>_runTrapLight>0},
+  // the trap room contract is only offered once a trap room can appear (needs:'traps', docs/TRAP_ROOMS_DESIGN.md section 28)
   {id:'untouched', icon:'🕊️',  name:'UNTOUCHED',     desc:'Clear a trap room without one mistake', flat:90, needs:'traps', check:()=>_runTrapClean>0},
 ];
 function contractById(id){return CONTRACTS.find(c=>c.id===id)||null;}
@@ -3517,9 +3515,8 @@ function contractWhy(c){
       if(_runCarriedNoisemaker) return 'YOU CARRIED A NOISEMAKER';
       return 'STOOD STILL '+(_runMaxStillMs/1000).toFixed(1)+'S, THE LIMIT IS 3';
     }
-    if(c.id==='lightfoot'||c.id==='untouched'){
+    if(c.id==='untouched'){
       if(!_runTrapLog.length) return 'NO TRAP ROOM WAS CLEARED';
-      if(c.id==='lightfoot') return 'HURT IN '+_runTrapLog[_runTrapLog.length-1].n;
       const L=_runTrapLog[_runTrapLog.length-1];
       return (L.hurt?'HURT IN ':'A MISTAKE IN ')+L.n;
     }
