@@ -813,7 +813,7 @@ html.uiS #hideWrap,html.uiS #defuseWrap,html.uiS #digWrap{bottom:calc((var(--hbB
         <div class="htRow"><div class="htIcon">⚰️</div><div class="htDesc"><b>Tomb Raider</b> — enter the treasure vault, then escape · <b>+80</b></div></div>
         <div class="htRow"><div class="htIcon">📢</div><div class="htDesc"><b>Loud</b> — carry no noisemaker and never stand still over 3s · <b>+50</b></div></div>
         <div class="htRow"><div class="htIcon">🪶</div><div class="htDesc"><b>Light Foot</b>: clear a trap room without being hurt in it · <b>+60</b></div></div>
-        <div class="htRow"><div class="htIcon">🕊️</div><div class="htDesc"><b>Untouched</b>: clear an arrow, pitfall or puzzle room without one mistake · <b>+90</b></div></div>
+        <div class="htRow"><div class="htIcon">🕊️</div><div class="htDesc"><b>Untouched</b>: clear a trap room without one mistake · <b>+90</b></div></div>
       </div>
       <div class="htSection">
         <h3>👻 GHOST REPLAY</h3>
@@ -3507,7 +3507,7 @@ const CONTRACTS=[
   {id:'loud',      icon:'📢',  name:'LOUD',          desc:'Carry no noisemaker; never stand still over 3s',flat:50, check:()=>!_runCarriedNoisemaker&&_runMaxStillMs<=3000},
   // the two trap room contracts are only offered once a trap room can appear (needs:'traps', docs/TRAP_ROOMS_DESIGN.md section 28)
   {id:'lightfoot', icon:'🪶',  name:'LIGHT FOOT',    desc:'Clear a trap room without being hurt in it',   flat:60, needs:'traps', check:()=>_runTrapLight>0},
-  {id:'untouched', icon:'🕊️',  name:'UNTOUCHED',     desc:'Clear an arrow, pitfall or puzzle room without one mistake', flat:90, needs:'traps', check:()=>_runTrapClean>0},
+  {id:'untouched', icon:'🕊️',  name:'UNTOUCHED',     desc:'Clear a trap room without one mistake', flat:90, needs:'traps', check:()=>_runTrapClean>0},
 ];
 function contractById(id){return CONTRACTS.find(c=>c.id===id)||null;}
 // Why a contract failed, in a few words, for the win screen (empty when it paid). Only reads what the run already tracked.
@@ -3520,9 +3520,7 @@ function contractWhy(c){
     if(c.id==='lightfoot'||c.id==='untouched'){
       if(!_runTrapLog.length) return 'NO TRAP ROOM WAS CLEARED';
       if(c.id==='lightfoot') return 'HURT IN '+_runTrapLog[_runTrapLog.length-1].n;
-      const T4=['blades','rolling_stone','hinge_door','fire_vents'];
-      const L=_runTrapLog.find(x=>!T4.includes(x.k))||_runTrapLog[_runTrapLog.length-1], timing=T4.includes(L.k);
-      if(timing) return L.n+' CANNOT PAY THIS, ONLY AN ARROW WALL, PITFALL OR PUZZLE ROOM';
+      const L=_runTrapLog[_runTrapLog.length-1];
       return (L.hurt?'HURT IN ':'A MISTAKE IN ')+L.n;
     }
   }catch(e){}
@@ -6961,8 +6959,9 @@ function trapNearDoor(room){
   room.doors.forEach((d,i)=>{ for(const[r,c] of d.cells){ const q=Math.abs(r-P.r)+Math.abs(c-P.c); if(q<bd){ bd=q; best=i; } } });
   return best;
 }
-// Was the room done without one mistake? Only the kinds where a mistake can be made count: the arrow wall (no plate set
-// off), the pitfall (no tile broken) and the puzzle rooms (no wrong lever, pad or glyph, no reset of the blocks). Never hurt.
+// Was the room done without one mistake? The arrow wall (no plate set off), the pitfall (no tile broken) and the puzzle
+// rooms (no wrong lever, pad or glyph, no reset of the blocks) have mistakes to make. The timing rooms (blades, hinge door,
+// rolling stone, fire vents) have none short of a hit, so for them clean means not hurt. Never hurt, for every kind.
 function trapRoomClean(room){
   if(room.hurt) return false;
   const st=room.st||{};
@@ -6972,6 +6971,7 @@ function trapRoomClean(room){
     case 'levers': case 'memory': case 'glyphs': return !st.wrongs;
     case 'plates': return !st.resets;
     case 'statues': case 'runes': return true;
+    case 'blades': case 'hinge_door': case 'rolling_stone': case 'fire_vents': return true; // not hurt (checked above)
   }
   return false;
 }

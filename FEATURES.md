@@ -168,4 +168,5 @@ The machinery for dungeon trap rooms is in (`registerTrapKind`, `stampTrapRooms`
 - Digging with the pickaxe rings a tink about every 0.4 s (every second one higher). A stand-in plays until a recording named `sounds/pickaxe_tink.mp3` is dropped in (row in docs/SOUNDS.md).
 
 ## Contract results explained
-- The win screen says why a contract paid nothing (a noisemaker carried, how long he stood still, which trap room had a mistake, or that a timing room cannot pay Untouched). The LOUD contract no longer counts a pause, the pack or the app in the background as standing still.
+- The win screen says why a contract paid nothing (a noisemaker carried, how long he stood still, which trap room had a mistake, . The LOUD contract no longer counts a pause, the pack or the app in the background as standing still.
+- UNTOUCHED now pays for any trap room cleared without a mistake, including the blades, hinge door, rolling stone and fire vents (unhurt is clean there).

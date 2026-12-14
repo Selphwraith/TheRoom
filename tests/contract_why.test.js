@@ -49,16 +49,14 @@ test('loud: a noisemaker in the pack fails it with its own reason', () => {
   assertEq(g.eval('contractWhy(contractById("loud"))'), 'YOU CARRIED A NOISEMAKER');
 });
 
-test('untouched and light foot: the reasons name the room, and a timing room is explained', () => {
+test('untouched and light foot: the reasons name the room', () => {
   const g = createGame({ seed: 5 });
   g.eval('initGame();');
   assertEq(g.eval('contractWhy(contractById("untouched"))'), 'NO TRAP ROOM WAS CLEARED');
-  g.eval(`_runTrapLog=[{n:'HALLWAY OF BLADES',k:'blades',clean:false,hurt:false}];`);
-  assert(/CANNOT PAY THIS/.test(g.eval('contractWhy(contractById("untouched"))')), 'blades cannot pay it');
-  g.eval(`_runTrapLog=[{n:'HALLWAY OF BLADES',k:'blades',clean:false,hurt:false},{n:'PITFALL',k:'pitfall',clean:false,hurt:false}];`);
-  assertEq(g.eval('contractWhy(contractById("untouched"))'), 'A MISTAKE IN PITFALL', 'the room that could have paid is the one named');
-  g.eval(`_runTrapLog=[{n:'ARROW WALL',k:'arrow_wall',clean:false,hurt:true}];`);
-  assertEq(g.eval('contractWhy(contractById("untouched"))'), 'HURT IN ARROW WALL');
+  g.eval(`_runTrapLog=[{n:'PITFALL',k:'pitfall',clean:false,hurt:false}];`);
+  assertEq(g.eval('contractWhy(contractById("untouched"))'), 'A MISTAKE IN PITFALL');
+  g.eval(`_runTrapLog=[{n:'HALLWAY OF BLADES',k:'blades',clean:false,hurt:true}];`);
+  assertEq(g.eval('contractWhy(contractById("untouched"))'), 'HURT IN HALLWAY OF BLADES');
   assertEq(g.eval('contractWhy(contractById("pacifist"))'), '', 'other contracts say nothing');
 });
 
@@ -74,4 +72,15 @@ test('untouched: the log is filled by a real room, kept in the run save and show
   const SRC = require('fs').readFileSync(require('path').join(__dirname, '..', 'labyrinth.html'), 'utf8');
   assert(/ctl:_runTrapLog/.test(SRC) && /_runTrapLog=Array\.isArray\(data\.ctl\)/.test(SRC), 'saved and restored');
   assert(/\$\{r\.why\}/.test(SRC), 'shown under the failed contract');
+});
+
+test('untouched: every kind of trap room can pay it, the timing rooms when he was not hurt', () => {
+  const g = createGame({ seed: 7 });
+  g.eval('initGame();');
+  for (const k of ['blades', 'hinge_door', 'rolling_stone', 'fire_vents', 'statues', 'runes']) {
+    assertEq(g.eval(`trapRoomClean({kind:'${k}',st:{}})`), true, k + ' unhurt');
+    assertEq(g.eval(`trapRoomClean({kind:'${k}',st:{},hurt:1})`), false, k + ' hurt');
+  }
+  assertEq(g.eval('contractById("untouched").desc'), 'Clear a trap room without one mistake');
+  assertEq(g.eval('trapRoomClean({kind:"pitfall",st:{tiles:[{k:4}]}})'), false, 'a broken tile is still a mistake');
 });

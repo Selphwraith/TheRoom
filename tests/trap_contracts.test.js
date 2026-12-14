@@ -56,7 +56,7 @@ test('trap contracts: the pitfall is clean only with no tile broken; a prize tha
   g.eval('enter(); const p=st.prize[0]; items=items.filter(i=>!st.prize.some(q=>q[0]===i.r&&q[1]===i.c)); powerupItems=powerupItems.filter(i=>!st.prize.some(q=>q[0]===i.r&&q[1]===i.c)); powerupItems.push({r:p[0],c:p[1],type:"aegis",def:RARE_POWERUP}); tick(2);');
   assertEq(g.eval('!!t.cleared'), false, 'the Aegis still lies there');
   g.eval('powerupItems.pop(); tick(1);'); assertEq(g.eval('t.cleared'), true);
-  assertEq(runs(g), '[1,1,0]', 'a timing room is never Untouched');
+  assertEq(runs(g), '[1,1,1]', 'a timing room done unhurt is Untouched too (14 Dec 2026)');
 });
 
 test('trap contracts: a shortcut counts when he leaves by the other door, not the same one, and not when he dies in it', () => {
@@ -67,10 +67,10 @@ test('trap contracts: a shortcut counts when he leaves by the other door, not th
     g.eval('enter(0); enter(1); tick(1); P.alive=false; tick(2); P.alive=true;');
     assertEq(runs(g), '[0,0,0]', kind + ': dying inside is not a crossing');
     g.eval('enter(0); enter(1); at(t.doors[1].out[0],t.doors[1].out[1]); tick(2);');
-    assertEq(g.eval('t.crossed'), true, kind); assertEq(runs(g), '[1,1,0]', kind);
+    assertEq(g.eval('t.crossed'), true, kind); assertEq(runs(g), '[1,1,1]', kind + ' crossed unhurt is Untouched');
     assert(g.eval(`!!achUnlocked['trap_${kind}']`), kind + ' achievement');
     g.eval('enter(1); enter(0); at(t.doors[0].out[0],t.doors[0].out[1]); tick(2);');
-    assertEq(runs(g), '[1,1,0]', kind + ': once a room');
+    assertEq(runs(g), '[1,1,1]', kind + ': once a room');
   }
 });
 
