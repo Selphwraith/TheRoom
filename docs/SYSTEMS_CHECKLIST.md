@@ -116,3 +116,5 @@ round-robin, map-wide smash falloff — ✅ B11 fixed (file renamed; every refer
 ✅ 2026-12-13: opening video (docs/OPENING_VIDEO.md): plays after the first splash tap, skippable, setting ALWAYS / FIRST TIME ONLY / OFF, not fetched until it plays; checked in the real PC app, not on a phone.
 
 ✅ 2026-12-14: Listening Horn and Magic Mirror (docs/STEALTH_DESIGN.md, docs/MAGIC_MIRROR_DESIGN.md): far Minotaur steps with the Horn, edge dots and their setting; the Mirror's lineup matches what the run places (tiers I to V, Twin, Hound), is rolled once, stored on the profile and used once. Not checked by ear or on a phone.
+
+✅ 2026-12-14: Minotaur voices (docs/MINOTAUR_VOICES_DESIGN.md): snort, growl, notice growl and roar through one door (`minoVoiceFire`); range rule (16 tiles, Horn tail, global roar) and the notice and roar timings are tested. Recordings and levels not checked by ear.

@@ -3775,6 +3775,17 @@ const SOUND_FILES={
   glyph_step:      'sounds/glyph_step.mp3',      // a right glyph tile in the hopscotch room: a soft stone tick and a faint chime
   xray_on:         'sounds/xray_on.mp3',         // SEEING STONE used: a rising glassy tone
   xray_off:        'sounds/xray_off.mp3',        // SEEING STONE ends: the same, falling
+  // Minotaur voices (docs/MINOTAUR_VOICES_DESIGN.md): snorts and low growls while it walks, a growl when it notices you, a roar when it gives chase
+  mino_snort1:     'sounds/mino_snort1.mp3',     // a short, wet snort through the nose
+  mino_snort2:     'sounds/mino_snort2.mp3',
+  mino_snort3:     'sounds/mino_snort3.mp3',
+  mino_growl1:     'sounds/mino_growl1.mp3',     // a long low growl, a big chest, not a dog
+  mino_growl2:     'sounds/mino_growl2.mp3',
+  mino_growl3:     'sounds/mino_growl3.mp3',
+  mino_notice1:    'sounds/mino_notice1.mp3',    // it has you: one deep growl that rises and sharpens
+  mino_notice2:    'sounds/mino_notice2.mp3',
+  mino_roar1:      'sounds/mino_roar1.mp3',      // the charge: a full roar, heard across the whole map
+  mino_roar2:      'sounds/mino_roar2.mp3',
   hound_howl:      'sounds/hound_howl.mp3',      // pressure THE HOUND: it has found the trail, a long rising howl
   block_push:      'sounds/block_push.mp3',      // a stone block slides one tile in the plates and blocks room: a short heavy scrape
   // Music
@@ -4044,6 +4055,35 @@ SOUND_STANDIN.xray_off=()=>synthBuf(0.6,t=>{ const f=1100-800*t, e=Math.min(1,t/
 // steel on stone: a bright inharmonic ping over a tiny click, gone in about 0.18 s
 SOUND_STANDIN.pickaxe_tink=()=>synthBuf(0.2,t=>_noise(t,0,260,0.35)+_bell(t,0,2900,26,0.55)+_note(t,0,4350,40,0.12));
 SOUND_STANDIN.block_push=()=>synthBuf(0.32,t=>_noise(t,0,9,0.5)*Math.min(1,t/0.03)*(0.6+0.4*Math.sin(_TAU*38*t))+_note(t,0,70,10,0.35)+_note(t,0.24,95,30,0.3));
+// Minotaur voice stand-ins: a low buzzing throat (a saw wave under a slow wobble) with breath noise on top.
+// f0 is its pitch; each file differs a little so the three of a kind are not the same sound.
+function _mvGrowl(dur,f0,drop,rough,breath,rise){
+  const lp=_lpNoise();
+  return synthBuf(dur,t=>{
+    const x=t/dur, f=f0*(1+rise*x)*(1-drop*x*x)*(1+0.035*Math.sin(_TAU*7.5*t));
+    const ph=f*t, saw=(ph-Math.floor(ph))*2-1, sq=Math.sin(_TAU*ph);
+    const env=Math.min(1,t/0.09)*Math.min(1,(dur-t)/(dur*0.35));
+    const n=lp(0.25)*(rough+breath*x);
+    return (saw*0.22+sq*0.18+Math.sin(_TAU*ph*2)*0.07+n*0.5)*env;
+  });
+}
+function _mvSnort(dur,f,bright){
+  const lp=_lpNoise();
+  return synthBuf(dur,t=>{
+    const env=Math.pow(Math.min(1,t/0.02),1)*Math.exp(-t*(7+bright*2));
+    return (lp(0.3+bright*0.1)*0.9+Math.sin(_TAU*f*t)*0.22*Math.exp(-t*12))*env*0.8;
+  });
+}
+SOUND_STANDIN.mino_snort1=()=>_mvSnort(0.26,95,0);
+SOUND_STANDIN.mino_snort2=()=>_mvSnort(0.34,80,1);
+SOUND_STANDIN.mino_snort3=()=>_mvSnort(0.22,110,2);
+SOUND_STANDIN.mino_growl1=()=>_mvGrowl(1.3,72,0.16,0.35,0.5,0.05);
+SOUND_STANDIN.mino_growl2=()=>_mvGrowl(1.7,62,0.22,0.3,0.4,0.0);
+SOUND_STANDIN.mino_growl3=()=>_mvGrowl(1.0,84,0.1,0.4,0.55,0.08);
+SOUND_STANDIN.mino_notice1=()=>_mvGrowl(1.1,70,-0.05,0.55,0.8,0.55);
+SOUND_STANDIN.mino_notice2=()=>_mvGrowl(1.3,60,-0.05,0.6,0.9,0.7);
+SOUND_STANDIN.mino_roar1=()=>_mvGrowl(2.0,95,0.3,0.9,1.3,0.9);
+SOUND_STANDIN.mino_roar2=()=>_mvGrowl(2.3,82,0.25,1.0,1.5,1.1);
 function useStandIn(name){
   try{
     if(sounds[name]||!SOUND_STANDIN[name]||!audioCtx) return;
@@ -4626,6 +4666,93 @@ function playMinoStepFar(key,sv,srcR,srcC,L){
     else g.connect(sfxOut());
     trackSrc(src,g); src.start(0);
   }catch(e){}
+}
+// ─── MINOTAUR VOICES (docs/MINOTAUR_VOICES_DESIGN.md) ───
+// SNORT and LOW GROWL while it walks, a NOTICE GROWL the moment it has him, a ROAR 0.8 s later.
+// Range rule (Alex): no voice carries further than a step does (16 tiles) without the Listening Horn, so the Horn is worth buying;
+// with the Horn they take the steps' faint far tail. The ROAR is the exception: it carries across the whole map and from no
+// direction (no panning), so that every player could hear it when another is spotted.
+const MV_FILES={snort:['mino_snort1','mino_snort2','mino_snort3'],growl:['mino_growl1','mino_growl2','mino_growl3'],notice:['mino_notice1','mino_notice2'],roar:['mino_roar1','mino_roar2']};
+const MV_VOL={snort:0.4,growl:0.55,notice:0.95,roar:1.0};
+const MV_PITCH={classic:1.0,tactician:0.95,bruiser:0.85,scout:1.1,blind:1.05};
+const MV_ROAR_DELAY=800, MV_RENOTICE_MS=10000, MV_ROAR_REPEAT_MS=3000;
+function minoVoicePitch(E){ return MV_PITCH[(E.vDef&&E.vDef.id)||E.variant]||1.0; }
+// How a voice of this kind sounds at this distance: {vol 0..1, far (Horn tail), cut Hz or 0, pan -1..1 or 0}
+function minoVoiceVol(kind,dist,horn){
+  if(kind==='roar'){ // across the whole map, no direction: quieter and duller the further, never silent
+    const k=clamp(dist/60,0,1); return {vol:1-0.5*k,far:false,cut:20000-19100*k,pan:0,global:true};
+  }
+  const s=minoStepVol(dist,!!horn);
+  return {vol:s.vol,far:s.far,cut:s.cut,pan:null}; // the louder voices (MV_VOL) are louder up close, never further
+}
+// minoVoiceFire is the one door every voice goes through (a test watches it)
+function minoVoiceFire(E,kind,file){
+  if(!audioCtx||!sounds[file]) return;
+  try{
+    const L=getListenerPos(), dist=Math.hypot(E.r-L.r,E.c-L.c), v=minoVoiceVol(kind,dist,hornOn());
+    const vol=clamp(MV_VOL[kind]*v.vol,0,1); if(vol<0.004) return;
+    const src=audioCtx.createBufferSource(); src.buffer=sounds[file];
+    src.playbackRate.value=minoVoicePitch(E)*(1+(Math.random()*2-1)*0.05);
+    const g=audioCtx.createGain(); g.gain.value=vol;
+    let head=src;
+    if(v.cut&&v.cut<19000&&audioCtx.createBiquadFilter){ const f=audioCtx.createBiquadFilter(); f.type='lowpass'; f.frequency.value=v.cut; src.connect(f); head=f; }
+    head.connect(g);
+    const pan=v.pan===null?clamp((E.c-L.c)/(MINO_STEP_RANGE*0.55),-1,1):v.pan;
+    if(Math.abs(pan)>0.01&&audioCtx.createStereoPanner){ const pn=audioCtx.createStereoPanner(); pn.pan.value=pan; g.connect(pn); pn.connect(sfxOut()); }
+    else g.connect(sfxOut());
+    trackSrc(src,g); src.start(0);
+    E._voiceNode={src,g};
+  }catch(e){}
+}
+function minoVoice(E,kind){
+  const V=mvState(E), list=MV_FILES[kind];
+  let f; do{ f=list[Math.floor(Math.random()*list.length)]; }while(list.length>1&&V.last&&V.last[kind]===f);
+  (V.last=V.last||{})[kind]=f;
+  minoVoiceFire(E,kind,f);
+  return f;
+}
+// Does this Minotaur have him right now? (the same facts the AI already keeps)
+function minoHasHim(E){
+  const v=E.vDef||{};
+  if(v.soundHunter) return E.soundR>=0&&!traps.some(t=>t.def&&t.def.isNoisemaker&&t.active); // heard him, not a lure
+  if(v.mineLayer) return performance.now()<(E._tacChaseUntil||0);
+  return E.scentR>=0;
+}
+function mvState(E){
+  const V=E._voice||(E._voice={});
+  if(V.clock===undefined){ V.clock=0; V.had=false; V.lastNotice=-1e9; V.roarAt=0; V.amb=2000+Math.random()*6000; V.quiet=0; V.lastRoar=-1e9; }
+  return V;
+}
+// One call per Minotaur per frame (dt in ms of game time, so a pause does not run the clocks)
+function minoVoiceTick(E,dt){
+  if(E._human||hunterMode||!E.alive||!P||!P.alive||phase!=='PLAY') return;
+  const V=mvState(E);
+  V.clock+=dt;
+  if(E.stunned){ // a hit cuts a voice in progress and a roar that was coming
+    if(E._voiceNode){ try{ const now=audioCtx.currentTime; E._voiceNode.g.gain.cancelScheduledValues(now); E._voiceNode.g.gain.setTargetAtTime(0,now,0.03); E._voiceNode.src.stop(now+0.15); }catch(e){} E._voiceNode=null; }
+    V.roarAt=0; return;
+  }
+  const has=minoHasHim(E);
+  if(has&&!V.had){
+    V.had=true;
+    if(performance.now()<(E._howlUntil||0)) V.lastNotice=V.clock; // the Hound's own howl is its voice
+    else if(V.clock-V.lastNotice>=MV_RENOTICE_MS){ V.lastNotice=V.clock; minoVoice(E,'notice'); V.roarAt=V.clock+MV_ROAR_DELAY; V.quiet=V.clock+1500; }
+  } else if(!has&&V.had) V.had=false;
+  if(V.roarAt&&V.clock>=V.roarAt){ V.roarAt=0; if(has) minoRoar(E); }
+  if(E.moving&&V.clock>=V.quiet){
+    V.amb-=dt;
+    if(V.amb<=0){
+      V.amb=(has?4000+Math.random()*6000:6000+Math.random()*8000);
+      const snortBias=(E.vDef&&E.vDef.soundHunter)?0.65:0.45; // the Blind One smells and listens more than it growls
+      minoVoice(E,Math.random()<snortBias?'snort':'growl');
+    }
+  }
+}
+function minoRoar(E){
+  const V=mvState(E);
+  if(V.clock-V.lastRoar<MV_ROAR_REPEAT_MS) return;
+  V.lastRoar=V.clock; V.quiet=V.clock+1800;
+  minoVoice(E,'roar');
 }
 // Where on the screen edge a far step shows: a point on an ellipse just inside the view, toward the sound
 function hornDotPos(dot,w,h){
@@ -6228,6 +6355,7 @@ function beginCharge(E){
   E.chargePath=bresenhamLine(E.r,E.c,ar,ac);
   E.chargeDuration=Math.min(E.chargePath.length+2, 16); // max 16 steps per charge
   E.state='CHARGING';
+  try{ minoRoar(E); }catch(e){} // it roars as it starts to charge (not twice within 3 s)
   E._pauseMs=pxPauseMs(); // the wind-up: he paws the ground before he goes
   E.cachedPath=[];
   playWallSmash(E.r,E.c);
@@ -12091,6 +12219,7 @@ function update(dt){
       humanMinotaurStep(E); // idle human minotaur waiting on input (idle enemies never re-tick otherwise)
     }
 
+    minoVoiceTick(E,dt); // snorts, growls, the notice growl and the roar
     // Per-enemy stun timer
     if(E.stunned){
       E.stunTimer-=dt;
