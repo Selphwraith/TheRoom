@@ -184,3 +184,6 @@ The machinery for dungeon trap rooms is in (`registerTrapKind`, `stampTrapRooms`
 - **LISTENING HORN** (200 gold, one run): Minotaur steps carry on past the usual 16 tiles as a faint, muffled tail out to 30, panned to their side; inside about 14 tiles nothing changes. Each far step lights a small dot on the screen edge for half a second (GAME setting SOUND DOTS).
 - **MAGIC MIRROR** (60 gold, sold from 5 escapes): shows the next run's Minotaurs at the merchant, each kind with a count and its line. The lineup is rolled once when bought, stored on the profile and used by the next run.
 - Tests: `tests/horn_mirror.test.js`. Docs: `docs/STEALTH_DESIGN.md` (LISTENING HORN), `docs/MAGIC_MIRROR_DESIGN.md`.
+
+## Minotaur voices (design only)
+- Planned: snorts and low growls while a Minotaur walks, a louder growl when it notices you, a roar when it gives chase, a few of each so it does not repeat. docs/MINOTAUR_VOICES_DESIGN.md. Nothing built yet.
