@@ -13,7 +13,7 @@ The game downloads what it needs when it needs it, so the title screen is light 
 
 ## How
 
-- **Title picture.** `splash.jpg`, 1920 wide, 0.36 MB. The 6.8 MB `splash.png` is in git history.
+- **Title picture.** `splash.jpg`, 1920 wide, 0.41 MB (art updated 13 Dec 2026). The 6.8 MB `splash.png` is in git history.
 - **Sprite sheets (`PX` in `labyrinth.html`).** `PX.register` only records a layout. `PX.want(id)` downloads the picture, once. `PX.ready(id)` asks for it too, so anything that is about to be drawn is fetched even if nothing warmed it.
   - Boot (`loadSprites`) asks for `player` and `minotaur` only.
   - `pxWarmRun()` runs about once a second during play (`pxWarmTick` in `update`) and asks for the sheets of what is in the maze: each Minotaur kind there (plus `bruiser_charge`, `tactician_bomb`), the weapons he carries and the weapons lying on the floor (plus their `_set` sheets and `player_dig`).
