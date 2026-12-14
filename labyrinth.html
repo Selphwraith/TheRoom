@@ -597,6 +597,11 @@ html.uiS #hideWrap,html.uiS #defuseWrap,html.uiS #digWrap{bottom:calc((var(--hbB
     <div id="splashButtons" style="display:flex;flex-direction:column;align-items:center;gap:12px;width:100%;"></div>
   </div>
 </div>
+<div id="quitOv" style="display:none;position:fixed;inset:0;z-index:3000;background:#0a0806;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:24px;">
+  <div style="font-family:'Cinzel Decorative',serif;font-size:clamp(18px,5vw,34px);letter-spacing:6px;color:var(--gold);">THANKS FOR PLAYING</div>
+  <div style="font-size:clamp(10px,2.6vw,13px);letter-spacing:3px;color:var(--dim);">YOUR GAME IS SAVED. YOU CAN CLOSE THIS TAB OR SWIPE THE APP AWAY.</div>
+  <button id="quitBack" style="margin-top:10px;padding:9px 28px;background:transparent;border:1px solid var(--gold);color:var(--gold);font-family:Cinzel,serif;font-size:11px;letter-spacing:4px;cursor:pointer;border-radius:3px;">BACK TO THE GAME</button>
+</div>
 <div id="introOv"><video id="introVid" playsinline webkit-playsinline preload="none"></video><div id="introLoad">LOADING</div><div id="introSkip">SKIP</div></div>
 <div id="hitFlash"></div>
 <div id="achPopup">
@@ -13910,9 +13915,20 @@ function wireOvButtons(){
 // ═══════════════════════════════════════
 var settingsOpen=false, _settingsReturn=null, _fsOn=false;
 const DESKTOP=(typeof window!=='undefined'&&window.hornfallDesktop)?window.hornfallDesktop:null; // the PC app's bridge (desktop/preload.js); null in a browser and on a phone
+// QUIT GAME: the PC app closes; the phone app (if it carries the Capacitor App plugin) exits;
+// in a browser a page cannot close itself, so it tries and then shows a goodbye screen (docs/PC_POLISH.md)
+function quitGame(){
+  try{
+    if(DESKTOP){ DESKTOP.quit(); return; }
+    const cap=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.App;
+    if(cap&&typeof cap.exitApp==='function'){ cap.exitApp(); return; }
+  }catch(e){}
+  try{ window.close(); }catch(e){}
+  setTimeout(()=>{ const o=document.getElementById('quitOv'); if(o) o.style.display='flex'; },250); // still here: the tab did not close
+}
 function settingsBtnHTML(){
   const st="margin-top:4px;padding:7px 20px;background:transparent;border:1px solid rgba(201,168,76,.5);color:#c9a84c;font-family:'Cinzel',serif;font-size:10px;letter-spacing:3px;cursor:pointer;border-radius:3px;";
-  return `<button id="btnSettings" style="${st}">⚙ SETTINGS</button>`+(DESKTOP?`<button id="btnQuitDesktop" style="${st}border-color:rgba(255,255,255,.35);color:#ddd;">QUIT GAME</button>`:'');
+  return `<button id="btnSettings" style="${st}">⚙ SETTINGS</button>`+`<button id="btnQuitDesktop" style="${st}border-color:rgba(255,255,255,.35);color:#ddd;">QUIT GAME</button>`;
 }
 function fsLabel(){ try{ const b=document.getElementById('setFs'); if(b){ b.textContent='FULLSCREEN: '+(_fsOn?'ON':'OFF'); b.style.display=(isTouchDevice&&!DESKTOP)?'none':''; } }catch(e){} }
 function fsSet(on){
@@ -13967,6 +13983,7 @@ function closeSettings(){
     el.addEventListener('change',()=>{ try{ if(k==='steps') playSound('step_stone',0.8*SETTINGS.steps); else if(k!=='music') playSound('equip_click',0.8); }catch(e){} });
   }
   on('setFs',fsToggle);
+  on('quitBack',()=>{ document.getElementById('quitOv').style.display='none'; });
   on('setIntro',introCycle);
   on('setDone',closeSettings);
   for(const b of document.querySelectorAll('.setTab')) on2(b,()=>settingsTab(b.dataset.tab));
@@ -13981,7 +13998,7 @@ function closeSettings(){
     const id=e.target&&e.target.id; if(id!=='btnSettings'&&id!=='btnQuitDesktop') return;
     e.preventDefault(); e.stopPropagation();
     const now=Date.now(); if(now-_last<350) return; _last=now;
-    if(id==='btnSettings') openSettings(); else if(DESKTOP) DESKTOP.quit();
+    if(id==='btnSettings') openSettings(); else quitGame();
   };
   document.addEventListener('click',menuTap,true);
   document.addEventListener('touchend',menuTap,{capture:true,passive:false});
