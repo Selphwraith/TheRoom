@@ -1,5 +1,5 @@
 'use strict';
-// Shared set up for the puzzle room tests (docs/TRAP_ROOMS_DESIGN.md sections 21 and 22).
+// Shared set up for the puzzle room tests (docs/HORNFALL_MASTER.md (TRAP_ROOMS_DESIGN) sections 21 and 22).
 const { createGame } = require('./env');
 
 // A maze at this tier with the demo rooms of one kind. Leaves helpers in the game: at(r,c) puts the player on a tile,

@@ -7,7 +7,7 @@
 // into pixellab/ and run the line above from the repo root. For every ZIP it
 // writes sprites/px/<id>.png (the sheet, unchanged) and adds the sheet's layout
 // to sprites/px/sheets.js, which labyrinth.html loads. Re-run whenever a ZIP is
-// added, replaced or removed. docs/SPRITES_PIXELLAB.md has the rest.
+// added, replaced or removed. docs/HORNFALL_MASTER.md (SPRITES_PIXELLAB) has the rest.
 //
 // Nothing here is tied to a frame count, a cell size or a number of facings:
 // the export's own JSON says how many frames each row holds and which way it

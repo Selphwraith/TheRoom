@@ -1,5 +1,5 @@
 'use strict';
-// arrow_wall.test.js: the Arrow Wall trap room (docs/TRAP_ROOMS_DESIGN.md section 4).
+// arrow_wall.test.js: the Arrow Wall trap room (docs/HORNFALL_MASTER.md (TRAP_ROOMS_DESIGN) section 4).
 const { createGame } = require('./env');
 const { test, assert, assertEq } = require('./t');
 

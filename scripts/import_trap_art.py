@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Imports trap art from Pixellab exports (docs/TRAP_ROOMS_DESIGN.md section 19).
+"""Imports trap art from Pixellab exports (docs/HORNFALL_MASTER.md (TRAP_ROOMS_DESIGN) section 19).
 
   python3 scripts/import_trap_art.py          write sprites/traps/ from pixellab/traps/*.zip
   python3 scripts/import_trap_art.py --check  say whether sprites/traps/ matches the zips (exit 1 if not)

@@ -1,5 +1,5 @@
 'use strict';
-// shop_sounds.test.js: the cha-ching and the other new effects, and the stand-ins made in code (docs/SOUNDS.md).
+// shop_sounds.test.js: the cha-ching and the other new effects, and the stand-ins made in code (docs/HORNFALL_MASTER.md (SOUNDS)).
 const fs = require('fs');
 const path = require('path');
 const { createGame } = require('./env');

@@ -42,7 +42,7 @@ test('pickaxe: letting go stops the tinks, and the break itself is not a tink', 
 
 test('pickaxe: the tink has a file name, a row in SOUNDS.md and a stand-in', () => {
   const SRC = require('fs').readFileSync(require('path').join(__dirname, '..', 'labyrinth.html'), 'utf8');
-  const DOC = require('fs').readFileSync(require('path').join(__dirname, '..', 'docs', 'SOUNDS.md'), 'utf8');
+  const DOC = require('fs').readFileSync(require('path').join(__dirname, '..', 'docs', 'HORNFALL_MASTER.md'), 'utf8');
   assert(/pickaxe_tink:\s+'sounds\/pickaxe_tink\.mp3'/.test(SRC), 'file name in the table');
   assert(/SOUND_STANDIN\.pickaxe_tink=/.test(SRC), 'stand-in');
   assert(DOC.includes('`pickaxe_tink.mp3`'), 'row in the doc');

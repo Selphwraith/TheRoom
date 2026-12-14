@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Cuts the ten Minotaur voice files out of one recording (docs/SOUNDS.md, Minotaur voices).
+"""Cuts the ten Minotaur voice files out of one recording (docs/HORNFALL_MASTER.md (SOUNDS), Minotaur voices).
 
 Source: "Monster Growls and Grunt" by LaurenPonder, https://freesound.org/s/638897/ , CC BY 4.0
-(see docs/CREDITS_ATTRIBUTIONS.md). Usage:  python3 scripts/cut_minotaur_voices.py <source.wav> [out dir, default sounds]
+(see docs/HORNFALL_MASTER.md (CREDITS_ATTRIBUTIONS)). Usage:  python3 scripts/cut_minotaur_voices.py <source.wav> [out dir, default sounds]
 
 Each cut is a time range in the source. The cuts are faded in and out, levelled to one loudness
 (the game sets the final volume per kind) and saved as mono mp3. Change a range here to re-cut it.

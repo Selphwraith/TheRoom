@@ -1,5 +1,5 @@
 'use strict';
-// interaction_doors.test.js: the heavy hold-to-open door on treasure rooms (docs/TRAP_ROOMS_DESIGN.md section 26).
+// interaction_doors.test.js: the heavy hold-to-open door on treasure rooms (docs/HORNFALL_MASTER.md (TRAP_ROOMS_DESIGN) section 26).
 const { createGame } = require('./env');
 const { test, assert, assertEq } = require('./t');
 

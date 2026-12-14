@@ -1,5 +1,5 @@
 'use strict';
-// pressures_famine_hounds.test.js: Famine and the Hound (docs/ENDLESS_CLIMB_DESIGN.md, section 14)
+// pressures_famine_hounds.test.js: Famine and the Hound (docs/HORNFALL_MASTER.md (ENDLESS_CLIMB_DESIGN), section 14)
 const { createGame, makeStorage } = require('./env');
 const { test, assert, assertEq } = require('./t');
 
@@ -211,6 +211,6 @@ test('hound: its howl is a sound with a stand-in and a row in the sound list', (
   const g = createGame({ seed: 560 });
   assertEq(g.eval('SOUND_FILES.hound_howl'), 'sounds/hound_howl.mp3');
   assertEq(g.eval('typeof SOUND_STANDIN.hound_howl'), 'function');
-  const doc = require('fs').readFileSync(require('path').join(__dirname, '..', 'docs', 'SOUNDS.md'), 'utf8');
+  const doc = require('fs').readFileSync(require('path').join(__dirname, '..', 'docs', 'HORNFALL_MASTER.md'), 'utf8');
   assert(doc.includes('`hound_howl.mp3`'));
 });

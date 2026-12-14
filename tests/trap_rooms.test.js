@@ -1,5 +1,5 @@
 'use strict';
-// trap_rooms.test.js: the trap room framework (docs/TRAP_ROOMS_DESIGN.md). Kinds here are test kinds.
+// trap_rooms.test.js: the trap room framework (docs/HORNFALL_MASTER.md (TRAP_ROOMS_DESIGN)). Kinds here are test kinds.
 const { createGame, makeStorage } = require('./env');
 const { test, assert, assertEq } = require('./t');
 

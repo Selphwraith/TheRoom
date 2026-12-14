@@ -1,5 +1,5 @@
 'use strict';
-// xray.test.js: the X-RAY perk and the SEEING STONE (docs/XRAY_DESIGN.md), and the difficulty choice (docs/DIFFICULTY.md)
+// xray.test.js: the X-RAY perk and the SEEING STONE (docs/HORNFALL_MASTER.md (XRAY_DESIGN)), and the difficulty choice (docs/HORNFALL_MASTER.md (DIFFICULTY))
 const fs = require('fs');
 const path = require('path');
 const { createGame, makeStorage, GAME_FILE } = require('./env');
@@ -192,7 +192,7 @@ test('seeing stone: picked up into the hotbar, sold for gold, has an icon and bo
   for (const n of ['xray_on', 'xray_off']) {
     assertEq(g.eval(`SOUND_FILES.${n}`), `sounds/${n}.mp3`);
     assertEq(g.eval(`typeof SOUND_STANDIN.${n}`), 'function');
-    assert(fs.readFileSync(path.join(ROOT, 'docs', 'SOUNDS.md'), 'utf8').includes('`' + n + '.mp3`'), n + ' is in SOUNDS.md');
+    assert(fs.readFileSync(path.join(ROOT, 'docs', 'HORNFALL_MASTER.md'), 'utf8').includes('`' + n + '.mp3`'), n + ' is in SOUNDS.md');
   }
 });
 
@@ -260,7 +260,7 @@ test('difficulty: the sight switch is gone from the menus, and the board marks a
 
 test('x-ray and difficulty: no long dashes in the new docs', () => {
   const bad = new RegExp('[' + String.fromCharCode(0x2014, 0x2013) + ']');
-  for (const f of ['docs/XRAY_DESIGN.md', 'docs/DIFFICULTY.md', 'tests/xray.test.js']) {
+  for (const f of ['docs/HORNFALL_MASTER.md', 'tests/xray.test.js']) {
     const p = path.join(ROOT, f); assert(fs.existsSync(p), f); assert(!bad.test(fs.readFileSync(p, 'utf8')), f);
   }
 });

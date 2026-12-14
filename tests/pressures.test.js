@@ -1,5 +1,5 @@
 'use strict';
-// pressures.test.js: the climb past Tier V (docs/ENDLESS_CLIMB_DESIGN.md, sections 3 and 12).
+// pressures.test.js: the climb past Tier V (docs/HORNFALL_MASTER.md (ENDLESS_CLIMB_DESIGN), sections 3 and 12).
 // The ladder, the framework (registerPressure, hooks, save and restore, the route check) and the first five
 // pressures, which were the Ascension rites.
 const { createGame, makeStorage } = require('./env');

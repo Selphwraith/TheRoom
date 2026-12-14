@@ -2,7 +2,7 @@
 // Minimal test framework. No dependencies.
 // test(name, fn)                — must not throw
 // test(name, fn, {knownBug:'AUDIT #n'}) — asserts INTENDED behaviour; a failure
-//                                  is reported as KNOWN-BUG (doc'd in AUDIT.md),
+//                                  is reported as KNOWN-BUG (doc'd in docs/HORNFALL_MASTER.md (AUDIT)),
 //                                  an unexpected pass is flagged as FIXED?.
 const results = [];
 let currentFile = '';

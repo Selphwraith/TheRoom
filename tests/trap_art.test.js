@@ -1,5 +1,5 @@
 'use strict';
-// trap_art.test.js: the imported trap art (docs/TRAP_ROOMS_DESIGN.md section 19): the files, the import script, TrapArt, and the blade that uses it.
+// trap_art.test.js: the imported trap art (docs/HORNFALL_MASTER.md (TRAP_ROOMS_DESIGN) section 19): the files, the import script, TrapArt, and the blade that uses it.
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');

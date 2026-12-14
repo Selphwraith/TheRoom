@@ -1,5 +1,5 @@
 'use strict';
-// minotaur_voices.test.js: snorts and growls while it walks, the notice growl, the roar (docs/MINOTAUR_VOICES_DESIGN.md)
+// minotaur_voices.test.js: snorts and growls while it walks, the notice growl, the roar (docs/HORNFALL_MASTER.md (MINOTAUR_VOICES_DESIGN))
 const { createGame } = require('./env');
 const { test, assert, assertEq } = require('./t');
 

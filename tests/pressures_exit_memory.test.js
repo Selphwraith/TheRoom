@@ -1,5 +1,5 @@
 'use strict';
-// pressures_exit_memory.test.js: Moving Exit and the Warden's Memory (docs/ENDLESS_CLIMB_DESIGN.md, section 15)
+// pressures_exit_memory.test.js: Moving Exit and the Warden's Memory (docs/HORNFALL_MASTER.md (ENDLESS_CLIMB_DESIGN), section 15)
 const { createGame, makeStorage } = require('./env');
 const { test, assert, assertEq } = require('./t');
 

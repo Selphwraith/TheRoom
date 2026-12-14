@@ -1,5 +1,5 @@
 'use strict';
-// blades.test.js: the Hallway of Blades trap room (docs/TRAP_ROOMS_DESIGN.md sections 4 and 16).
+// blades.test.js: the Hallway of Blades trap room (docs/HORNFALL_MASTER.md (TRAP_ROOMS_DESIGN) sections 4 and 16).
 const { createGame } = require('./env');
 const { test, assert, assertEq } = require('./t');
 

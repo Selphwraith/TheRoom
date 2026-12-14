@@ -1,5 +1,5 @@
 'use strict';
-// guarded_vault.test.js: a trap room stamped in front of the vault's door (docs/TRAP_ROOMS_DESIGN.md section 27).
+// guarded_vault.test.js: a trap room stamped in front of the vault's door (docs/HORNFALL_MASTER.md (TRAP_ROOMS_DESIGN) section 27).
 const { createGame } = require('./env');
 const { test, assert, assertEq } = require('./t');
 

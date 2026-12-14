@@ -1,0 +1,3846 @@
+# HORNFALL: master document
+
+The whole design, in one file. Every system has one chapter. To work on a system, search this file for its `### NAME` heading and read only that chapter. When a feature changes, change its chapter in the same commit.
+
+## Contents
+
+- [PART 1: START HERE](#part-1-start-here)
+  - [WHAT_IT_IS](#what_it_is)
+  - [REPO_MAP](#repo_map)
+  - [HOW_TO_WORK](#how_to_work)
+- [PART 2: WHERE THINGS GO](#part-2-where-things-go)
+- [PART 3: HOW THE GAME WORKS](#part-3-how-the-game-works)
+  - [ARCHITECTURE](#architecture)
+  - [SYSTEMS_CHECKLIST](#systems_checklist)
+  - [DIFFICULTY](#difficulty)
+  - [GOLD](#gold)
+  - [AIMING](#aiming)
+  - [LINE_OF_SIGHT](#line_of_sight)
+  - [UI_SCALE](#ui_scale)
+  - [TUTORIAL](#tutorial)
+  - [VARIANT_UNLOCKS](#variant_unlocks)
+  - [TRAP_ROOMS_DESIGN](#trap_rooms_design)
+  - [ENDLESS_CLIMB_DESIGN](#endless_climb_design)
+  - [XRAY_DESIGN](#xray_design)
+  - [STEALTH_DESIGN](#stealth_design)
+  - [MAGIC_MIRROR_DESIGN](#magic_mirror_design)
+  - [MINOTAUR_VOICES_DESIGN](#minotaur_voices_design)
+  - [LAZY_LOADING](#lazy_loading)
+- [PART 4: SOUND, ART, VIDEO AND CREDITS](#part-4-sound-art-video-and-credits)
+  - [SOUNDS](#sounds)
+  - [SPRITES_PIXELLAB](#sprites_pixellab)
+  - [OPENING_VIDEO](#opening_video)
+  - [CREDITS_ATTRIBUTIONS](#credits_attributions)
+- [PART 5: SHIPPING](#part-5-shipping)
+  - [SHIPPING](#shipping)
+  - [PC_POLISH](#pc_polish)
+  - [STEAM_DESIGN](#steam_design)
+  - [STORE_LISTING](#store_listing)
+- [PART 6: IDEAS AND HISTORY](#part-6-ideas-and-history)
+  - [FEATURES](#features)
+  - [GAME_MODES](#game_modes)
+  - [NEXT_STEPS](#next_steps)
+  - [AUDIT](#audit)
+
+---
+
+## PART 1: START HERE
+
+### WHAT_IT_IS
+
+Hornfall is a maze roguelite. You are hunted by a Minotaur that thinks, and you must reach the exit. It is one self-contained HTML5 canvas file, `labyrinth.html`, with its sounds, art and video beside it. Open the file in a browser to play. There is no build step for the web game.
+
+It ships as a web page (selphwraith.github.io/TheRoom/labyrinth.html), a PC app (Electron, `desktop/`) and an Android app (Capacitor, `mobile/`), and is planned for Steam and the phone stores.
+
+**Names.** The player facing name is **Hornfall** (store title: `Hornfall: Maze Roguelite`). These internal names still say "labyrinth" on purpose, because changing them would break saves, daily mazes or the build: the `labyrinth_*` localStorage keys, the `music_labyrinth*` sound ids, the file name `labyrinth.html`, the daily maze seed string, and the app id `com.theroom.labyrinth` (permanent once uploaded to Google Play). The desktop wrapper pins its save folder to `The Labyrinth` for the same reason (`desktop/main.js`). In game prose, "the labyrinth" as a place is intentional.
+
+### REPO_MAP
+
+| Path | What it is |
+|---|---|
+| `labyrinth.html` | The whole game: CSS, markup and JavaScript. Must stay at the root, it is the web address. |
+| `splash.jpg` | The title picture. Must stay at the root, the page loads it by that name. |
+| `sounds/` | **Drop sound effects and music here** (mp3). See PART 2. |
+| `sprites/` | **Drop art here** (png and webp). Pixellab imports write to `sprites/px/`. |
+| `pixellab/` | **Drop Pixellab spritesheet zips here**, then run the importer. |
+| `video/` | **Drop the opening video here** (`hornfall_intro.mp4`). |
+| `store/` | **Drop store pictures here** (icon, feature graphic). |
+| `docs/` | This file, and the privacy policy page. |
+| `tests/` | The headless test suite (`node tests/runner.js`). |
+| `scripts/` | Build and import tools (`build-www.js`, `import-pixellab.js`, `cut_minotaur_voices.py`, and the art makers). |
+| `desktop/` | The PC app. `npm run dist` there makes the portable exe and installer. |
+| `mobile/` | The Android app (Capacitor). |
+| `README.md`, `CLAUDE.md` | A short front page, and the working rules for Claude. |
+
+### HOW_TO_WORK
+
+**Tests.** `node tests/runner.js` runs everything (about five minutes). `node tests/runner.js sound` runs only the files whose name contains "sound". Node 18 or newer, no installs. A new test file must also be added to the list in `tests/runner.js`.
+
+**Rules Alex works by:**
+- A design turn writes or changes a chapter of this file and changes **no code** until he says "go". Small fixes he reports are built straight away.
+- Each build is its own branch from `origin/main` (never stacked on another unmerged branch), with tests, pushed, with a compare link `https://github.com/Selphwraith/TheRoom/compare/main...<branch>`. He merges it himself.
+- Replies are short and phone friendly: what it does, what is missing, the compare link, one next step. Say whether a job suits Sonnet (design chat, small fixes) or Fable (large or risky builds).
+- When a feature changes, change its chapter here in the same commit. Add a line to FEATURES and a line to SYSTEMS_CHECKLIST for a built feature.
+- **No em or en dashes** in any new written line, label, comment, test or doc.
+- Never rename an id the saves use (items, perks, variants, `labyrinth_*` keys).
+- A sound goes in the SOUNDS chapter the same day. A third party asset goes in CREDITS_ATTRIBUTIONS and in the `CREDITS` list in `labyrinth.html` the same day.
+- After a change to this file, copy it to the claude.ai Project as `claude/HORNFALL_MASTER.md`.
+
+
+---
+
+## PART 2: WHERE THINGS GO
+
+Each kind of thing you add has one folder. The game finds it by file name and falls back to drawn shapes or silence if a file is missing, so nothing breaks while you add them one at a time.
+
+| You have | Put it in | Name it | What happens |
+|---|---|---|---|
+| A sound effect | `sounds/` | The name in the SOUNDS chapter table, for example `door_open.mp3`. | A recording at that path replaces the sound made in code. Nothing else to do. |
+| A music track | `sounds/` | `music_menu`, `music_labyrinth` (title and shop), `music_game`, `music_labyrinth2` (a quiet run), `music_escalation1`, `music_escalation2` (danger), all `.mp3`. | To add a seventh track, name it in `SOUND_FILES` and `MUSIC_POOLS` (SOUNDS chapter, Music). |
+| A Minotaur voice | `sounds/` | `mino_snort1..3`, `mino_growl1..3`, `mino_notice1..2`, `mino_roar1..2`. | Replaces the cut from the freesound recording. |
+| A Pixellab character | `pixellab/` | Pixellab's own zip name, like `Bruiser-Charging-spritesheet.zip`. | Run `node scripts/import-pixellab.js`, commit the result (SPRITES_PIXELLAB chapter). |
+| Plain art (an item, a weapon, an icon) | `sprites/` | The name in `sprites/images.txt`. | Loaded on demand. |
+| The opening video | `video/` | `hornfall_intro.mp4`, 1280 by 720, H.264. | Plays on launch, skippable (OPENING_VIDEO chapter). |
+| The title picture | root | `splash.jpg` | Shown behind the title. |
+| A store picture | `store/` | `icon-512.png`, `feature-graphic-1024x500.jpg` | Used by the store listings (STORE_LISTING chapter). |
+| Something that needs credit | CREDITS_ATTRIBUTIONS chapter and the `CREDITS` list in `labyrinth.html` | One row. | Shows on the CREDITS screen. |
+
+**Not changed by hand:** `sprites/px/` (written by the importer), `desktop/www/` and `mobile/www/` (written by `scripts/build-www.js`).
+
+**Why `labyrinth.html`, `sounds/`, `sprites/`, `video/` and `splash.jpg` stay at the root:** the web address ends in `labyrinth.html`, and the page loads the others by relative path. Moving them would change the address and break every saved link, the PC app and the phone apps.
+
+
+---
+
+## PART 3: HOW THE GAME WORKS
+
+### ARCHITECTURE
+
+*HORNFALL, Architecture Guide*
+
+One file, no build system: `labyrinth.html` (6,211 lines pre-P0-fixes; the 2026-06-11 P0
+batch added a net +4 lines, so citations after `:1226` may be offset by up to 4). Lines
+`1-490` CSS, `491-785` DOM, the rest a single inline `<script>`. Everything below cites
+line numbers in that file.
+
+```
+┌─ splash (z2000) ─ profiles (z999) ─ title #ov (z999) ─┐   DOM overlay stack
+│  howto (z1001) · levelUp (z1000) · shop (z998)        │
+│  pause (720) · backpack (700) · achievements/lb (999) │
+├────────────────────────────────────────────────────────┤
+│  #fogCv : fog + glitch + compass + player-on-fog (z10) │   canvas pair
+│  #cv    : maze, traps, items, projectiles, actors      │
+└────────────────────────────────────────────────────────┘
+```
+
+#### 1. Boot sequence
+
+1. Top-level constants/definitions evaluate in order: `WEAPONS :808`, `POWERUPS :877`,
+   profiles/achievements modules `:1030-1290`, `SHOP_ITEMS :1448`, `PERM_PERKS :1465`.
+2. `loadProfiles(); loadAchievements()` run **mid-file** (`:1480`): deliberately after
+   `PERM_PERKS` exists. `_splashHasExisting` (`:1041`) snapshots storage *before*
+   `loadProfiles()` auto-creates a default profile, so the splash knows whether the
+   "PLAYER/HERO" profile is real.
+3. Bottom boot block (`:6593-6603`): canvas sizing, palette, sprite/icon loading (async,
+   silent fallback), `loadProgress()`, `buildTitleScreen()`, then `#ov` is hidden, the
+   splash IIFE (`:6373`) owns what the user sees first.
+
+#### 2. Phase state machine
+
+Global `phase` (`:986`): `MENU → PLAY → WIN | DEAD → SHOP → PLAY …`
+
+- `initGame()` (`:2893`) is the **only** entry into PLAY. It regenerates everything;
+  `runs++`; starts the rAF loop.
+- `loop()` (`:5201`) runs forever once started; it gates on `phase==='PLAY'` for
+  `update(dt)+drawAll()`. dt clamped to 80 ms.
+- `update(dt)` (`:5207`) early-returns when `backpackOpen||pauseOpen`, backpack/pause are
+  *sim freezes*, not phase changes.
+- Win: `movePlayer` cell-change check (`:4312`) → `showOverlay('win')` (`:4954`) →
+  score/tier/stash/save → buttons drive `openLevelUp → openShop → closeShop → initGame`.
+- Death: `killPlayer` (`:4744`) → HP gate → `phase='DEAD'`, overlay after 500 ms.
+
+#### 3. World model
+
+| Thing | Shape | Notes |
+|---|---|---|
+| `grid` | `ROWS×COLS` of `0/1` | `WALL=1, FLOOR=0`; COLS/ROWS from `updateMazeSize()` `:797`, **must stay odd** |
+| `P` | player object `:3034` | float pixel pos `rx,ry` + derived grid cell `r,c`; `vr/vc/momentum` feed AI prediction |
+| `enemies[]` | `makeEnemy()` `:2640` | enemies are **2×2 footprint**; `(E.r,E.c)` is the *bottom-right anchor*; occupied cells: `(r-1,c-1),(r-1,c),(r,c-1),(r,c)` |
+| `items[]` | weapons/gold/pickaxe on floor | gold has `amount`; defs from `WEAPONS`/`GOLD_DEF` |
+| `traps[]` | mines, noisemakers, dynamite | `owner:'player'|'enemy'`, `hidden` flag for camouflage |
+| `powerupItems[]` / `activePowerups[]` | floor pickups / running buffs | shadow/speed are timed; shield/blink/aegis instant |
+| `secretDoors[]` | 2×2 wall patches | minotaur-only doors; see Gotcha G2 |
+| `vaultRect` | sealed loot room or null | 1-wide entrance, 2×2-disconnected interior |
+
+##### Maze generation (`genMaze :2362`, vault+doors in `initGame :2921-2991`)
+Recursive backtracker carving **2-wide corridors with STEP=4** → guaranteed-connected 2×2
+corridor graph for enemies. Then: 1-wide loop passages (~7% density, **player-only**, see Gotcha G6), 10-12 player-only squeeze gaps at dead ends, the treasure vault (sealed
+ring, one 1-wide gap, connectivity-guarded), and tier-count secret doors placed only where
+the detour they bypass is ≥16 tiles.
+
+#### 4. Enemy AI (`minotaurAI :3529`)
+
+Priority-ordered, each block `return`s:
+
+1. **Tactician** (`mineLayer`, `:3538-3737`): own state machine
+   `seal_exit → (waiting_boom) → hunt`. Lays a mine every 10 s (`_tacLastMine`) choosing
+   tiles by **seal-line scoring** (complete wall-to-wall mine lines across corridors ≤4
+   wide); blasts through obstructions with directional dynamite wedges; switches to hunt
+   after 15 mines.
+2. **Bruiser** (`wallBreaker`, `:3746-3833`): scent + vision; if a wall blocks the
+   direct line or the corridor detour is >1.3× longer, `beginCharge()` (`:2848`) builds a
+   Bresenham breach line and CHARGING carves 2×2 per step (max 16).
+3. **Unified scent AI** (classic + scout, `:3835-3973`): sight (manhattan ≤
+   `visionRadius`) locks scent → moving player: intercept prediction along the player's
+   *actual A\* trajectory* (`getScentTarget :2756`); still player: **pack roles**
+   (`packTarget :2542`), closest hunter CLOSER, second CUTTER flanks the far side, rest
+   WARDEN squat on the player→exit path; stillness >2.5 s collapses all roles inward.
+   Stall-proofing: `bestReachablePathToPlayer` (`:2721`) ring-searches genuinely pathable
+   anchors; ambush posts hold 700 ms.
+4. **Blind One** (`soundHunter`, `:4074-4152` inside legacy block): infinite hearing of
+   *tile crossings*; total deafness to stillness; noisemaker overrides everything; if a
+   heard sound is corridor-unreachable, a 5 s "attunement" then **phases through the wall**
+   (`blindPhaseTick :2687`, 10 s cooldown, must land on the far side).
+5. **Legacy armed-AI block** (`:3975-4068`): unreachable except Blind One's HUNT path: see AUDIT A3.
+
+Shooting is separate from movement: in `update()` (`:5257`), any enemy with a projectile
+weapon, LOS (`hasLOS :4203`), range, and cooldown fires, in practice only the Scout.
+
+##### Smarter decisions (Dec 2026, `tests/ai_smarter.test.js`)
+
+- **Cutter** (`packTarget`, role 1): of the tiles 4 to 7 steps from the player, he takes the one the chaser is farthest from by corridor (`bfsDist`). That is the player's way out.
+- **Head-off** (`getScentTarget`): walks the player's heading along the 2x2 anchor grid, round bends, to the first junction, and scores each spot by real path length and real speed (ms he arrives before the player). No spot reached in time means a tail chase.
+- **Key awareness** (`playerGoalPath`): while the exit is locked and the key is on the floor, the Warden posts on the route to the key, not the exit.
+- **Mine sense** (`huntPath`): a visible player mine costs its defuse time in his own steps, so a short detour wins and a long one does not. Hidden mines are still an ambush.
+- **Tactician**: in his hunt, standing on the nearest anchor with the player out of reach now uses `bestReachablePathToPlayer` before dynamite.
+- **No camping** (`postAllowed`, `POST_CLEAR` 6): any post (a place to wait, not the player himself) is refused within 6 tiles of the exit or of the key. A new post added anywhere must ask `postAllowed`.
+
+#### 5. Pathfinding contracts
+
+`astar(sr,sc,er,ec, avoidSet, trapPenalty, size)` (`:2480`):
+- Returns `null` (not `[]`) when unreachable; **the returned path includes the start node
+  as `path[0]`** (Gotcha G1).
+- `size=2` validates neighbors with `wk2x2`; `size=1` with `wk`.
+- `trapPenalty=true` adds cost 50 to steps whose 2×2 footprint covers a **visible player
+  mine**, hidden mines cost nothing, which is the entire camouflage mechanic.
+- While `_enemyPathing` is true (set around every AI call, `:5232/5277`), `wk()` treats
+  closed secret-door cells as walkable, this is how doors are "minotaur-only".
+
+#### 6. Persistence: five independent localStorage layers
+
+| Key | What | Written |
+|---|---|---|
+| `labyrinth_profiles` | per-profile: score, gold, totalRuns, tier, highScore, permPerks, stash, atMerchant | `saveProfiles()` on most transactions |
+| `labyrinth_active_profile` | active id | profile switch |
+| `labyrinth_achievements` | **global** counters + unlocks (shared across profiles) | every unlock/`saveAchievements` |
+| `labyrinth_save` | legacy meta mirror (score/runs/tier/perks) | `saveProgress()` on win; read for title CONTINUE + one-time migration |
+| `labyrinth_runsave_<profileId>` | **mid-run snapshot**: grid string, player, weapons+shot pools, enemies (variant/pos/stun/tac-state), mines, powerups, doors, vault | `saveRunState()`, pause/quit/pagehide only (AUDIT A6) |
+| `labyrinth_leaderboard` | top-20, one entry per profile | on win |
+
+`restoreRun()` (`:1364`): calls `initGame()` first (fully-wired fresh run), then overwrites
+the world from the snapshot, `runs--` so the resume isn't counted twice, re-seals secret
+doors (Gotcha G2), re-persists immediately.
+
+#### 7. Rendering
+
+`drawAll()` (`:5564`): translate by `-cam + shake`, then maze → traps → items →
+projectiles → exit → enemies → player on `#cv`. Then `drawFog()` on `#fogCv` (destination-out
+radial hole, `FOG_INNER/OUTER_TILES + fogBonus()`), player re-drawn *on the fog canvas* so
+they're never occluded, compass arrow + mine-detect markers also live on the fog canvas
+(viewport space + 4px bleed offset), `drawGlitch()` on top past 0.02 intensity.
+Camera: a square viewport `VIEW_TILES` (16) tiles across, sized to the short side of the window, so the screen edge is the edge of the fog (`FOG_OUTER_TILES` 8). A wider light (`fogBonus() > 0`) zooms the view out at draw time (`viewZ`, `viewW()`, `viewH()`) so the circle still ends at the edge. Lerped, clamped to maze bounds.
+Feedback stack: burst shake `shk`, proximity `rumble` (cubic, distance-driven), and
+`glitchIntensity` (chromatic shift + scanline tears + grain), all in `update()` `:5498-5521`.
+
+Sprites are all optional: `drawSprite()` returns false when a sheet isn't loaded and every
+actor has a hand-drawn canvas fallback (`:5805-6032`). Sheets are 4 cols × 4 rows
+(idle + 3 walk frames; rows S/N/E/W; diagonals map to cardinals via `DIR_ROW :2246`).
+
+#### 8. Input
+
+- Keyboard: `KEYS{}` map (`:5040`); movement is *continuous*, `movePlayer(dt)` (`:4227`)
+  builds a normalized input vector, applies per-axis collision (slide on walls), updates
+  the grid cell once per crossing (pickups/exit/mine checks live there).
+- Touch: joystick writes `JOY{dx,dy,active}` (`:5095`), which `movePlayer` reads directly.
+  `tickJoystick`/`startPlayerMove` are dead legacy (AUDIT A2).
+- `F`/Space/🔥 = `playerFire()` (weapons only); `E`/🔧 = `playerInteract()`
+  (defuse → dig → camouflage priority, `:4540`); holds are checked per-frame in `update()`.
+- PC extra: click canvas = aim-at-point instant fire (`:5071`).
+
+#### 9. Audio
+
+WebAudio, all optional (`initAudio :1623` wraps everything in try/catch; missing files are
+silently skipped). Channels: one-shot `playSound` with pitch variance; minotaur proximity
+loop gain-driven by distance (`:2123`); menu/game music crossfade pair (`:2133`);
+noisemaker loop hard-capped at 5 s; Bruiser wall smashes are map-wide with cubic distance
+falloff (`:2104`).
+
+---
+
+#### Gotchas (the list that will save you a day each)
+
+- **G1: A\* paths include the start node.** `path[0]` is where you already stand. Every
+  follow site must consume leading self-nodes (`while(path[0]==me) path.shift()` appears at
+  `:3566, 3796, 3912, 3946…`) or the enemy freezes in place re-shifting its own tile, the historical "through-wall freeze". Also: `astar` returns `null`, not `[]`, every
+  caller writes `astar(...)||[]`.
+- **G2: Secret doors are state in TWO places.** `grid` cells flip WALL↔FLOOR *and*
+  `_secretDoorCells` (Set of closed cells) must stay in sync; `wk()` consults the Set only
+  under `_enemyPathing`. If you open/close doors manually, update both **and** call
+  `invalidateFloorCache()` **and** set `pathStale` on enemies. `restoreRun` re-seals all
+  doors, which can entomb a player saved mid-doorway (AUDIT B9).
+- **G3: Enemy footprint anchor convention.** `wk2x2(r,c)` checks `(r-1..r, c-1..c)`: the
+  anchor is the *bottom-right* of the 2×2 body. Mine triggers, catch checks, and door
+  collision all build that exact footprint list; reuse it, don't re-derive.
+- **G4: COLS/ROWS must stay odd** (`updateMazeSize :797`) or the backtracker carves
+  against the border. Any new size math must preserve that.
+- **G5: `invalidateFloorCache()` after ANY grid mutation** (dig, dynamite, bruiser charge,
+  tactician blast, doors). `floorTiles2x2()` is cached; a stale cache sends every wander
+  target into walls.
+- **G6: The enemy nav graph is loop-poor.** Loop passages and squeeze gaps are 1-wide:
+  they widen only the player's graph. Manhattan-close ≠ path-close for enemies (measured
+  234-node optimal route at 9-tile separation, AUDIT P1). Never assert/assume enemies
+  approach monotonically in manhattan distance, and remember the vault interior and squeeze
+  pockets are wk2x2-true but **disconnected** components (AUDIT P2).
+- **G7: `pendingPerks`/`pendingLoadout` are consumed by `initGame`.** Shop purchases live
+  in `pendingPerks` until the next `initGame()` copies them into `P.perks` and clears them.
+  Calling `initGame()` for any reason (debug!) eats the player's purchases.
+- **G8: `restoreRun` decrements `runs`** because `initGame` increments it; if you change
+  either, change both. `totalRuns` (wins) is the real progression counter; `runs` is
+  display-compat only.
+- **G9: Achievements are GLOBAL, profiles are not.** `achCounters/achUnlocked` are shared
+  across all profiles by design (`:1168`); don't "fix" that. Leaderboard is also global
+  with one entry per profile id.
+- **G10: Timing sources are mixed.** Sim logic uses `performance.now()` (virtualizable: the test harness depends on this); draw pulses use `Date.now()`. Keep new *logic* on
+  `performance.now()` or the headless tests can't control it.
+- **G11: `wireOvButtons` clones `#ov`** to strip stale listeners, and all title/overlay
+  buttons work via **delegation** on the `#ov` node, so `innerHTML` rewrites keep working.
+  Direct `addEventListener` on children of `#ov` (like `btnSkipShop :5003`) must be
+  re-attached after every innerHTML write.
+- **G12: Touch handlers come in pairs.** Every interactive element wires `click` +
+  `touchend`-with-`preventDefault`; adding only `click` means double-fire or no-fire on
+  mobile. Shop cards additionally guard against scroll-drags (`:4861-4867`).
+- **G13: The fog canvas is 8px oversized** (4px bleed each side, `:929-931`); everything
+  drawn on it adds `bleed=4` to viewport coordinates.
+
+#### Roadmap gotchas (added with the 2026-06-11 feature batch)
+
+- **G14: `_rand` is the generation RNG seam.** `ri()` and all maze/item/variant
+  generation draw from `_rand`, which is `Math.random` except during Daily Gauntlet
+  generation (seeded from the date in `initGame`, restored to `Math.random` before
+  `phase='PLAY'`). New GENERATION randomness must use `_rand()`; new GAMEPLAY
+  randomness should too (it's identical post-restore), but never assume `_rand`
+  is seeded outside `initGame`.
+- **G15: `dailyMode` gates are scattered by design.** `getTier()`, `updateMazeSize()`,
+  all seven `perm*()` functions, gold pickup, stash loadout, `saveRunState`, and
+  `showOverlay` each early-branch on `dailyMode`. If you add a progression-affecting
+  system, add its daily gate, the contract is "a daily changes NOTHING outside
+  `labyrinth_daily_<profileId>`".
+- **G16: `comp2x2` uses ENEMY semantics and must follow structure.** The component
+  map counts closed secret-door cells as walkable (matches `_enemyPathing` A\*), and
+  `repairEnemyGraph()` must run AFTER the vault and doors are final, the vault seal
+  is the main graph-splitter. Any new wall-placing structure goes before the repair
+  call. `invalidateFloorCache()` clears both the floor cache and the component map.
+- **G17: warden fingerprint counters are run-local then folded.** Instrument new
+  player actions on `_runWarden` / `_runStillTime`; `foldWardenStats()` (EMA, 0.85)
+  owns the profile write. Never write `profile.warden` directly mid-run.
+- **G18a: the Blind One's sound anchor is deliberately component-UNAWARE.**
+  His hearing calls `nearestValid2x2(P.r,P.c)` with NO seeker argument: an
+  unreachable in-pocket anchor is exactly what triggers his wall-phase
+  attunement. Passing `E.r,E.c` there (component-aware) silently disables the
+  phase mechanic, he'll mill around outside the vault forever. Related: a new
+  unreachable sound must NOT reset `_phaseStart`, or vault-looting players
+  reset his 5s charge with every step.
+- **G18b: the viewport is dynamic.** `VIEW_TILES_W=21` fixed; `VIEW_TILES_H`
+  recomputes per resize from spare height (`VIEW_BASE_H=15` minimum, capped at
+  square 21). Never assume a 15-row canvas; use `cv.width/height`.
+- **G18c: every run start must `setGameControlsActive(true)`.** Quit-to-title
+  disables the touch controls; `initGame` re-enables. A new entry point that
+  bypasses `initGame` will ship a dead joystick.
+- **G18: keyed exit state is two flags.** `exitLocked` (world) + `P.hasExitKey`
+  (player) and both ride the run save (`data.lock`). `restoreRun` overrides whatever
+  the inner `initGame` rolled, same pattern any new run-scoped flag must follow.
+
+#### Headless testing seam
+
+`tests/env.js` extracts the inline script and runs it in a Node `vm` context (stub DOM,
+black-hole canvas, in-memory storage, virtual clock, seeded `Math.random`). Top-level
+`let/const` of the game script live in the context's global lexical scope, so tests
+read/drive state with `g.eval('P.hp')` etc. `node tests/runner.js`, ~3 s, no deps.
+
+#### Sound vs danger
+
+Sound is distance: `minoSoundTarget()` gives the nearest Minotaur's volume from `SOUND_RANGE` (16) tiles, straight through walls. It is muffled (quieter, low-pass `minoFilter`) when he has no line of sight and cannot arrive within `DANGER_TILES`.
+
+Danger is distance along his way: `reachTiles(E)` is the tiles E must walk to stand on the player (corridor path; straight line for the Bruiser, a Scout with a clear shot, and a Blind One attuning). `threatNow()` caches the soonest, refreshed every 200 ms. The status label (`DANGER NEARBY` at 8 tiles, `IT IS CLOSE` at 3), the red glitch (8) and the screen rumble (12, Scout 9) all read it. The count is the same at every tier, so a faster Minotaur gives less warning in seconds (Tier I about 5.3 s at 8 tiles, Tier V about 2.3 s). Tests: `tests/danger.test.js`.
+
+#### Line of sight
+`losUpdate()` (top of `drawAll`) casts rays over the tile grid; `drawFogLOS` paints black, the remembered plan (`_seen`), then cuts the lit shape out. `losSees(x,y)` and `losSeesBody(x,y,rad)` answer "is this in sight". Anything new that is drawn over the fog canvas for a hidden thing must ask them. Full notes: chapter `LINE_OF_SIGHT`.
+
+### SYSTEMS_CHECKLIST
+
+*HORNFALL, Systems Checklist*
+
+Status legend: ✅ solid (tested) · ⚠ works, has known issues (AUDIT id) · 🔧 dead/abandoned code present
+Line numbers refer to `labyrinth.html`.
+
+#### Weapons (defs `:808-825`)
+
+| Weapon | Kind | Stun | Status |
+|---|---|---|---|
+| Knife | melee 1.5t | 1.4 s | ✅ |
+| Club | melee 1.5t (found in the maze) | 2.0 s | ✅ |
+| Torch | AoE 2.5t, +2 fog while held | 2.4 s | ✅ |
+| Bow | projectile 13t | 3.2 s | ✅ |
+| Crossbow | projectile 16t | 5.0 s | ✅ |
+| Stun Bow | 3 shots, 3 s reload | 6.0 s | ✅ shots persist via stash |
+| Stun Xbow | 10 shots, 2.5 s reload | 6.0 s | ✅ (B12 fixed, shop copy now says 10 shots) |
+| Slayer | vault relic, 3 charges; 3 marks on one enemy = permanent kill + gold hoard | 1.2 s/hit | ✅ logic `:4643` (no achievement, T7) |
+| Mine | placed, camouflageable | 6.0 s | ✅ heavily tested |
+| Noisemaker | 5 s lure for Blind One | n/a | ✅ (B6+B7 fixed, survives saves with ring time intact) |
+| Dynamite | 2 s fuse, 3×2 directional wall blast | 3 s near blast | ✅ (B7 fixed, fuse progress and direction round-trip) |
+| Pickaxe | tool (shop 200 / vault), hold-E dig 2.5 s, one run | n/a | ✅ |
+| Gold piles | 5 to 150, weighted steps (was 10 to 500) | n/a | ✅ `goldAmount :867` |
+
+Note 2026-07-02: the dead-code sweep removed WEAPONS[].score + key fields, the armed-minotaur AI, aim mode, and the legacy joystick tick (AUDIT A1-A3, D1-D13).
+
+Supporting: hotbar 5 slots + derived backpack ✅ (`:3373-3485`), auto-refill on consume ✅,
+stash banking on win (cap 10) ✅, stash sell with pro-rata for partial shot
+pools ✅ (`:4901-4924`), loadout picks max 2 ✅.
+
+#### Enemies (`VARIANTS :2575`)
+
+| Variant | Gimmick | Status |
+|---|---|---|
+| Classic | scent + intercept prediction + pack roles (CLOSER/CUTTER/WARDEN) | ✅ tested; ⚠ can freeze vs 2×2-disconnected pockets (P2) |
+| Bruiser | slow, charges through walls (Bresenham carve, max 16 steps) | ✅ tested |
+| Scout | fast, innate xbow, 2 s reload, half damage (melee AND arrows) | ✅ (B5 fixed, fractional HP accounting, projectiles carry dmg) |
+| Blind One | map-wide hearing of tile crossings; deaf to stillness; wall-phase after 5 s attunement (10 s cd) | ✅ tested incl. noisemaker override |
+| Tactician | ignores player; 10 s mine cadence, seal-line scoring near exit; dynamite wedge when stuck; hunts after 15 mines | ✅ tested; commute can be minutes on big mazes (P1) |
+
+Shared: 2×2 footprint movement ✅ · stun system with per-enemy timers ✅ · secret doors
+(open on contact, auto-close 2.2 s, blocked-close retry), untested headlessly ·
+catch = 4-corner pixel check `catchR=0.8T` ✅ (implicitly) · shooting on LOS ✅ (scout).
+✅ 2026-07-02: the dead EQUIP/MINE_PLACE/FLANK legacy AI, `canPickupWeapons` flags, and `WEAPONS[].score` were deleted (A3).
+
+#### Player mechanics
+
+| System | Where | Status |
+|---|---|---|
+| Continuous movement, per-axis wall slide | `movePlayer :4227` | ✅ tested |
+| Joystick (analog, dead zone 0.22) | `:5095` | ✅ live path (A2 legacy tick deleted 2026-07-02) |
+| Fire (weapons only) | `playerFire :4455` | ✅ |
+| Interact: defuse → dig → camouflage | `playerInteract :4540` | ✅ (B1+B2 fixed, toast says HOLD E, ring shares `defuseNeededMs()`) |
+| Mine camouflage (2 s hold, resets on release) | `:5316-5360` | ✅ A* treats hidden mines as floor |
+| Defuse (2 s hold, cancel on move) | `:5362-5383` | ✅ |
+| Pickaxe dig (2.5 s hold) | `:5384-5411` | ✅ |
+| HP / half-pip display | `updateHealthHUD :3345` | ✅ ; ⚠ B5 hpFrac |
+| Invincibility frames (1-1.2 s post-hit) | `:4759-4773` | ✅ |
+
+#### Power-ups (`:877-892`)
+
+Haste 5 s ×2 speed ✅ · Ward +1 HP (1/run spawn) ✅ · Shadow 7 s scent-wipe ✅ (blocks
+catch, shoot, retarget; Blind One immune by design) · Blink safe-teleport ✅ (≥6 tiles from
+enemies) · Aegis rare (30%/run): +1 HP + haste ✅.
+
+#### Meta-loop
+
+| System | Status |
+|---|---|
+| Score (prestige): +150 +25/win, −50 death, floor 0 | ✅ tested exact curve |
+| Gold (currency, split from score) | ✅ migration tested; T1 UI labels still say "PTS" |
+| Tier I-V every 5 wins (speed/reaction/count/doors) | ✅ tested |
+| Maze growth every 5 wins → 87×67 cap | ✅ tested |
+| Shop: 11 items, one-run perks | ✅ purchase lifecycle tested |
+| Perm perks: 7 defs, level-up every 3 wins, stack caps | ✅ math tested |
+| Profiles: 3 free slots, per-profile everything except achievements | ✅ ; A5 "unlock more" stub; T4 orphaned keys on delete |
+| Achievements: 40 defs in 6 categories, global | ✅ thresholds/composites/popup tested, B4 ARSENAL + B8 pre-guard count fixed; T6 survival only on win |
+| Leaderboard: top-20 stored / top-10 shown, best per profile | ✅ names escaped at render (B13) |
+| Mid-run save/restore (per profile) | ✅ round-trip tested, autosaves on cell change (A6), all trap kinds + hpFrac saved (B7), entombed player relocated (B9) |
+| Treasure vault (sealed room, rich loot, slayer 5%) | ✅ generation; loot distribution untested |
+| Secret doors (tier-count, long-detour placement) | generation ✅; runtime cycle untested |
+
+#### Roadmap systems (shipped 2026-06-11, all tested in `tests/roadmap.test.js`)
+
+| System | Behaviour | Status |
+|---|---|---|
+| Relentless AI | wide 2×2 loop breaches in genMaze; `repairEnemyGraph()` heals vault-caused graph splits (1-thick pair + 2×2 block punches, vault ring protected); `comp2x2` component map (enemy semantics, cached); component-aware `nearestValid2x2`; camp-the-entrance fallback; dominant-component enemy spawns | ✅ median detour ratio ≤6× (was 26×) |
+| The Warden Remembers | per-profile EMA fingerprint (mines/stuns/defuses/still/move/fast, decay 0.85); `wardenWeights()` counters the player's habits; run-start "THE LABYRINTH REMEMBERS…" toast; neutral in dailies and under 2 runs of history | ✅ |
+| Keyed exits | ~30% of runs after 2 wins; key far from spawn+exit or inside the vault (40% when one exists); "THIS DOOR IS SEALED AND REQUIRES A KEY"; SEALED 🔒 render; FIND THE KEY status; lock+key survive suspend/restore | ✅ |
+| Run stats + share | win/death overlays show ⏱ time, ⭐ stuns, 🗺 tiles-from-exit (death); `_shareText` + 📋 COPY RUN via clipboard with graceful fallback | ✅ |
+| Daily Gauntlet | date-seeded generation (identical maze for everyone), tier locked III, perm/shop perks neutralized, loaner bow, gold stays in the gauntlet, one attempt burned at start, no suspends, zero progression impact, result + share on finish | ✅ |
+| Pace ghost | per-bracket best clear time on profile (`ghosts`), 👻 ±s split in status bar, NEW BEST PACE toast, neutral on restore and in dailies | ✅ |
+| Pressures (past Tier V) | from 25 escapes on Tier V a new pressure every 5 escapes, three at most, strengths I to III (`pressuresAtDepth`): FADING LIGHT, VEILED MINES, FOG OF MEMORY, QUIET FEET, SHIFTING WALLS, LOCKDOWN, THE HOUND, FAMINE, MOVING EXIT, THE WARDEN'S MEMORY, TWIN WARDENS, SWIFT DEATH, SEALED EXIT. Replaced the rotating Ascension rite. See chapter `ENDLESS_CLIMB_DESIGN` section 12 | ✅ |
+| PC polish | settings screen (three volume buses through `masterGain`), controller (`gpStep`, `gpTargets`), PC window state and bridge (`desktop/preload.js`), framed sides, click wording | ✅ tested (pc_polish.test.js); browser and Electron checks by script, no real controller, not on Windows |
+| X-ray, Seeing Stone | perk `xray` (`xrayList`, `drawXray`), item `seeingstone` (`_seeingMs`, `seeingThrough`, `seeingStonePlace`), run save `sg` | ✅ tested (xray.test.js); pictures at phone size, not played |
+| Difficulty | `difficulty` on the profile, `losOn()`, choice screen at first start and at NEW GAME, Ironman and Daily forced NORMAL | ✅ tested (xray.test.js) |
+
+#### Game modes (all isolated per G15: own leaderboard slice, zero profile impact)
+
+| Mode | Unlock (highScore) | Status |
+|---|---|---|
+| Daily Gauntlet | always | ✅ tested (roadmap.test.js); quit now resets dailyMode |
+| Hunter Mode | 5k, 25k class ladder | ✅ tested (hunter_test.js); shadow gear + Ascension gate fixed 2026-07-02 |
+| Ironman | 10,000 | ✅ tested (ironman_test.js); quit no longer leaves a resumable save |
+| Endless Siege | 15,000 | ✅ SHIPPED 2026-07-02, tested (endless_test.js), no exit, waves, quickens, drops, camping penalty |
+
+#### Presentation (untestable headlessly: verify in browser)
+
+Fog of war + bonuses · proximity rumble + glitch (chromatic/scanline/grain) · hit flash ·
+camera lerp + clamp · tier wall palettes · sprite system with drawn fallbacks (4×4 sheets)
+· weapon-specific player sheets · Hunter's Eye compass · Sixth Sense mine glow ·
+achievement popup queue (logic ✅) · WebAudio: music crossfade, proximity loop, step
+round-robin, map-wide smash falloff, ✅ B11 fixed (file renamed; every referenced asset now ships).
+
+✅ 2026-07-02: dead presentation removed, aim mode/cursor/aim line deleted (A1, click-to-fire kept), sprite comments corrected (A4), duplicate profile-card CSS deleted (D9).
+
+✅ 2026-12-13: opening video (chapter OPENING_VIDEO): plays after the first splash tap, skippable, setting ALWAYS / FIRST TIME ONLY / OFF, not fetched until it plays; checked in the real PC app, not on a phone.
+
+✅ 2026-12-14: Listening Horn and Magic Mirror (chapter STEALTH_DESIGN, chapter MAGIC_MIRROR_DESIGN): far Minotaur steps with the Horn, edge dots and their setting; the Mirror's lineup matches what the run places (tiers I to V, Twin, Hound), is rolled once, stored on the profile and used once. Not checked by ear or on a phone.
+
+✅ 2026-12-14: Minotaur voices (chapter MINOTAUR_VOICES_DESIGN): snort, growl, notice growl and roar through one door (`minoVoiceFire`); range rule (16 tiles, Horn tail, global roar) and the notice and roar timings are tested. Recordings and levels not checked by ear.
+
+✅ 2026-12-14: CREDITS screen (main menu and SETTINGS, INFO) and real Minotaur voice recordings (chapter CREDITS_ATTRIBUTIONS): every credit shows author, link, licence and changes; every voice file exists. Not listened to; the older sounds, music, art and fonts are not credited yet (listed in the credits doc to check before the stores).
+
+### DIFFICULTY
+
+*HORNFALL: difficulty*
+
+Status: EASY and NORMAL built 13 Dec 2026 on branch `xray`. HARD is an idea only.
+
+#### What it is and why
+The pause menu used to have a SIGHT switch between the new sight (walls block it) and the old round light. Alex asked for that switch to go and become a choice made when a game begins.
+
+#### As built
+- **NORMAL** (recommended, shown first): walls block sight. The game as designed.
+- **EASY**: the old round light. Walls hide nothing inside it.
+- Asked once, the first time the title's start button is pressed on a profile that has not chosen, before the headphones card and the tutorial offer. NEW GAME clears it and asks again.
+- Kept on the profile as `difficulty` (`easy` or `normal`). `losOn()` reads it.
+- **Ironman and the Daily are always NORMAL**, whatever the profile says, so their boards are fair.
+- A game that began before this existed is not asked: it gets EASY if that machine had the old round light switched on, else NORMAL.
+- SETTINGS, GAME tab shows a line: DIFFICULTY: NORMAL, CHOSEN AT NEW GAME. It is not a button.
+- The leaderboard marks a score made on EASY with the word EASY.
+- On EASY the shop does not sell X-RAY and no SEEING STONE is laid (walls hide nothing, so both would do nothing).
+
+#### Rules to remember
+- Ask `losOn()` whether walls block sight. Never read the old `labyrinth_sight` key: it is read once, in `difficultyChosen`, to place an old game.
+- A test that wants the round light sets `_losOn=false`; `_losOn=null` goes back to the profile's choice.
+- A new mode with its own leaderboard should force NORMAL in `losOn()` the way Ironman and the Daily do.
+
+#### Decisions
+- The switch is removed from the menus (Alex, 13 Dec 2026).
+- Default NORMAL, EASY is the old sight (Alex).
+- EASY keeps full gold, score and achievements. Only the leaderboard is marked.
+
+#### Not built or open: HARD
+Three candidates, in the order I would pick them.
+1. **Tunnel sight.** He sees only the way he faces: a cone ahead of about 120 degrees, plus one tile all round. What is behind him is dark until he turns. It makes sound matter more, which is the direction asked for, and nothing else in the game does this. Cheap to build on the ray caster.
+2. **No memory.** Seen tunnels do not stay as a grey plan. This is Ironman's rule, so it would make HARD feel like Ironman with saves.
+3. **A shorter light.** Bright for 3 tiles and black at 6 instead of 4 and 8. Simple, but it is FADING LIGHT again.
+
+Also open: whether HARD should pay more gold or score, and whether EASY should pay less.
+
+### GOLD
+
+*Gold*
+
+Gold is the shop currency. It is kept small on purpose so every purchase is a choice.
+
+- **Piles on the floor and in the vault:** `goldAmount(vault)` picks one of 20 fixed amounts, 5 to 150 (it was 10 to 500). Most piles are small; vault piles skew richer. A map holds about 6 or 7 piles, so about 210 gold a map on average (it was about 700).
+- **Winning a map pays points (score), not gold.** The only gold tied to winning is the Merchant Contract payouts: flat contracts pay Bomb Disposal 60, Tomb Raider 80, Loud 50 (were 120, 150, 100). Multiplier contracts scale the gold earned that run, so they shrank with the piles.
+- **Not changed:** shop prices, sell values, the Gold Magnet perk, points for escaping (`SCORE_WIN`; the Hunter unlock ladder and leaderboard run on points).
+- Tests: `tests/core_unit.test.js` (the amount steps), `tests/contracts_test.js` (payouts).
+
+### AIMING
+
+*Aiming*
+
+How a ranged weapon (bow, crossbow, stun bow, stun crossbow, Slayer) is aimed, and the aim line.
+Test: `tests/aiming.test.js`.
+
+#### Where a shot goes
+- **Tap 🔥, or F / Space:** the way he is drawn facing, in 8 directions (`aimAngle8`). The drawing
+  facing `P.dir8` is used only while it agrees with the 4-way `P.dir`; if it is stale, `P.dir` wins.
+- **Hold 🔥 and drag, then let go:** any angle, from where the thumb started to where it is
+  (`fireTouchStart`, `fireTouchMove`, `fireTouchEnd`, state in `AIM`). Inside the dead zone
+  (`aimDeadPx`, 14 px times the UI size) it is a plain tap. Dragging out and back to the start
+  and letting go holds the shot ("SHOT HELD"). A cancelled touch never fires.
+- **Tap or click the playfield:** a shot at that point. Holding first shows the line toward the finger.
+  This goes through `playerFire(angle)` now, so reloads and shot counts apply (before, it skipped them
+  and threw the weapon away after one shot).
+- With a ranged weapon the fire button acts on **release**. Melee and placed weapons still act on touch.
+- Melee, mines and dynamite are unchanged (dynamite still blasts along the 4-way `P.dir`).
+
+#### The aim line
+`drawAimLine()` (called before the player is drawn, under the fog) draws a dotted line along
+`aimAngle()`. `aimTrace(angle, def)` flies the shot without firing it, with the same step
+(`T*0.32`) and the same tests as a real projectile (`projBlocked`, `projEnemyAt`), so what the
+line says is what the arrow does.
+- It ends in a dot at the first wall, or an open ring at the weapon's range.
+- It turns **red**, with a ring on the Minotaur, when the shot would hit one he can **see**
+  (`aimSeesEnemy`). One he cannot see is passed over, so the line never tells what the dark holds.
+- It is dimmer while the weapon reloads. Not drawn in Hunter Mode.
+- Pause menu: `AIM LINE: ON / OFF` (`#pbAim`, stored in `labyrinth_aim_line`).
+
+#### Rules that changed, and those that did not
+- A player's shot can now fly at any angle, so it may not slip diagonally between two walls that
+  touch at a corner (`projBlocked`). One open side lets it pass.
+- Range, stun time, reloads, shot counts and damage are as they were. The Minotaur's own shots
+  are untouched (no corner rule for them). The Daily Gauntlet uses the same aiming for everyone.
+
+#### Rules to remember
+- Anything that fires a player's ranged weapon calls `playerFire(angle)`, never `fireProjectileAngle` directly.
+- A change to how a projectile flies or hits goes in `projBlocked` / `projEnemyAt`, so the line stays true.
+
+### LINE_OF_SIGHT
+
+*Line of sight*
+
+Status: **built** on 10 Dec 2026 (branch `line-of-sight`), from the decisions below. "Hardcore" is Ironman.
+
+#### What it is
+
+Walls block sight. You see well close by, the light fades steadily to black, and a wall hides everything behind it. Looking around a corner, the light spills round it with a soft edge. It should feel scary: you hear the Minotaur long before you see it.
+
+Today the light is a flat circle (clear to 5 tiles, black at 8, `drawFog`, `FOG_INNER_TILES` and `FOG_OUTER_TILES`) and you see through walls inside it.
+
+#### Decisions
+
+| Question | Decision |
+|---|---|
+| Clear and fade | Bright out to **4 tiles**, then steadily and noticeably darker, black at **8 tiles**. (Was 5 and 8.) |
+| Torch, Lantern, Clarity | Still add to both numbers, as they do now (`fogBonus`). |
+| Zoom | Unchanged: the view stays tied to the 8 tile radius (`VIEW_TILES` 16). |
+| Walls | A wall blocks sight entirely, but smoothly: the visible area spills round corners with a soft edge, no hard polygon edges. |
+| Minotaurs | **Always hidden behind walls.** Sound and the danger warnings are how you know where they are. Same for every kind. |
+| Items, traps, mines | Hidden when not in sight (same rule as Minotaurs). |
+| Memory | Places you have seen stay as a **faint dark grey** pattern: you see the layout (walls and floor), never what is inside (no items, mines, Minotaurs). Fully black where you have not been. |
+| Hardcore (Ironman) | No memory at all: what you cannot see now is black. |
+| Tutorial | Update its fog text and re-check the lessons that rely on seeing the Minotaur (room 6). |
+
+#### As built
+
+All in `labyrinth.html`, block "LINE OF SIGHT" above `drawFog`.
+
+- **Rays.** `losUpdate()` runs at the top of `drawAll()`. It casts 720 rays from where he stands (`losCast`, a walk over the tile grid) and 360 from each of four points 0.2 tiles around him. Five lit shapes at one fifth strength each give a shadow a soft edge that widens with distance. A point that would be inside a wall falls back to his centre.
+- **Lit shape.** Each cast is the sight polygon plus every wall tile a ray stopped on (so the wall in front of him is lit, whole). It is drawn at 6 pixels per tile on a small canvas, multiplied by the distance fade (full to 4 tiles, then 0.74, 0.48, 0.22, 0 at 8), and scaled up onto the fog canvas, which is what makes the edges smooth. Light bonuses (`fogBonus`) add to both radii as before, and the zoom is unchanged.
+- **Hidden things.** The fog canvas is opaque wherever he cannot see, so items, mines and projectiles need no code of their own. A Minotaur's sprite is taller than its tile, so `drawAll` asks `losSeesBody(E.rx,E.ry,0.85 tiles)` and skips one with no floor in sight (its horns would show over a lit wall otherwise).
+- **Memory.** `_seen` (one byte a tile: 0 never, 1 floor, 2 wall, as it was when he saw it) is filled by the centre rays, painted on the fog as a dark grey plan (`LOS_MEM_FLOOR`, `LOS_MEM_WALL`, a dim amber square for a seen exit), reset by `initGame` and saved with the run (`seen` in the run save). A wall broken out of sight stays a wall in the plan until he sees it again. `losMemoryOn()` is false in Ironman.
+- **Old light.** It is now the EASY difficulty, chosen when a game begins (chapter `DIFFICULTY`). The SIGHT switch and `toggleSight` are gone. The old round light is untouched code (clear to 5, black at 8, nothing hidden).
+- **Unchanged on purpose.** Sixth Sense still shows enemy mines through the dark, Hunter's Eye still points, the danger warnings and sound are by walking distance. In Hunter Mode the sight is cast from the Minotaur he controls.
+- **Cost** on a phone sized Chromium: about 0.13 ms for the rays and 0.3 ms for the fog per frame.
+- **Tests.** `tests/line_of_sight.test.js` (7).
+
+#### Tuning knobs
+
+`LOS_INNER_TILES` (4), `FOG_OUTER_TILES` (8, also the zoom), the fade stops in `_losRenderMask`, `LOS_SOFT_OFFSET` (shadow softness), `LOS_MASK_PX` (edge blur: lower is softer), the two memory greys.
+
+#### Not built
+
+- Daily and Endless use the new sight like everything else. **Hunter Mode has no fog at all**: the Minotaur is the hunter, so `drawFog` paints nothing and `losSees`/`losSeesBody` answer true while `hunterMode` is on (test `tests/hunter_no_fog.test.js`).
+- A Minotaur half round a corner is drawn whole; the fog hides the part over dark floor.
+- The fade and the greys have only been judged in a desktop browser at phone size.
+
+### UI_SCALE
+
+*UI size on phones*
+
+Pause menu, **UI SIZE**: Normal, Large (the default on a touch device), Extra Large. Kept per device (`labyrinth_ui_size` in localStorage). A PC is never changed.
+
+#### What scales
+
+- **Text, chips, menus** by the chosen size (`--uiz`: 1, 1.25, 1.4): toasts, the tutorial bar, pause, merchant, achievements, profiles, leaderboard, level up, end screens. The status bar and the chips over the map stop at 1.25 so they do not eat the map.
+- **Thumb controls** (`--ui`): joystick, fire, interact, hotbar slots. `uiFit(want, W, free)` picks the biggest size that fits in the height left once the title, status bar and map are on screen. It tries two arrangements (hotbar across the full width above the controls, or beside the fire column as before) and steps down by 0.05 until one fits.
+- **The map, the fog and the art never scale.** The title, status bar and map centre in the space above the controls (`--ctl`), so the thumbs no longer sit on the bottom of the map when there is room.
+
+#### What Normal is
+
+Exactly the old layout: the `html.uiS` class is off and none of the rules apply.
+
+#### Limits
+
+- On a short screen (about 640 px tall) the controls cannot grow: text still does, and the map moves up as far as it can.
+- The backpack panel keeps its slot size (48 px already); only its small text grows.
+
+#### Code
+
+CSS block "UI SIZE on phones" at the end of the style sheet; `uiSizePref`, `uiFit`, `applyUiScale` (called from `resizeCanvas`), `cycleUiSize`; `JMAX` (joystick travel) follows `--ui`. Tests: `tests/lazy_assets.test.js`.
+
+#### Item names under the hotbar
+The name of each item hangs under its hotbar slot (`#weaponHUD .wslot .wlabel`, absolute,
+sized from the slot's own font size so it follows every UI size). A long name is drawn a little
+smaller (`hotbarNameScale`, floor 55%) and `NOISEMAKER` is shortened to `NOISE` on the bar only
+(`HOTBAR_SHORT`); the full name stays in the backpack, the merchant stash and the status bar.
+Backpack and merchant slot names shrink a little for the longest names (`--lf`) so they stay inside the slot.
+Test: `tests/replay_heads_names.test.js`.
+
+### TUTORIAL
+
+*Tutorial*
+
+A guided first play on a small hand-built map. Five lessons, one room each, ending with one
+Classic Minotaur at Tier I. Code: the `TUTORIAL` block above `initGame()` in `labyrinth.html`.
+Tests: `tests/tutorial.test.js` (played with the real movement, pickup, fire and defuse code).
+
+#### How a player gets in
+
+- The first time the start button is pressed on a device, `showTutorialOffer()` shows a card:
+  wear headphones, then PLAY THE TUTORIAL or SKIP, START PLAYING. Either answer sets
+  `labyrinth_tutorial_seen` in localStorage, so the card shows once.
+- The title screen always has a TUTORIAL button (`tutorialBtnHTML()`).
+- The banner has a SKIP button (two taps). Quit in the pause menu also leaves.
+
+#### The lessons (`TUT_MAP`, `tutorialTick()`)
+
+| Step | Room | The player must | Then |
+|---|---|---|---|
+| 1 | Start | walk to the glowing ring | gate 1 opens, a bow appears |
+| 2 | Bow | pick up the bow, face the target, shoot it | a miss gives the bow back; a hit opens gate 2 |
+| 3 | Mines | pick up the mine and set it, then defuse the practice mine in the one-wide passage | the key appears |
+| 4 | Key | pick up the key | gate 4 opens |
+| 5 | Minotaur | walk in (the door shuts behind), stun the Classic or slip past it, reach the exit | the end card |
+
+In step 5 the banner follows what the Minotaur knows: not noticed, has the scent, stunned, up
+again. The first two of those lessons freeze the world (`_tutHold`, `tutorialFrozen()`): the player
+and the Minotaur stand still until he taps CONTINUE or presses Enter, once per lesson. A dotted line shows its path (yellow while it wanders, red once it has the scent). A
+bow and a mine are laid out, and come back if the player has nothing left.
+
+The end card names the four other kinds in one line each (Scout, Bruiser, Tactician, Blind One).
+
+#### Rules
+
+- **Isolated mode** (`tutorialMode`), like the Endless Siege: `startTutorial()` snapshots score,
+  tier, runs and gold, and `_tutRestore()` puts them back. Nothing is written to the profile,
+  the run cannot be suspended, achievements do not count, and there is no reward.
+- **Nobody dies.** `killPlayer()` hands over to `tutorialCaught()`: back to the start of the
+  room, the Minotaur back in its corner with no scent, the practice mine back in place.
+- The map is carved over a normal `initGame()` world, so the grid keeps its usual size. A new
+  mode gate that lists `endlessMode` should list `tutorialMode` too.
+- Banner text uses touch wording on a touch device and key names otherwise (`isTouchDevice`).
+
+#### Not built
+
+- First-time tips inside real runs (first danger label, first locked exit, first enemy mine).
+- Sound captions for players who cannot hear the game.
+
+#### Sight
+The tutorial uses the line of sight like a normal run. The room 2 toast now reads "WALLS HIDE WHAT IS BEHIND THEM. LISTEN FOR WHAT YOU CANNOT SEE." (the old line shows with the old round light).
+
+### VARIANT_UNLOCKS
+
+*Minotaur kinds arrive one at a time*
+
+`VARIANT_UNLOCK` in `labyrinth.html`, applied inside `wardenWeights()` (so `pickWardenVariants` and the
+Endless Siege spawner both follow it). The count is `totalRuns`: escapes, the same number that raises the tier.
+
+| Kind | Can appear after |
+|---|---|
+| Classic | the start |
+| Tactician | 5 escapes |
+| Bruiser | 10 escapes |
+| Scout | 15 escapes |
+| Blind One | 20 escapes |
+
+- Opening is only the chance to appear. It is still a random draw, and the Classic stays the most common.
+- A new kind joins at a third of its normal weight, then ramps to full over 3 more escapes (`VARIANT_RAMP`).
+- The Warden's adaptation (trappers draw Tacticians and so on) only works within the open kinds.
+- A pack of more than one always keeps a Classic.
+- The first time a kind turns up for a profile a toast names it (`variantFirstMeet`, stored as `metVariants` on the profile).
+- Daily Gauntlet and Endless Siege use all kinds. Ironman climbs from run 0, so it unlocks the same way.
+  Hunter Mode lets you pick a class by score, unchanged. A veteran profile (20+ escapes) sees no change.
+- To change the pace: edit the numbers in `VARIANT_UNLOCK`. Test: `tests/variant_unlocks.test.js`.
+
+### TRAP_ROOMS_DESIGN
+
+*Trap Rooms*
+
+Status: **steps 1 to 7 are built: six hazards, all six puzzle rooms, the heavy door, the guarded vault, the contracts and achievements** (framework, arrow wall, hallway of blades, pitfall, rolling stone, spiked hinge door, fire vents, statues, levers, memory tiles, rune wheels, glyph hopscotch, plates and blocks). They can appear from 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48 and 52 escapes, Tier II up. To look at rooms on a phone, add `?trapdemo=1` (every kind, unlocks ignored) or `?trapdemo=<kind id>` (`arrow_wall`, `blades`, `pitfall`, `rolling_stone`, `hinge_door`, `fire_vents`, `statues`, `levers`, `memory`, `runes`, `glyphs`, `plates`; that kind only) to the address. See sections 13, 15 to 29.
+
+The idea: later in the climb, some mazes get a special room stamped in, a dungeon trap room, the way the treasure
+vault is stamped in today. Blades, a rolling stone, pits, arrows, fire, a gas room that seals itself and wants a
+puzzle solved. Each is a risk you can choose to take for a reward or a shortcut, with the Minotaur always somewhere
+behind you.
+
+#### 1. What a trap room is for
+
+The game is about **time and noise**. The Minotaur is not slow, it is just far away until you make a mistake.
+So a trap room must never be a separate minigame. It has to put the same pressure on you, in a new shape:
+
+- A trap costs **time** (you stop, wait for a rhythm, solve something) and often **noise** (the existing
+  `loudNoise` system, so a sprung trap can call a Minotaur to you).
+- A room is always a **choice**, never a toll gate (see 3).
+- Everything is readable at a glance on a phone: pictures and shapes, no paragraphs.
+
+#### 2. The two jobs a room can have
+
+| Job | Shape | You get | The cost |
+|---|---|---|---|
+| **Treasure room** | One door, like the vault | Gold, an item, a rare weapon | Survive the trap and spend the time, with a dead end behind you |
+| **Shortcut room** | Two doors, joins two parts of the maze | A much shorter route | The trap is on the way; the long way round is still there |
+
+A shortcut room is the best idea in here. It gives the player a way to lose a chasing Minotaur, and it makes the
+Minotaur's route choice matter (section 5).
+
+#### 3. Rules every room follows (fairness)
+
+1. **Never mandatory.** The generator checks that the exit, the key (sealed-door runs) and the spawn stay connected
+   with every trap room removed (the same guard the vault uses, `re2.size>=oldSize*0.92`). If it cannot, the room
+   is not placed.
+2. **Always telegraphed.** Every harmful thing has a tell before it can hurt you: a clack, a glint, dust falling,
+   a hum, a crack in the floor. First time you ever meet a kind, a toast names it (like `variantFirstMeet`).
+3. **Solvable by construction.** Puzzles are generated backwards from the solved state, so they can never be
+   impossible. Daily mode uses the map seed, so everybody gets the same room.
+4. **Not near the start.** No room within 10 tiles of the spawn or the exit.
+5. **Timing is generous.** Windows are at least 0.5 s on a phone, and slower on early tiers.
+6. **Fast to read.** A room shows its clue inside the room, big, as pictures.
+
+#### 4. The catalogue
+
+Every row: the tell, how you beat it, what it costs you when it goes wrong. "Hurt" is the harm question in 10.
+
+##### Hazards (reflexes and timing)
+
+| Trap | How it works | Tell | Beat it by |
+|---|---|---|---|
+| **Hallway of blades** | A 2-wide hallway (so a Minotaur fits, see section 16) with blade slots in the walls. Blades slide across in a rhythm. | Slots glint, a clack just before each swing | Walk the gaps in the rhythm. Fast tiers shorten the gap. |
+| **Arrow wall** | Stepping on a hidden plate fires arrows along that row or column. Reuses the projectile code. | Little holes in the wall; the plate is faintly outlined | Step around the outlined plates, or run the lane while it reloads. |
+| **Rolling stone** | A long hallway with a plate in the middle. Stepping on it starts a boulder from one end. | Rumble that you can hear from far away | Run to a side niche (marked on the floor) and let it pass. It is loud. |
+| **Pitfall** | A room with some cracked floor tiles over a pit. Some are real, some are not. | Dust sifts from the real ones | Learn which, or cross on the solid tiles. A fall costs time (you climb out) plus a hurt. |
+| **Spiked hinge door** | A door on a hinge swings back and forth across the hallway, spiked on the edge. | The hinge squeaks before each swing | Slip through while it is open. |
+| **Fire vents** | A room whose floor is a grid. Vents flame in a repeating pattern. Fire also lights the room (a bonus against the fog). | A glow, then a roar a beat later | Cross on the tiles that are dark right now. |
+
+##### Puzzle rooms (the self-sealing ones)
+
+A puzzle room closes its door behind you when you step two tiles in. **Gas fills the room on a visible meter.**
+Solve the puzzle and the door opens and the gas clears. Fail and the gas hurts you. They are the high reward rooms.
+
+| Puzzle | What you do | The clue |
+|---|---|---|
+| **Statues that face each other** (Alex's idea) | Two or more statues on pedestals. Interact to turn a statue a quarter turn. Make the matching pair face each other. | A plaque shows a sun statue and a moon statue with arrows facing each other. A blue statue and a crescent statue are the pair. |
+| **Lever order** | Four levers, each with a glyph. Pull them in the carved order. A wrong pull resets and costs gas time. | A wall carving shows the glyphs in order. |
+| **Plates and blocks** | Push stone blocks onto the plates (a tiny Sokoban). Walk into a block to push it. | The plates are drawn on the floor; blocks glow when seated. |
+| **Glyph hopscotch** | The floor is a grid of glyph tiles. Only the tiles matching the carved row are safe, the rest fire arrows. | A carved row of 3 to 5 glyphs near the door. |
+| **Memory tiles** | Tiles light in a sequence. Step on them in the same order. | The sequence plays once, then again each time you fail. |
+| **Rune wheels** | Three discs on a wall. Turn each to its rune. | A plaque shows the three runes. |
+
+More ideas for later: a water-level room (the room slowly floods, move a block to block the drain), a mirror and
+torch light-beam room, a weight room (put the right idol on the scale), a gargoyle room (statues that move when
+you look away).
+
+#### 5. How the Minotaur treats a trap room
+
+This is the key design call. Recommended for v1:
+
+- **Traps hurt only the player.** The Minotaur is superhuman, so it times the blades and walks the plates.
+- **The Minotaur is slower through a trap room**, not blocked. Armed hazards add a path cost (it must wait the
+  rhythm). Because of that, the AI will often prefer the long way round, which gives you a breather.
+- **Sprung traps are loud.** Blades, arrows, the boulder and a wrong puzzle pull call `loudNoise` (a new
+  `NOISE_RANGE.trap`). The Minotaur hears it. (Hunter Mode skips this, as `loudNoise` already does.)
+- **Puzzle rooms are enterable by the Minotaur** (2 wide doors). A Minotaur that reaches your sealed room waits
+  outside the door, which is a real threat when you solve it.
+- Later option (v2): **levers that spring the room on the Minotaur** (stun it for 3 seconds), so you can lure it
+  into the blades. It is a powerful idea but it changes the balance, so it is its own step.
+
+#### 6. Where they come from (generation)
+
+Same family as the vault (`labyrinth.html` around the vault block in `initGame`):
+
+- A template is a small grid of tiles plus object records (blades, plates, statues, levers), sized from 5x5 up
+  to 9x9. It is stamped into a spot picked with `ri`, which is the seeded random, so Daily is identical for all.
+- The ring is walled, doors are punched, then the **connectivity guard** runs and the stamp is reverted if it
+  would split the maze.
+- A shortcut room's two doors are on opposite sides and both 2 wide (the Minotaur fits). A treasure room's single
+  door may be 1 wide like the vault, so only the player fits.
+- `invalidateFloorCache()` after the stamp, like every wall change.
+- Counts per map: none on Tier I. One on Tier II and III, two on Tier IV and V and Ascension, up to three on the
+  biggest mazes. Never in the Endless Siege (it has no exit to route around), and not in Hunter Mode at first.
+
+#### 7. Arriving one at a time
+
+Same idea as the Minotaur kinds, using escapes (`totalRuns`). Suggested order, easiest first:
+
+| Trap | Can appear after |
+|---|---|
+| Arrow wall | 8 escapes |
+| Hallway of blades | 12 |
+| Pitfall | 16 |
+| Rolling stone | 20 |
+| Spiked hinge door | 24 |
+| Fire vents | 28 |
+| Statue puzzle (the first gas room) | 32 |
+| The other puzzles | 36, 40, 44, 48, 52 |
+
+New kinds join at a third of their normal weight then ramp (as `VARIANT_RAMP`). The first meeting shows a toast and
+is remembered on the profile (`metTraps`). Daily uses every kind that the Daily tier allows.
+
+#### 8. Rewards
+
+- **The vault stays the only weapon room** (decided, see section 14). Treasure rooms hold gold (the best floor gold
+  on the map, richer than the vault's, since entering costs something), a Ward or Aegis, utility items, or a clue page
+  for the key. **Never** the Minotaur Slayer, a stun bow or crossbow, dynamite or a pickaxe.
+- New **contracts**: "Light Foot" (clear a trap room unhurt), "Untouched" (clear a room with no trap sprung).
+- New **achievements**: one per kind, plus "Grave Robber" (clear every room kind).
+- Shortcut rooms reward themselves, with distance saved.
+
+#### 9. Phone controls and screen
+
+- Walking into a block pushes it. A statue, lever or rune wheel uses the **HOLD E / HOLD wrench** interact that
+  already exists for defusing, with the target highlighted so it is obvious what you will touch.
+- A sealed room shows the **gas meter** at the top. A plaque is drawn large inside the room and can be tapped to
+  open a bigger view of it, so a small phone can read it.
+- Traps obey the fog (they are drawn when seen and remembered after, `_seen`).
+- Art: **first build uses code drawn stand-ins** (like the sound stand-ins) so a room is playable before there is
+  art. Pixellab art for statues, blades, boulder, plates and levers follows in its own step.
+- Sounds, each with a code made stand-in and a file name for a real recording: `blade_swing`, `blade_clack`,
+  `arrow_shot`, `plate_click`, `boulder_roll`, `pit_crack`, `pit_fall`, `fire_roar`, `door_slam`, `gas_hiss`,
+  `statue_turn`, `lever_pull`, `rune_chime`, `puzzle_solved`. Added to chapter `SOUNDS` in the build.
+
+#### 10. Open questions (recommended answer first)
+
+1. **How hard does a trap hit?** Base HP is 1, so "lose 1 HP" is death for most players. Recommended: treasure and
+   shortcut rooms **hurt for 1 HP** (so they are optional risk, with clear tells and a safe long way round), and
+   the pitfall costs time and a hurt, never an outright kill if you have more than 1 HP. Alternative: traps never
+   kill, they cost gold, an item or about 4 seconds, which is gentler and keeps runs going.
+2. **Does the Minotaur take trap damage?** Recommended: no in v1 (section 5), levers in v2.
+3. **Are puzzle clues always in the room?** Recommended: yes. Later, a clue page can be a pick-up elsewhere on the map.
+4. **Do rooms appear in Daily?** Recommended: yes, seeded, same for everyone.
+5. **Hunter Mode?** Recommended: none at first.
+
+Answered by Alex (10 Dec): vault stays the weapon room (yes), and the guarded vault is wanted. Doors that need a short
+interaction to open were added. All three are in section 14.
+
+#### 11. Build plan (each its own branch off `origin/main`, with tests, docs, compare link)
+
+| Step | Contents | Model |
+|---|---|---|
+| 1. Framework (**built**) | Room stamp, the never mandatory guard, unlock ladder, first meeting toast, room state in the run save, room shell drawing, sealing doors, Minotaur cost and slow, `NOISE_RANGE.trap`, tests. Each trap's own stand-in art and sounds come with that trap. | Fable (large and risky) |
+| 2. Arrow wall (**built**) | Plates, the tell, arrows, prize loot. Arrows are the room's own, not the projectile code | Sonnet |
+| 3. Hallway of blades (**built**) | Rhythm blades, tiers. A shortcut room, see section 16 | Sonnet |
+| 4. Pitfall and rolling stone (**built**) | Cracks, fall and climb out; the boulder run and the niches. See sections 17 and 18 | Sonnet |
+| 5. Spiked hinge door and fire vents (**built**) | Swinging door; the vent pattern and the light. See section 20 | Sonnet |
+| 6. Puzzle rooms (**all six are built**) | The statue puzzle (section 21), the shell, levers, memory tiles and rune wheels (section 22), glyph hopscotch (section 23), plates and blocks (section 25) | Fable for the first and the last, Sonnet between |
+| 6b. Interaction doors (**built**) | Hold-to-open heavy door on treasure rooms, see section 26 | Sonnet |
+| 6c. Guarded vault (**built**) | A trap room in front of the vault door, see section 27 | Fable (it touches vault, key and contract rules) |
+| 7. Contracts, achievements (**built**) | Light Foot, Untouched, 15 achievements, see section 28. The whole-game check is section 29 | Fable (with the check) |
+| 4c. Trap art import (**built**) | The sword, door and vent strips imported, the sword used by the blades. See section 19 | Sonnet |
+| 8. Real art and sounds | Pixellab import for the rest, recordings | Sonnet |
+| 9. (maybe) Levers that spring a room on the Minotaur | A balance step | Fable |
+
+#### 12. Rules for whoever builds it
+
+- Every new random draw uses `_rand`/`ri`, never `Math.random`, so Daily stays identical.
+- A room's state (plates pressed, statues turned, gas time, lever progress) goes into `saveRunState` and back, with a test.
+- A new place that makes noise calls `loudNoise` through one helper, never by hand.
+- Loops that walk `traps` already assume mines (`t.def===WEAPONS.mine`, bug B6). Rooms use their own array, `trapRooms`.
+- Run `node tests/runner.js`, register new tests there, update chapter `FEATURES` and this doc in the same commit.
+
+#### 13. As built: the framework (step 1)
+
+All in `labyrinth.html`, the block headed `TRAP ROOMS: the framework`, just above `initGame`. Tests: `tests/trap_rooms.test.js`.
+
+**Adding a trap is one call**, `registerTrapKind({...})`:
+
+| Field | Meaning |
+|---|---|
+| `id`, `name`, `desc` | The id is saved in runs and on the profile, so **never rename it**. Name and desc are the first meeting toast. |
+| `job` | `'treasure'` (one door, 1 wide unless `doorWide`) or `'shortcut'` (two doors on opposite sides, each 2 wide). |
+| `size` | `[rows, cols]` of the inside, or a function returning that (use `ri` in it). |
+| `unlock`, `minTier`, `weight` | Escapes before it can appear (default 0), lowest tier (default 2), draw weight (default 1). |
+| `minoCost`, `minoSlow` | Extra path cost per cell for a Minotaur while the room is armed (default 6) and its walking speed inside (default 0.6). |
+| `build(room)` | Place the trap: push plain data into `room.objs`, set `room.st`, may wall cells inside. Use `ri`/`_rand` only. |
+| `onEnter(room)`, `onLeave(room)`, `update(room, dt)`, `draw(room)` | Hooks. `draw` is in world space, over the floor and under items. |
+| `armed(room)` | Optional. Default: armed until `room.cleared`. |
+| `save(room)`, `load(room, data)` | Optional extra save data. `room.objs` and `room.st` are saved for you, so keep them plain data. |
+
+A room is `{id, kind, job, r0, c0, r1, c1, doors:[{cells, out, side, open}], objs, st, entered, cleared, sealed, sprung, hurt}`.
+
+Helpers a kind uses: `trapNoise(room, r, c, scale)` (the only way a room makes noise), `trapHurt(room, reason)` (one hit point),
+`trapRoomSeal(room, true|false)` (refuses while someone stands in a doorway), `trapRoomClear(room)` (disarms and reopens),
+`trapRoomAt(r, c)`, `trapInside(room, r, c)`.
+
+**Placement** (`stampTrapRooms`, called in `initGame` right after the exit is chosen):
+- Count: none on Tier I, one on II and III, two from IV, one more when the maze is 79 or more columns wide (cap 3).
+- Keep-outs: 10 tiles from the spawn and the exit, clear of the vault, other rooms and secret doors.
+- **Never mandatory**: measured with every room's doors shut, the spawn still reaches the exit, the vault and every other
+  room's doorstep, and at most 12 dead-end cells are lost. So every item and the key can be reached without entering a room.
+- A shortcut is only placed where the way round is at least 24 steps and 2.5 times the way through.
+- The maze's own items, powerups, the key and the Minotaur spawns never land in a room. The kind places the prize.
+- `repairEnemyGraph` never breaches a room's ring.
+- With no kind open there is **no random draw**, so mazes are exactly as before (tested). The Daily changes on the day the first kind ships.
+
+**Not handled yet (for later steps):** a Bruiser charge, Tactician dynamite and the player's pickaxe can break into a room
+through its ring, as they can with the vault. A sealed puzzle room (step 6) will need its ring and shut doors made unbreakable.
+Rooms are not marked on any map. `trapdemo` chambers never appear in the Daily.
+
+#### 14. Decided 10 Dec: roles, the guarded vault, interaction doors (design only, not built)
+
+##### 14.1 The vault and the trap rooms have different jobs
+
+| | Vault (exists) | Treasure trap room | Shortcut trap room |
+|---|---|---|---|
+| Pays | 4 to 6 items: gold, dynamite, stun bow or crossbow, pickaxe, rare Slayer, rare Aegis | Gold (richer than the vault's), a Ward or Aegis, utility items, a key clue page | Nothing. The distance saved is the prize |
+| Cost to enter | None, but a dead end | A trap or a puzzle | A trap or a puzzle, with a long way round as the alternative |
+| Weapons | **Only source of the rare weapons** | **Never** | Never |
+
+The framework needs one small thing for this: a kind's `build` may only place loot from a "room loot" list that has no weapon in it
+(tested, so a later kind cannot add a Slayer by mistake).
+
+##### 14.2 Guarded vault
+
+Some vaults are not reached straight from the maze. Their single door opens into a **guard chamber**, a small trap room, and
+the trap room's own door is the one that opens onto the maze. To reach the Slayer you cross the trap.
+
+- Chance: none before Tier III, then about one vault in three, rising a little each tier. It reuses the unlock ladder: a vault
+  is only guarded by a kind the profile has already met.
+- The guard chamber is the same room framework: stamped against the vault ring, kind picked from the open kinds, ring walled,
+  the vault door becomes its far door. The vault squeeze gap (1 wide) stays, so Minotaurs still cannot get in.
+- **Never mandatory still holds, and there is one catch.** Today the sealed-door **key** is inside the vault 40 percent of the
+  time. A guarded vault would then make the trap mandatory. Rule: **a guarded vault never holds the key.** The key is placed
+  out in the maze for that run. Tested: key reachable with every trap room shut.
+- The Tomb Raider contract (enter the vault) gets harder with a guard. Recommended: the payout stays 80, and the contract is
+  not offered on a run whose vault is guarded and whose profile has not met that trap kind.
+- The Bruiser can smash into a vault today. With a guard it could smash around the trap. Recommended: allow it, since the Bruiser
+  already skips the vault door. It is a Bruiser perk, and a loud one.
+
+##### 14.3 Interaction doors
+
+A door that is shut until the player does a short **hold** next to it, the same hold prompt as digging a wall and defusing a
+mine (HOLD E, or HOLD wrench on a phone). The door is a wall tile until opened.
+
+| Door | Hold | Noise | Use |
+|---|---|---|---|
+| Heavy door | about 1 second | a small creak, 40 percent of the trap noise range | The front door of a treasure room. Costs time with your back to the maze |
+| Stuck door (later) | about 2 seconds | silent | A quiet way in, when a Minotaur is near |
+| Forced door (later) | about 0.5 second | loud, full trap range | The hurried way in. A choice between the two |
+
+- **Minotaurs:** a shut interaction door is a wall to them (they do not open it). Once you open it, it stays open, so a Minotaur
+  that follows can use it. A room entered through a door is therefore a gamble: you cannot hide in it as you can in the vault.
+- **Tell and prompt:** the shut door is drawn as a heavy door with a handle. A prompt shows when you stand next to it
+  ("HOLD E TO OPEN"), with a progress ring. Moving away cancels the hold, as digging does.
+- **Where:** treasure room front doors, the guard chamber's outer door, and later any sealed puzzle room's exit (which opens
+  when the puzzle is solved instead).
+- **Framework change:** a door gets `lock:'hold'` and `holdMs`. Closed, its cell is `WALL`, so the never mandatory check
+  (which already measures with doors shut) is unchanged. `trapRoomSeal` is reused to open it. The noise goes through
+  `trapNoise`. A Bruiser charge, dynamite and the pickaxe can still breach the wall, as with the vault. That stays allowed
+  for treasure rooms and must be blocked for sealed puzzle rooms (step 6).
+- **Saved:** open or shut, in the run save, with the rest of the room.
+
+##### 14.4 What changes in the build plan
+
+Step 2 (the arrow wall) goes ahead as planned and does not need any of this. Step 6b (interaction doors) goes before the puzzle
+rooms, because the puzzle rooms need a door that opens when solved. Step 6c (guarded vault) comes after at least three trap
+kinds exist, so the guard has something to be.
+
+#### 15. As built: the Arrow Wall (step 2)
+
+Kind id `arrow_wall` (never rename). A treasure room, 5 by 7 or 7 by 5, one narrow door. Opens after **8 escapes**, Tier II and up.
+
+- **The floor:** every tile that is not on the safe path is a plate with a 65 percent chance, the rest is bare floor. Each plate is drawn
+  as an outlined square with a chevron for the way its arrows fly. The room is built backwards: a random staircase of plate-free
+  tiles runs from the first tile inside the door to the three prize tiles, so **there is always a way in and out without a plate**.
+- **Stepping on a plate:** a click, the slit in the wall at the end of its lane glows and the lane lights up. After the **tell** one arrow flies the
+  whole row or column. The tell is `max(520, 780 - 60 * tier)` ms (660 on Tier II down to 520 from Tier V). Never under half a second.
+- **Arrow:** about 9.5 tiles a second, one hit point (a hit goes through `trapHurt`), stopped by nothing but leaving the room.
+  A step to the side is enough. An invincible player is missed.
+- **Reload:** a fired plate is dead for 2.6 s (drawn dim), then live again. Standing on a reloading plate does nothing.
+- **Noise:** every volley calls `trapNoise` at the trap range (14), so a Minotaur may come. The click is quiet.
+- **Minotaur:** plates only react to the player. The room costs a Minotaur 4 extra path cost a tile and slows it to 0.8 inside (it picks the long way round more often).
+- **Prize:** three tiles on the far side. Gold at 1.3 times a vault pile (`TRAP_LOOT_GOLD_MULT`, about 130 for the room) or a 12 percent Aegis, never two Aegis, **never a weapon**
+  (`trapLootPick`, `placeTrapRoomLoot`, the one place treasure rooms get loot; a later kind only names its prize tiles in `room.st.prize`).
+  Placed after the vault's loot in `initGame`. Taking all three marks the room `cleared`. The plates stay live, so the way out is no safer.
+- **Saved:** plates (timers included) and arrows in flight live in `room.st`, so a suspended run brings them back.
+- **Sounds:** `arrow_shot.mp3` and `plate_click.mp3`, with code made stand-ins (see chapter `SOUNDS`).
+- **Tuning knobs:** `ARROW_REARM_MS`, `arrowTellMs`, `arrowSpeed`, the 0.35 bare floor chance in `arrowWallBuild`, `TRAP_LOOT_GOLD_MULT`.
+- Tests: `tests/arrow_wall.test.js`. The framework tests (`tests/trap_rooms.test.js`) remove the real kinds so they test the framework alone.
+- The Daily maze changes with this step, since the Daily uses every kind its tier allows.
+
+#### 16. As built: the Hallway of Blades (step 3)
+
+Kind id `blades` (never rename). A **shortcut room**: a hallway 2 tiles wide and 7 or 9 long, running either way, with a 2 wide door at each end.
+Opens after **12 escapes**, Tier II and up. The doc's first sketch said 1 wide, but a shortcut has to let a Minotaur through (section 5), so it is 2 wide.
+
+- **The blades:** one every other tile, so the entry tile, the exit tile and every tile between two blades are **safe gaps** (3 blades in a 7 hallway, 4 in a 9).
+  Each sits in a slot in the long wall (alternating sides) and slides across the whole width. Drawn as a steel bar with teeth; the lane it runs in is a faint groove.
+- **The beat of one blade:** open (safe) -> tell -> out (110 ms) -> hold (190 ms) -> back (140 ms). The slot glows amber and **clacks** when the tell starts, and the tip trembles out of the slot.
+  Nothing cuts during the tell. The numbers come from `bladeTimes()`: tell `max(520, 740 - 50 * tier)` ms (590 on Tier III, 520 from Tier V, **never under half a second**),
+  open `max(1000, 1900 - 150 * tier)` ms (1450 on Tier III, 1150 from Tier V). The Daily uses the Tier III beat for everybody.
+- **The rhythm:** every blade has its own phase, set when the room is built (a step of 0.2, 0.33 or 0.5 of the cycle between neighbours), and all of them run on **one clock that never stops**,
+  so the pattern can be learned by watching from outside the door. A long frame is cut to 50 ms so a blade never skips past its tell.
+- **The cut:** the swept part of the blade against the player's centre, with the tip 0.1 tile generous to the player (`bladesUpdate`). A hit goes through `trapHurt` ("CUT DOWN BY A BLADE TRAP"). An invincible player is missed.
+- **Fair by test:** a scripted careful walker (waits in a gap until the next blade stays safe for the crossing) gets through on every tier, both directions, 30 mazes (`tests/blades.test.js`).
+- **Noise:** a swing is loud (`trapNoise`, range 14 x 0.7, about 10) **only while the player is in the hallway or at a door**, at most one noise every 2.4 s. When nobody is in it the room still clacks and swings
+  (heard by distance) but the Minotaur is not called.
+- **Minotaur:** never hurt. It pays 3 extra path cost a tile and walks at 0.85 inside, so it often takes the long way round, but the shortcut is open to it.
+- **No prize:** a shortcut room pays nothing (its reward is distance saved). `placeTrapRoomLoot` skips it.
+- **Placement:** needs the way round (with the room walled off) to be at least `max(24, 2.5 x the way through)`. New in the framework: a kind can set `longAxis` so its doors go at the two short ends, never in the long walls,
+  and a wide-doored kind is turned down cheaply when there is no 2x2 of floor to open onto at both ends (`_trapWideDoorsPossible`), so it can try 400 spots instead of 60. In 25 mazes per tier
+  with only this kind open, 35 to 41 of 50 rooms were placed (before: 16 to 23). Where it finds no spot, `stampTrapRooms` falls back to another open kind.
+- **Saved:** the beat of every blade lives in `room.st` (`blades[i].t`), so a suspended run carries on from the same moment.
+- **Sounds:** `blade_clack.mp3` (the tell) and `blade_swing.mp3` (the swing), with code made stand-ins (see chapter `SOUNDS`).
+- **Tuning knobs:** `bladeTimes()` (open, tell, out, hold, back), the step list `[0.2,0.33,0.5]` and the lengths 7 and 9 in `bladesBuild` and the kind's `size`, `minoCost` and `minoSlow`, the 2.4 s noise limit, the 0.5 tile cut width in `bladesUpdate`.
+- Tests: `tests/blades.test.js`. `?trapdemo=blades` in the address shows only this room.
+- The Daily maze changes with this step, since the Daily uses every kind its tier allows.
+
+#### 17. As built: the Pitfall (step 4a)
+
+Kind id `pitfall` (never rename). A **treasure room**, 5 by 7 or 7 by 5, one narrow door. Opens after **16 escapes**, Tier II up. Built like the arrow wall: backwards from the prize.
+
+- **The floor:** flagstone seams everywhere. Off the safe path every tile is plain (25 percent), **cracked and solid** (37 percent) or **cracked and hollow** (38 percent). Some solid path tiles carry a crack too, so cracks alone do not give the way away.
+  **Dust sifts from the hollow ones** (a puff for 0.75 s every 1.9 s, each on its own beat). Dust is the tell.
+- **Stepping on a hollow tile:** it cracks (sound) and crumbles after `pitTellMs()`, `max(520, 760 - 50 * tier)` ms, never under half a second. Step off in time and nothing happens, but **the tile is a hole for good** (saved).
+  Stay and you fall. Walking into a hole is a fall at once. A hole is drawn black with a rim, so it cannot be missed.
+- **A fall:** one hit point through `trapHurt` ("FELL INTO A PIT"). On 1 HP that is death. With a spare hit point you **climb out for 2.2 s**: `_trapLockMs` makes `movePlayer` do nothing (the one framework
+  addition for this), a loud thud (`trapNoise` x 0.8), a "CLIMBING OUT" toast, then you stand on the first solid tile inside the door. An invincible player (just hurt, or the Aegis) does not fall.
+- **Safe by construction:** the path of solid tiles from the first tile inside the door to the three prize tiles never includes a hollow tile (tested over 25 mazes), so a hole can never close the way in or out.
+- **Prize:** the three far tiles, gold or a rare Aegis (the shared `placeTrapRoomLoot`, never a weapon). Taking all of it marks the room cleared; the floor stays hollow.
+- **Minotaur:** only the player sets tiles off. Path cost 3, walks at 0.85 inside.
+- **Saved:** every tile's state and timer, and a climb in progress (the lock comes back with it).
+- **Sounds:** `pit_crack.mp3` (a tile starts to go), `pit_fall.mp3` (a tile gives way, or you drop), code made stand-ins.
+- **Tuning knobs:** the tile odds in `pitfallBuild`, `pitTellMs`, `PIT_CLIMB_MS`, the dust cycle in `pitfallDraw`.
+- Tests: `tests/pitfall.test.js`. The prize and path code is a copy of the arrow wall's (so the Daily draws of the arrow wall did not change); a later clean up could share it.
+
+#### 18. As built: the Rolling Stone (step 4b)
+
+Kind id `rolling_stone` (never rename). A **shortcut room**: 4 tiles across and 9 or 11 long, either way, a 2 wide **lane** down the middle with a 2 wide door at each end, lined up with the lane (`doorOk`, new in the framework).
+Opens after **20 escapes**, Tier II up. A Minotaur fits through (tested with a size 2 path).
+
+- **The niches:** the two outer lines are wall, except **a niche every other tile**, alternating sides (4 in a 9 hallway, 5 in an 11). A niche is a green floor square with a chevron pointing into it. While the rumble runs the niches pulse.
+- **The plate:** across both lane tiles in the middle, so **you cannot cross without pressing it**. Drawn as an outlined box with a circle.
+- **Pressing it:** a click, a long rumble (`boulder_roll`, heard up to 30 tiles away), dust falls at the end the boulder will come from, and a **loud** noise (`trapNoise` x 1.2, about 17). The tell is `stoneTellMs()`,
+  `max(900, 1300 - 80 * tier)` ms (1140 on Tier II down to 900 from Tier V). Then the boulder starts, **from the end you were heading for**, so it rolls at you.
+- **The boulder:** two tiles across, `stoneSpeed()` 5.5 tiles a second on Tier II up to 7 from Tier V. It crushes (one hit point, "CRUSHED BY A BOULDER") anything on the lane: the hit is a circle of 1.2 tiles around its centre line. A niche is 1.5 tiles off that line, so a player in one is missed.
+  An invincible player is missed. It rolls out through the far door and is gone.
+- **Reload:** the plate loads again 6 s after the boulder has gone. Standing on a spent plate does nothing.
+- **Fair by test:** a runner who dives for the nearest niche the moment the plate goes down lives on every tier and from both directions (30 mazes), with a lot of time to spare. The farthest nearest niche is about 3 steps away.
+- **Dark corridors:** the boulder is drawn but follows the fog like everything else, so it may only be seen when close. The rumble, the dust and the pulsing niches are the warning.
+- **Minotaur:** it does not press the plate and is not hurt. Path cost 5, walks at 0.85 inside, so it usually takes the long way round.
+- **No prize:** a shortcut pays nothing.
+- **Saved:** the plate's cooldown, the tell and the boulder in flight.
+- **Sounds:** `boulder_roll.mp3` (a 2.4 s swelling rumble), plus the shared `plate_click.mp3`. Code made stand-in.
+- **Placement:** in 25 mazes per tier, 28 to 35 of 50 rooms were placed with this kind alone open. Where it finds no spot another open kind is used.
+- **Tuning knobs:** `stoneTellMs`, `stoneSpeed`, `STONE_REARM_MS`, the niche spacing in `stoneBuild`, the 1.2 tile hit radius in `stoneUpdate`, the lengths 9 and 11.
+- Tests: `tests/rolling_stone.test.js`.
+- The Daily maze changes with this step.
+
+#### 19. As built: the trap art import (step 4c)
+
+Alex made three Pixellab pieces: a sword, a spiked hinge door and a vent. Each zip is one PNG strip of 8 static views of the same object (south, south-east, east, north-east, north, north-west, west, south-west). They are not animations, so every trap turns them in code.
+
+- **Where they live:** the zips are kept in `pixellab/traps/` (`Sword_Trap`, `Spiked_Door`, `Vent`). `python3 scripts/import_trap_art.py` copies each strip unchanged to `sprites/traps/blade.png` (cell 80), `hinge_door.png` (cell 128) and `vent.png` (cell 64) and writes `sprites/traps/traps.json`. `--check` exits 1 when they are out of date. This is a separate path from `scripts/import-pixellab.js`, which is for characters only. A new trap piece is a zip in `pixellab/traps/` plus a row in `NAMES` in the script.
+- **`TrapArt`** (in `labyrinth.html`, before the blades): `want(name)` loads a strip when first asked and trims each of the 8 views to its own pixels, `draw(name, dir, x, y, {h, rot, pivot, flip, alpha})` scales the trimmed view to the height `h`, turns it by `rot` about `pivot` (fractions of the trimmed view) and draws it with smoothing off. It returns false until the picture has loaded, so a trap draws its code made shape first and the picture takes over when it arrives.
+- **Sword (used now):** the `south` view turned a quarter turn so the point runs across the hallway. The blades room clips it to the hallway so the part still in the wall slot is hidden. The old drawn steel bar stays as the fallback.
+- **Door (step 5):** the thin `east` view is a side view of the slab (spikes on its right, hinge cylinders on its left). Drawn in plan it is a bar turned about its hinge end, so the swing is a rotation from lying along the hallway (0 degrees) to across it (90 degrees). Use `rot: Math.PI/2 + swing` with the pivot on the hinge, checked in a preview at 0, 30, 60 and 90 degrees. Use `west` or `flip` for spikes on the other side. `south` is the spiked face and `north` the back, for a door seen closed.
+- **Vent (step 5):** the `south` view is a round floor grate. The fire is drawn in code: an orange glow under the grate as the tell, then flames and a bright core while it burns. `north` has the latch at the top if a vent ever needs turning.
+- **Tests:** `tests/trap_art.test.js` (files, sizes, manifest, script check, trimming, drawing maths, blades with and without the picture).
+- Both pieces are used by step 5, see section 20.
+
+#### 20. As built: the Spiked Hinge Door and the Fire Vents (step 5)
+
+##### 20.1 Spiked Hinge Door
+
+Kind id `hinge_door` (never rename). A **shortcut room**: a hallway 2 wide and 7 or 9 long, either way, a 2 wide door at each end (the framework's `longAxis`, like the blades). Opens after **24 escapes**, Tier II up.
+
+- **The door:** hung on a hinge a little inside the long wall, 1.8 tiles long, drawn from the imported `hinge_door` art (the thin `east` view turned about its hinge end, flipped so the spikes lead the swing; a plank with teeth is the fallback). It rests flat on the wall, so it is **open**.
+- **A station:** a door owns two tiles along the hallway. The tiles before it, between two doors and after it are safe for ever (tested, both rows). A 7 hallway has one door (tiles 2 and 3), a 9 has two, hung on opposite walls half a beat apart (tiles 1, 2 and 5, 6), so tiles 3 and 4 are a gap to wait in.
+- **The beat:** open -> tell -> swing (300 ms) -> hold across (450 ms) -> swing back (380 ms). The hinge squeaks and the door shudders in the tell, and nothing hurts. The hit is the door's whole length (centre line, 0.38 tile reach) from the first moment of the swing until it is flat again. The swept quarter circle is tinted on the floor (amber in the tell, red while it moves) so the danger reads in the dark.
+- **Times** (`hdoorTimes()`): open `max(1250, 2300 - 190 * tier)` ms, tell `max(600, 900 - 60 * tier)` ms (never under half a second). The Daily uses the Tier III beat. The clock never stops, so the rhythm can be learned from outside.
+- **Fair by test:** from anywhere in a station you can reach safe ground within the tell, and a scripted careful walker (waits for a door to stay still long enough, never stops inside one) gets through both ways, along either wall, on every tier, over 32 mazes (`tests/hinge_door.test.js`).
+- **Noise:** the slam when the door reaches the far wall is loud (`trapNoise` x 0.7) **only while the player is in the hallway or at a door**, at most every 2.4 s. The squeak and slam sound for anyone nearby.
+- **Minotaur:** never hurt. Path cost 4, walks at 0.85 inside, so it often takes the long way round.
+- **No prize.** **Saved:** every door's beat time in `room.st.doors[i].t`.
+- **Sounds:** `hinge_squeak.mp3` (the tell) and `door_slam.mp3` (the door reaches the far wall), code made stand-ins.
+- **Tuning knobs:** `hdoorTimes()`, `HDOOR_LEN`, `HDOOR_HIT`, the hinge offsets in `hdoorGeom`, the station tiles `[2]` and `[1, 5]` in `hdoorBuild`.
+- **Placement:** in 25 mazes per tier with only this kind open, 35 to 41 of 50 rooms were placed.
+
+##### 20.2 Fire Vents
+
+Kind id `fire_vents` (never rename). A **treasure room**, 5 by 7 or 7 by 5, one narrow door. Opens after **28 escapes**, Tier II up. Built backwards from the prize, like the arrow wall.
+
+- **The floor:** a staircase of tiles from the first tile inside the door to the three prize tiles (`room.st.path`). **Every second tile of it is a bare island** (the entry tile first) and the tiles between are vents, so a vent is never crossed without a safe tile on each side. Off the path about 55 percent of the tiles are vents too. Prize tiles are bare.
+- **The beat of a vent:** dark (safe) -> glow and a pulsing ring and a hiss (the tell) -> flames -> cooling (safe). `ventTimes()`: dark `max(1450, 2300 - 170 * tier)`, tell `max(600, 900 - 60 * tier)` (never under half a second), fire 900 ms, cool 300 ms. The Daily uses the Tier III beat.
+- **Waves:** a vent is in group `(row + col) mod 3`, and the three groups run a third of a beat apart, so fire rolls across the room in diagonal bands. The pattern can be read from the door.
+- **The burn:** only the tile the flames stand on, only while they burn (`trapHurt`, "BURNED BY A FIRE VENT"). A tile you only stand beside is safe. An invincible player is missed.
+- **The light:** burning vents cut the fog open (a kind may give `lights(room)`, circles in world pixels; `drawTrapLights` in the fog code cuts them with destination-out). The glow in the tell is dim, the flames bright, cooling fades. This is the "fire also lights the room" bonus against the fog, and it is also a way to see the room from the door.
+- **Fair by test:** the scripted careful walker (leaves an island only when the vent ahead stays dark long enough to cross) reaches the prize and returns on every tier, over 30 mazes (`tests/fire_vents.test.js`).
+- **Noise:** one hiss and one roar a group, not a sound a vent. A roar calls `trapNoise` (x 0.6) **only while the player is in the room or at its door**, at most every 2.4 s.
+- **Prize:** the shared `placeTrapRoomLoot`: gold (1.3 times a vault pile) or a 12 percent Aegis, never a weapon. Taking all of it clears the room; the vents keep burning.
+- **Minotaur:** never hurt. Path cost 4, walks at 0.8 inside.
+- **Saved:** every vent's clock in `room.st.vents[i].t`.
+- **Sounds:** `vent_hiss.mp3` (the tell) and `fire_roar.mp3` (the burst), code made stand-ins. The vent grate is the imported `vent` art; the flames, glow and ring are drawn in code.
+- **Tuning knobs:** `ventTimes()`, the 0.45 bare chance in `ventsBuild`, the group count 3, the light radius in `ventsLights`.
+- **Placement:** in 25 mazes per tier with only this kind open, 39 to 47 of 50 rooms were placed.
+
+##### 20.3 Framework changes
+
+- `kind.lights(room)` (optional) and `drawTrapLights(bleed)`, called from `drawFog` after the fog is cut. Another kind that glows can use it.
+- The Daily maze changes with this step.
+- Tests: `tests/hinge_door.test.js`, `tests/fire_vents.test.js`. Six kinds together soaked in 24 mazes (72 rooms, 900 ticks each, with drawing): 0 errors.
+
+#### 21. As built: the Statue Room, the first puzzle room (step 6)
+
+Kind id `statues` (never rename). A **treasure room**, 5 by 7 or 7 by 5, one door **one tile wide**. Opens after **32 escapes**, Tier II up.
+
+##### 21.1 The puzzle
+
+- **Statues:** three on Tier II, four from Tier III. Each stands on a pedestal, carries a sign (sun gold, moon blue, star white, eye green, all different in one room) and faces north, east, south or west. A bold pointer in the sign's colour shows the facing.
+- **The clue:** two signs with arrows pointing at each other. It is carved on a plaque on the first tile inside the door, and shown large at the bottom of the screen as soon as you stand in the room, with the words "THE DOOR WILL SEAL BEHIND YOU". So the clue can be read before you commit.
+- **Sealing:** one step past the plaque the door slams (a full trap noise, so a Minotaur may come and wait outside), the doorway turns to stone and the **gas meter** starts under the clue.
+- **Turning:** stand beside a statue and press interact (E, or the wrench on a phone). One press is a quarter turn clockwise, 0.3 s. It is a press, not a hold: with up to six turns to make, a hold was too slow on a phone. The statue a press would turn has a pulsing ring. Between two statues the one you face is chosen.
+- **Solved** when the two statues on the plaque face each other. The door opens, the gas stops, the room is cleared and stays open for good. The other statues are there to mislead and turning them does nothing.
+- **Built backwards, so always solvable:** the pair is placed in one row or column with nothing between, then both are turned to a wrong facing. Two to six presses solve it (tested with the real button over 30 mazes).
+- **The gas:** `statueGasMs()`, `max(20000, 34000 - 3000 * tier)` ms: 28 s on Tier II, 25 on III, 22 on IV, 20 from V. The Daily uses 25 s. A green haze thickens as it runs down, a warning sounds under a third, the bar turns red. When it runs out the gas takes **one hit point** ("CHOKED ON THE GAS") and the meter starts again from half, so a player with hit points to spare can still finish. An invincible player is spared that hit.
+- **Prize:** five tiles of gold along the far wall (the shared `placeTrapRoomLoot`: 1.3 times a vault pile each, a 12 percent Aegis, never a weapon). About 215 gold, the richest room so far. It can be taken before or after solving.
+
+##### 21.2 Where it departs from the first design
+
+- **The Minotaur cannot come in.** Section 5 said puzzle rooms would have 2 wide doors. With a sealing door that could shut a Minotaur in with you, which is not a fair death. The door is one tile wide, like the vault, and the Minotaur waits outside. The slam is what calls it.
+- **A press, not a hold** (above).
+
+##### 21.3 Framework additions (for the next puzzles)
+
+- `kind.fortress`: the ring and everything inside hold against the pickaxe ("THIS STONE WILL NOT BREAK"), dynamite and a Bruiser's charge (the charge ends at the ring, and he does not charge again for 4 s or while you stand in a fortress). `trapWallLocked(r, c)` is asked by every place that turns wall into floor during play. **A new place that breaks walls must ask it.**
+- `kind.interact(room)`: `playerInteract` asks the room first (`trapInteract`); true means the press was used.
+- `kind.hud(room, context, width, height)`: drawn over the fog in screen pixels (`drawTrapHud`), for a clue and a meter.
+- `kind.seeThrough(room)`: solid cells that sight passes over (`_trapGlass`, read by `losCast`). A pedestal is a wall to feet and not to eyes, so the room is not full of shadows.
+- A sealed room with nobody inside (a blink out) opens and resets its meter.
+
+##### 21.4 The rest
+
+- **Pedestals** stand only where the row and column inside the room are both odd, so each is a pillar with floor on all four sides and no tile can be cut off (tested).
+- **Saved:** every statue's facing, the meter, solved, and the sealed door (the framework's `sealed`).
+- **Sounds:** `statue_turn.mp3`, `gas_hiss.mp3`, `puzzle_solved.mp3`, plus `door_slam` and `door_open`. Code made stand-ins.
+- **Art:** drawn in code for now. Pixellab statues can replace `statuesDraw`'s figure later through `TrapArt`.
+- **Tuning knobs:** `statueGasMs`, `statueCount`, `STATUE_TURN_MS`, the half refill and the 0.3 warning in `statuesUpdate`, five prize tiles.
+- **Placement:** in 25 mazes per tier with only this kind open, 39 to 46 of 50 rooms were placed. Seven kinds together soaked in 28 mazes (84 rooms): 0 errors.
+- **Not done:** the tap-to-enlarge plaque (the screen panel does that job), the other five puzzles, a contract or achievement for it. The gas does not harm a Minotaur (none can be inside).
+- Tests: `tests/statues.test.js`. The Daily maze changes with this step.
+
+
+#### 22. As built: three more puzzle rooms and the puzzle shell (step 6, the rest of the first batch)
+
+Kind ids `levers`, `memory` and `runes` (never rename). All three are treasure rooms, 5 by 7 or 7 by 5, one door one tile
+wide, fortresses, Tier II up. They open after **36, 40 and 44 escapes**, so the ladder is now statues 32, levers 36, memory
+40, runes 44. Each pays the shared treasure prize (gold at 1.3 times a vault pile, a 12 percent Aegis, never a weapon):
+levers pay four tiles (the easiest puzzle), memory and runes five. `?trapdemo=levers`, `?trapdemo=memory` and
+`?trapdemo=runes` show them.
+
+##### 22.1 The puzzle shell (what every puzzle room shares)
+
+The statue room's sealing, meter and drawing were lifted into functions every puzzle uses, so a new puzzle is only its
+own rules and pictures. The statue room runs on them with no change in behaviour (its 18 tests were the guard).
+
+- `puzzleBase(room, nPrize)`: the plaque tile (`entry`), the prize tiles along the far wall, the meter (`gas`, `gasMax`) and the flags. A kind builds `room.st` from it.
+- `puzzleTick(room, dt, {solved, seal, hold, onSeal, onReset})`: one step past the plaque tile the door slams (a full trap noise), the doorway turns to stone and the meter starts; `solved` opens the door for good; a sealed room with nobody inside opens and resets; the meter runs, warns under 30 percent, and on empty takes one hit point and starts again from half. `hold` makes the meter wait (the memory tune).
+- `puzzlePenalty(room, frac)`: a wrong move costs a share of the meter, and can run it out (the same hit).
+- `puzzlePlaque`, `puzzleHud`, `puzzleGasDraw`: the plaque on the entry tile, the large clue and the meter on the screen, and the green haze. A kind only supplies `clueFn(context, R, maxWidth)`.
+- `puzzleFrame(room)`: the room seen from its door (`u` inward, `v` across; `cell(u, v)`), `puzzleMount` and `puzzleMountAt` for things set into a wall that you stand in front of, `puzzleSeqClue` for a row of signs, `puzzleShuffle` for seeded shuffles.
+- `puzzleGasMs()`: 28 s on Tier II, 25 on III, 22 on IV, 20 from V (the Daily is a Tier III meter). `statueGasMs()` is the same number.
+
+##### 22.2 Lever Room (`levers`)
+
+- Levers stand in the two **side walls**, from two tiles in to one short of the far wall, so none is on the plaque tile's wall or the prize line. Each has a sign (sun, moon, star, eye, all different). Press interact in front of one (a press, not a hold).
+- The carved order is a row of signs on the plaque and on the screen, with a tick on each one done and a ring on the next.
+- Three levers on Tier II, all in the order. From Tier III there are four and the order uses three (**the fourth is a decoy**, pulling it is wrong). From Tier IV the order uses all four.
+- A right pull throws the lever (a clunk). A wrong pull throws every lever back, plays a low buzz, costs **16 percent of the meter** and starts the order again. A lever already thrown swallows the press.
+
+##### 22.3 Memory Tiles (`memory`)
+
+- Four pads on the odd lattice of the room (a free tile all round each), each with a sign and a note (a major arpeggio: pitches 1, 1.26, 1.5, 2 of one bell sound).
+- The door seals, then after a short wait the pads light and ring in a tune (**the meter waits**). Then it is your turn: **stand on a pad until its ring fills (0.4 s)**, because a walk through a tile takes 0.24 s and must not count. Step on the pads in the same order. A pad you were standing on when the tune ended does not count until you step off and on.
+- The tune is four notes on Tier II, five on III, six from IV, never the same pad twice running. Each note is 0.7 s on Tier II down to 0.5 s.
+- A wrong pad costs **12 percent of the meter**, resets your place and plays the tune again (the meter waits during it). Press interact while sealed in to hear it again for **10 percent**; pads are inert and the press is free while it plays.
+- On the screen the four signs light with the notes and one dot per note fills as you get them right, so it can be followed with the sound off.
+
+##### 22.4 Rune Wheels (`runes`)
+
+- Wheels in the **far wall**, two tiles apart with a carved chain between neighbours. Each shows one of four runes. The carved row of runes (plaque and screen) is the goal; a green bar under a rune lights when that wheel already shows it.
+- Press interact in front of a wheel to turn it to its next rune, **but it also turns its neighbours** (the chain). The two end wheels have one neighbour.
+- Three wheels, or four from Tier IV in a room whose far wall is seven wide.
+- **Built backwards**, so it is always solvable: the goal is picked, then the presses that scramble it (3 to 5 turns on Tier II, 4 to 7 on III, 5 to 9 with four wheels). The linking has an inverse mod 4 for three and four wheels, so the answer is unique and `st.need` is exactly the fewest turns. The test searches every state to prove it.
+- No gas cost for a turn, only time: the number to find is small, but each turn is a walk to a wheel.
+
+##### 22.5 The rest
+
+- **Fortress:** all three ask for `fortress`, so the pickaxe, dynamite and a Bruiser's charge cannot get in or out.
+- **Saved:** pads, levers, wheels, the tune and your place in it are plain data in `room.st`, saved with the framework's `sealed`.
+- **Sounds (stand-ins made in code):** `lever_pull.mp3`, `puzzle_wrong.mp3` (shared by levers and memory), `pad_note.mp3` (one bell, played at four pitches by the `basePitch` argument of `playSoundAt`) and `rune_turn.mp3`, plus the existing slam, hiss, solved and door sounds. Rows are in chapter `SOUNDS`.
+- **Art:** drawn in code (plates in the wall, handles, glowing pads, runes drawn as strokes). Pixellab art can replace any of it later through `TrapArt`.
+- **Tuning knobs:** `LEVER_WRONG_COST`, `leverCounts`, `MEMORY_DWELL_MS`, `MEMORY_WRONG_COST`, `MEMORY_REPLAY_COST`, `memoryLen`, `memoryStepMs`, `RUNE_TURN_MS`, the scramble range in `runesBuild`, and the unlock numbers 36, 40 and 44.
+- **Placement** (25 mazes per tier, only this kind open, 2 rooms asked for): levers 44, 40, 40, 34 of 50 on Tiers II to V; memory 44, 40, 39, 38; runes 48, 41, 41, 35. All ten kinds together soaked in 28 mazes (55 rooms, 900 ticks each, then walked into and sealed): 0 errors.
+- **Not done:** the other two puzzles in section 4 (plates and blocks needs the player to push a block, which touches how the player moves, so it is a larger build; glyph hopscotch fires arrows from the walls), a contract or achievement for any puzzle, and real art and recordings.
+- Tests: `tests/levers.test.js` (also covers the shell), `tests/memory_tiles.test.js`, `tests/rune_wheels.test.js`, helper `tests/puzzle_util.js`. The Daily maze changes with this step.
+
+#### 23. As built: Glyph Hopscotch, the fifth puzzle room (step 6)
+
+Kind id `glyphs` (never rename). A **treasure room**, 5 by 7 or 7 by 5, one door one tile wide, a fortress, on the puzzle shell (section 22.1). Opens after **48 escapes**, Tier II up. `?trapdemo=glyphs` shows it. It pays five tiles of gold on the far wall, like the statue room, and they are behind the hazard.
+
+##### 23.1 The puzzle
+
+- **The floor** is flagstones, each carved with one of eight glyphs (the four signs and four runes, `puzzleGlyph`). The plaque tile just inside the door carries the clue instead of a glyph.
+- **The carved row** is a few glyphs in order, on the plaque and on the screen (the shared row of signs: ticks on the ones behind you, a ring on the next). It is **3 glyphs on Tier II, 4 on III, 5 from IV**, all different.
+- **The rule** (`hopSafe(last, pos)`): you start before the first glyph. From the door you may step only onto the first glyph of the row. From a tile in the row you may step onto **the next glyph, the same glyph, or the one before**. Going back one means the way out is the way in. A glyph not in the row is never safe. Walking back onto the plaque tile puts you back at the start.
+- **Wrong tile:** after standing on it for 150 ms (so grazing a corner at normal speed, 240 ms for a whole tile, is judged by the same clock and a clip is not) the tile glows red, a click sounds, and after the tell an **arrow flies across a lane**. The tell is `hopTellMs()`, `max(520, 780 - 60 * tier)` ms. The arrow is the arrow wall's: 9.5 tiles a second, one hit point ("SHOT BY AN ARROW TRAP"), a full trap noise, missed by an invincible player.
+- **The lane always crosses the way you came.** If you stepped in along the room the arrow runs across it, if you stepped in sideways it runs along it, if you cut a corner it runs across. So **one step back to the tile you stood on is always out of the lane** (tested over 30 mazes at every tier). Stepping back is always safe because the tile you came from is your place in the row.
+- **Solved** when you stand on a far wall tile carrying the last glyph of the row, having got there by the rule. The door opens, the meter stops, the arrows go and the floor is safe, so the gold is taken in peace.
+- **The tile you stand on when the door slams is not judged** (a test caught the opposite: walking straight in over the first tile could fire an arrow before the clue had been read). It counts only if it is the first glyph.
+- **Built backwards, so always solvable:** a random staircase of tiles runs from beside the plaque tile to the far wall, long enough to hold the whole row, with the row spread along it in order (every glyph on at least one tile). Every other tile gets a random glyph, so some rooms have a second way across and some make you wind. Tested by a search over (tile, place in the row) in 120 mazes.
+- **Gas:** the shell's meter, 28 s on Tier II down to 20 s from V. Wrong tiles do not cost gas; the arrow is the cost.
+- **Minotaur:** none fits the door. **Saved:** the glyphs, your place in the row, the tell clocks and arrows in flight (plain data in `room.st`). A sealed room with nobody inside opens and resets, arrows cleared.
+
+##### 23.2 The rest
+
+- **New in the shell's neighbourhood:** `puzzleGlyph(c, g, R)` (eight glyphs; `puzzleSeqClue` now uses it, the lever room is unchanged for glyphs 0 to 3).
+- **Sound:** `glyph_step.mp3`, a soft stone tick and a faint chime for a right tile (a stand-in made in code). The wrong tile reuses `plate_click` and the arrow reuses `arrow_shot`. Rows are in chapter `SOUNDS`.
+- **Art:** drawn in code (flagstones, carved glyphs, a red lane in the tell, an arrow). Pixellab glyph tiles can replace it later.
+- **Tuning knobs:** `HOP_DWELL_MS`, `hopTellMs`, `hopRowLen`, `HOP_ARROW_SPEED`, the sideways chance (35 percent, then 60 when the path is too short) in `hopBuild`, the unlock 48.
+- **Not done:** the other puzzle in section 4, plates and blocks (the player pushes a block, so it touches how the player moves: a Fable build); a contract or achievement for any puzzle.
+- Tests: `tests/glyph_hopscotch.test.js` (17). The Daily maze changes with this step.
+
+#### 24. As built: the second art import (boulder, flagstones, plates, statues)
+
+Eleven more Pixellab strips, imported with the same script as section 19 (`python3 scripts/import_trap_art.py`, zips in `pixellab/traps/`, strips in `sprites/traps/`, `--check` says whether they match). A zip that holds several states is named in `NAMES` by its whole "Name-State" (a plain "Cracked" would be four things). All are 8 view strips (south, south-east, east, north-east, north, north-west, west, south-west). Each room draws its code made shapes until the picture loads and when it never does.
+
+| Strip (game name) | Cell | Used by |
+|---|---|---|
+| `flag_plain`, `flag_cracked`, `flag_crumble`, `flag_hollow` | 64 | Pitfall: safe tile, cracked tile, a tile giving way (with the shake), the hole |
+| `plate_idle`, `plate_pressed` | 64 | Arrow Wall plates, and the two lane tiles of the Rolling Stone plate. Raised when ready, sunk (and dimmed) when pressed or reloading |
+| `boulder` | 128 | Rolling Stone: the 8 views are stepped through as it rolls |
+| `statue_sun`, `statue_moon`, `statue_star`, `statue_eye` | 64 | Statue Room: one per sign |
+
+- **`TrapArt.draw` gained `cell`** (and every view now records its offset in the cell, `ox` and `oy`): `{cell: px, pivot: [fx, fy]}` sizes the whole cell, not the trimmed pixels, so the views of a turning statue keep one scale and their feet in one place. The other options are unchanged.
+- **Pitfall:** every tile of the room is a flagstone with a little grout. **A solid cracked tile and a hollow cracked tile use the same picture**, so the dust is still the only tell. The crumbling picture shakes as the drawn one did.
+- **Statues:** the view nearest the facing (`STATUE_VIEW`), so a quarter turn passes through the in-between view. The art faces the way the statue faces, but a small pointer in the sign's colour stays on the floor in front of each statue: the pair is read from the facing and it must not hide in a 22 pixel sprite.
+- **Plates:** the arrow wall's chevron stays on top, since the picture has no direction.
+- **Boulder:** the view changes every 0.55 radius rolled, and the drawn ball is still the fallback.
+- **Used views:** flagstones `east` (the `south` view is a slight trapezoid), plates `south`, boulder all eight, statues the compass view. The Idle plate's north view has a stray white outline, so it is never drawn.
+- **Not imported (still code drawn):** lever and rune wheel plates, memory pads, glyph flagstones, the arrow, the niche floor.
+- Tests: `tests/trap_art.test.js` (12 now): the files and zips, the script check, which picture each room asks for, the fallbacks.
+
+#### 25. As built: Plates and Blocks, the sixth puzzle room (step 6, the last of the catalogue)
+
+Kind id `plates` (never rename). A **treasure room**, 5 by 7 or 7 by 5, one door one tile wide, a fortress, on the puzzle shell (section 22.1). Opens after **52 escapes**, Tier II up. `?trapdemo=plates` shows it. Five tiles of gold on the far wall.
+
+##### 25.1 The puzzle
+
+- **Blocks and plates:** stone blocks stand on the floor and as many plates are set into it. **Two of each to Tier III, three from Tier IV.** Seat a block on every plate (any block on any plate) and the door opens.
+- **Pushing:** walk into a block and keep walking. After **160 ms** of leaning (`PLATE_PUSH_MS`) it slides one tile away from you. Keep the stick held and it goes on, a tile at a time, as you follow it. A brush past does nothing. You must press mostly along one axis (not at a slant) and stand squarely behind the block (within 0.3 of a tile of its line).
+- **A block will not go** into the wall, another block, the plaque tile, the far line where the gold lies, or a tile with anything lying on it (a dropped item or a mine). It cannot be pulled.
+- **Stuck?** Press interact anywhere in the room: **every block slides back to where it began, for 12 percent of the meter** (`PLATE_RESET_COST`). It is free when nothing has moved. If you are standing where a block began you are put on the plaque tile, so you are never inside a block. The screen panel says so while you are sealed in.
+- **Nothing moves before the door seals** (so a block cannot be shoved from the plaque tile), and solved blocks are seated for good.
+- **The meter is one and a half times the shell's** (`PLATE_GAS_MULT`): 42 s on Tier II, 37.5 on III, 33 on IV, 30 from V. Pushing is slow work. The whole room can be read from the plaque tile before the door shuts.
+- **Laid out at random, then solved by a search** (`plateSolve`, over where the blocks are and which part of the floor you can reach). A layout is kept only when the fewest pushes are **3 to 6 on Tier II, 5 to 9 on III, 7 to 12 from IV**, the floor is in one piece at the start and when solved (so no tile, and no gold, is ever walled off), and the first step past the plaque is open. `st.need` is the fewest pushes. If 60 tries find nothing (it has not happened) a plain layout is used, each block one push from its plate.
+- **Minotaur:** none fits the door. **Saved:** where every block is (the saved maze holds them as solid cells, `room.st.blocks` says which), the pushes and the meter. A sealed room with nobody inside opens and puts the blocks back for nothing.
+
+##### 25.2 How it touches movement (the reason this was the careful build)
+
+- **A block is a solid cell of the maze**, like a statue's pedestal, that sight passes over (`seeThrough`). So walking, collision, the fog and the save all work as they did. A push swaps two cells (`plateMove`), then calls `trapIndex()` and `invalidateFloorCache()`.
+- **The one thing added to `movePlayer`:** it leaves the way the player is pressing this frame in `_pIntX`, `_pIntY` (a unit vector, zero when he is not pressing). `plateLean` reads it. Nothing in how the player moves has changed.
+- **Slow frames:** on a 30 frames a second phone a step is longer than the gap to the block, so the player cannot get nearer than the middle of his tile. The lean rule only asks that he is in the near half of the tile, and a test walks the puzzle at 33 ms frames.
+- A fortress: the pickaxe, dynamite and a Bruiser's charge cannot break a block (`trapWallLocked`).
+
+##### 25.3 The rest
+
+- **Sound:** `block_push.mp3`, a short heavy scrape (a stand-in made in code), played lower for the reset. A block landing on a plate reuses `plate_click`.
+- **Art:** the plates use the imported `plate_idle` and `plate_pressed` (section 24) with a pulsing gold outline that turns green when seated. The block is drawn in code; a Pixellab block can replace it later.
+- **`platePlan(room)`** gives the pushes that solve the room from where things stand (null when only a reset will do). The tests use it, and it is handy from the console.
+- **Tuning knobs:** `PLATE_PUSH_MS`, `PLATE_SLIDE_MS`, `PLATE_RESET_COST`, `PLATE_GAS_MULT`, `plateCount`, `plateNeedRange`, the unlock 52.
+- **Placement** (25 mazes per tier, only this kind open, 2 rooms asked for): 45, 40, 41, 37 of 50 on Tiers II to V. All twelve kinds together soaked in 28 mazes (70 rooms): 0 errors.
+- **Not done:** a contract or achievement, block art, a recording of the scrape. Inner walls or more blocks would make harder rooms; that is a tuning step.
+- Tests: `tests/plates_blocks.test.js` (16): the real keys and the real `movePlayer` walk the solution in 40 mazes with over a third of the meter left, the push rules, the reset, the save. The Daily maze changes with this step.
+
+#### 26. As built: interaction doors (step 6b)
+
+The hold-to-open heavy door of section 14.3, as a lock on a treasure room's front door. Built in the framework (no new kind id).
+
+- **Which doors:** a treasure room with one door gets a heavy door **half the time** (`HEAVY_DOOR_CHANCE`, 50 percent, drawn with `ri` so the Daily is the same for everyone). Shortcut rooms keep open doors. Puzzle rooms too can be behind one: it opens, and then the room seals behind you as before. None where there are no rooms (Tier I, Endless Siege, Hunter Mode).
+- **When it is locked:** at the very end of item placing in `initGame` (`lockTrapDoors`, right after `placeTrapRoomLoot`). Before that the room's prize, loot and the connectivity guard all see an open door, so **nothing about where things are placed changes**.
+- **The door:** a wall cell, to the player and to every Minotaur, so a Minotaur cannot enter a locked room. Drawn as dark planks, two iron bands and a ring handle. Standing beside it (one tile, not diagonal) shows "HOLD E TO OPEN" (HOLD 🔧 on a phone).
+- **Opening:** hold interact beside it. **1 second** (`DOOR_TYPES.heavy.holdMs`), half with the quick perk, scaled by the Steady perk like the dig. It uses the dig's bar ("OPENING THE DOOR"). Letting go, pressing a direction or stepping away cancels it and the clock starts again. The groan (`door_creak`) plays as the hold starts, `door_open` as it gives.
+- **Noise:** when it gives, a small creak: **40 percent of the trap noise range** (`DOOR_TYPES.heavy.noise`) through `trapNoise(null, ...)`, so it does not count as a sprung trap (the later "Untouched" contract can ignore it).
+- **Once open it stays open,** for the player and for a Minotaur that follows: a room entered through a door is a gamble, you cannot hide in it as you can in the vault.
+- **Breaking it:** the pickaxe, dynamite and a Bruiser's charge can still break a heavy door on a room that is not a fortress, like the vault. `trapDoorsSync` (every tick) sees the wall gone and marks the door open. A puzzle room's door is part of its fortress and holds.
+- **Saved:** `lk` (the lock) and `sh` (shut) per door in `trapRoomsSave`; a shut door is solid in the saved maze. An old save with neither loads open.
+- **Adding a door type:** one row in `DOOR_TYPES` (`holdMs`, `noise`, `label`) and `lockTrapDoors` choosing it. The stuck door (2 s, silent) and the forced door (0.5 s, loud) of section 14.3 are the two to add; they wanted a room to offer both, so they are not built.
+- **`?trapdemo=doors`** shows every kind with its treasure rooms locked. A plain `?trapdemo=1` or `?trapdemo=<kind>` leaves doors open so a room can be looked at.
+- **Sound:** `door_creak.mp3` (a stand-in made in code, a low rising groan). Row in chapter `SOUNDS`.
+- **Tuning knobs:** `HEAVY_DOOR_CHANCE`, `DOOR_TYPES.heavy` (`holdMs`, `noise`).
+- Tests: `tests/interaction_doors.test.js` (13). The old framework tests set `HEAVY_DOOR_CHANCE=0` so they still look at open doors. The Daily maze changes with this step.
+
+#### 27. As built: the guarded vault (step 6c)
+
+Some vaults are not reached straight from the maze. A **guard chamber**, a trap room, is stamped against the vault, the vault's one opening becomes the chamber's far door, and the chamber's own door is the way in. To reach the Slayer you cross the trap. Built in the framework (`stampVaultGuard`, `tryStampVaultGuard`); no new kind id.
+
+- **Which kinds can guard** (`guard: true` on the kind): the **arrow wall, the pitfall and the fire vents**. Their safe way (the plate free path, the solid tiles, the island path) is built to the tile in front of the vault door instead of to a prize. The chamber pays nothing: the vault is the prize.
+- **When:** never before Tier III. Then one roll a maze: **33 percent on Tier III, 40 on IV, 50 from V** (`trapGuardChance`), and about three in four of those find a spot. **Only a kind the profile has already met** can guard (`metTraps`), so a guard is never the first time you see a trap. The Daily does not look at the profile (it is the same maze for everyone, Tier III odds, every guard kind).
+- **Where:** the chamber may stand on **any side of the vault**. The vault's opening is moved to face it and the old one is walled up (the first build kept the opening where it was, and only one maze in four had room). The chamber's front door is one tile wide, in the wall facing away from the vault, so **no Minotaur fits** and the vault is as safe a place to hide as it was. Same keep-outs as any room (10 tiles from the spawn and the exit, clear of secret doors).
+- **On top of the count:** the guard is stamped first and does not use up one of the maze's rooms. Later rooms keep 5 tiles from it.
+- **Never mandatory still holds.** With the chamber (and so the vault) walled off the exit must be reached and at most 12 dead-end cells lost. **A guarded vault never holds the key**: not by the 40 percent vault roll, and not by the far-from-everything fallback either (a test caught the second). Tested with every room shut: exit, key and every item outside the rooms and the vault are reached.
+- **Cleared** when the player stands in the vault (`_runEnteredVault`), not by walking in. The traps stay live for the way back. First time into a guard chamber a toast says "THE VAULT LIES BEYOND THIS ROOM". The vault door's threshold is drawn gold.
+- **Heavy door:** a guard's front door can be a heavy door like any treasure room's (section 26). The vault door never is.
+- **Arrow wall:** no slit is ever in a doorway. A chamber can have a door at both ends of a lane, so such a lane is turned the other way.
+- **Tomb Raider contract:** unchanged at 80. Contracts are picked at the merchant, before the next maze exists, so the run cannot be asked whether its vault is guarded. Because a guard is always a kind the profile has met, the rule in section 14.2 holds anyway.
+- **Bruiser:** can still smash into the vault around the trap, as section 14.2 allowed (the three guard kinds are not fortresses).
+- **Saved:** `g` (the guard record) on the room and `v` on the vault door. An old save has neither.
+- **`?trapdemo=vault`** always guards the vault (every guard kind, unlocks ignored). The other look-at modes leave the vault as it was. `vaultGap()` gives the vault's one opening; `trapVaultGuard()` the chamber or null.
+- **Tuning knobs:** `trapGuardChance`, `guard: true` on a kind, the 16 tries a kind in `stampVaultGuard`.
+- **Not done:** hallway kinds (blades, hinge door, rolling stone) and puzzle rooms as guards. A hallway needs its far door narrowed to the vault's one tile; a puzzle room needs its far wall (prize line, rune wheels) cleared for the door. Each is its own step.
+- Tests: `tests/guarded_vault.test.js` (13). The Daily maze changes with this step.
+
+#### 28. As built: contracts and achievements (step 7)
+
+##### 28.1 When a room counts
+
+One event, `trapRoomDone(room)`, fired once a room (`room.done`, saved) from `trapRoomsTick`:
+
+| Room | Done when |
+|---|---|
+| Treasure hazard (arrow wall, pitfall, fire vents) | The whole prize is taken (`room.cleared`). An Aegis on a prize tile must be taken too (the arrow wall and the vents used to forget it) |
+| Shortcut (blades, hinge door, rolling stone) | He walks out by the other door than the one he came in by (`room.crossed`). In and back out the same way, or dying inside, is not a crossing |
+| Puzzle room | Solved |
+| Guard chamber | He stands in the vault |
+
+Nothing counts in the tutorial or the look-at modes (`?trapdemo=...`).
+
+##### 28.2 Contracts
+
+**Light Foot was retired on 14 Dec 2026** (Alex): with Untouched paying for every kind of room, "done unhurt" was the same contract made easier. Its id is gone from `CONTRACTS`; an old saved run that names it simply drops it. `_runTrapLight` is still counted so saved runs keep their shape.
+
+| Contract | Pays | Needs |
+|---|---|---|
+| **Untouched** 🕊️ | +90 | An arrow wall, pitfall or puzzle room done **without one mistake** (`trapRoomClean`) |
+
+- A mistake: an arrow plate set off, a pitfall tile broken, a wrong lever, pad or glyph, a reset of the blocks, or any hit. The statue and rune rooms have no wrong move, so unhurt is clean. **The timing rooms (blades, hinge door, vents, the stone) have no mistake short of a hit, so unhurt is clean there too: every kind can pay Untouched (Alex, 14 Dec 2026; it used to exclude them, which read as walking through a trap untouched and getting nothing).** In those rooms Untouched and Light Foot now pay on the same condition.
+- **Offered only when a trap room can appear** next run (`needs: 'traps'`, read from `trapKindsOpen()`): never on Tier I or before 8 escapes. Like Tomb Raider, the maze may still not hold the right room.
+- The run's counts (`_runTrapClears`, `_runTrapLight`, `_runTrapClean`) are in the run save (`ctrap`).
+
+##### 28.3 Achievements (a new TRAPS tab, 15)
+
+One for each kind (type `trap_<kind id>`): ARROW DODGER, BETWEEN THE BLADES, SURE FOOTED, STONE RUNNER, DOOR DANCER, FIREWALKER, FACE TO FACE, IN ORDER, PERFECT RECALL, RUNE READER, HOPSCOTCH, HEAVY LIFTING. Then **VAULT BREAKER** (reach a vault through its guard chamber), **DUNGEONEER** (10 rooms) and **GRAVE ROBBER** (every one of the twelve kinds, `TRAP_ACH_KINDS`). A new kind needs its row in `ACH_DEFS` and its id in `TRAP_ACH_KINDS` (a test checks both).
+
+- The How To Play screen has a TRAP ROOMS section (Modes tab) and the two contracts in its list.
+- Tests: `tests/trap_contracts.test.js` (14).
+
+##### 28.4 Why a contract failed, and the Loud clock (14 Dec 2026)
+
+- The win screen now says why a contract paid nothing, in small text under the red cross (`contractWhy`): LOUD says a noisemaker was carried or how long he stood still; UNTOUCHED says no trap room was cleared, which room had a mistake or a hit, or that he was hurt in a room; LIGHT FOOT says where he was hurt. `_runTrapLog` (saved in the run as `ctl`) holds each room done: name, kind, clean, hurt.
+- **Loud used a wall clock.** It measured time since the last tile change, so a pause, the pack open, a tutorial freeze or the phone app sent to the background counted as standing still, and any of them over 3 s failed the contract. It now counts game time with no ground covered (`_loudAcc`, reset by real movement). The Minotaur's own "how long has he been still" clock (`playerStillMs`) is unchanged.
+
+#### 29. The whole-game check (12 Dec 2026)
+
+Done after step 7, over everything from section 13 on. The scripts were throwaway; what they proved is now in tests where a bug was found.
+
+**What was run**
+- **150 generated mazes** (Tiers II to V and 30 Daily dates, every kind unlocked, guards met), then 200 more after the fixes (487 rooms, 47 guarded vaults, 192 heavy doors): with every room shut the exit, the key and every outside item are reached; every ring is whole; every room's inside and prize can be walked to; no stray item, weapon or Minotaur in a room; rooms keep clear of the spawn, the exit, the vault, each other and secret doors; a Minotaur fits through every shortcut; every Minotaur is in the one enemy graph (counting secret doors).
+- **The real game loop** (`update`, with the Minotaurs hunting) through every room of 20 mazes, 59 rooms, about 60,000 frames: heavy doors opened by the hold, hazards wandered with hits allowed (259 taken), puzzles sealed, flailed at with random presses and pushes, gassed, solved and left. **A save and restore in the middle of every room.** Every kind's `update`, `draw`, `hud` and `interact` was wrapped so an error could not be swallowed: none.
+- Every place that turns wall into floor during play was read: the dig, dynamite and the Bruiser's charge ask `trapWallLocked`.
+- Phone-size looks at the achievements tab and the contract offers.
+
+**Found and fixed**
+1. **About one vault in six could not be walked to at all** (not a trap room bug: it predates them). The vault's gap could open onto a crumb of floor its own ring had pinched off. The vault now only keeps a spot whose gap opens onto the maze (`re2.has(...)` in `initGame`). Mazes on those seeds changed, the Daily too.
+2. **A blink could land inside a trap room** (on a plate, a hollow tile, under a blade) **or in a vault behind its guard**, skipping the trap. `blinkBarred`.
+3. **The pitfall's climb out** pulled the player back from wherever he was when it ended. Now only if he is still in the room.
+4. **A prize Aegis** did not hold an arrow wall or fire vents room open as "not cleared" (above).
+5. Three old tests were lucky with their seeds and moved when the vault fix changed mazes: the camping test counted "the nearest spot a Minotaur fits beside the player" as a post in a narrow corridor, the siege test needed an idle player to live 100 seconds, and an art test needed a hallway to fit one maze. Each is now sound for any maze.
+
+**Looked at and left**
+- A restored run shuts every secret door (old behaviour, B9). A Minotaur saved standing in one opens it again on its next step.
+- A Bruiser can smash into a treasure room or round a guard into the vault. Decided in section 14.2.
+- The interact press in a sealed block room is the reset even with a pickaxe in hand (the stone would not break anyway).
+- `room.sprung` counts noises, not mistakes, which is why Untouched reads each kind's own state.
+- Not checked by a person: how any of it feels on a phone, and every sound (all stand-ins).
+
+### ENDLESS_CLIMB_DESIGN
+
+*The Endless Climb (design)*
+
+**Status: written 13 Dec 2026. Steps 1 to 3 are built: the speed ceiling (section 11), the pressure framework (12) and all thirteen pressures (12 to 16), with a whole-game check (17), and step 4, the milestones (18). Steps 5 to 8 (the Siege rework, player growth, multiplayer) are design only.**
+
+#### 1. The goal and the problem
+
+Hornfall is meant to get harder and harder without end, and later to have Minotaur players and adventurer players against each other. A game like that is complete when the climb never goes flat and never becomes impossible, and when there is always a number to chase.
+
+**Speed cannot be the lever.** The player walks at `PSPEED` 4.2 tiles a second (a speed powerup doubles it, the Fleet Foot perk adds 30 percent). Once a hunter is faster than that there is nothing left to play, only luck.
+
+##### 1.1 What the code does now (read 13 Dec 2026)
+
+| Part | What happens | Where |
+|---|---|---|
+| Tiers | Five tiers, one step every 5 escapes. `TIERS` holds hunter step time, hunter count, doors. Tier V is 260 ms a tile and 4 hunters. | `TIERS`, `getTier` |
+| Hunter speed | Step time is tier time times the variant. Classic is 1.1, Tactician 1.0, Blind One 1.25, Bruiser 1.35, **Scout 0.72**. At Tier V a Classic is 286 ms, 3.5 tiles a second (83 percent of the player). The Scout is 187 ms, 5.3 tiles a second: faster than the player, held back only by half damage. | `VARIANTS`, `makeEnemy` |
+| Maze | Grows every 5 escapes to a cap of 87 by 67, reached at escape 20. | `updateMazeSize` |
+| After 25 escapes | **Nothing grows.** One of five rites is picked by `totalRuns % 5`: fading light, veiled mines, twin wardens, swift death (15 percent faster), sealed exit. | `ASCENSION_MODS`, `activeMod` |
+| Endless Siege | No exit. Starts at Tier III pace. **Every 30 s all hunters get 6 percent quicker** (twice as often if you stand still), down to 45 percent of their start time, and hunters keep arriving, up to 7. | `_esQuickens`, `ENDLESS_MAX_ENEMIES` |
+| Warden | Chooses which variants arrive, from what it has seen the profile do. Variants open at 5, 10, 15 and 20 escapes. | `wardenWeights`, `VARIANT_UNLOCK` |
+| Leaderboard | **Local only** (`localStorage`). Endless has its own local board. | `submitLeaderboardEntry` |
+
+##### 1.2 The two flat spots, in numbers
+
+- **Main climb:** from escape 25 the stat curve is finished. Escape 26 and escape 126 differ only in which of five rites is on. This is the flatness the old chapter FEATURES pitch predicted.
+- **Endless Siege:** speed is the whole climb, and it walks into the wall. A Classic starts at 429 ms. It passes the player's speed (238 ms) after 10 quickens, about 5 minutes, and reaches its floor (193 ms, 5.2 tiles a second) after 13, about 6.5 minutes. A Scout passes the player after only 3 quickens, about 1.5 minutes. Past that the run is not a skill test any more.
+
+#### 2. Principles (decided)
+
+1. **Speed has a ceiling below the player.** Nothing that quickens a hunter takes it past 92 percent of the player's base speed (step time never under 259 ms, `HUNTER_MIN_MS`). A hunter whose own base is already quicker than that (the Scout on Tier IV and V) keeps its base and is never quickened. Speed stays on the old gentle curve up to Tier V and stops.
+2. **Every step adds a different problem, not more of the same one.** A step is something you must change how you play for.
+3. **Every pressure is readable and has a counter.** A tell before it bites, and an item, perk, route or habit that answers it. Nothing kills from out of sight with no warning.
+4. **Nothing makes a run unwinnable.** Every pressure passes the same never mandatory checks as the trap rooms (spawn reaches the exit, key and every item with the pressure on).
+5. **The player grows too.** The climb is not only the maze getting worse. Deeper floors pay more (section 5).
+6. **Same for everyone.** Pressures are drawn with `_rand`/`ri`, never `Math.random`, so a restored run and the Daily stay identical.
+
+#### 3. Depth, and the ladder of pressures
+
+**Depth** is how many steps past escape 25 a run is: from escape 25 it is `floor((totalRuns - 25) / 5) + 1`, so the first step is at escape 25, the next at 30, then 35, and so on. Before escape 25 it is 0 and the tiers do the work. (In the Siege, depth is pressures switched on, see section 6.)
+
+A **pressure** is a rule that changes the maze or the hunt. Each has three **strengths** (I, II, III). The ladder is fixed, so every player climbs the same road:
+
+- Each depth step switches on **the next pressure in the list**, at strength I.
+- At most **three pressures are on at once**. A fourth takes the place of the oldest.
+- When the list ends it starts again with each pressure one strength higher (I to II to III), then loops with seeded combinations at strength III. Ten pressures at three strengths is 30 steps, 150 escapes of distinct content before any repeat.
+- A new step is announced with a banner and one line saying what changed and what answers it.
+
+##### 3.1 The pressures (first draft, to tune)
+
+| # | Pressure | What it does (strength I, then how it grows) | The tell | The counter | Size |
+|---|---|---|---|---|---|
+| 1 | **Fading light** (exists) | Sight shrinks over the run. Grows: faster, lower floor. | The edge of the light closes in. | A lamp powerup restores it. Keep moving. | done |
+| 2 | **Veiled mines** (exists) | Hunters' mines show only within 2 tiles. Grows: 1 tile. | None needed. It is the rule. | Mine detect perk. | done |
+| 3 | **Fog of memory** | Tiles you have seen forget themselves after 40 s and go dark on the map. Grows: 25 s, 15 s. | The map edge greys before it clears. | A map scroll powerup. Learn the maze. | small |
+| 4 | **Quiet feet** | The hunter's rumble warning range halves. Grows: a third, a fifth. | The rumble you used to hear is shorter. | Sound cues stay in range of the heartbeat. Read the walls. | small |
+| 5 | **Shifting walls** | One wall segment slides to open or close a route every 45 s. Grows: two segments, 30 s. | The segment glows and grinds for 3 s. | Never mandatory: a slide can never seal the spawn from the exit. | medium |
+| 6 | **Lockdown** | At a set time doors in the maze shut and open only by hold (heavy door rules). Grows: earlier, more doors. | A bell, then the doors drop after 4 s. | Heavy door hold, pickaxe. | medium |
+| 7 | **Hounds** | A hunter that tracks your scent but is stunned for twice as long when hit. Grows: scent lasts longer. | A distinct howl a little before it arrives. | Stun weapons, shadow powerup. | medium |
+| 8 | **Famine** | Fewer gold piles and powerups on the floor, vaults pay richer. Grows: fewer again. | The shop screen says so before the run. | Plan the kit, take the vault. | small |
+| 9 | **Moving exit** | When you pick up the key, the exit relocates once, far from you. Grows: it relocates twice. | The exit chimes and a marker shows its new side. | Key first, route second. | medium |
+| 10 | **The Warden's memory** | The hunters bias their patrol toward the route you took on your last run. Grows: the last three runs. | A scent trail drawn faintly on your old route. | Take a different way. | medium |
+
+Twin wardens (an extra hunter), swift death (hunters 15 percent quicker) and sealed exit from `ASCENSION_MODS` move into this table as pressures 11 to 13, with swift death capped by the speed ceiling in section 2 (it only applies where it keeps a hunter at or above 259 ms). Fading light and veiled mines become 1 and 2 with strengths.
+
+**Decided 13 Dec (Alex): all 13 pressures are approved as written.** Still open: the order of the list, and whether three at once is right.
+
+#### 4. Milestones
+
+A big number is not an ending, but it can be a destination. Named banners at **escapes 25, 50, 75, 100 and then every 50**:
+
+- 25: **THE DEEP** (the climb past Tier V begins; shows once, explains depth and pressures).
+- 50, 75, 100 and on: a banner, a gold bonus, a **title** the profile carries (shown on the profile and the leaderboard), and an achievement.
+- The leaderboard shows **Depth** next to score, so a long careful climb and a fast one are both visible.
+- **Optional, later:** a named hunter at 50 and 100 (the Warden itself) that uses the profile's own habits. Not needed for the game to be complete. Decide after the ladder is played.
+
+Titles are Alex's to name. Rule: nothing from another company's settings.
+
+#### 5. The player grows too
+
+Unlimited pressure with a fixed player is attrition. So deeper floors pay more:
+
+- Gold from piles and vaults rises 8 percent per depth step, capped at 3 times.
+- Check `PERM_PERKS` caps in the shop: if they top out before escape 50, add a late tier of perks that need depth to buy.
+- A pressure's counter (lamp, scroll, stun weapons, mine detect) appears more often when its pressure is on, so the answer is findable.
+
+#### 6. Endless Siege
+
+Today the Siege climbs by speed alone (section 1.2). New rule:
+
+1. **(Built, section 11.)** Hunter quickening stops at the speed ceiling (section 2). The 0.94 step every 30 s stays, but the floor is `HUNTER_MIN_MS` (259 ms). The Siege runs at Tier III pace, where a Scout starts at 281 ms, so it quickens to the same ceiling. A Classic reaches that after 9 quickens, about 4.5 minutes, and stops. The slow variants (Bruiser, Blind One) stop at the same ceiling, so late in a Siege they move at about one pace and are told apart by what they do.
+2. After that, **every 90 s a pressure from the ladder switches on** (same order, strength I, at most three at once, camping still doubles the clock).
+3. Score stays seconds survived. A second number, **pressures survived**, is shown with it.
+
+This keeps the Siege tense for longer than 6 minutes without making it a speed race.
+
+#### 7. Multiplayer: the path
+
+Hunter Mode already lets a person play the Minotaur against an AI adventurer. The ladder below goes from cheap and safe to expensive.
+
+| Step | What | Needs a server? | Notes |
+|---|---|---|---|
+| A | **Share codes.** Daily seeds and any run's seed as a short code or link (`?seed=...`). A friend plays the same maze. | No | The game is already deterministic by seed, which is how Daily works. |
+| B | **Trail Hunt.** Record a run's path (about 4 samples a second, a few KB). Another player plays the Minotaur hunting that recorded adventurer on the same seed. Score is time to catch. | No (the record travels as a code) | Honest limit: the recorded adventurer cannot react to you. It tests how well you predict a human's route, and it is a real puzzle, but it is not a live duel. |
+| C | **Shared leaderboard and run store.** Daily, Depth, Endless on one board. | **Yes** (small hosted store) | The local-only boards cannot be compared. This is also where cheating starts: decide how much to trust a score. |
+| D | **Live match, adventurer vs Minotaur.** | **Yes** (relay plus rules for who is right) | The game runs by frame time in floats, so exact lockstep is risky. Likely one client is authoritative. Treat as research first. |
+
+**Alex decides:** which hosted store (C), and whether D is wanted at all before the single-player ladder has been played.
+
+#### 8. Build order and model
+
+| Step | What | Model |
+|---|---|---|
+| 1 (**built**) | The speed ceiling (`HUNTER_MIN_MS`), the Siege floor, tests. See section 11 | Sonnet (built on Fable) |
+| 2 (**built**) | The pressure framework, `registerPressure(def)`, the ladder, save and restore, the route check, and the five old rites moved onto it. See section 12 | **Fable** |
+| 3 (**built**, sections 13 to 16) | Pressures 3 to 10, one or two at a time, each with its own test | Sonnet each (5 and 6 are Fable-sized) |
+| 4 (**built**, section 18) | Depth, milestones, titles, achievements, Depth on the leaderboard | Sonnet (built on Fable) |
+| 5 | The Siege rework (section 6) | Fable |
+| 6 | Player growth (section 5) | Sonnet |
+| 7 | Share codes, then Trail Hunt | Sonnet |
+| 8 | Shared boards (needs the store decision), then live matches (research first) | Fable |
+
+After step 5, run a whole-game check as after the trap rooms: many generated mazes with every pressure on, and a soak of the real loop.
+
+#### 9. Rules for whoever builds it
+
+- Every new random draw uses `_rand`/`ri`. A pressure's state goes into `saveRunState` and back, with a test.
+- A pressure never opens or closes a route in a way that fails the never mandatory check. The audit script from the trap rooms is the model.
+- No pressure acts without a tell. A test per pressure checks the tell comes first.
+- Ids of pressures, titles and milestones are saved on profiles: never rename.
+- Update chapter `FEATURES`, chapter `SOUNDS` (new tells need sounds, stand-ins first) and this doc in the same commit as the build.
+- No em or en dashes in anything the player reads or in docs.
+
+#### 10. Open questions
+
+1. Should the Scout stay faster than the player? (Today it is, with half damage.)
+2. Is three pressures at once right, or should it be two?
+3. Decided 13 Dec: all 13 pressures stay. More can be added later.
+4. Titles for the milestones.
+5. Which hosted store, if any, for shared boards.
+6. Whether a named boss at 50 and 100 is wanted.
+7. In the Siege, should the slow variants (Bruiser, Blind One) keep their slowness by flooring at a share of their own start time instead of the shared ceiling?
+
+#### 11. As built: the speed ceiling (step 1, 13 Dec 2026)
+
+In `labyrinth.html`, just above `makeEnemy`. Tests: `tests/speed_ceiling.test.js` (6).
+
+- `HUNTER_MIN_MS = 259`. `hunterBaseMs(variant)` is tier time times the variant. `hunterFloorMs(variant)` is the smaller of that and 259. `hunterQuickened(variant, ms)` clamps a quickened step time to the floor. **A new thing that speeds a hunter up must go through `hunterQuickened`.**
+- **With no rite, nothing changed:** every hunter has exactly its old tier speed (tested for all five tiers and variants).
+- **Swift Death** is clamped. On Tier V a Classic goes from 286 to 259 ms (it was 243), a Tactician from 260 to 259 (it was 221), a Bruiser to 298 and a Blind One to 276 as before, and the Scout stays at 187 (it was 159). Its line now reads "hunters move up to 15% faster".
+- **Endless Siege:** the floor of a quicken was 45 percent of the start time (a Classic ended at 193 ms, 5.2 tiles a second). It is now the ceiling: a Classic rests at 259 ms after nine quickens, about 4.5 minutes, and every variant stays slower than the player for the whole siege. Late arrivals inherit the quickens down to the same ceiling. Until section 6 step 2 is built (pressures in the Siege), the Siege after 4.5 minutes climbs only by hunters arriving (up to 7).
+- **Left alone:** Hunter Mode (the person is the Minotaur, its own 45 percent floor), the tier table, the player's speed, the Daily.
+- **Not decided:** whether the Scout should stay faster than the player on Tier IV and V (open question 1).
+
+#### 12. As built: the pressure framework and the first five (step 2, 13 Dec 2026)
+
+In `labyrinth.html`, the block headed `PRESSURES`, where the Ascension rites were. `ASCENSION_MODS` and `activeMod` are gone. Tests: `tests/pressures.test.js` (19).
+
+##### 12.1 What the player gets
+
+- **Before:** from 25 escapes, one of five rites a run, picked by `totalRuns % 5`, the same for ever.
+- **Now:** from 25 escapes on Tier V, a new pressure every 5 escapes, three at most, the oldest giving way:
+
+| Escapes | Depth | On |
+|---|---|---|
+| 25 to 29 | 1 | Fading Light |
+| 30 to 34 | 2 | Fading Light, Veiled Mines |
+| 35 to 39 | 3 | Fading Light, Veiled Mines, Fog of Memory |
+| 40 to 44 | 4 | Veiled Mines, Fog of Memory, Quiet Feet |
+| 45 to 49 | 5 | Fog of Memory, Quiet Feet, Shifting Walls |
+| 50 to 54 | 6 | Quiet Feet, Shifting Walls, Lockdown |
+| 55 to 59 | 7 | Shifting Walls, Lockdown, The Hound |
+| 60 to 64 | 8 | Lockdown, The Hound, Famine |
+| 65 to 69 | 9 | The Hound, Famine, Moving Exit |
+| 70 to 74 | 10 | Famine, Moving Exit, The Warden's Memory |
+| 75 to 79 | 11 | Moving Exit, The Warden's Memory, Twin Wardens |
+| 80 to 84 | 12 | The Warden's Memory, Twin Wardens, Swift Death |
+| 85 to 89 | 13 | Twin Wardens, Swift Death, Sealed Exit |
+| 90 to 94 | 14 | Swift Death, Sealed Exit, **Fading Light II** |
+| ... | ... | round again, one strength up |
+| 220 on | 40 on | three drawn for each step, each at its full strength |
+
+(Final, with all thirteen pressures.)
+
+This table moves as pressures 3 to 10 are built: each takes its place by `order`.
+
+- **Told:** on the first escape count of a step the run opens with two lines, "DEPTH 3: TWIN WARDENS. ONE ADDITIONAL HUNTER" then "ANSWER: STUN ONE AND LOSE THE OTHER AT A CORNER". Other runs get one line listing what is on. The status bar shows every mark, and the share text names them. How To Play has a THE DEEP row.
+- **Toasts wrap now.** A long line used to run off both sides of a phone on the normal UI size (`#toast` was `nowrap`). This is for every toast in the game.
+
+##### 12.2 The five, with strengths
+
+| Pressure (id, order) | I | II | III | Answer shown |
+|---|---|---|---|---|
+| Fading Light (`fading`, 1) | 0.02 tiles a second, 2.5 tiles at most | 0.03, 3 | 0.04, 3.5 | A torch or the lantern |
+| Veiled Mines (`veiled`, 2) | seen within 2 tiles | 1 tile | none | The Sixth Sense perk |
+| Twin Wardens (`twin`, 11) | 1 more hunter | 2 more | none | Stun one, lose the other |
+| Swift Death (`swift`, 12) | up to 15 percent quicker | 20 | 25 | Break their line of sight |
+| Sealed Exit (`sealed`, 13) | always locked | none | none | Find the key first |
+
+- Swift Death is always clamped by the speed ceiling, so on Tier V strengths II and III only change the slow hunters (a Bruiser at III is 263 ms).
+- **Fading Light counts play time** (`p.st.ms`, in the run save). It used to count from the wall clock, so it went on fading while paused and **started again from nothing when a run was resumed**. Both are fixed.
+- **Sight floor:** `FOG_BONUS_MIN = -4.5`. However the dark is stacked (Fading Light III with the Darkness contract would be 5.5) he keeps 3.5 tiles of sight.
+- Veiled Mines and Sealed Exit have fewer strengths because a stronger form would break principle 3 (a mine you cannot see at all) or does not exist. `max` on the definition says how many.
+
+##### 12.3 The framework
+
+`registerPressure({id, order, max, name, icon, desc(s), counter, start(p), tick(p, dt), save(p), load(p, data)})`. `p` is `{id, def, s, st}`; `st` is plain data and is saved for you (key `prs` in the run save) unless the pressure gives its own `save` and `load`.
+
+| Function | Use |
+|---|---|
+| `pressureOn(id)` | Its strength this run, 0 when off. The one question game code asks |
+| `pressureGet(id)` | The live record, for its `st` |
+| `pressureDepth(runs)`, `pressuresAtDepth(d)`, `pressureStepAt(k)` | The ladder. Worked out from the escape count alone, so a restored run has the same set |
+| `pressureSetup()` | Called by `initGame` before anything is placed |
+| `pressureTick(dt)` | Called by `update` (so not while paused) |
+| `pressureRouteOk(blocked)` | **Never mandatory.** With those cells shut (a Set of `r*COLS+c`): can he still walk to the exit, and to the key while it lies on the floor? A pressure that closes a route asks this first |
+| `pressureAnnounceLines()` | The opening lines |
+
+- **Never** in the Daily, the Siege, Hunter Mode or the tutorial (`pressuresAllowed`), forced or not. Ironman keeps them.
+- **Past the third round** (depth 16 with five pressures) three are drawn for each step from a generator seeded by the step number, not `_rand`, so mazes do not shift and everyone has the same.
+- **A pressure whose `start` throws** is written to the Crash Log (kind `pressure`) and the run goes on.
+- **To look at one without 25 escapes:** `?pressures=fading3,twin2,sealed` in the address gives exactly those. Sealed Exit needs 2 escapes, as the key always did.
+- With nothing on, **no random draw is spent** and the maze is the one it was (tested). Fading Light and Veiled Mines change no placement either.
+
+##### 12.4 Checked
+
+- Full suite. Old rite tests in `tests/roadmap.test.js` were replaced by `tests/pressures.test.js`.
+- A soak of the real loop: 36 runs at 18 escape counts from 25 to 300, about 58,000 frames, a wandering player, **a save and restore in the middle of each**: the pressure record came back identical every time, the route check held, nothing in the Crash Log.
+- Phone-size looks at the opening lines and the status bar with three marks and five hunters.
+- **Not checked by a person:** how the first 25 escapes past Tier V feel. `PRESSURE_STEP` (5), `PRESSURE_MAX_ON` (3) and each strength table are single numbers.
+
+##### 12.5 Rules for the next pressures
+
+- A new one is `registerPressure` plus `pressureOn('id')` where it acts. Give it an `order` from section 3.1.
+- The id is in run saves: never rename it.
+- It needs a warning before it bites, a `counter` line, a test, and (if it changes routes) a call to `pressureRouteOk`.
+- Random draws at build time use `_rand`/`ri`.
+
+#### 13. As built: Fog of Memory and Quiet Feet (step 3, first two, 13 Dec 2026)
+
+Tests: `tests/pressures_fog_quiet.test.js` (10). The ladder table in section 12.1 shows where they fall.
+
+##### 13.1 Fog of Memory (`fogmem`, order 3)
+
+- The grey plan of what he has seen (the line of sight memory, `_seen`) **forgets a tile 40 seconds after he last saw it** (25 at strength II, 15 at III).
+- **The warning:** a tile fades through the last 30 percent of its life (`FOGMEM_FADE`), so the far end of the plan dims before it goes black. The remembered exit square fades with its tile.
+- **The answer:** look again. Anything in sight is stamped fresh every frame, so where he stands never fades.
+- The clock is play time (`p.st.ms`), so a pause forgets nothing.
+- **Saved:** every remembered tile's age goes in the run save as one base 36 digit of its life (one character a tile, beside the plan itself). After a restart the fading goes on where it was. A save with no ages counts everything as just seen.
+- `_seenAt` (when each tile was last seen) is stamped in `losCast` whether or not the pressure is on; `fogMemSweep` runs twice a second; `fogMemAlpha(k)` is what the fog draw asks.
+- **Limits:** it only acts with walls blocking sight (the default). The old round light keeps no plan, and Ironman has no memory at all, so there is nothing to forget. **The map scroll powerup from section 3.1 is not built**: the answer today is to look again.
+
+##### 13.2 Quiet Feet (`quiet`, order 4)
+
+- A hunter's sound (`minoSoundTarget`, 16 tiles) and the screen shake (`RUMBLE_TILES` 12 of walking, 9 for a Scout) both start from **a half** of that distance (a third at II, a fifth at III).
+- Floors: the sound range is never under 3 tiles and the shake never under 1.5, so a hunter on top of you is always heard and felt.
+- **The answer:** the DANGER NEARBY warning (8 tiles of walking) and IT IS CLOSE (3) are untouched. At strength I the shake now starts at 6 tiles, inside the warning.
+- **Honest limit:** the danger music from chapter `SOUNDS` still comes in when a hunter with your scent is within 12 tiles of walking. Quiet Feet does not change that, so music can give away a hunter that is on your trail. If that feels wrong, `DANGER_MUSIC_ON` can be scaled by `quietMult()` in one line.
+- No state, nothing saved.
+
+##### 13.3 Checked
+
+- Full suite. The soak from section 12.4 again with drawing on: 38 runs at 19 escape counts, about 62,000 frames, a save and restore in each, no errors. It found that a saved age did not round-trip exactly (fixed: rounded, not floored).
+- A phone-size look at the plan fading toward its edges.
+- **Not checked by a person:** whether 40 seconds feels fair, and how Quiet Feet sounds, since the hunter's sound is judged by ear.
+
+#### 14. As built: the Hound and Famine (step 3, second pair, 13 Dec 2026)
+
+Tests: `tests/pressures_famine_hounds.test.js` (12).
+
+##### 14.1 The Hound (`hounds`, order 7): changed from the design
+
+**What I found in the code:** every Classic and Scout already "has your scent". A hunter wanders until you come within 12 tiles of it (walls do not matter), and from then on it knows where you are for the rest of the run, until a shadow. So "a hunter that tracks your scent" as section 3.1 put it would have added nothing. A first build (follow a trail only when it happens to cross it) fired in none of ten simulated runs.
+
+**What it is now:** one hunter does not wait to see you.
+
+- You leave a **trail**: every tile you step on, for 20 seconds (35, then 50 at higher strengths).
+- The Hound is **drawn to the freshest trail tile within 24 tiles** (`HOUND_SEEK`), so it comes after you from the start of the run, and again after every shadow, while the others still wander.
+- When it reaches the trail (2 tiles, `HOUND_NOSE`) or sees you, it has your scent: **it howls and stands for 1.6 seconds first** (the warning: a sound heard from far off, a toast, and its ring brightens). Then it hunts as any hunter does.
+- **A stun holds it twice as long** (`HOUND_STUN_MULT`).
+- **Answers:** stun it; the shadow wipes the whole trail and you leave none while it lasts; **standing still lets the trail go cold**; beyond 24 tiles of your trail it does not know.
+- **Which hunter:** the first Classic, or else a Scout (`houndFit`; a Bruiser, Blind One or Tactician hunts in its own way and is never the Hound). If the Warden sends none that fits, the first hunter is made a Classic.
+- **Seen:** a pale dashed ring at its feet. (A mark over its head was hidden by the dark above it, so it was dropped. There is no Hound sprite.)
+- **Saved:** the trail, the clock and which hunter it is (`p.st`, its place in `enemies`).
+- **Sound:** `hound_howl.mp3`, a stand-in made in code, row in chapter `SOUNDS`.
+- In a simulation of ten 90 second runs with a player walking with purpose, it howled in seven. In the wandering soak it howled 3 times in 38 runs.
+- **Tuning knobs:** `HOUND_TRAIL`, `HOUND_SEEK`, `HOUND_NOSE`, `HOUND_HOWL_MS`, `HOUND_STUN_MULT`.
+
+##### 14.2 Famine (`famine`, order 8)
+
+- When the maze has been stocked, each **gold pile and boon on the open floor** is kept with a chance of 60 percent (40, then 25). **Vault gold is worth 1.5 times as much** (2, then 2.5).
+- Not touched: weapons and tools, the exit key, the rare Aegis, every trap room's prize (it is paid for in risk), the number of vault piles.
+- It is applied last (`famineApply`, after the powerups), with `_rand`, so nothing else in the maze moves (tested against the same seed without it).
+- **The warning is the shop.** New for every pressure: **the shop now shows the run to come**, "NEXT RUN, DEPTH 6: Quiet Feet, The Hound, Famine", and on the first escape count of a step a second line with the new pressure's rule and its answer (`pressureShopLines`, the `shopPressure` box above the contracts).
+- No state, nothing saved (the items are in the run save as they are).
+
+##### 14.3 Checked
+
+- Full suite; the soak of sections 12.4 and 13.3 again (38 runs, about 62,000 frames, save and restore in each, no errors).
+- Phone-size looks at the shop box and the Hound's ring.
+- **Not checked by a person:** whether the Hound is fair or frightening, how the howl sounds, and whether Famine at 40 percent less is felt at all.
+
+#### 15. As built: Moving Exit and the Warden's Memory (step 3, third pair, 13 Dec 2026)
+
+Tests: `tests/pressures_exit_memory.test.js` (12).
+
+##### 15.1 Moving Exit (`movexit`, order 9, two strengths)
+
+- **The exit is locked** (the run is always keyed, as with Sealed Exit). **When he takes the key the exit moves far off.** At strength II it moves **once more, the first time he comes within 8 tiles of it** (`MOVEX_NEAR`), and then stays.
+- **Where to:** floor he can walk to from where he stands **with every trap room shut**, outside the vault, not on an item or a mine, at least 18 tiles (or 35 percent of the maze's width) from him and 12 from where it was. One of the farthest third. If the maze has nothing that far it settles for less, and with nowhere at all it stays (`exitMoveSpots`, `exitMove`).
+- **Told:** "THE EXIT HAS MOVED: IT LIES TO THE NORTH EAST" (after the key's own line), the grinding door sound, and **an amber arrowhead beside him pointing to it for 10 seconds** of play (`MOVEX_MARK_MS`).
+- **Saved:** how often it has moved and the clock (`p.st`); the exit's place was already in the run save. After a restart on strength II the second move still comes.
+- The exit is only a floor tile and everything that uses it reads `EXIT` live (the Tactician's sealing, guard posts, the pace line), so nothing else had to change. The player to exit path cache is dropped on a move.
+- **Audit:** 150 generated mazes with trap rooms, heavy doors and guarded vaults, both moves in each: 300 moves, every one landed on open floor reachable with all rooms shut, the nearest 49 tiles from him.
+- **Not done:** a third strength. The pace ghost still measures against the first exit.
+
+##### 15.2 The Warden's Memory (`wmem`, order 10): changed from the design
+
+**What the design missed:** the maze is new every run, so "the route you took last run" has no tiles to be drawn on. A route is therefore kept as **sectors**: the map cut 8 by 6 whatever its size (`wmemSector`).
+
+- At the end of every normal run (escape or death) the sectors he passed through go on the profile, newest first, three kept (`lastRoutes`, written in `foldWardenStats`). Recording is always on, so a profile has routes by the time the pressure arrives.
+- With the pressure on, **a hunter with nothing to hunt picks 65 percent of its patrol targets from the sectors of his last run** (two runs at II, three at III), `wardenMemPick`, asked by all four places a patrol target is chosen.
+- **The warning:** the floor of those sectors carries faint amber marks (`pressureDrawWorld`, a new world space hook drawn over the floor and under everything else).
+- **The answer:** cross the map another way.
+- **Saved:** the marked sectors are fixed when the run starts and kept in the run save, so a suspended run does not change when another run ends.
+- **Honest size of it:** a hunter only patrols until he first comes within 12 tiles of you; after that it hunts. So this changes where you are likely to be found first, and no more. On a profile with no run recorded yet it does nothing.
+
+##### 15.3 Checked
+
+- Full suite; the soak of section 12.4 again (38 runs, about 62,000 frames, a save and restore in each, no errors); the Moving Exit audit above.
+- A phone-size look at the marked floor, the arrowhead and the toast. A first arrow drawn as a text character read badly, so it is a drawn shape.
+- **Not checked by a person:** whether the second move feels cruel or fair, and whether the floor marks are noticed at all.
+
+#### 16. As built: Shifting Walls and Lockdown (step 3, last pair, 13 Dec 2026)
+
+Tests: `tests/pressures_walls_lockdown.test.js` (14). Both are safe by how they are made, not only by a check.
+
+##### 16.1 Shifting Walls (`walls`, order 5)
+
+- **A piece of wall between two corridors slides open, and later shut again, on a clock.** One piece every 45 seconds (two pieces every 30, three every 20), staggered.
+- A piece is a 2 by 2 block of wall chosen by the same test as a secret door: two wide floor on both sides (so a hunter fits), both sides already part of the maze, and a walk round of at least 16 tiles. It keeps clear of secret doors, trap rooms, the vault, the start and the exit (`wallsPick`).
+- **Why it cannot cut him off: every piece starts shut.** Shut is the maze exactly as it was made, which was already checked. Opening can only add a way. Shutting only returns to the made maze. It asks `pressureRouteOk` before shutting all the same, and stays open if that ever said no.
+- **It never shuts on anyone or anything:** not while he or a hunter is within about a tile of it, nor on an item, a boon, a mine or the exit (`wallsCellsFree`). It waits, still glowing, and tries again.
+- **The warning:** for 3 seconds before it moves, a low grind from where it is and an amber glow on the piece (`wallsDraw`). The answer on the screen: "a way that opens for you opens for them".
+- **Saved:** every piece, open or shut, its clock and its glow (`p.st.segs`). The grid with an open piece is in the run save as it is.
+- **Older saves:** a pressure may now give `noSave(p)`, called when a run save has no record of it. Walls and Lockdown use it to drop the pieces picked for the maze that restore throws away. Without it, pieces from one maze would have moved walls in another.
+- A Bruiser or dynamite can break part of a shut piece. That is as before; when the piece next shuts it is whole again.
+
+##### 16.2 Lockdown (`lockdown`, order 6): changed from the design
+
+**The design said doors shut and open only by a hold, as heavy doors do.** A heavy door is a wall to the hunters. Gates like that across the corridors would have fenced the hunters into pens until he let them out, which makes the run easier. So:
+
+- **A gate bars him only.** The grid is never changed. The hunters walk through (the gates are the Warden's), and sight and shots pass the bars. Since nothing is ever walled, nothing can be cut off: a gate costs time, with his back to the maze.
+- 60 seconds into the run (45, then 30) **a bell rings twice and "THE GATES ARE FALLING" shows; 4 seconds later** 4 gates (6, then 8) fall across straight pieces of two wide corridor (`lockPick`: wall at both ends, the same on both sides, 12 apart, clear of rooms, the vault, items, the start and the exit).
+- Before they fall, each gate's place is marked on the floor (a dashed square, flashing once the bell has rung), so they can be learned.
+- **He lifts a gate by holding interact beside it for a second**, the heavy door hold with its creak and its small noise (`DOOR_TYPES.gate`, `lockGateNear` feeds `trapDoorNear`). Then it stays up for the run.
+- A gate he is standing under waits until he is clear. A blink does not land on a fallen gate.
+- The player's own walkability is now `pwk(r, c)`: `wk` and not a fallen gate. Only `movePlayer` asks it.
+- **Saved:** the phase and every gate (`p.st`); the bars are back before the first frame after a restart.
+
+##### 16.3 Also changed
+
+- `pressureStock()` is the one place the pressures put things in a finished maze (gates, wall pieces, then Famine), last, so nothing else shifts.
+- A moved exit never depends on an open wall piece (`exitMoveSpots` counts every piece as shut).
+
+#### 17. The whole-game check of the pressures (13 Dec 2026)
+
+Done after the last pair, over sections 11 to 16. The scripts were throwaway.
+
+**What was run**
+- **200 generated mazes** on Tier V with trap rooms met, Shifting Walls III, Lockdown III, Moving Exit II and Famine III together: 600 wall pieces, 1,600 gates, 200 exit moves. No gate or piece on a secret door, a room door or in a room; with every room shut the exit and the key were reached at the start, with pieces moving, and after the exit moved; no moved exit needed an open piece; in 198 mazes the grid came back exactly to the maze as made (in the other two the script's player stood beside a piece, which holds it open, as it should).
+- **The real game loop**, drawing included, with a player who walks with purpose, takes the key and lifts gates: 22 runs at escape counts from 25 to 300, about 66,000 frames, **a save and restore in the middle of every run**. Every 20 frames: he is not in a wall, no walking hunter is in a wall, the exit and key are reachable, an open piece is wholly open, the sight floor holds. No errors, nothing in the Crash Log. 6 gates lifted, 3 exit moves, wall pieces in 7 runs.
+- The same loop found that **my first soak walker was stuck in a corner for most of each run**, so the soaks reported in sections 12 to 15 covered less than I said. With the walker fixed, the Hound simulation of section 14.1 howled 12 times in ten runs (it was 7).
+- The full test suite.
+
+**Found and fixed**
+1. A saved Fog of Memory age did not come back exactly (section 13).
+2. The Hound as designed did nothing (section 14.1), and the Warden's Memory as designed had no tiles to be drawn on (15.2).
+3. An older run save would have kept wall pieces and gates picked for another maze (`noSave`, 16.1).
+4. A moved exit could have come to depend on an open wall piece (16.3).
+5. The exit arrow read wrongly as a text character (15.3).
+
+**False alarms worth knowing**
+- A secret door that is open when a run is saved is shut by the restore. That is older behaviour, not a pressure.
+- The route check says no while he is sealed in a puzzle room. So a wall piece will not shut while he is sealed in one. Harmless.
+- A Blind One can stand in a wall while it phases.
+
+**Not checked by a person:** how any of this feels on a phone. Every number named in sections 11 to 16 is a single constant.
+
+#### 18. As built: milestones (step 4, 13 Dec 2026)
+
+In `labyrinth.html`, the block headed `MILESTONES`, above the pressures. Tests: `tests/milestones.test.js` (9).
+
+| Escapes | Title | Gold |
+|---|---|---|
+| 25 | DELVER | 100 |
+| 50 | DEEPWALKER | 200 |
+| 75 | WALLREADER | 250 |
+| 100 | MAZEBREAKER | 400 |
+| 150 | UNCAUGHT | 300 |
+| 200 | THREADLESS | 300 |
+| 250 | MAZEBORN | 300 |
+| 300, 350, ... | MAZEBORN II, III, ... | 300 |
+
+**The titles are my placeholders and Alex's to rename.** Only the text: change `title` in `MILESTONES` and `name` in the matching `ACH_DEFS` row (a test holds them equal). The ids (`deep_25` and so on) are achievement ids and never change.
+
+- **On the escape that reaches one:** the gold is paid, the Escaped screen shows "ESCAPE 50: DEEPWALKER, TITLE EARNED, +200", the share text carries it, and its achievement unlocks (a new THE DEEP tab, seven of them). At 25 the screen also says the Deep begins.
+- **The title is the profile's**, from the furthest it has ever climbed (`deepest`, kept through NEW GAME). It shows on the profile card and on the leaderboard. A profile from before this build gets the title its escape count has already earned.
+- **The leaderboard** shows "50 RUNS · DEPTH 6" and the title. Its run count was one short (it read the profile before the escape was written to it): fixed.
+- **Not in** the Daily, Ironman, the Siege or Hunter Mode (they never reach this code).
+- The 25 banner is shown each time a climb reaches 25, so again after NEW GAME. A named hunter at 50 and 100 (section 4, optional) is not built.
+- Section 4 said milestones at "25, 50, 75, 100 and then every 50": that is what is built. The gold figures are mine.
+
+### XRAY_DESIGN
+
+*HORNFALL: X-ray sight*
+
+Status: built 13 Dec 2026 on branch `xray`. Alex's answers: X-RAY shows Minotaurs; the stone is a carried item; no unlock (a perk lasts one run and 250 gold is the gate); the names stand.
+
+#### What it is and why
+Two ways to see past walls, which until now always blocked sight completely.
+- A **bought upgrade** that shows faint shapes of what is behind walls.
+- A **found item** that, for 10 seconds, removes the walls from his sight altogether.
+
+Walls blocking sight is what makes the maze frightening, so both are kept dear: the upgrade is the most expensive perk in the shop, and the item is rare and brief.
+
+#### The bought upgrade: X-RAY (250 gold)
+- A permanent perk like LANTERN, bought once. The dearest perk (ARMORER is 160 now).
+- Inside his normal light radius, things behind walls show as faint grey shapes: **Minotaurs and items** (weapons, gold, key, the exit).
+- The maze itself is not shown. Tunnels behind a wall stay as they are now: dark if never seen, dim memory if seen. He sees a grey horned shape moving, not the path it is on.
+- Shapes are about 35 percent strength, grey, no colour, no detail. A Minotaur's kind cannot be told apart. Anything in true line of sight draws as normal.
+- Reach is his light radius, so LANTERN and a torch extend it, and FADING LIGHT shrinks it.
+- It does **not** show mines (that stays SIXTH SENSE, 150), hidden traps, or what is inside a sealed trap room.
+
+#### The found item: SEEING STONE (placeholder name)
+- A one-use item that goes in the hotbar like a noisemaker. He chooses when to use it.
+- For 10 seconds, sight ignores walls: everything inside his light radius draws fully lit, tunnels, items and Minotaurs, as if no walls stood between.
+- This is the old round light the game already has, switched on for a moment, so it is cheap to build.
+- Everything seen in those 10 seconds is added to his memory. When it ends, those tunnels turn to the usual dim grey memory, and sight goes back to normal, or to X-RAY shapes if he owns the perk.
+- A thin bar counts the 10 seconds down. The last 2 seconds flicker so the end is not a surprise.
+- Rare: at most one in a maze, in about 1 maze in 3. It counts as an item for FAMINE. In the Daily its place comes from the day's seed.
+- Carried out of the maze unused, it is kept like any other device.
+
+#### How it meets the other systems
+- **Ironman:** has no memory, so after the 10 seconds the tunnels go black again. The perk works the same there.
+- **FOG OF MEMORY:** tunnels learned by the stone fade on the same clock as any other memory.
+- **VEILED MINES, SIXTH SENSE:** unchanged. Neither X-ray shows mines.
+- **Hunter Mode:** not offered. The Minotaur has no fog there.
+- **The Blind One, sound:** nothing changes. X-ray is sight only and makes no noise for a Minotaur to hear.
+- **Old round light setting (pause, SIGHT):** with that setting walls never block sight, so both do nothing. The shop says so and the stone does not spawn.
+- **Save:** the 10 second clock is saved with the run.
+
+#### Sounds (stand-ins made in code until recorded)
+- `xray_on`: a rising glassy tone when the stone is used.
+- `xray_off`: the same falling, at the end.
+
+#### Decisions
+- X-RAY shows Minotaurs as faint grey horned shapes (Alex, 13 Dec 2026).
+- The stone is picked up, sits in the hotbar, is used when he chooses, and an unused one is banked in the stash like any item and can be brought into a later run (Alex).
+- No unlock. Every shop perk lasts one run, so 250 gold each run is the cost (Alex).
+- Names X-RAY and SEEING STONE kept (Alex).
+- With the round light (EASY, see chapter `DIFFICULTY`) neither exists: X-RAY is not in the shop and no stone is laid.
+
+#### As built
+- `xrayList()` works out what shows; `drawXray()` paints it on the fog layer, with the stone's countdown bar under the player. Strength `XRAY_ALPHA` 0.38, falling to about a third of that at the edge of the light.
+- The stone: `WEAPONS.seeingstone` (`isSeeing`), used through `playerFire`. `_seeingMs` counts down in `seeingTick`; `seeingThrough()` tells `losCast` to let rays pass walls and remember them. It sells for 90 gold.
+- It is laid by `seeingStonePlace`, which uses a hash of the finished maze and never the maze's own dice, so no existing maze or Daily changed. About one maze in three, never two, never in the tutorial.
+- Run save key `sg`. Icon `sprites/icons/seeingstone.png` (drawn in code, replace at will). Sounds `xray_on`, `xray_off` are stand-ins.
+
+#### Rules to remember
+- Anything new that should stay hidden from X-RAY must be left out of `xrayList()`. Mines and trap rooms are.
+- A new way for sight to pass walls goes through `_losThrough` in `losUpdate`, not a second ray caster.
+- Do not put `seeingstone` in `ITEM_TYPES`: that pool is rolled with the maze's dice.
+
+#### Build notes (from the design)
+- One Fable job: it touches the sight drawing, the shop, item spawning and the run save.
+- Tests: shapes only behind walls and only in radius; nothing for mines or sealed rooms; the stone's 10 seconds, the memory it leaves, Ironman, save and restore mid-use, FAMINE count, Daily seed.
+- Rows to add to chapter `SOUNDS`, chapter `FEATURES` and chapter `SYSTEMS_CHECKLIST` when built.
+
+#### Not built or open
+- Not played by a person. Checked by tests and by pictures at phone size.
+- FAMINE does not thin stones (it only thins gold and powerups, like every other item).
+- The grey Minotaur shape is one drawn head with horns. A better silhouette could come from the sprite sheets.
+- No real recordings for the two sounds.
+
+### STEALTH_DESIGN
+
+*HORNFALL: Stealth (Stealthy, Soft Shoes, Unseen)*
+
+Status: design only, 14 Dec 2026, **except the LISTENING HORN, which is built**. No other code changes until Alex says "go". Alex's answers (14 Dec): the notice ring shows only while the shoes are on; Soft Shoes cost gold each run; Stealthy is the level-up unlock; a stealthy Hard mode is welcome later. Light Foot was retired the same day (Unseen takes its place as the "do not be spotted" contract).
+
+#### What it is and why
+A way to play the maze by not being found, not only by outrunning or stunning what finds you. Today a Minotaur notices him from 12 tiles away (14 for the Bruiser and Scout) through walls, and once it has noticed him it keeps his scent for the rest of the run, until the Shadow powerup clears it. So the only moment stealth can act is **before the first notice**. This design is three small pieces that work together:
+
+- **STEALTHY**: a level-up. Minotaurs notice him from 1 tile closer per stack.
+- **SOFT SHOES**: a bought upgrade with a button. For a few seconds he sneaks and the notice range halves.
+- **UNSEEN**: a merchant contract for escaping without any Minotaur noticing.
+
+#### As the game works now (so the numbers make sense)
+- A hunting Minotaur notices him when the tile distance is at most `vDef.visionRadius` (`dToPlayer<=vr`, in the standard AI step). Classic 12, Bruiser 14, Scout 14, Tactician 12 (plus its own `TAC_REACT` of 5 tiles). Walls do not block it.
+- Noticing sets `E.scentR/scentC`. That latch is never cleared by distance or time. Shadow (the powerup) stops new sightings and ignores the scent while it lasts.
+- Pressure THE HOUND finds his trail without seeing him (`houndSmells`). Stealth does not stop that.
+- The **Blind One** does not see at all. Today it hears every change of tile anywhere on the map, exactly, and standing still is silent. **This design changes that** (below).
+- Walking itself makes no noise a Minotaur reacts to. The noises that do are `loudNoise` events (mine 16, dynamite 20, dig 10, trap 14), which pull a Minotaur to a place, not to him.
+
+#### STEALTHY (level-up, permanent)
+- Card: STEALTHY, "Minotaurs notice you 1 tile later", up to 4 stacks (12 down to 8). It joins `PERM_PERKS` like SWIFTNESS. In the Daily it is ignored, like every permanent perk.
+- It lowers the notice range only. It does nothing about scent, the Hound or the Blind One's hearing.
+
+#### SOFT SHOES (bought each run, gold)
+- A one-run perk in the shop like X-RAY. Proposed price 140 gold (X-RAY is the dearest at 250). A shoe button joins the action buttons while owned; a key and a controller button are added to CONTROLS (keys to be chosen at build time, listed in the tutorial text).
+- Press: **sneak** for 8 seconds. While on:
+  - he moves at 60 percent speed;
+  - the notice range is halved, after STEALTHY is taken off: `range = max(3, (base - stealthyStacks) / 2)`. Classic with 4 stacks: 8 down to 4. Never below 3 tiles, so a Minotaur next to him still notices;
+  - the Blind One's pinpoint range is cut by the same rule as everyone's, and its general hearing stays on (see THE BLIND ONE below);
+  - a faint ring on the floor around him shows the current notice range (Alex: only while the shoes are on). The ring is the point: without it nobody can read stealth.
+- After the 8 seconds it recharges for 25 seconds (a thin bar on the button). Both numbers are first guesses to tune.
+- The shoes do not mask noise events (a mine or a trap still pulls Minotaurs) and do not clear scent. If a Minotaur has already noticed him, pressing the shoes only slows him down; the button says so (a small "SEEN" mark on it once any Minotaur has his scent).
+- A Minotaur that notices him anyway shows a clear cue (a brief red flash on its edge of the screen and a sound), so the player learns what the ring means.
+
+#### THE BLIND ONE (decided 14 Dec 2026, revised the same morning)
+Problem (Alex): it hears every step anywhere on the map, so it is always on his trail and a stealth run or the Unseen contract is lost at once. His answer: let it keep a **general sense of where he is** across the whole map, but only **pinpoint** him when he comes close.
+
+Two layers of hearing. Both hear tile changes only; standing still is silent in both. It still has no sight and no scent latch.
+- **Pinpoint zone: 14 tiles** (the same as the Bruiser and Scout), put through `noticeRadius(E)`. STEALTHY takes 1 off per stack; the shoes halve it, floor 3. With the shoes and no STEALTHY: 14 down to 7 (Alex first said 8; 7 keeps one halving rule for every kind, and 8 is a one number change). Inside the zone it hears his exact tile and heads for it. **This is the only place it counts as noticing him** (`_runNoticed`).
+- **General zone: the whole map.** Outside the pinpoint zone, when he changes tile it hears only the area. Its target is his real tile moved by a random shift of up to **20 tiles** (kept on floor and inside the map). It walks toward that blurred spot. The shift is re-rolled every few seconds, not every step, so it walks with purpose instead of twitching.
+- The shoes shrink the pinpoint zone only. The general layer stays on with the shoes (Alex: it still hears the general area), so a Blind One is always loosely drifting his way and never locks on until he walks into the pinpoint zone.
+- Without the shoes the rule is the same, with the full 14 tile pinpoint zone.
+- This **changes the Blind One for every run**. Today's exact whole-map hearing becomes a blurred one, so it is easier to shake all round. The build measures, over generated mazes, how often it reaches him with and without the shoes, and may offset it (a little more speed) before shipping.
+- Other ways weighed and not chosen: a 14 tile hearing range with nothing beyond it (it then wanders blind and is nearly harmless); 14 tiles with the shoes irrelevant to it (the shoes would do nothing against one kind and Unseen becomes a coin toss).
+- Its card text changes from "Hears movement across the entire map" to "Hears you moving across the map, but only pinpoints you within 14 tiles. Stand still and it loses you." (How To Play and the variant description.)
+
+#### LISTENING HORN (gold purchase, one run)
+Alex's idea (14 Dec): a purchase that improves **your** hearing, beside the shoes and the X-ray, so he can hear Minotaurs beyond the usual range and know when to sneak. Price he set: **200 gold**. Revised: it is **about sound, not arrows**.
+
+What the code does today (`playMinoStep`, `playSoundAt`): every Minotaur step is heard only within **16 tiles**, fading in a straight line and panned left or right. Past 16 tiles it is silent. The Hunter's Eye (110 gold) already gives a red arrow to the nearest Minotaur, so the Horn does not add another arrow.
+- Name: LISTENING HORN (the name is one string). Info button: "LISTENING HORN: Hear Minotaurs walking far beyond your normal range, so you know when to sneak."
+- **What it does:** Minotaur steps stay exactly as loud as today inside 16 tiles (nothing gets louder up close), and past 16 tiles they carry on as a **faint tail out to about 30 tiles** (tune to the map), still panned to the side they come from. The tail starts at about a fifth of the volume at 16 tiles and fades to nothing at 30, and is **muffled** (a low pass filter, a little more at each tile) so far steps sound distant instead of just quiet.
+- It only hears what a Minotaur makes: a Minotaur that stands still is silent, and so is the Blind One when it hears nothing. Wall smashes already carry across the whole map and are unchanged.
+- **The cue for sneaking:** the pinpoint range of the Minotaurs is 12 to 14 tiles, so steps that are faint but audible mean it is out past that range. When the steps get as loud as today's, it is close. The sound is the whole signal.
+- **Edge dots (optional, small):** each far step it hears also lights one small dot on the screen edge toward it, which fades in half a second. Dots only come from steps beyond 16 tiles, so they never show anything he could not hear, and they are not arrows and do not point at the nearest one. A setting, SOUND DOTS, turns them off (and a player with the sound off keeps them). Alex said "maybe": built in the same job, cut if it looks busy.
+- The dots and the faint steps never count as noticing and change nothing about the Minotaurs.
+- **Against X-ray (250 gold):** X-ray shows shapes only on the screen; the Horn hears about twice as far as the screen reaches. They do different jobs, so both can be bought. (The first draft greyed the Horn out when X-ray was owned; dropped at the build, because that claim was wrong.)
+- Pairs with the Magic Mirror: the Mirror says what is coming, the Horn lets him hear it coming, the Shoes are the answer.
+- **How it is built:** `playMinoStep` passes a range of 16 today; with the Horn it passes a second, longer range and the tail shape above. Nothing else in `playSoundAt` changes, so every other sound is unaffected. Needs no new recording: it is the same step files, quieter and filtered.
+- **Built 14 Dec 2026** (branch horn-mirror, `tests/horn_mirror.test.js`), ahead of the rest of this doc. As built:
+  - Shop item `horn`, 200 gold, one run. `hornOn()`, `minoStepVol(dist,horn)`, `playMinoStepFar`, `hornDotPos`, `_hornDots`.
+  - The step volume is the louder of today's curve (silent at 16 tiles) and the tail (0.22 of full at the Minotaur, fading in a line to nothing at `HORN_RANGE` 30). The two cross at about 14 tiles, so **inside 14 tiles nothing changes at all**, and from 14 out the tail carries it. It never gets louder with distance.
+  - The tail is low passed: about 1500 Hz at 14 tiles down to 450 Hz at 30.
+  - Each far step lights a dot on the screen edge for half a second. Setting GAME, SOUND DOTS: ON or OFF (`SETTINGS.hornDots`). The dots show with the sound muted.
+  - Not in Hunter Mode. No new recording. Not yet tuned by ear.
+
+#### UNSEEN (merchant contract)
+- "Escape without any Minotaur noticing you." Pays a flat +120 gold, the highest contract.
+- Judged by one flag, `_runNoticed`, set the first time any Minotaur gets his scent from sight (and when the Blind One first hears him inside its range and heads to him, and when the Hound howls). It goes in the run save beside the other contract trackers.
+- Without stealth tools it is close to impossible, because the range is 12 through walls. So it is **offered only once he owns at least 1 stack of STEALTHY**, which also gives the level-up a purpose. (Open: also offer it when Soft Shoes are in the shop basket.)
+- Name check: GHOST REPLAY already exists, so this one is UNSEEN, not Ghost.
+- The win screen's "why a contract failed" line (`contractWhy`) says which Minotaur noticed him and roughly where.
+
+#### Rules to remember (for the build)
+- One function, `noticeRadius(E)`, replaces the bare `vDef.visionRadius` in the notice test, so STEALTHY, the shoes and the Tactician's close notice all go through it.
+- Every place that first sets `E.scentR` from the player calls one helper (`minoNotices(E)`), which also sets `_runNoticed`. A new Minotaur kind must call it.
+- A sneak does not change the Minotaurs' own speed or the Minotaur AI's tile steps; only the player's speed and the radius.
+- Tests that read `P.speed` or time movement must not meet the shoes: the perk is off unless bought.
+- The tutorial gets one line at the first Minotaur if the shoes are owned.
+
+#### Works with the Magic Mirror
+chapter `MAGIC_MIRROR_DESIGN` shows the next run's lineup at the merchant. Seeing a Blind One or a Tactician coming is the moment to buy Soft Shoes; the two designs are meant to be sold together.
+
+#### Not built or open
+- Whether the ring should also show faintly for a moment after a Minotaur notices him (helps learning). Left out for now.
+- Tuning needs real numbers: how often is a run never noticed, with and without the tools? The build should first measure it over a few hundred generated mazes (Minotaur count and spawn by tier) before fixing 140 gold, 8 s, 25 s and +120.
+- Hard mode (tunnel sight, chapter DIFFICULTY) pairs well: a narrow view and a visible notice ring. Not decided.
+- A model note: this is a **Fable** job (it changes the Minotaur AI's core notice test and adds a button, a ring and a contract); the design chat is Sonnet.
+
+#### Tests planned
+- `noticeRadius` for each variant, with 0 to 4 STEALTHY stacks, shoes on and off, floor of 3.
+- The shoes: 8 s of effect, 60 percent speed, 25 s recharge, no effect on scent, the SEEN mark.
+- The Blind One: pinpoint range 14 (7 with the shoes, floor 3); beyond it only a blurred target within 20 tiles; nothing heard while he stands still; `_runNoticed` set only on a pinpoint.
+- LISTENING HORN: Minotaur steps at 16 tiles or closer are exactly as before; between 16 and 30 a faint muffled tail, panned; none past 30; none for a still Minotaur; edge dots only for far steps and off with SOUND DOTS.
+- `_runNoticed` set by sight, by the Hound, by the Blind One; kept in the save; UNSEEN pays only when it is false at the win, and is offered only with STEALTHY.
+- Controls list, How To Play rows, and the stand-in sounds (noticed cue, shoe press) in chapter `SOUNDS`.
+
+### MAGIC_MIRROR_DESIGN
+
+*HORNFALL: Magic Mirror*
+
+Status: **built 14 Dec 2026** (branch horn-mirror, `tests/horn_mirror.test.js`). See As built below; where it differs from the design the As built section wins. Alex's idea: a gold purchase that shows which Minotaurs will be in the next map, so he can plan. Name: MAGIC MIRROR. Its info button says that buying it lets him see his next lineup of enemies.
+
+#### What it is and why
+Today the Minotaurs of the next maze are a surprise until he is in it, so the merchant's choices (a pickaxe, Soft Shoes, mines, a noisemaker) are guesses. The Mirror turns the merchant visit into planning: it shows the kinds and the number that will hunt him next run.
+
+#### What it shows
+- A row at the merchant, after buying: one small portrait per Minotaur, in the order they will be placed, with the kind's name and its one line from the variant card (for example BLIND ONE: hears you across the map, pinpoints you within 14 tiles). A repeated kind shows once with a count (CLASSIC x2).
+- Only the **lineup**. Not where they start, not the maze, not the items.
+- Also shown, because it is known at the same moment: any **extra Minotaur** from a pressure (the Twin) as "+1", and the run's pressure names, if the pressure for that depth is already fixed. (Open: show the pressures too, or keep the Mirror to Minotaurs only. My pick: Minotaurs only at first, so the item stays what it says.)
+
+#### Why it can be built honestly (checked in the code)
+- The lineup comes from one call at the start of a run: `pickWardenVariants(minoCount)` in `initGame`. The count is `getTier().minos` plus the Twin extra. The kinds are a weighted pick from `wardenWeights()`, which reads his own recent play (mines laid, defuses, speed, stillness, stuns) and the variants open at his tier. None of that changes between the win screen and the next run.
+- Today the pick uses the ordinary random numbers when the run starts, so it cannot be shown early. The fix: **roll the lineup when the run is won and store it** (a profile field, `nextLineup`), and have `initGame` use it when present and still valid. The Mirror just reads it. Skipping the merchant, closing the app and coming back, and buying other things all leave it the same.
+- The roll is stored as a seed plus the result, never re-rolled by opening the merchant twice.
+- If something changes the count in between (a Twin pressure that was not known at the win), the extra is rolled when the run starts and the Mirror says "+1 TWIN" in advance only if the pressure is known.
+- The Daily has no merchant and its lineup is already fixed by the date; it never shows the Mirror. Hunter Mode, Endless and the tutorial are unaffected.
+
+#### Price and rules
+- A one-run purchase like the other shop items, gold, proposed **60 gold**. It is information, not power, so it sits well below X-RAY (250). Tune after a few runs of use.
+- It lasts for the next run only (the lineup it shows). Bought again next time.
+- The info button (the (i) the other perks have) reads: "MAGIC MIRROR: See which Minotaurs will hunt you next run, so you can plan what to buy."
+- Not offered on the first run or in the tutorial.
+
+#### Rules to remember (for the build)
+- Do not read the lineup from the random numbers later; always from `nextLineup`. A test: the Mirror's list equals the Minotaurs `initGame` places, for tiers I to V, with and without the Twin.
+- A new Minotaur kind needs its portrait and card line for the Mirror (the same ones its first-meet card uses).
+- The stored lineup goes in the profile, so it survives a reload at the merchant.
+
+#### As built (14 Dec 2026)
+- Shop item `mirror`, MAGIC MIRROR, 60 gold. Card text: "See which Minotaurs will hunt you next run, so you can plan what to buy". There is no separate info button on shop cards; the card's own line is the info.
+- **Rolled when bought, not at the win.** `mirrorRoll()` picks the lineup once, stores `nextLineup={runs,tier,ids}` on the profile and saves. `initGame` asks `lineupTake(count)` first and falls back to the usual pick. The player sees the same thing either way, and a run with no Mirror is untouched.
+- The lineup is used once. After the run starts it is gone, so a retry after a death rolls afresh. One stored for another escape count or tier is ignored.
+- The Twin's extra and the Hound rule are worked out ahead from the escape count (`nextRunPressure`), so the count and kinds match. If the count still differs, extra kinds are rolled at the start.
+- It is not a carried perk (nothing in `P.perks`), so LEAVE WITHOUT BUYING keeps the lineup he paid to see.
+- The row (`#shopMirror`, under the pressure lines): "NEXT RUN: 3 MINOTAURS", then each kind once with a count, a dot in the kind's colour and its card line. **No portraits yet**, a coloured dot stands in.
+- Sold from **5 escapes** (`MIRROR_FROM`): before the Tactician can turn up every lineup is Classic and there is nothing to learn. Not in the Daily, Hunter Mode, Endless or the tutorial.
+- Pressures are not shown by the Mirror; the merchant already lists them above it.
+
+#### Not built or open
+- Portraits in the Mirror row.
+- Whether the Mirror should also show on the pause screen during the run (a reminder). Left out.
+- A bigger Mirror (a second, dearer rank) that also shows start positions. Not now.
+- Fable or Sonnet: Sonnet. It reads and stores a value and draws a row; the AI is not touched.
+
+#### Tests planned
+- Lineup equals what `initGame` places, tiers I to V, Twin on and off, 200 seeds.
+- Stored across a save and reload at the merchant; unchanged by SKIP and by other purchases.
+- Not shown without buying; gone after the run; not in the Daily, Hunter or the tutorial.
+- Gold price taken once; the info button text; a portrait for every kind.
+
+### MINOTAUR_VOICES_DESIGN
+
+*HORNFALL: Minotaur voices*
+
+Status: **built 14 Dec 2026** (branch minotaur-voices-design, `tests/minotaur_voices.test.js`). The As built section at the end wins where it differs from the design above. Alex's ask: a snort and a low growl now and then while it moves; a louder growl when it notices him; a roar when it gives chase; a couple of different low growls and snorts so it does not repeat.
+
+#### What exists today (checked in the code)
+A Minotaur has no voice of its own. It has a heavy step (`playMinoStep`), one looping rumble that follows the nearest one (`minotaur_rumble`), a grunt when hit (`hit_minotaur`), the Bruiser's wall smash, the Scout's bow and the Hound's howl. Nothing marks the moment it notices him or starts the chase.
+
+#### The four voices
+| Voice | When | Loudness | Files (new) |
+|---|---|---|---|
+| SNORT | Ambient, while it walks (wandering or hunting) | quiet, short | `mino_snort1.mp3`, `mino_snort2.mp3`, `mino_snort3.mp3` |
+| LOW GROWL | Ambient, while it walks | quiet to middle, long and low | `mino_growl1.mp3`, `mino_growl2.mp3`, `mino_growl3.mp3` |
+| NOTICE GROWL | The moment it first notices him | louder, one deep rising growl | `mino_notice1.mp3`, `mino_notice2.mp3` |
+| ROAR | When it gives chase | loudest, a full roar | `mino_roar1.mp3`, `mino_roar2.mp3` |
+
+Alex said "a couple" of choices, so three of each ambient sound and two of each of the loud ones. Alex records or finds them; until then each has a stand-in made in code (a `standin/` folder, as for the other sounds), and a recording dropped in at the path wins by itself. Each gets its row in chapter `SOUNDS` and chapter `CREDITS_ATTRIBUTIONS` when a file goes in.
+
+#### When each one plays
+- **Ambient.** Only while it is walking, not stunned and not standing still. A snort or a growl (never both together) at a random gap of **6 to 14 seconds** per Minotaur, so several Minotaurs do not sound in step. The choice is random but never the same file twice in a row for one Minotaur. Slightly more often while it hunts (4 to 10 s) than while it wanders.
+- **Notice growl.** The moment a Minotaur first has his scent (`scentR` goes from none to set: the AI already sets this in one place for each kind). Once. It will not growl again until it has lost him and 10 seconds have passed, so a flicker of sight does not stutter.
+- **Roar.** About **0.8 seconds after** the notice growl, if it is still hunting him: the growl is the head turning, the roar is the charge. It roars once per notice. The Bruiser roars as it starts a wall charge as well.
+- A Minotaur that stands still, is stunned or is dead makes no voice. A stun cuts a voice in progress and cancels a roar that was coming.
+- The Blind One has no sight, so its notice growl plays when it first hears him and heads for him (the same moment UNSEEN counts as noticed).
+
+#### How it sounds to him
+- All of it goes through `playSoundAt` like the steps: quieter with distance, panned to its side, so he hears which side it is on.
+- **Range rule (Alex, 14 Dec): the snorts, the growls and the notice growl carry no further than a step does without the Horn, 16 tiles.** If he could hear them from further off without the Horn, the Horn would have nothing left to sell. They are louder up close, not further away.
+- **Listening Horn:** those voices get the Horn's faint, muffled far tail, the same shape as the steps, out to 30 tiles, using the same `minoStepVol` curve so the two cannot drift apart.
+- **The ROAR is the exception (Alex, 14 Dec): it carries across the whole map and from no direction (no panning).** The reason is multiplayer: if players ever share a maze, every one of them must hear the roar when another is spotted. So it is global: quieter and duller the further away it is (full at the Minotaur, half volume at 60 tiles and beyond, never silent), and the Horn changes nothing for it.
+- No new edge dots: only far steps light a dot, and the voices do not.
+- Pitch: each variant sits a little differently on the same files, as the steps do: Bruiser lower (0.85), Scout higher (1.1), Tactician slightly lower than Classic (0.95), Blind One a touch up (1.05) and given to snorts more than growls (it smells and listens).
+- A pressure's Hound keeps its howl; the Hound's roar is its howl.
+
+#### Fairness and noise
+- The voices are heard only. They change nothing about what a Minotaur knows or does, and do not count as noise events for the AI.
+- The notice growl and roar are a **tell**: they warn him that it has him. That is meant. They cannot be turned off (they are the game talking), but SFX volume governs them.
+- UNSEEN (stealth design): the notice growl is the sound of failing it, so it is also a clear signal that the contract is lost.
+- Hunter Mode: the human plays a Minotaur, so the human has no voice and the prey (AI) none either. No change.
+
+#### Rules to remember (for the build)
+- One function, `minoVoice(E, kind)`, picks the file, pitch and range; every caller goes through it. A new Minotaur kind needs a pitch row.
+- The hook for noticing is one helper, called wherever the AI sets `scentR` from none to a tile (three or four places), never a copy of the test.
+- A per Minotaur timer for ambient voice, reset on respawn; none stored in the save.
+- `minotaur_rumble` stays as it is (the proximity drone); the voices sit on top of it.
+- Sound rows and credits in the same commit as the file.
+
+#### Tests planned
+- Notice growl fires once per notice, not twice on the same sighting, and again only after losing him and 10 s.
+- The roar follows the growl by about 0.8 s and only if it is still hunting.
+- Ambient: only while moving, never while stunned or standing, gaps between 4 and 14 s, never the same file twice in a row.
+- Range: **snort, growl and notice growl are silent past 16 tiles without the Horn** (a test walks each out to 16.5 and 40 tiles); with the Horn each is faint out to 30 and silent past it; inside 14 tiles the Horn changes nothing. The roar is heard at every distance, never panned. No voice in Hunter Mode.
+- A stand-in exists for every file; a real recording wins.
+
+#### Not built or open
+- Whether the Bruiser and Tactician should each have their own recording of a notice growl (pitch only for now).
+- Whether a death or victory should have a Minotaur voice (a satisfied snort when it catches him). Left out.
+- **Sonnet** job: one function, a timer, four hooks, stand-ins.
+
+#### As built (14 Dec 2026)
+- Ten sound files named in `SOUND_FILES`: `mino_snort1..3`, `mino_growl1..3`, `mino_notice1..2`, `mino_roar1..2`. **Now real recordings** (update at the end): cut from one freesound recording. The code stand-ins (a buzzing throat with breath noise) remain only as the fallback if a file is missing.
+- `minoVoiceTick(E,dt)` runs once per Minotaur per frame (game time, so a pause does not run its clocks). `minoVoice(E,kind)` picks the file; `minoVoiceFire` is the one door every voice passes (tests watch it); `minoVoiceVol(kind,dist,horn)` is the range rule; `minoHasHim(E)` says whether it has him.
+- "Has him" is the facts the AI already keeps: a scent for the Classic, Scout and Bruiser; a heard sound (not a noisemaker lure) for the Blind One; the Tactician's "has seen you" chase window.
+- Ambient gaps: 6 to 14 s wandering, 4 to 10 s once it has him; the first one 2 to 8 s after it starts. Snort or growl by chance (the Blind One snorts 65 percent of the time, the rest 45), never the same file twice in a row for one Minotaur. After a notice growl or a roar the ambient voice is quiet for 1.5 and 1.8 s.
+- Notice growl: once when it gets him; again only after it has lost him and 10 s have passed. The roar follows 0.8 s later if it still has him and is not stunned. A Bruiser also roars at the start of a wall charge, but never twice inside 3 s. The Hound's howl counts as its notice, so it does not growl on top.
+- Volumes (of the file's level): snort 0.4, growl 0.55, notice growl 0.95, roar 1.0. Pitch: Classic 1.0, Tactician 0.95, Bruiser 0.85, Scout 1.1, Blind One 1.05, with 5 percent of random wobble.
+- **Not done:** the real recordings; tuning the volumes and the gaps by ear; the Bruiser and Tactician having their own notice growl files.
+- **Recordings in (14 Dec 2026):** the ten files are cut from "Monster Growls and Grunt" by LaurenPonder (CC BY 4.0) with `scripts/cut_minotaur_voices.py`; the cut times are in chapter `SOUNDS`. Credited on the new CREDITS screen (main menu and SETTINGS, INFO) and in chapter `CREDITS_ATTRIBUTIONS`. Chosen by waveform, not by ear: the snorts are the least certain, because the source has only a few short grunt pulses.
+
+### LAZY_LOADING
+
+*Lazy loading*
+
+The game downloads what it needs when it needs it, so the title screen is light on a weak signal.
+
+#### What loads when (measured in a phone sized Chromium, fresh cache)
+
+| Moment | Before | Now |
+|---|---|---|
+| Title screen, before any tap | about 18.8 MB (6.8 MB splash, every sprite sheet) | about 1.4 MB |
+| First tap (sound starts) | 8.3 MB (all 18 sounds at once) | 1.4 MB of effects, then the menu music (2.7 or 3.4 MB, whichever is next in its pool) |
+| A run starts | nothing new | the game music (3.4 or 4.4 MB), then the danger music (3.5 or 3.6 MB) once that is in, the sheets of the weapons in that maze (about 0.4 MB) |
+| A new Minotaur kind turns up | nothing new | its sheet, 0.4 to 0.6 MB, once |
+
+#### How
+
+- **Title picture.** `splash.jpg`, 1920 wide, 0.41 MB (art updated 13 Dec 2026). The 6.8 MB `splash.png` is in git history.
+- **Sprite sheets (`PX` in `labyrinth.html`).** `PX.register` only records a layout. `PX.want(id)` downloads the picture, once. `PX.ready(id)` asks for it too, so anything that is about to be drawn is fetched even if nothing warmed it.
+  - Boot (`loadSprites`) asks for `player` and `minotaur` only.
+  - `pxWarmRun()` runs about once a second during play (`pxWarmTick` in `update`) and asks for the sheets of what is in the maze: each Minotaur kind there (plus `bruiser_charge`, `tactician_bomb`), the weapons he carries and the weapons lying on the floor (plus their `_set` sheets and `player_dig`).
+  - Until a sheet lands the drawn shape shows, as it always did for a missing file.
+- **WebP.** `scripts/make_webp.py` writes a lossless `.webp` beside every `sprites/px/*.png` (a third of the bytes, every pixel the same). The game tries the `.webp`, then the `.png`. `sprites/px/webp.json` records which PNG each WebP came from and `tests/lazy_assets.test.js` fails if one is out of date. **After every `import-pixellab.js` run: `python3 scripts/make_webp.py`.**
+- **Old 4x4 sheets (`sprites/*.png`).** Only a stand-in. `askOldSheet` fetches one only if its id has no Pixellab sheet or that download failed.
+- **Sounds.** `loadSound(name)` fetches and decodes one file, once. `initAudio` loads the small effects first, then the music track that is wanted now. The other tracks are fetched the first time they are played (`startMusicTrack`), and the track that was playing fades out straight away. The music has pools and a cap of two decoded tracks at once: see chapter `SOUNDS`, Music.
+- **Item icons** (`sprites/icons`, about 60 KB in all) still load at boot.
+
+#### Rules
+
+- A new sheet needs nothing extra: register it through the importer and it is lazy. If something must show the instant it appears, call `PX.want(id)` a moment earlier.
+- A new sound goes in `SOUND_FILES`. If it is music or over about 1 MB, add its key to `SOUND_MUSIC` so it waits its turn.
+- To remake the title picture: put the full size art at `splash_source.png`, run `python3 scripts/make_webp.py`, delete the source.
+
+#### Known limits
+
+- On a very weak signal the first sight of a new Minotaur kind can be the drawn shape for a moment.
+- The game music starts a few seconds into the first run on a slow connection (silence until then, not the menu track).
+- The first mp3s are not re-encoded; the four newer ones are about 135 kbps.
+- Back at the title after a run, the title track is decoded again (the cap of two), so it can start a moment late.
+
+#### The opening video
+`video/hornfall_intro.mp4` (15.7 MB) is not fetched by the page: the `<video>` has no `src` and `preload="none"`, and the file is asked for only when the intro plays after the first tap. `tests/opening_video.test.js` holds this.
+
+
+---
+
+## PART 4: SOUND, ART, VIDEO AND CREDITS
+
+### SOUNDS
+
+*Sounds*
+
+Every sound the game plays, its file name, and whether a recording exists. All files are MP3
+in `sounds/`, listed in `SOUND_FILES` in `labyrinth.html`.
+
+#### Stand-ins (made in code)
+
+The twelve effects below have **no recording yet**. When a file is missing the loader plays a
+stand-in made in code (`SOUND_STANDIN`, `synthBuf`). To replace one, drop an MP3 at the exact
+file name: it loads on its own and wins, and nothing in the code changes. Keep each one short
+and not louder than the existing effects (the game sets the volume).
+
+| File name | When it plays | What it should sound like | Length |
+|---|---|---|---|
+| `cha_ching.mp3` | Buying a perk, selling a stash item | A cash register: drawer thunk, then a bright bell "ching" | about 0.8 s |
+| `buy_denied.mp3` | Tapping a shop card you cannot afford | A low, soft double buzz ("nope") | about 0.3 s |
+| `coin_pickup.mp3` | Gold picked up off the floor | A quick coin clink, two bright notes | about 0.3 s |
+| `powerup_pickup.mp3` | Speed, shadow, shield, blink, aegis picked up | A rising magical shimmer | about 0.5 s |
+| `equip_click.mp3` | Choosing or placing a hotbar slot, in the backpack too | A dry, small click | under 0.1 s |
+| `level_up.mp3` | Confirming an upgrade at the level up screen | A short rising chime, four notes | about 1 s |
+| `escape_win.mp3` | Reaching the exit (the Escaped screen) | A short triumphant fanfare | 1 to 2 s |
+| `player_death.mp3` | Being caught (the death screen) | A heavy thud and a falling tone, sad | about 1.3 s |
+| `achievement.mp3` | The achievement banner | Three soft rising bell notes | about 1 s |
+| `heartbeat_low.mp3` | Repeats about once a second while you are on your last HP after being hurt (not for a player who only ever has 1 HP) | One "lub-dub" heartbeat, low and dull | about 0.5 s |
+| `blink_whoosh.mp3` | The blink powerup teleports you | A fast airy whoosh rising, ending in a sparkle | about 0.6 s |
+| `door_open.mp3` | A secret door opens (heard by distance and side), and the exit grinds open when you take the exit key | Heavy stone dragging, ending in a thud | about 1.2 s |
+| `arrow_shot.mp3` | An arrow trap fires (heard by distance and side) | A bowstring snap, then a short hiss of the shaft | about 0.45 s |
+| `plate_click.mp3` | You step on a trap plate | A low thunk and a small metal click | about 0.3 s |
+| `blade_clack.mp3` | A blade trap's tell: its slot clacks just before it swings (heard by distance and side) | Two quick metal ticks, a small dry double click | about 0.2 s |
+| `blade_swing.mp3` | A blade slides across the hallway (heard by distance and side) | A fast whoosh of steel with a short ring at its peak | about 0.4 s |
+| `pit_crack.mp3` | A hollow floor tile starts to crumble under you (heard by distance and side) | Dry cracks and a trickle of grit | about 0.4 s |
+| `pit_fall.mp3` | A crumbled tile gives way, or you drop into a pit (heard by distance and side) | Rubble sliding down, then a dull thud far below | about 0.8 s |
+| `boulder_roll.mp3` | You press a rolling stone plate; the whole rumble from the press until the boulder is gone (heard from far away) | A very low, grinding rumble that swells for a second, then fades as it passes | about 2.4 s |
+| `hinge_squeak.mp3` | A spiked door's tell: its hinge squeals just before it swings (heard by distance and side) | A rusty squeal that rises and falls, with a wobble | about 0.5 s |
+| `door_slam.mp3` | A spiked door reaches the far wall (heard by distance and side) | A heavy wooden thud and a short rattle of iron | about 0.6 s |
+| `door_creak.mp3` | You start to force a shut heavy door (the start of the hold) | A low wooden groan that rises a little, with a faint squeal of iron | about 0.9 s |
+| `vent_hiss.mp3` | A fire vent's tell: gas hisses under the grate (heard by distance and side) | A hiss that builds and stops short | about 0.7 s |
+| `fire_roar.mp3` | A fire vent bursts into flame (heard by distance and side) | A sudden low roar with a few crackles, tailing off | about 1 s |
+| `statue_turn.mp3` | You turn a statue a quarter turn in a puzzle room | Stone grinding on stone, ending in a knock as it seats | about 0.4 s |
+| `gas_hiss.mp3` | A puzzle room seals and gas pours in; again as a warning when the meter is low | A valve opening and a long hiss that tails away | about 1.3 s |
+| `puzzle_solved.mp3` | A puzzle room is solved and its door opens | Four bright bell notes rising | about 1.2 s |
+| `lever_pull.mp3` | You throw a lever in the lever room | A scrape of the handle, then a heavy clunk | about 0.5 s |
+| `puzzle_wrong.mp3` | A wrong lever or a wrong memory pad | A low flat buzz | about 0.4 s |
+| `pad_note.mp3` | A memory pad rings, in the tune and when you step on it (played at four pitches) | One clear bell | about 0.9 s |
+| `rune_turn.mp3` | You turn a rune wheel to its next rune | A short stone click with a small ring | about 0.3 s |
+| `glyph_step.mp3` | You hop onto a right glyph tile in the hopscotch room | A soft stone tick and a faint chime | about 0.25 s |
+| `hound_howl.mp3` | The Hound (a pressure past Tier V) has found the trail you walked: it howls, stands a moment, then comes | A long wolf howl that climbs, holds and sinks, heard from far off | about 1.5 s |
+| `xray_on.mp3` | A Seeing Stone is used: walls stop blocking sight for 10 seconds | A rising glassy tone, like a wet finger on a glass rim sliding up | about 0.7 s |
+| `xray_off.mp3` | The Seeing Stone runs out and the walls close in again | The same glassy tone sliding down and fading | about 0.6 s |
+| `pickaxe_tink.mp3` | Each swing while he digs a wall with the pickaxe: one tink about every 0.4 s, played twice at slightly different pitch (the game raises every second one) | Steel striking stone: one short bright metallic ping with a tiny click at the start, gone at once, no ring | about 0.2 s |
+| `block_push.mp3` | A stone block slides one tile in the plates and blocks room (played lower when the blocks slide back) | A short heavy scrape of stone on stone, ending in a dull stop | about 0.3 s |
+
+A file of the same name must be an MP3 that the browser can decode. `tests/shop_sounds.test.js`
+holds the table above to the code, and `tests/assets.test.js` allows a missing file only when
+there is a stand-in for it.
+
+#### Loudness
+
+Quiet recordings are brought to a set average level when they load (`SOUND_LEVEL`, `levelSound`),
+with a soft limiter, because a sound's `volume` cannot go above 1 and the footsteps were recorded
+about 10 dB under everything else with no headroom. Today only the three `step_stone` files are
+listed (target -21 dB average, about 7 dB louder than the files as they sit on disk). To make
+another sound louder or quieter, add it to `SOUND_LEVEL`; it applies to whatever file is at that
+name, so a replacement recording is levelled the same way. Player steps play at volume 0.8
+(`playStep`), Minotaur steps at 0.95 (`playMinoStep`), both fading out over 16 tiles.
+
+#### Recordings in the game
+
+`step_stone`, `step_stone2`, `step_stone3`, `minotaur_rumble`, `pickup`, `stun_hit`,
+`mine_place`, `mine_explode`, `noisemaker_ring`, `stone_break`, `wall_smash`, `bow_fire`,
+`melee_swing`, `hit_player`, `hit_minotaur`, and the six music tracks (see Music below).
+
+#### Not made yet (suggested next)
+
+- `ui_tap.mp3`: menu buttons. (Not wired: many menu buttons act on touchend and stop the click.)
+
+Left out on purpose: a Minotaur alert. The game should not tell you it has been noticed;
+the Minotaur's own sounds are enough.
+
+#### Ending a map cuts its sounds
+When the player reaches the exit (`phase='WIN'`), `silenceRunSounds(true)` runs before the menu music starts: the Minotaur rumble loop fades to 0, a ringing noisemaker is stopped, the heartbeat timer is cleared, and every one-shot still playing (steps, thuds, a far wall smash) fades out in about 0.1 s. One-shots are remembered in `_liveSrc` by `trackSrc(src,gain)`; **a new place that plays a one-shot by hand should call `trackSrc`**. Music is not tracked, so it is not cut here.
+Death, quitting to the menu and any other end of PLAY cut the loops (not the one-shots, so a death sound or an explosion still plays): the main loop calls `silenceRunSounds(false)` on the first frame that is not PLAY (`_runSilenced`). The win jingle plays after the cut. Test: `tests/sound_cutoff.test.js`.
+
+
+#### Music
+
+Six tracks, three slots (`MUSIC_POOLS` in `labyrinth.html`). Each scene moves its slot on to the next track of its pool every time it is entered (the first time: any), so the music changes from run to run.
+
+| Slot | Plays | Pool |
+|---|---|---|
+| `menu` | title screen, shop, between runs | `music_menu`, `music_labyrinth` |
+| `game` | a run, while it is quiet | `music_game`, `music_labyrinth2` |
+| `danger` | a run, while something hunts you | `music_escalation1`, `music_escalation2` |
+
+**To change where a track plays, edit `MUSIC_POOLS`.** To replace an old track outright, take it out of its pool.
+
+##### Danger music
+Escalation builds from quiet to loud over its length, so it always **starts from its beginning** when danger begins and the run music is ducked (1 s) while it plays. When danger ends it fades out over 2.5 s and the run music comes back where it would have been. One danger track is used for the whole run (the next run uses the other).
+
+Danger is on while any of these holds, checked five times a second (`dangerWantedNow`):
+- a Minotaur that is hunting you is within 12 tiles of walking (`DANGER_MUSIC_ON`). Hunting means it has your scent, or for the Blind One a sound it is following. It stays on until he is beyond 16 tiles (`DANGER_MUSIC_OFF`), or he loses you, is stunned or dies;
+- a trap has just gone off (`trapNoise` calls `musicDangerTrap`), for 12 s;
+- you are sealed in a trap room with the gas running (`DANGER_MUSIC_SEALED`).
+
+It goes off only after none of that has held for 6 s (`DANGER_MUSIC_CALM_MS`). Never in the title or shop, the tutorial or Hunter Mode.
+
+##### Files
+Made from Labyrinth.wav, Labyrinth_II.wav, Escalation_I.wav and Escalation_II.wav (Alex's own tracks). Each was crossfaded end into start over 5 s so it loops without a seam (the originals fade out and fade in), levelled (the Labyrinth and run tracks to -13.2 LUFS like the first two, the Escalation tracks to -12.5 so the switch is a step up), limited to -1 dBFS and encoded as stereo mp3, 44.1 kHz, VBR about 135 kbps (3.4 to 3.7 MB each, 193 to 213 s). The full recordings are not in the repo.
+
+##### Memory
+A decoded track is about 75 MB, so the game keeps **at most two decoded** (`MUSIC_MAX_DECODED`): a run needs its own and the danger one. Going back to the title drops the one used longest ago, and the title track is fetched again from the browser's cache (a moment of silence at most). The danger track is fetched as soon as the run's own track is in, so the first danger does not wait for a download.
+
+##### When a track does not load
+A music download that fails (a weak signal) is written to the Crash Log (kind `music`, "load failed ...") and asked for again after 3 s, up to 6 times (`soundLoadFailed`). Before this a failed download was never retried, so one bad fetch meant no music until the page was reloaded. `musicWatch` runs every 2 s: it wakes a suspended audio context (also woken on any touch), asks again for a track the scene wants that is not playing, and fetches the danger track if the run music is in and it is not. Room is made before a track is decoded (`musicEvict(MUSIC_MAX_DECODED-1)`), so a phone never holds three at once.
+
+Tests: `tests/music_pools.test.js` (fake audio context).
+
+Listening Horn (14 Dec 2026): no file of its own. A Minotaur step heard past about 14 tiles with the Horn is the same `step_stone` recordings, pitched down as ever, played quietly through a low pass filter (`playMinoStepFar`).
+
+#### Minotaur voices (14 Dec 2026, chapter MINOTAUR_VOICES_DESIGN)
+The ten files are cut from one recording: "Monster Growls and Grunt" by LaurenPonder, https://freesound.org/s/638897/ , Attribution 4.0 (credited on the CREDITS screen and in chapter `CREDITS_ATTRIBUTIONS`). `scripts/cut_minotaur_voices.py <source.wav>` re-cuts them; every cut is a time range at the top of that script. All ten are levelled to the same loudness; the game sets the volume per kind. Pitched per Minotaur kind in code, so one file serves all five. If a file is deleted the game plays a stand-in made in code, and a different recording dropped in at the same path wins.
+
+The cuts were chosen from the waveform and spectrogram (the cutter could not listen). They are worth a listen: change a range in the script, or swap a file, if one sounds wrong.
+
+| File | Cut from the source | When it plays | What it sounds like |
+|---|---|---|---|
+| `mino_snort1.mp3` | 15.47 to 15.80 s | Ambient while it walks (6 to 14 s apart, 4 to 10 s once it has him), heard to 16 tiles | the second short grunt pulse |
+| `mino_snort2.mp3` | 15.29 to 15.49 s | same | the first, shorter grunt pulse |
+| `mino_snort3.mp3` | 0.10 to 0.45 s | same | the short rough burst at the very start of the recording |
+| `mino_growl1.mp3` | 12.45 to 14.15 s | same ambient timer | the lowest, longest growl |
+| `mino_growl2.mp3` | 3.34 to 4.84 s | same | a mid growl with a rough edge |
+| `mino_growl3.mp3` | 8.26 to 9.36 s | same | a quiet, higher growl |
+| `mino_notice1.mp3` | 17.57 to 18.84 s | The moment a Minotaur notices him, heard to 16 tiles, louder up close | a growl that builds to a sharp peak |
+| `mino_notice2.mp3` | 6.35 to 7.55 s | same | a growl with a hard bark at the start |
+| `mino_roar1.mp3` | 19.75 to 21.90 s | 0.8 s after the notice growl while it still has him, and as a Bruiser starts a wall charge. Across the whole map, from no direction | the big roar with the long tail |
+| `mino_roar2.mp3` | 26.19 to 27.95 s | same | the loudest roar |
+
+Not used (spare cuts in the source): 0.10 to 2.36 s (a low growl), 10.34 to 11.86 s (a rough, raspy growl), 23.03 to 24.47 s (a third roar).
+
+### SPRITES_PIXELLAB
+
+*Sprites from Pixellab*
+
+The game reads Pixellab's **spritesheet export** directly. Any frame count, any
+canvas size, 4 or 8 facings. A character with no Pixellab sheet keeps drawing its
+old 4×4 sheet (`sprites/player.png`, `sprites/minotaur.png`, ...), so sheets can
+move over one at a time.
+
+#### Adding or replacing a character
+
+1. In Pixellab, make the character (8 directions, low top-down) and its
+   animations. Name the rows plainly: `Walk`, `Idle`, later `Attack`, `Death`...
+2. Export the **spritesheet** (a ZIP with one PNG and one JSON).
+3. Put the ZIP in `pixellab/`. Pixellab's own file name is fine.
+4. Run `node scripts/import-pixellab.js` and commit what it changed.
+
+The importer writes `sprites/px/<id>.png` and `sprites/px/sheets.js` (generated,
+never edit by hand). Delete a ZIP and re-run to go back to the old sheet.
+
+#### File name → game id
+
+`<Character>-<State>-spritesheet.zip` becomes `<character>_<state>`; a state
+called Base, Idle, Default or Unarmed is the character itself.
+
+| The game draws | From a ZIP named like |
+| --- | --- |
+| `player` (nothing equipped, and any weapon with no sheet yet) | `Player-Base-spritesheet.zip`, `Player-player_base-spritesheet.zip` (a state named `player_x` under a character named Player is read as `player_x`) |
+| `player_dig` (the pickaxe swing) and `player_interact` (the crouch) | `Player-player_pickaxe-...`, `Player-Dig-...`, `Player-player_interact-...` |
+| `player_club` `player_knife` `player_torch` `player_bow` `player_xbow` `player_stunbow` `player_stunxbow` `player_mine` `player_noisemaker` `player_dynamite` | `Player-Club-spritesheet.zip`, `Player-Crossbow-...`, `Player-Stun_Bow-...` |
+| `player_mine_set` `player_noisemaker_set` `player_dynamite_set` | `Player-Mine-Set-...`, `Player-Noisemaker-Place-...`, `Player-Dynamite-Light-...` (set, place, plant, lay, light, ignite, arm and deploy all mean the same). The player setting that device down: played once, whatever its one animation is called, at the moment he places it. Walking off cuts it short. No walk row needed. |
+| `minotaur` (the Classic) | `Minotaur-Base-...`, `Classic-Base-...` |
+| `bruiser` `scout` `blind` `tactician` | `Bruiser-Base-...`, `Blind_One-Base-...` |
+
+Once `player` is imported, every weapon uses the Pixellab look: the weapon's own
+sheet if it exists, otherwise the unarmed sheet with the weapon icon beside it.
+
+#### What the game plays
+
+- **`walk`** while moving, **`idle`** while standing. No idle row: the standing
+  pose with a slow one-pixel breath. No walk row: it slides in the standing pose
+  (the importer warns).
+- **Facing**: the nearest facing the sheet has. An 8-facing sheet shows all 8; a
+  4-facing sheet shows the up/down row on diagonals. An animation exported in
+  only some facings uses the nearest one it has.
+- **Speed**: one full loop takes 0.7 s (walk), 1.6 s (idle) or 0.8 s (anything
+  else), however many frames the row has. Override per sheet in the config.
+- **Size**: the importer measures the standing figure. The player is drawn 1.1
+  tiles tall and a Minotaur 2.7 tiles (× its variant size: Bruiser 1.15, Scout
+  0.85), whatever canvas size was used in Pixellab. Soles sit where the old
+  sheets' did.
+- **One size per character**: a sheet whose id extends another sheet's id
+  (`player_torch`, `player_mine_set` extend `player`) takes its figure height
+  and foot line from that base sheet, so a torch flame over the head or
+  dynamite under the feet does not shrink or lift the figure. Both must be on
+  the same Pixellab canvas size.
+- **Player actions** (all cosmetic: nothing is locked, a missing sheet or row
+  changes nothing):
+  - `attack` on the held weapon's sheet: once, at double speed, when he shoots
+    or lands a melee hit, facing the shot or the enemy. A melee miss plays
+    nothing. Walking does not cut it short.
+  - `pickup` on the `player` sheet: once when he picks up a weapon, gold, the
+    pickaxe or the key.
+  - `death` on the `player` sheet: once, at half speed (about 1.6 s), when he
+    dies. He stays down on the last frame. The world is frozen while it plays
+    and the death screen waits for it to end.
+  - `player_<mine|noisemaker|dynamite>_set`: once when he places the device.
+    A step cuts it short.
+  - `player_dig`: loops while he digs, facing the wall.
+  - `player_interact`: loops while he defuses or camouflages a mine.
+  - Code: `pxAct`, `pxAttack`, `pxPickup`, `pxSet`, `pxPlayerHold`,
+    `pxPlayerPose` in `labyrinth.html`.
+- **Minotaur actions** (cosmetic, same rules as the player's):
+  - `attack` on the variant's sheet: once when he catches, strikes or shoots
+    the player, facing him. If that kills the player the swing still finishes.
+  - `death`: once when the Slayer kills him; the body stays on the last frame.
+  - `teleport` on `blind`: the Blind One's phase through a wall. The row plays
+    forward as his 5 s attunement ends and backward where he lands.
+  - `bruiser_charge` (`Bruiser-Charging-...`): its one row loops while the
+    Bruiser is charging through walls.
+  - `tactician_bomb` (`Tactician-Bomb-...`): once when the Tactician sets a mine.
+  - All Minotaurs on the same canvas size share one pixel scale (the Classic's
+    figure is `PX_MINO_H` tiles), then the variant's size multiplier applies.
+  - Code: `pxEnemyAct`, `pxEnemyAttack`, `pxEnemyPose`, `pxEnemyFigH`.
+- **Pace**: the walk clock runs with ground speed (`pxWalkRate`: 660 ms per
+  tile is the sheet's own pace, limits 0.6 and 2.3), so feet speed up tier by
+  tier. The player's speeds up with a speed boost.
+- **Pauses** (`pxEnemyPause`, `pxPauseMs`): a Minotaur stands still for the
+  Tactician's bomb, the Blind One unfolding from the orb and the Bruiser's
+  wind-up before a charge. 500 ms at Tier I down to 250 ms at Tier V; the row
+  is fitted to the pause. He takes no new step but can still catch on touch.
+- **Punch**: a `punch` row on a Minotaur's sheet plays when he catches the
+  player by touch; `attack` stays for his weapon. No `punch` row: `attack`.
+- **Reference column**: Pixellab's animation tool exports N+1 columns (9, 13,
+  17...) with the standing pose first. The importer drops that column when the
+  pixels confirm it. Even-length rows play whole.
+
+#### `pixellab/config.json` (all optional)
+
+```json
+{
+  "files":  { "Some Odd Name-v2": "scout" },
+  "rename": { "bruiser": { "lower the horns": "windup" } },
+  "fps":    { "scout": { "walk": 14 } },
+  "scale":  { "bruiser": 1.1 },
+  "foot":   { "blind": 70 },
+  "keepRef": ["tactician"]
+}
+```
+
+- `files`: a ZIP's name (without .zip) → game id, when the name does not say it.
+- `rename`: Pixellab names a text-prompt animation by its whole prompt. Map the
+  start of the prompt to a short name. Prompts containing "walk", "idle",
+  "breath" or "run" are recognised without this.
+- `fps`, `scale`, `foot` (the cell row the soles stand on): tuning per sheet.
+- `keepRef`: sheets whose reference column should be played as a frame.
+
+#### The code
+
+- `scripts/import-pixellab.js`: the importer (no dependencies).
+- `labyrinth.html`, section **PIXELLAB SHEETS (PX)**: `PX.rect` picks the cell,
+  `PX.draw` draws it soles-down. `pxPlayerId()` / `pxEnemyId(E)` choose the
+  sheet. `drawPlayer`, `drawPlayerOnFog` and `drawMinotaur` try PX first.
+- **8-way facing**: `P.dir8` (from the input vector, `updatePlayerDir8`) and
+  `E.dir8` (from each step, `faceEnemy`; a square corner passes through the
+  diagonal for 90 ms). `P.dir` / `E.dir` stay 4-way: gameplay and saves read them.
+- **Other animations** (not triggered by anything yet): `pxPlay(a, 'attack')`
+  plays a row once over walk/idle, `{hold:true}` stays on its last frame,
+  `{loop:true}` loops until `pxStop(a)`. `a` is `anim.player` or `E.anim`. A
+  sheet with no row of that name ignores it.
+- Tests: `tests/pixellab.test.js` builds real exports in memory and runs the
+  importer, the loader and the facing code.
+
+#### Not done yet
+
+- No hurt row for the player and no stunned row for the Minotaurs (a stunned
+  Minotaur idles under the yellow flash). The Tactician's dynamite and a
+  Minotaur defusing a mine have no animation.
+- Minotaurs path along tile edges, so diagonal facings show on corners, on the
+  Bruiser's charge and in Hunter Mode, not on straight runs.
+
+#### Trap art
+Trap pieces (the sword, the spiked hinge door, the vent, the boulder, flagstones, plates and statues) are not characters. Their zips go in `pixellab/traps/`, and `python3 scripts/import_trap_art.py` copies each 8 view strip to `sprites/traps/` (no WebP step). See chapter `TRAP_ROOMS_DESIGN` sections 19 and 24.
+
+#### Item icons (hotbar, backpack, stash, merchant, floor items)
+
+`sprites/icons/<type>.png`, 40x40, one per weapon or device: knife, club, torch, bow,
+xbow, stunbow, stunxbow, slayer, mine, noisemaker, dynamite. `ITEM_ICON_FILES` points at
+them; `iconHTML()` gives an `<img>` (pixelated) and falls back to the emoji if a file is
+missing; `drawItems()` draws floor items with smoothing off.
+
+They are made by `python3 scripts/make_item_icons.py` (Pillow, numpy, scipy), not by hand:
+
+- Club, torch, bow, stun bow, xbow, stun xbow: each weapon sheet is on the same canvas as
+  the unarmed `player` sheet, so the weapon is what differs from the unarmed frame (hand
+  pixels filtered out). The facing used for each is in `PICK`.
+- Dynamite: cropped from the `player_dynamite_set` sheet, where it lies on the ground.
+- Noisemaker: the clapping cymbal monkey, cut from the `player_noisemaker` sheet facing front.
+- Knife, mine and the bowstring are drawn in the script (too small or hidden in the sheets). The Slayer has no player sheet: it is the stun xbow turned crimson.
+- To replace one with proper art, drop a 40x40 PNG at the same path and remove that entry
+  from the script's `ORDER` so it does not overwrite it.
+
+#### Minotaur heads
+
+`sprites/icons/head_minotaur.png` (the classic), `head_bruiser`, `head_scout`, `head_blind`,
+`head_tactician`: 32x32, the head of each kind, cut from its own front-facing idle frame by
+`python3 scripts/make_head_icons.py` (run it again after an import, then `scripts/make_webp.py`
+is not needed for these). `headHTML(kind,px)` gives the `<img>` (pixelated, emoji in `alt`);
+`HEADS[kind]` holds the loaded image for canvas drawing. They stand in for the old emoji in
+the top bar roster, the Hunter class cards and the replay.
+
+#### After an import: WebP
+Run `python3 scripts/make_webp.py` after `import-pixellab.js`. It writes a lossless `.webp` beside each sheet (a third of the size); the game loads that first and the sheets are fetched lazily (chapter `LAZY_LOADING`). A test fails if a WebP is older than its PNG.
+
+### OPENING_VIDEO
+
+*Opening video*
+
+Built. The 90 second Hornfall cinematic plays before the profile screen and can be skipped at any time.
+
+#### When it plays
+- After the first tap, click or key on the splash, before the profile screen and the title menu.
+- Setting **OPENING VIDEO** (SETTINGS, GAME tab, kept on this machine): ALWAYS (the default), FIRST TIME ONLY, or OFF. The cycle button is `setIntro`; the value is `SETTINGS.intro`, and `SETTINGS.introSeen` remembers it has played once.
+- Once per visit: after it plays (or is skipped) it does not play again until the page or app is reopened.
+- Ironman, the Daily and every other mode are untouched: the video is part of starting the game, not of a run.
+
+#### How it is skipped
+- A tap anywhere (phone), a click, any key except a modifier, an F key or Alt with Enter (so F11 and fullscreen still work), any controller button, or the SKIP box at the bottom right. The words say TAP TO SKIP on a touch device, SKIP, CLICK OR ANY KEY elsewhere.
+- Nothing skips it for the first 0.6 s, so the tap that began it cannot also end it.
+- If the file is missing, cannot play, errors, or has not started within 15 s (no network), the game carries on to the profile screen by itself. A video that is playing is never cut off.
+- It pauses when the page is hidden and resumes when it is shown again.
+
+#### Sound
+- The video carries its own sound at the MASTER volume. The menu music does not start until the video ends or is skipped, then starts as it always did.
+
+#### The file
+- `video/hornfall_intro.mp4`: 1280 by 720, H.264 and AAC, 24 fps, 15.7 MB, header first (`faststart`) so it starts before it has all arrived. The original export was 64 MB and is not in the repo. Re-encode with: `ffmpeg -i ORIGINAL.mp4 -c:v libx264 -preset medium -crf 27 -maxrate 2200k -bufsize 4400k -profile:v high -pix_fmt yuv420p -c:a aac -b:a 96k -ac 2 -movflags +faststart video/hornfall_intro.mp4`.
+- The page names no source for it and does not preload it (`preload="none"`, `src` set only when it plays), so the splash and menu load exactly as before. `scripts/build-www.js` copies `video/` into both app bundles (PC and phone); the phone package grows by the file's size.
+- Each new version of the file stays in git history, so replace it sparingly.
+
+#### Checked
+- Real PC app on a virtual screen: it plays at 1280 wide, the menu music stays quiet, Space skips, the profile form follows. Not checked by a person: a phone, a controller, Windows, the sound mix.
+
+#### Not done
+- Subtitles and a chapter or "watch again" entry in INFO. Say if wanted.
+
+### CREDITS_ATTRIBUTIONS
+
+*HORNFALL: Credits and attributions*
+
+The one list of every third party asset (sound, music, image, font, code) that needs credit. When one goes into the game, add its row here the same day, add it to `CREDITS` in `labyrinth.html` (it shows on the CREDITS screen: main menu, and SETTINGS, INFO), and name the same source in the SOUNDS chapter for a sound. A NonCommercial licence needs Alex's word first: Hornfall is meant for a store.
+
+#### On the CREDITS screen
+
+| Title | Author | Source | Licence | What it became | Changed? |
+|---|---|---|---|---|---|
+| Monster Growls and Grunt | LaurenPonder | https://freesound.org/s/638897/ | Attribution 4.0 (CC BY 4.0, https://creativecommons.org/licenses/by/4.0/) | The ten Minotaur voice files: `mino_snort1..3`, `mino_growl1..3`, `mino_notice1..2`, `mino_roar1..2` | Yes: cut into ten short sounds, faded in and out, levelled to one loudness, saved as mono mp3. `scripts/cut_minotaur_voices.py` lists each cut by time. |
+| Cinzel and Cinzel Decorative | Natanael Gama | https://fonts.google.com/specimen/Cinzel | SIL Open Font License 1.1 (https://openfontlicense.org/) | All the lettering in the game, loaded from Google Fonts | No |
+| Hornfall soundtrack | Artist: Selphwraith, Producer: Wraithbound Sounds | Alex's own | none (his own music) | All six music tracks | n/a |
+
+The sound licence asks for the author's name, a link to the source, a link to the licence and a note of any changes. The CREDITS screen shows all four. It must stay in every build (web, PC app, phone apps).
+
+The fonts: the OFL does not require a credit in the game, but they are another person's work, so they are listed anyway. Before the stores, bundle the font files in the app instead of loading them from Google Fonts (STORE_LISTING chapter); an OFL font may be bundled and sold with software if each copy carries the licence and the copyright line (Copyright 2012 Natanael Gama, Reserved Font Name Cinzel).
+
+#### No credit needed
+
+The sprites and art made with Pixellab are Alex's own work, made with that tool. Before the stores, read Pixellab's terms once to be sure of the commercial use of what it made.
+
+#### Sounds with no known source (to replace or confirm free)
+
+Alex believes these are free but cannot find where they came from. Replace them, or send the title, author, link and licence and add a row above. Everything else in the SOUNDS table is a stand-in made in code and needs no credit.
+
+| File | What it is |
+|---|---|
+| `bow_fire.mp3`, `melee_swing.mp3`, `hit_player.mp3`, `hit_minotaur.mp3`, `stun_hit.mp3` | combat |
+| `mine_place.mp3`, `mine_explode.mp3`, `stone_break.mp3`, `wall_smash.mp3` | mines and walls |
+| `minotaur_rumble.mp3`, `noisemaker_ring.mp3`, `pickup.mp3` | the rumble loop, the noisemaker, item pickup |
+| `step_stone.mp3`, `step_stone2.mp3`, `step_stone3.mp3` | footsteps |
+
+#### Still to check
+
+The opening video (`video/hornfall_intro.mp4`).
+
+---
+
+## PART 5: SHIPPING
+
+### SHIPPING
+
+*HORNFALL, Shipping Guide (PC + Android)*
+
+`labyrinth.html` stays the single source of truth. Both apps wrap the exact same
+bundle, assembled by `node scripts/build-www.js <target>` (game → `index.html`
++ `sounds/` + `sprites/` + `splash.jpg`). **Always rebuild the bundle before
+packaging**, the npm scripts below do it automatically.
+
+---
+
+#### PC (Electron): `desktop/`
+
+| What | Where |
+|---|---|
+| Portable exe (itch.io upload) | `desktop/dist/Hornfall-portable-1.0.0.exe` |
+| One-click installer | `desktop/dist/Hornfall-setup-1.0.0.exe` |
+
+**Rebuild after a game change:**
+```
+cd desktop
+npm run dist        # rebuilds www/ from labyrinth.html, then both artifacts
+```
+**Quick test without packaging:** `npm start` · automated check: set `LAB_SMOKE=1`
+and run `npx electron .` → prints `SMOKE OK` and exits.
+
+Notes:
+- **Version bumps:** edit `version` in `desktop/package.json`: it names the artifacts.
+- **SmartScreen:** unsigned indie exes trigger "Windows protected your PC" on first
+  run (More info → Run anyway). Normal for itch.io. Removing it requires a paid
+  code-signing certificate (~$100+/yr), skip until revenue justifies it.
+- The window icon comes from `desktop/build/icon.ico` (regenerate with
+  `npx electron make-icon.js` if the splash art changes).
+- F11 or Alt with Enter toggles fullscreen, and SETTINGS has a switch. The window opens to fit the screen and remembers its size and place (`window-state.json` beside the saves). `desktop/preload.js` is the page's only bridge to the app. See chapter `PC_POLISH`.
+
+---
+
+#### Android (Capacitor): `mobile/`
+
+| What | Where |
+|---|---|
+| Debug APK (sideload onto your phone) | `mobile/android/app/build/outputs/apk/debug/app-debug.apk` |
+| **Signed release APK** (sideload/itch) | `mobile/android/app/build/outputs/apk/release/app-release.apk` |
+| **Signed .aab** (what Google Play takes) | `mobile/android/app/build/outputs/bundle/release/app-release.aab` |
+
+**Rebuild after a game change:**
+```
+cd mobile
+npm run sync                       # rebuild www/ + copy into the native project
+cd android
+$env:JAVA_HOME="C:\Users\Alex\Desktop\TheRoom\tools\jdk\jdk-21.0.11+10"
+.\gradlew.bat assembleRelease bundleRelease
+```
+(The portable JDK in `tools/jdk/` is the only toolchain dependency; the Android
+SDK at `%LOCALAPPDATA%\Android\Sdk` is yours from Android Studio.)
+
+**Sideload to test:** copy `app-debug.apk` (or the release APK) to your phone and
+open it; allow "install unknown apps" when prompted. Or with USB debugging:
+`%LOCALAPPDATA%\Android\Sdk\platform-tools\adb.exe install -r app-release.apk`.
+
+##### ⚠ Two decisions that become PERMANENT at first Play upload
+
+1. **Application ID**, currently `com.theroom.labyrinth`. Google Play keys your
+   app to this forever; change it NOW if you want something else (it appears in
+   `mobile/capacitor.config.json` and `mobile/android/app/build.gradle`, `namespace` + `applicationId`, then `npx cap sync android` and rebuild).
+2. **Signing keystore**, `mobile/keystore/release.keystore` +
+   `keystore.properties`. **Back both up off this machine.** Lose them and you
+   can never update the app again. (Play's "app signing by Google" enrolls your
+   upload key at first submission and softens this, but back it up anyway.)
+
+##### Google Play release steps (yours)
+
+1. Create a Play Console developer account, $25 one-time, play.google.com/console.
+2. Create app → upload `app-release.aab` to *Internal testing* first.
+3. Store listing needs: short + full description, at least 2 screenshots
+   (`tests/shots/` are real captures; take phone screenshots from the sideloaded
+   build for portrait shots), a 512×512 icon and 1024×500 feature graphic
+   (crop from `splash.jpg`), a privacy-policy URL (the game collects nothing and
+   stores saves locally, a one-paragraph page hosted anywhere satisfies it),
+   and the content-rating questionnaire (fantasy violence → likely Everyone 10+).
+4. **Version bumps:** every upload needs `versionCode` +1 (and a human
+   `versionName`) in `mobile/android/app/build.gradle`.
+
+##### Platform notes
+
+- **Saves** live in the WebView's localStorage inside app-private storage, durable across updates and reboots; wiped only by "Clear app data" or
+  uninstall. (A cloud/export save is the natural post-launch upgrade; the
+  share-string pipeline is halfway there.)
+- **Back button** closes the app from gameplay (Capacitor default). Acceptable
+  v1; mapping it to the pause menu is a small follow-up.
+- **Audio** unlocks on first touch (the game already gates WebAudio on a
+  gesture, so this just works).
+- Launcher icons were generated from the splash art into every `mipmap-*`
+  density (`desktop/make-android-icons.js` regenerates them).
+
+---
+
+#### Deliberately skipped
+
+- **iOS**, requires macOS/Xcode to build; per decision 2026-06-12, not shipping.
+- **Save-bridge plugin**, was only needed for iOS's localStorage eviction;
+  Android's WebView storage is durable, so the wrapper ships with zero game-code
+  changes.
+
+### PC_POLISH
+
+*HORNFALL: PC polish (Steam plan, Step A)*
+
+Status: built 13 Dec 2026 on branch `pc-polish`. Step B (Steam hooks) is design only, see chapter `STEAM_DESIGN`.
+
+#### What it is and why
+Hornfall was made for a phone first. A Steam player expects a settings screen with volume, a window that fits the screen, a controller that works, and words that fit a mouse. This build adds those and changes no rule of the game.
+
+#### As built
+
+##### Settings screen
+- Opened from the title menu (SETTINGS) and from the pause menu, which is Esc on a PC, the ☰ button on a phone and START on a controller. Esc, DONE, or B on a controller closes it. Opened from pause, it returns to pause.
+- Four tabs.
+  - **SOUND**: MASTER, MUSIC, EFFECTS and YOUR STEPS, each 0 to 100 in steps of 5. All start at 100, so nothing sounds different until a slider is moved. YOUR STEPS changes only what the player hears of his own footsteps; the Minotaur's steps follow EFFECTS, and what the Minotaur hears is never changed.
+  - **Walking beat**: his footsteps come once per stride of ground really covered (`walkBeat`, one tile, lengthened by a speed boost so taps are never closer than 140 ms), not once per tile edge crossed. Before, diagonal walks and wobbling over a tile edge tapped in quick bunches. A step sound is a two part heel and toe recording about 0.4 s long, so a step sounds like two close taps by design.
+  - **CONTROLS**: a touch list on a touch screen, then keys and controller side by side.
+  - **GAME**: UI SIZE (phones), AIM LINE (moved here from the pause menu, same ids), a DIFFICULTY line (the SIGHT switch became the difficulty choice, see chapter `DIFFICULTY`), FULLSCREEN (hidden on a phone), and SHOW THE FIRST RUN TIPS AGAIN, which clears `labyrinth_tutorial_seen`.
+  - **INFO**: the name, the version (`GAME_VERSION`, kept equal to `desktop/package.json` by a test), where saves are kept, HOW TO PLAY, and DIAGNOSTICS (moved from the pause menu).
+- Kept per machine in `labyrinth_settings`, not per profile.
+- The pause menu is now CONTINUE, HOW TO PLAY, SETTINGS, QUIT TO TITLE.
+
+##### Sound buses
+`masterGain` is the only node wired to the speakers. `sfxGain` and `musicGain` feed it. Every effect, the Minotaur's proximity sound and the stand-in sounds go to `sfxOut()`. Music keeps its base level of 0.35 (`MUSIC_BASE_GAIN`), multiplied by the MUSIC slider.
+
+##### Controller
+A standard-layout pad is read once a frame (`gpFrame`, `gpStep`). It calls the same functions the keys and the touch buttons call.
+
+| Button | In a run | In a menu |
+|---|---|---|
+| Left stick or d-pad | Walk | Move the gold ring |
+| A | Interact, held like E | Press the ringed button |
+| B | Cancel a hold | Back, close or cancel |
+| X or right trigger | Use the weapon | |
+| Right stick | Aim a ranged weapon | Scroll |
+| LB and RB | Previous and next filled hotbar slot | |
+| Y | Open the pack | |
+| START | Pause | Resume, from the pause menu |
+
+- The ring finds its buttons by looking at the page (`gpTargets`): every button and input, plus anything that sets a pointer cursor, that is on screen and has nothing in front of it. No screen had to be listed by hand, so a new screen works without extra code as long as its buttons are real buttons or set `cursor:pointer`.
+- B looks for the BACK, CLOSE, DONE or CANCEL button of the screen on top, even when it is scrolled out of sight (`gpBackBtn`).
+- On a slider, left and right change the value.
+- While a controller is in use the HOLD prompts read HOLD Ⓐ and HOLD Ⓧ. Moving the mouse or pressing a key puts the key names back and hides the ring.
+- Hunter Mode reads the stick too.
+
+##### Window (PC app)
+- Opens 1280 by 800 at most, sized to the screen, then maximised. It used to open 1000 by 1080, which is taller than a 1080p screen can show.
+- Size, place, maximised and fullscreen are kept in `window-state.json` beside the saves and restored next launch, if that place is still on a connected screen.
+- F11 and Alt with Enter toggle fullscreen.
+- `desktop/preload.js` gives the page one object, `window.hornfallDesktop` (fullscreen and quit). The page is still sandboxed with no Node access.
+- QUIT GAME on the title menu, last in the list (`quitGame`): the PC app closes; in a browser, where a page cannot close itself, it tries and then shows THANKS FOR PLAYING with BACK TO THE GAME. **Not in the phone apps** (`inPhoneApp`, Capacitor native): a phone app is left with the home gesture, Apple's guidelines say an app must not quit itself, and Capacitor's exit does nothing on iOS. The pause menu's QUIT TO TITLE is separate.
+
+##### Wide screens
+The board stays square. On a screen with a mouse that is 4 to 3 or wider, the splash art, blurred and dimmed, fills the sides. The sides are free for something else later.
+
+##### Words
+Where the phone says TAP, a PC says CLICK (contracts, stash, pack, level up, the tutorial skip). Any key leaves the splash screen.
+
+#### Rules to remember
+- Anything that plays a sound connects to `sfxOut()` or to a music slot, never to `audioCtx.destination`. A test checks that only `masterGain` does.
+- A new menu button must be a `<button>` or set `cursor:pointer`, or a controller cannot reach it.
+- A new way out of a screen should be a button labelled BACK, CLOSE, DONE or CANCEL so B finds it.
+- Anything new that asks "is he moving" must count `GP.moving` beside `JOY.active` and the keys.
+- A new HOLD prompt reads `holdKey` or `holdFire` when it is shown, not once at load.
+- The game must run with no `window.hornfallDesktop`: the web page, the phone app and the tests have none.
+- `SETTINGS_KEY` is per machine. Do not move volume into the profile.
+
+#### Decisions
+- Square view kept on wide screens (Alex, 13 Dec 2026).
+- Windows only for 1.0 (Alex, 13 Dec 2026).
+- Sight, aim line, UI size and diagnostics moved from the pause menu into SETTINGS (Alex asked for one settings menu, 13 Dec 2026).
+- No key rebinding in 1.0.
+
+#### Not built or open
+- **The splash art has "tap to begin" painted into it.** Code cannot change that. A PC needs the art without those words, or with "press any key".
+- Maximise could not be checked here (the test screen has no window manager). Fullscreen, the saved window state, the bridge and QUIT were checked in the real app on Linux, not on Windows.
+- No real controller was used. The checks fed a made-up standard pad to Chromium. An Xbox pad should match; other pads may map differently. Steam Input can remap them once the game is on Steam.
+- Steam Deck: it has a touch screen, so the phone's touch buttons may show beside the controller. Not checked.
+- No rumble.
+- Text entry (a profile name) needs a keyboard. On Steam Deck the Steam key and X opens one.
+- The profile list has per-profile buttons that were not each tried with a controller.
+
+### STEAM_DESIGN
+
+*HORNFALL: Steam release plan*
+
+Status: Step A (PC polish) built 13 Dec 2026, see chapter `PC_POLISH`. Steps B and C are design only. Decided by Alex 13 Dec 2026: the name is Hornfall everywhere, the view stays square, Windows only for 1.0.
+
+#### 1. What the PC check found
+
+Checked in Chromium at 1280 by 720, 1920 by 1080, 2560 by 1440 and 3440 by 1440 (ultrawide).
+
+Works:
+- The title screen, profile creation, tutorial prompt and a live run all load and play at every size. No script errors.
+- The playfield is a square that scales with the window (about 580 px at 720p, 948 px at 1080p, 1300 px at 1440p). The HUD and hotbar stay inside it.
+- Keyboard play is complete: WASD or arrows, E, F or space, I, Esc, 1 to 5, mouse click to aim and fire.
+
+Gaps (each one is covered in the plan below):
+1. **No settings screen.** No volume sliders, no fullscreen button, no controls list. Steam players expect these.
+2. **No controller support.** The game has no gamepad code at all.
+3. **The desktop window opens 1000 by 1080.** That is taller than the usable height of a 1080p monitor, so the bottom is cut off until the player maximises it.
+4. **Touch wording on PC.** The title screen says "tap to begin".
+5. **Saves are browser storage inside the app.** Steam Cloud cannot see that, so a player who changes PC loses progress.
+6. **No Steam hooks.** 62 achievements exist in the game but Steam does not know about them.
+7. **The Windows build is an installer or a portable exe.** Steam wants the plain unpacked game folder instead.
+8. **The square view leaves wide empty bars on widescreen.** This works, but looks plain on an ultrawide.
+
+#### 2. The plan, in order
+
+##### Step A: PC polish (one build, Fable)
+- Window: open maximised, remember the size, F11 and Alt+Enter toggle fullscreen, plus a fullscreen switch in the new settings screen.
+- Settings screen from the title screen and the pause menu: master, music and effects volume, fullscreen, a controls list, and a reset for the tutorial hints. Saved per machine, not per profile.
+- Copy pass: "tap to begin" becomes "press any key" on PC. Touch only prompts stay on phone.
+- Widescreen: keep the square view, and frame the empty sides with the splash art, darkened. A wider view would change how much of the maze a player sees, which is a design call for you (section 4).
+- Gamepad support through the browser Gamepad API: left stick to move, a face button to interact (hold), a button to fire, right stick to aim, a button for the pack and one for pause, menus by d-pad and A. This also covers Steam Deck.
+- Tests for each, at 1280 by 720 and 1920 by 1080.
+
+##### Step B: Steam hooks (one build, Fable, after A)
+- A Steam layer in the desktop shell using a Node Steamworks wrapper in the main process, with the game talking to it through a small safe bridge (the window keeps context isolation and the sandbox on). The game must still run with no Steam present, so the web version, the phone app and tests are unaffected.
+- Achievements: each of the 62 ids maps to a Steam achievement name. Ids never change, so the table is permanent. Unlock calls are sent when the game's own achievement code fires.
+- Steam Cloud: the main process mirrors each profile's save to a JSON file in a fixed folder, and loads it back at launch. Steam Auto-Cloud is then pointed at that folder. Rule for a clash between two machines: the profile with the higher total escapes wins, and the other is kept as a backup file rather than deleted.
+- Overlay (Shift and Tab) turned on, and rich presence kept simple ("Escape 42, Depth 3").
+- Packaging: add a build that outputs the unpacked Windows folder for Steam, and keep the installer and portable exe for itch.io.
+- A `steam_appid.txt` only for local testing, never shipped.
+- Candidate wrapper libraries exist for Electron, but their upkeep varies. I will test the current options when this is built and pick one that works with Electron 33.
+
+##### Step C: Store work (you, with me drafting)
+- Store page text: short and long description, tags, system requirements, the mature content questionnaire. I can draft all of it.
+- Art: a set of capsule and header images in the sizes Valve lists, plus screenshots and ideally a short trailer. I will read the exact current list from the Steamworks checklist when we get there. The existing splash art is a good base.
+- Privacy and support pages: one paragraph each, hosted on your GitHub Pages. The game collects nothing and keeps saves on the player's machine (and in Steam Cloud once Step B is built).
+- Price and regional pricing: your call.
+
+#### 3. Steam's own timeline
+
+These come from Valve's Steamworks documentation (partner.steamgames.com), read on 13 Dec 2026.
+
+- **Join Steam Direct:** identity, tax and bank details, and a **$100 fee per game** (not paid from Steam Wallet).
+- **30 day wait** between paying the fee and being allowed to release.
+- **Coming Soon page live for at least two weeks** before release.
+- **Store page review:** typically 3 to 5 business days. Submit at least 7 days before you want it live.
+- **Build review:** typically 3 to 5 business days. Plan for 7. The store page must be submitted before the build.
+- Once the release date is within 14 days of a live Coming Soon page, it cannot be changed without contacting Valve.
+
+Realistic earliest release if you pay the fee soon: about 5 to 6 weeks from the day you pay, mostly waiting rather than working. **The 30 day clock starts when you pay, so paying early costs nothing but the $100 and saves a month.** The app ID Valve gives you is permanent for that game, so settle the name first.
+
+#### 4. Decisions for Alex
+
+1. **Pay the $100 now?** Starts the 30 day clock. Needs your tax and bank details, which I cannot enter for you.
+2. **Game name on Steam.** "The Labyrinth" is generic and may clash with other listings. A subtitle helps search.
+3. **Widescreen:** keep the square view with framed sides (default), or show more of the maze on wide screens. More view makes the game easier and changes the fog tuning.
+4. **Platforms:** Windows only for 1.0 (default). Mac needs an Apple machine to build, Linux could follow later.
+5. **Price.**
+
+#### 5. Order of work
+
+1. Play-test and tune the pressures (yours, in progress).
+2. Step A, then Step B. Each its own branch off `origin/main`, Fable jobs.
+3. In parallel: I draft the store text and privacy page (Sonnet jobs), you pay the fee and start the store page.
+4. Friends test: a Windows build through Steam's beta branch or a Steam key.
+5. Coming Soon page up, then build and page review, then release.
+
+#### 6. Not verified
+
+- Gamepad, Steam, Cloud and the overlay are not built, so none of it has been tried.
+- The PC check was in Chromium, not inside the Electron window or on a real 4K screen.
+- Steam's rules can change. Re-read the Steamworks release checklist before paying.
+
+### STORE_LISTING
+
+*Hornfall: Maze Roguelite, store listing kit*
+
+Everything to paste into Google Play Console and itch.io. Written December 2026 for the
+rename from The Labyrinth to Hornfall. Items marked **TODO** need a decision or detail
+only the owner has.
+
+#### 1. Names
+
+| Where | Value | Limit |
+|---|---|---|
+| Google Play title | `Hornfall: Maze Roguelite` (24) | 30 characters |
+| Play short description | see section 2 | 80 characters |
+| App name under the icon (Android) | `Hornfall` (set in `mobile/capacitor.config.json`) | |
+| Windows exe | `Hornfall-portable-<ver>.exe`, `Hornfall-setup-<ver>.exe` | |
+| itch.io title | `Hornfall` | |
+| itch.io short tagline | `A roguelite maze where the minotaurs hunt you by scent and sound.` | |
+
+Pick the Play title before the first upload. Changing it later costs the search ranking
+the listing has earned.
+
+#### 2. Google Play
+
+**Short description** (80 characters max)
+
+```
+Escape a maze ruled by hunting minotaurs. Set traps, stay quiet, outsmart them.
+```
+
+**Full description** (4,000 characters max)
+
+```
+Something is hunting you, and it is smarter than you think.
+
+Hornfall is a roguelite maze game where every run drops you into a fresh labyrinth with
+minotaurs on your trail. They follow your scent, listen for your footsteps, cut off your
+route to the exit, and learn how you play. Find the way out before they find you.
+
+HUNTERS THAT THINK
+- Five kinds of hunter, each with its own way of tracking you: relentless Classics that
+  work as a pack, Bruisers that smash through walls, fast crossbow Scouts, the Blind One
+  that hears every step, and Tacticians that mine your escape routes.
+- The Warden remembers: the maze studies your habits and sends hunters chosen to counter
+  them. Trap too much and it sends trap-wise hunters. Hide too long and it comes looking.
+- Fog and line of sight mean you only see what your torch and the walls allow.
+
+YOUR TOOLKIT
+- Lay mines and camouflage them, ring a noisemaker to lure the Blind One, blast walls
+  with dynamite, or dig your own path with a pickaxe.
+- Knife, club, torch, bow, crossbow and stun bows buy you seconds, never safety.
+- Pick up power-ups: haste, shields, shadow to wipe your scent, and blink to teleport clear.
+- Open sealed treasure vaults and trap rooms for rich loot, at a price.
+
+A ROGUELITE THAT GROWS WITH YOU
+- Keep escaping and the maze grows larger while the hunters get faster and sharper.
+- Spend gold at the merchant on one-run perks, take on contracts, and level up permanent
+  upgrades.
+- Past the fifth tier, thirteen escalating pressures twist the maze: fading light, moving
+  exits, shifting walls, lockdown gates, a hound on your trail, famine and more.
+
+MODES
+- Daily Gauntlet: one shared maze each day, one attempt.
+- Ironman: one life, no resume.
+- Endless Siege: no exit, waves of hunters, survive as long as you can.
+- Hunter Mode: play as the Minotaur.
+- Local leaderboards, achievements and up to three player profiles.
+
+PLAYS ANYWHERE
+- Works fully offline once installed.
+- No ads, no timers, no energy system.
+- Touch controls with an analog joystick, or play with a keyboard on a larger screen.
+
+Can you escape Hornfall?
+```
+
+**TODO:** the line "No ads, no timers, no energy system" is true today. Remove it if
+you add ads or purchases later, and update the Data safety form at the same time.
+
+**Category:** Games, then Action or Adventure. **Tags:** Roguelike, Maze, Offline, Single player.
+
+**Keyword placement:** Google Play ranks on the title and the description text. The
+description above already carries maze, roguelite, minotaur, labyrinth, traps, escape and
+offline. Keep them if you edit.
+
+##### Graphics
+
+| Asset | File | Notes |
+|---|---|---|
+| App icon 512x512 | `store/icon-512.png` | Centre crop of the new splash. |
+| Feature graphic 1024x500 | `store/feature-graphic-1024x500.jpg` | Cropped from the splash with the "tap to begin" text removed. |
+| Phone screenshots (2 minimum, 4 to 8 better) | **TODO** | Take them from the sideloaded build in portrait. Show: a hunt in progress, a trap going off, the merchant, a mode screen. |
+
+Rerun the icon scripts on the PC before building, so the launcher icons show the new
+title: from `desktop/`, `npx electron make-icon.js` and `npx electron make-android-icons.js`.
+Those outputs are gitignored, so the repo cannot do it for you.
+
+##### Content rating (IARC questionnaire)
+
+Answer honestly. The game has fantasy violence against monsters, a player death screen,
+no blood to speak of, no gambling, no user-to-user contact and no real-money purchases.
+Expect Everyone 10+. **TODO:** confirm what you see on screen at death before answering
+the blood and gore question.
+
+##### Data safety form
+
+| Question | Answer |
+|---|---|
+| Does the app collect or share user data? | No. The developer receives nothing. |
+| Is data encrypted in transit? | Not applicable, nothing is sent to the developer. |
+| Can users request data deletion? | Nothing is stored off the device. Uninstalling or clearing app data deletes it. |
+| Privacy policy URL | **TODO:** host `docs/privacy-policy.html` (see section 4). |
+
+**Pre-launch fix to consider:** `labyrinth.html` loads its two display fonts from Google
+Fonts when the device is online. The developer still receives nothing, but Google receives
+the device's IP address with the request, and the game is not truly offline-clean until the
+fonts are bundled. The privacy policy discloses it. Bundling the Cinzel and Cinzel
+Decorative files into the app and dropping the `<link>` on line 7 removes the request and
+makes the Data safety answer unambiguous. It is a small change; ask for it as its own branch.
+
+#### 3. itch.io
+
+**Title:** Hornfall
+**Tagline:** A roguelite maze where the minotaurs hunt you by scent and sound.
+**Kind of project:** HTML (play in browser) plus downloads for Windows and Android.
+**Genre:** Action. **Tags:** roguelike, roguelite, maze, minotaur, procedural-generation,
+stealth, fantasy, singleplayer, offline, pixel-art, traps, mythology.
+**AI disclosure:** the sprites are made with Pixel Lab, an AI pixel-art tool, so itch.io's
+AI disclosure applies. **TODO:** say whether the splash illustration, music and sounds were
+AI-made too and tick the matching boxes. Steam asks the same question.
+**Pricing:** **TODO** your call. A paid or pay-what-you-want page works well for a
+finished game. Free in the browser with a paid download is another common pattern.
+
+**Description:** reuse the Play full description. Replace the last section with:
+
+```
+CONTROLS
+Keyboard: WASD or arrows to move, E to interact (defuse, dig, camouflage), mouse or
+number keys for weapons.
+Touch: on-screen joystick and buttons.
+```
+
+**TODO:** check the key bindings against the in-game How To before publishing.
+
+#### 4. Privacy policy
+
+`docs/privacy-policy.html` is a complete single-page policy. Google Play needs a public URL.
+Easiest options, pick one:
+
+1. GitHub Pages on this repo (Settings, Pages, deploy from `main` and `/docs`), giving
+   `https://selphwraith.github.io/TheRoom/privacy-policy.html`.
+2. Paste it into an itch.io devlog or page and use that link.
+3. Any web host you already have.
+
+**TODO:** put a real contact email in the policy where it says `YOUR CONTACT EMAIL`.
+
+#### 5. Release checklist
+
+1. Pick the title (done: Hornfall) and run the name through Play search, Steam and the USPTO.
+2. Merge the rename branch, bump `versionCode` and `versionName` in
+   `mobile/android/app/build.gradle`, and bump `version` in `desktop/package.json`.
+3. Rerun the icon scripts (section 2), then `npm run dist` in `desktop/` and
+   `npm run sync` plus the Gradle release in `mobile/`.
+4. Back up `mobile/keystore/` off the PC.
+5. Play Console: create the app, upload the `.aab` to Internal testing first, fill in the
+   listing, Data safety and content rating from this file.
+6. itch.io: upload the portable exe and the signed APK.
+
+
+---
+
+## PART 6: IDEAS AND HISTORY
+
+Older material. FEATURES and GAME_MODES are pitches (some are built, some are not). NEXT_STEPS and AUDIT were written in June 2026: their line numbers and bug lists are out of date, and are kept as a record.
+
+### FEATURES
+
+*HORNFALL, Feature Pitches*
+
+Constraints honored: **no new art, no new audio**, game logic + DOM/canvas UI only.
+Ranked by how much each changes the meta-loop relative to its balance risk.
+
+---
+
+#### 1. Daily Gauntlet (seeded runs + shareable results)
+**Meta-loop impact: ★★★★★ · Balance risk: low · Effort: ~2 days**
+
+Replace `Math.random` with a seedable PRNG (the test harness already proves the entire game
+runs deterministically under mulberry32, see `tests/env.js`). A "⚔ DAILY" button on the
+title screen runs everyone on the same date-derived seed: same maze, same variant
+composition, same item/vault placement, same powerup spawns. Score posts to a separate
+daily leaderboard slice (localStorage now; the existing leaderboard schema `:1146-1165`
+already carries `ts`, so a `daily:'2026-06-11'` field is additive). Show a 3-line result
+card (run time, score, deaths) the player can screenshot/copy.
+
+**Design note.** The current loop is *self-referential*, you compete against your own high
+score, and after tier 5 the difficulty curve flattens into repetition. A daily seed converts
+the same content into *comparison and ritual*: one attempt (or best-of-3), everyone on the
+same board, reset at midnight. It's the cheapest known retention mechanic in roguelites
+(Spelunky/Slay-the-Spire dailies) and it requires zero new content, the maze generator IS
+the content. Balance: run dailies at a **fixed tier (III) with a loaner loadout** (a bow,
+one stash-free pick), ignoring the player's perm perks, so a level-40 account and a fresh
+install compete on the same terms; meta progression stays untouched in the normal mode.
+Implementation anchors: seed injection wraps `ri()`/`Math.random` (`:954`); date seed at
+`initGame()`; disable `pendingPerks`/`permPerks` multipliers behind one `dailyMode` flag
+read at the ~10 call sites that apply them.
+
+---
+
+#### 2. Merchant Contracts (opt-in run modifiers for gold)
+**Meta-loop impact: ★★★★ · Balance risk: medium, self-limiting · Effort: ~3 days**
+
+At the shop, offer 2 of ~10 contracts alongside items. Each is a constraint or objective
+checked with state the game already tracks, paying out gold (the bounded currency, `:1013`)
+on the win screen:
+
+| Contract | Checked with | Payout |
+|---|---|---|
+| "Pacifist", win without stunning | `achProgress('stun_*')` hook in `stunEnemy` | ×1.6 gold |
+| "Bomb disposal", defuse 2 enemy mines | defuse completion (`:5377-5381`) | +60 |
+| "Tomb raider", enter the vault, then escape | `vaultRect` containment test on cell change | +80 |
+| "Sprinter", win under 90 s of `_runMoveTime` | existing counter (`:897`) | ×1.4 gold |
+| "Darkness", fog radius −2 this run | negative `fogBonus()` term | ×1.5 gold |
+| "Loud", carry no noisemaker, never stand still >3 s | `playerStillMs()` (`:2534`) | +50 |
+
+**Design note.** The merchant is currently a *stat vendor*, optimal play is "buy Iron Skin
++ Fleet Foot, ignore the rest," and gold accumulates without decisions. Contracts make the
+shop a **risk pricing screen**: you're selling difficulty back to the game at a rate you
+choose. It deepens the meta-loop three ways: (1) gold income scales with skill rather than
+grind, funding the expensive items (stunxbow at 1000) for mid-skill players; (2) it pulls
+under-used systems, defuse, vault, stillness mechanics, into the optimal-play path;
+(3) it adds run identity ("the pacifist run") without touching enemy stats, so tier balance
+is untouched. Self-limiting risk: a failed contract pays nothing, and payouts are gold (run
+items) rather than score (prestige/leaderboard), so the leaderboard meta can't be inflated.
+Implementation: a `runContracts[]` array set in `openShop()`, evaluated in
+`showOverlay('win')`; the listed hooks are all single-line taps into existing functions.
+
+HUD: the contracts and shop perks you took for this map show as small chips over the top left
+of the playfield (`#runMods`, built by `renderRunMods()` from `runContracts` and `P.perks`):
+gold border for challenges, blue for buffs. Hidden when there are none; cleared on the next map.
+Test: `tests/runmods_hud.test.js`.
+
+---
+
+#### 3. Ghost Replay (race your best run)
+> **As built now:** the merchant's WATCH REPLAY shows the map you just escaped: your gold
+> dot with a short trail, and the head of every Minotaur where it was at that moment
+> (`replayTrackFoes()` samples each one about every 150 ms into `_runFoes`, saved as
+> `foes:[{v,p:[[ms,r,c]…]}]` in the replay blob, capped at 8 Minotaurs and 1500 points each;
+> a full storage drops the Minotaurs and keeps the route). The pace ghost dot and the
+> best-time split are gone from the replay. An older replay with no `foes` still plays,
+> without Minotaurs. The design note below is the original idea.
+
+**Meta-loop impact: ★★★ · Balance risk: zero · Effort: ~1 day**
+
+While playing, append `[t, r, c]` to a ring buffer on every cell change (the
+`cellChanged` block in `movePlayer()` `:4288` already fires exactly once per tile, a
+60-tile run is <1 KB of JSON). On a win, store it on the profile keyed by maze bracket. On
+later runs *in the same bracket*, render the stored best run as a faint pulsing dot with a
+fading 5-tile trail (pure `ctx.arc`, no art), interpolated with the same `lr()` lerp the
+camera uses. Toggle in the pause menu.
+
+**Design note.** This is a speedrun loop with zero balance surface: the ghost is
+information, not power, it cannot fight, trigger mines, or be seen by enemies. Its meta
+value is *self-comparison made visible*: the moment players can see "past me," win time
+becomes a stat they care about, which the score system (+25/run flat) currently doesn't
+reward. It also quietly teaches routing, new players watch their ghost take the corridor
+they didn't know existed. Mazes differ per run, so the ghost is a pace-setter rather than a
+line to trace (it shows *progress rate*, drawn at its own recorded position on its own
+maze timeline, display its elapsed-time delta in the status bar rather than its literal
+tile when the layouts diverge). Pairs multiplicatively with Feature 1: ghosts on a *daily
+seed* ARE the same maze, making the daily a true time-trial race against yesterday's
+winner. Storage cost is trivial; cap at one ghost per bracket per profile.
+
+---
+
+##### Recommendation
+Ship **1 + 3 together** (the PRNG seam built for the Daily makes ghost-on-same-maze work,
+and both are balance-neutral), then **2** as the following update once daily telemetry shows
+which contracts players actually pick.
+
+#### Tutorial
+
+A skippable guided first play: five rooms (move, bow, mines, key, one Classic Minotaur) on a small
+hand-built map, offered with a headphones card the first time the start button is pressed, and always
+on the title screen. Isolated from progression; being caught restarts the room. See chapter `TUTORIAL`.
+
+#### UI size on phones
+Pause menu, UI SIZE: Normal, Large (default on touch), Extra Large. Text, menus and thumb controls grow; the map and art do not. See chapter `UI_SCALE`.
+
+#### Lazy loading
+The title screen downloads about 1.4 MB instead of about 19 MB. Minotaur and weapon sheets, and each music track, are fetched when they first turn up. See chapter `LAZY_LOADING`.
+
+#### Line of sight
+Walls block sight: bright for 4 tiles, black at 8, soft shadows round corners. Minotaurs, items and mines behind a wall are hidden. Seen places stay as a dark grey plan (not in Ironman). Pause menu SIGHT switches back to the old round light. See chapter `LINE_OF_SIGHT`. Hunter Mode (you are the Minotaur) has no fog at all.
+
+#### Level up screen
+Tap an upgrade to select it, then CONFIRM. Confirming with nothing selected stays on the page and says "CHOOSE AN UPGRADE FIRST". A swipe to read never picks anything, and the whole screen scrolls at every UI size. There is no skip.
+
+---
+
+#### Aiming: 8-way shots, drag to aim, aim line (built)
+Ranged shots follow the facing in 8 directions, the fire button can be dragged to aim anywhere,
+and a dotted aim line shows where the shot goes and turns red on a Minotaur in sight. See chapter `AIMING`.
+
+#### Minotaur heads instead of emoji
+Hunter Mode screens (class select, Prey caught, boon pick, Devoured), the Hunt toasts, the menu Hunter button, the how-to text and the Stun achievements show the Minotaur head pictures (`sprites/icons/head_*.png`) instead of the bull, bison, eagle, monkey and bomb emoji. `showToastHead(kind,msg)` is a toast that leads with a head; `fillHowToHeads()` fills the `data-head` spans in the how-to. Test: `tests/hunter_head_icons.test.js`.
+
+#### Gold and the end of a map
+Gold piles are 5 to 150 (about 210 a map, was about 700) and the flat contract payouts are 60, 80 and 50. See chapter `GOLD`. Reaching the exit cuts every sound of the map at once (rumble, noisemaker ring, heartbeat, steps), then the menu music starts. See chapter `SOUNDS`.
+
+**Milestones:** escapes 25, 50, 75, 100, 150, 200, 250 and every 50 after pay gold, unlock an achievement (THE DEEP tab) and give the profile a title (DELVER, DEEPWALKER, WALLREADER, MAZEBREAKER, UNCAUGHT, THREADLESS, MAZEBORN), kept through NEW GAME and shown on the profile card and the leaderboard, which now also shows Depth. See chapter `ENDLESS_CLIMB_DESIGN`, section 18 (`tests/milestones.test.js`).
+
+**Pressures (the climb past Tier V):** from 25 escapes a new pressure switches on every 5 escapes, three at most, the oldest giving way, and each comes back stronger: Fading Light, Veiled Mines, Twin Wardens, Swift Death, Sealed Exit (the old Ascension rites, which used to rotate one a run for ever). Two more joined them: **Fog of Memory** (the map plan forgets a place 40 seconds after you saw it, fading first; look again to renew it) and **Quiet Feet** (a hunter is heard and felt from half as far; the DANGER warning does not move), see section 13 and `tests/pressures_fog_quiet.test.js`. Then **The Hound** (one hunter follows the trail you walk from the start of the run; it howls and stands before it comes, a stun holds it twice as long, the shadow wipes your trail) and **Famine** (less gold and fewer boons on the floor, richer vault gold), section 14 and `tests/pressures_famine_hounds.test.js`. The shop now shows the pressures of the run to come. Then **Moving Exit** (the exit is locked and moves far off when you take the key, and at strength II once more as you near it; an arrow shows where it went) and **The Warden's Memory** (hunters patrol the parts of the map you crossed on your last run, marked faintly on the floor), section 15 and `tests/pressures_exit_memory.test.js`. Last, **Shifting Walls** (a piece of wall slides open and later shut on a clock, glowing and grinding for 3 seconds first; every piece starts shut, so the maze can never be cut) and **Lockdown** (a bell, then gates fall across corridors and bar the player only; hold interact beside one to lift it), section 16 and `tests/pressures_walls_lockdown.test.js`. That is all thirteen; the whole-game check is section 17. A new one is named as the run starts with what answers it. `registerPressure` adds one; `?pressures=fading3,twin2` in the address shows them. See chapter `ENDLESS_CLIMB_DESIGN`, section 12 (`tests/pressures.test.js`).
+
+**Speed ceiling:** nothing that quickens a hunter (the Swift Death rite, the Siege's quickens) takes it past 259 ms a tile, 92 percent of the player's base speed; a Scout that is already quicker is never quickened. In the Endless Siege every hunter now stays slower than the player however long it lasts. See chapter `ENDLESS_CLIMB_DESIGN`, sections 2 and 11 (`tests/speed_ceiling.test.js`).
+
+Music has pools: the title and shop alternate between `music_menu` and the new Labyrinth track, a run between `music_game` and Labyrinth II, and the next track of the pool plays each time. When a Minotaur that is hunting you is within 12 tiles of walking, a trap goes off, or you are sealed in a puzzle room, an Escalation track fades in over the run music (from its start) and fades out about 6 s after the danger is over. At most two tracks stay decoded at once. See chapter `SOUNDS`, Music.
+
+#### Trap rooms
+The machinery for dungeon trap rooms is in (`registerTrapKind`, `stampTrapRooms`, `trapRooms`). First kind: the **Arrow Wall** (from 8 escapes, Tier II up): a treasure room of pressure plates that fire arrows along their row or column after a short tell, with a plate-free path always open. Prize is gold at 1.3 times a vault pile or a rare Aegis, never a weapon (the vault stays the only weapon room). `?trapdemo=1` or `?trapdemo=arrow_wall` in the address shows rooms at once. Second kind: the **Hallway of Blades** (from 12 escapes, Tier II up): a two door shortcut hallway, 2 wide, where blades slide across in a rhythm with a clack and a glowing slot first; the gaps between blades are always safe and the tell is never under half a second; it pays nothing, its prize is the distance saved. `?trapdemo=blades` shows it. Third: the **Pitfall** (from 16 escapes): a treasure room of cracked flagstones where dust marks the hollow ones; a hollow tile crumbles after a tell and becomes a hole, a fall costs a hit point and a 2 second climb out. Fourth: the **Rolling Stone** (from 20 escapes): a 2 wide shortcut hallway with a plate you cannot avoid; a loud rumble, then a boulder rolls at you and you step into a niche in the wall to let it pass. `?trapdemo=pitfall` and `?trapdemo=rolling_stone` show them. See chapter `TRAP_ROOMS_DESIGN` sections 13 and 15 to 18. Art: the Pixellab sword now draws in the blades hallway (`TrapArt`, `sprites/traps/`); the door and vent art is used by the spiked door and fire vents (section 19). Fifth: the **Spiked Hinge Door** (from 24 escapes): a 2 wide shortcut hallway with one or two heavy spiked doors on hinges that squeak, swing across, slam and swing back; slip through while one rests flat. Sixth: the **Fire Vents** (from 28 escapes): a treasure room whose floor is a grid of vents that glow, hiss and burst into flame in rolling waves; a staircase of bare islands leads to the prize, and burning vents light the dark. `?trapdemo=hinge_door` and `?trapdemo=fire_vents` show them (sections 19 and 20). Seventh, the first **puzzle room**: the **Statue Room** (from 32 escapes). Step past the plaque and the door seals and gas fills the room on a meter; press interact beside a statue to turn it, and make the two statues shown on the plaque face each other to open the door. Five piles of gold inside. Its walls cannot be dug, blasted or charged through and no Minotaur fits its door. `?trapdemo=statues` shows it (section 21, `tests/statues.test.js`). Three more puzzle rooms share the same sealing, meter and clue (the puzzle shell, section 22): the **Lever Room** (from 36 escapes): pull the levers in the carved order, a wrong pull resets them and costs gas time, and from Tier III one lever is a decoy. **Memory Tiles** (from 40 escapes): watch four pads light and ring in a tune, then stand on them in the same order; the press replays the tune for some gas. **Rune Wheels** (from 44 escapes): turn the wheels to the carved runes, but each wheel also turns its neighbours, and it is always solvable. `?trapdemo=levers`, `?trapdemo=memory` and `?trapdemo=runes` show them (`tests/levers.test.js`, `tests/memory_tiles.test.js`, `tests/rune_wheels.test.js`). **Glyph Hopscotch** (from 48 escapes): the floor is carved with glyphs and a row of glyphs is shown at the door; hop across on the row in order (next, same, or back one), and a wrong tile fires an arrow after a tell, always across the way you came so one step back escapes (`?trapdemo=glyphs`, section 23, `tests/glyph_hopscotch.test.js`). **Plates and Blocks** (from 52 escapes): walk into a stone block to push it a tile, seat a block on every plate and the door opens; a block cannot be pulled, so the interact press slides them all back for some of the meter. Every layout is checked by a search to be solvable in a few pushes (`?trapdemo=plates`, section 25, `tests/plates_blocks.test.js`). **Heavy doors:** half the treasure rooms have a shut front door (a wall to you and to every Minotaur) that opens when you hold interact beside it for a second; it makes a small creak, and once open it stays open for a Minotaur too (`?trapdemo=doors`, section 26, `tests/interaction_doors.test.js`). **Guarded vault:** from Tier III some vaults (a third, up to half on Tier V) sit behind a guard chamber, an arrow wall, pitfall or fire vents room whose far door is the vault's only way in; only a kind you have already met guards, the chamber pays nothing, and a guarded vault never holds the exit key (`?trapdemo=vault`, section 27, `tests/guarded_vault.test.js`). **Trap contracts and achievements:** Light Foot (+60, a room done unhurt) and Untouched (+90, an arrow, pitfall or puzzle room without one mistake) are offered once rooms can appear; a TRAPS tab holds 15 achievements, one a kind plus VAULT BREAKER, DUNGEONEER and GRAVE ROBBER (section 28, `tests/trap_contracts.test.js`). A whole-game check (section 29) fixed a vault that could not be walked to in about one maze in six, blinks landing in trap rooms, and the pitfall's climb out. The pitfall flagstones, the arrow wall and rolling stone plates, the boulder and the four statues now draw with imported Pixellab art (section 24). Tests: `tests/trap_rooms.test.js`, `tests/arrow_wall.test.js`, `tests/blades.test.js`, `tests/pitfall.test.js`, `tests/rolling_stone.test.js`, `tests/trap_art.test.js`, `tests/hinge_door.test.js`, `tests/fire_vents.test.js`.
+
+#### Messages at the bottom
+- PICKED UP and every other message box now shows low on the board, just above the hotbar, so it no longer covers the way ahead.
+#### PC polish: settings, controller, window (built, chapter PC_POLISH)
+- SETTINGS on the title menu and in the pause menu: MASTER, MUSIC and EFFECTS volume, FULLSCREEN, the controls list, and a way to see the first run tips again. Kept per machine.
+- A controller plays the whole game: stick or d-pad to walk, A to interact, X or right trigger for the weapon, right stick to aim, LB and RB for the hotbar, Y for the pack, START to pause. In menus a gold ring moves over the buttons, A presses, B goes back.
+- The PC window opens to fit the screen and remembers where it was. F11 or Alt with Enter for fullscreen. QUIT GAME on the title menu: closes the PC app; in a browser it shows a goodbye screen (a page cannot close itself); not shown in the phone apps.
+- On a wide screen the dimmed splash art fills the sides of the square board. A PC is told to click where a phone is told to tap.
+
+#### X-ray and the Seeing Stone (built, chapter XRAY_DESIGN)
+- X-RAY, 250 gold for one run: faint grey shapes of Minotaurs, items, powerups and the exit show through walls inside your light. Not mines, not trap rooms, not the tunnels.
+- SEEING STONE, found in about one maze in three: use it from the hotbar and for 10 seconds walls do not block your sight. What you saw stays as grey memory. An unused one is kept for later runs.
+
+#### Difficulty (built, chapter DIFFICULTY)
+- Chosen when a game begins: NORMAL (walls block sight) or EASY (the old round light). The SIGHT switch is gone from the menus. Ironman and the Daily are always NORMAL.
+
+#### Room at the edge of the map
+- The view runs up to 5 tiles past each edge of the maze, black there, so at an edge you are no longer pressed against the top or side of the screen under the tags.
+
+#### Opening video (built, chapter OPENING_VIDEO)
+- A 90 second cinematic plays after the first tap on the splash. Skip by tap, click, any key, a controller button or the SKIP box. SETTINGS, GAME tab: OPENING VIDEO is ALWAYS, FIRST TIME ONLY or OFF. The file is only fetched when it plays.
+
+#### Pickaxe sound
+- Digging with the pickaxe rings a tink about every 0.4 s (every second one higher). A stand-in plays until a recording named `sounds/pickaxe_tink.mp3` is dropped in (row in chapter SOUNDS).
+
+#### Contract results explained
+- The win screen says why a contract paid nothing (a noisemaker carried, how long he stood still, which trap room had a mistake, . The LOUD contract no longer counts a pause, the pack or the app in the background as standing still.
+- UNTOUCHED now pays for any trap room cleared without a mistake, including the blades, hinge door, rolling stone and fire vents (unhurt is clean there).
+- LIGHT FOOT is retired: UNTOUCHED covers every trap room, so unhurt alone no longer has its own contract.
+
+#### Stealth (design only, chapter STEALTH_DESIGN)
+- Planned: STEALTHY (level-up, notice range 1 tile shorter per stack), SOFT SHOES (bought each run, sneak for 8 s, halves the notice range, shows a ring), UNSEEN (contract: escape without any Minotaur noticing). Nothing built yet.
+
+#### Stealth and the Blind One, Magic Mirror (design only)
+- Decided: the Blind One hears within 14 tiles (7 while sneaking) instead of across the whole map. chapter STEALTH_DESIGN.
+- Planned: MAGIC MIRROR (60 gold, one run) shows the next run's Minotaur lineup at the merchant. chapter MAGIC_MIRROR_DESIGN. Nothing built yet.
+- Revised: the Blind One keeps whole map hearing but only as a blurred spot (20 tiles); it pinpoints within 14 (7 with the shoes). Planned: LISTENING HORN (200 gold, one run) lets you hear Minotaur steps as a faint muffled tail out to about 30 tiles (16 today), with optional edge dots. chapter STEALTH_DESIGN. Nothing built yet.
+
+#### Listening Horn and Magic Mirror (built 14 Dec 2026)
+- **LISTENING HORN** (200 gold, one run): Minotaur steps carry on past the usual 16 tiles as a faint, muffled tail out to 30, panned to their side; inside about 14 tiles nothing changes. Each far step lights a small dot on the screen edge for half a second (GAME setting SOUND DOTS).
+- **MAGIC MIRROR** (60 gold, sold from 5 escapes): shows the next run's Minotaurs at the merchant, each kind with a count and its line. The lineup is rolled once when bought, stored on the profile and used by the next run.
+- Tests: `tests/horn_mirror.test.js`. Docs: chapter `STEALTH_DESIGN` (LISTENING HORN), chapter `MAGIC_MIRROR_DESIGN`.
+
+#### Minotaur voices (built 14 Dec 2026)
+- Snorts and low growls while a Minotaur walks, a louder growl when it notices you, a roar 0.8 s later when it gives chase (also when a Bruiser starts a wall charge). Three snorts, three growls, two notice growls, two roars; stand-in sounds until you add recordings (rows in chapter SOUNDS).
+- Snorts, growls and the notice growl carry no further than a step (16 tiles); the Listening Horn adds the faint far tail. The roar carries across the whole map and is never panned, so every player could hear it in a future multiplayer game.
+- Tests: `tests/minotaur_voices.test.js`. Doc: chapter `MINOTAUR_VOICES_DESIGN`.
+
+#### Credits screen and the voice recordings (14 Dec 2026)
+- **CREDITS** button on the main menu (beside SETTINGS) and in SETTINGS, INFO: a screen listing every third party asset with author, source link, licence link, what it is used for and what was changed. The list is `CREDITS` in `labyrinth.html`; chapter `CREDITS_ATTRIBUTIONS` is the master list.
+- The ten Minotaur voice files are now real recordings, cut from "Monster Growls and Grunt" by LaurenPonder (CC BY 4.0). Tests: `tests/credits.test.js`.
+- The CREDITS screen now also credits the fonts (Cinzel and Cinzel Decorative, Natanael Gama, SIL OFL), under SOUND and FONT headings.
+
+### GAME_MODES
+
+*HORNFALL, Game Mode Pitches*
+
+Unlockable alternate modes gated behind run/tier milestones. Constraints honored:
+**no new art, no new audio**, every mode below reuses existing variants, AI, weapons,
+and the warden's player model. Ranked by impact-to-effort, easiest seam first.
+
+The contract every mode inherits from the Daily Gauntlet (Gotcha G15): **a mode changes
+NOTHING outside its own leaderboard slice and its own run.** Add a `modeFlag` gate
+wherever `dailyMode` already branches (`getTier()`, the `perm*()` functions, `saveRunState`,
+`showOverlay`, gold/stash). Each mode gets a leaderboard slice via the additive `daily:'…'`
+trick the schema (`:1146-1165`) already proves.
+
+---
+
+#### 1. Ironman (one life, no resume)
+**Meta-loop impact: ★★★ · Balance risk: low · Effort: ~2 days · Unlock: 10,000 highScore**
+
+Death ends the run. No HP buffer beyond the run's natural pool, no mid-run resume.
+
+**Design note.** Death already routes `killPlayer (:4744) → HP gate → phase='DEAD'`, so
+Ironman is mostly a *subtraction* plus a gate. The point isn't harder numbers, it's a
+**separate Ironman leaderboard slice** where every entry is a no-net run, which is its own
+prestige. The single structural requirement: Ironman runs must be **non-resumable**, skip
+`saveRunState()` entirely (pause-quit-resume would defeat the premise *and* hollow out the
+slice). That's one early-return on the mode flag at the save site. Unlock is trivial:
+`profile.highScore >= 10000` (changed 2026-06-14 from Tier 5, all unlockable modes now gate on highScore, not tier).
+
+**Why it ships first.** It builds the reusable plumbing every later mode needs: the mode
+flag, the gate check at unlock, and the leaderboard-slice pattern. Lowest risk, proves the
+seam.
+
+Implementation anchors: mode flag beside `dailyMode`; gate at the title-screen mode picker
+(`buildTitleScreen`); `saveRunState()` early-return; new `ironman:true` field on the
+leaderboard write in `showOverlay('win')` (`:4954`) and on the death-screen score path.
+
+---
+
+#### 2. Endless / Survival (no exit, escalating siege): ✅ SHIPPED 2026-07-02 as ENDLESS SIEGE
+**Meta-loop impact: ★★★★ · Balance risk: medium · Effort: ~4 days · Unlock: 15,000 highScore**
+
+> Shipped parameters: tier-III arena (totalRuns=10 maze bracket), first wave at 60s then
+> `max(30s, 75s − waves×5s)`, hunter cap 7, quicken tick every 30s (`moveDur ×0.94`,
+> floor 45% of spawn value, late arrivals inherit accumulated quickens), weapon drop /60s
+> and powerup drop /90s with compass-direction hints, camping >3s fast-forwards every
+> director clock 2.5× with a warning toast, score = seconds survived, own board
+> (`labyrinth_leaderboard_endless`, waves recorded). Full G15 isolation.
+> Tests: `tests/endless_test.js`.
+
+No exit exists. Score is time survived. Enemies are added over time, weapons drop one at a
+time on a 60 s timer, and every enemy accelerates as the clock runs.
+
+| Mechanic | Reuses | How |
+|---|---|---|
+| No win tile | `movePlayer` cell-change exit check (`:4312`) | mode flag suppresses the exit; death → score = survival time |
+| Enemies speed up | `moveDur` / `moveDurMult` (`VARIANTS :2958`) | a global time-scalar multiplies `moveDur` downward on a clock |
+| Spawn waves | `makeEnemy()` (`:2640/3023`) + `pickWardenVariants(count)` (`:1664`) | timed spawns; the warden picks *which* variant escalates in |
+| One weapon / 60 s | `WEAPONS` floor spawns | a single timed drop instead of seeded placement |
+
+**Design note.** The risk isn't difficulty: it's that optimal play collapses to "find one
+defensible corner and never move." Two counters, both using existing state: (1) roaming
+powerup/weapon drops that *pull* the player around the maze; (2) a **stationary-penalty
+ramp**, the longer you hold one area, the faster the escalation scalar climbs (reuse
+`_runStillTime` / `playerStillMs()` `:2534`), forcing relocation. The wave composition can
+tell a story for free: a Classic at 0:00, a Scout added at 3:00, a Bruiser starts breaking
+toward you at 5:00, all `pickWardenVariants` already knows how to choose.
+
+Implementation anchors: exit suppression behind the mode flag at `:4312`; escalation scalar
+folded into `makeEnemy`'s `moveDur` line; spawn/weapon timers in `update(dt)` (`:5207`); a
+survival end-screen path distinct from the win overlay (the whole tier/shop/level-up loop
+hangs off the win screen, so Survival needs its own death→score route).
+
+---
+
+#### 3. Hunter Mode (BE the minotaur, hunt hyper-human prey)
+**Meta-loop impact: ★★★★★ · Balance risk: HIGH (unproven) · Effort: ~2-3 wks · Unlock: highScore ladder (5k→25k)**
+
+You play a minotaur. Pick a class (classic / scout / bruiser / tactician / blind one),
+hunt AI-controlled prey across tiers. **Win:** catch all prey. **Lose:** any prey escapes
+through the exit, or prey kills you with the slayer relic. You start slow (as minotaurs do)
+and speed up per tier; the prey starts dumb and scales toward *hyper-human*.
+
+##### What already exists (the reason this is even feasible)
+
+The five classes are already built as the enemy AI variants (`VARIANTS :2958`,
+`minotaurAI :3529`), with the exact mechanics the mode wants:
+
+| Class | Built as | Already does |
+|---|---|---|
+| Classic minotaur | `classic` | club; intercept-predicts the target's A\* path |
+| Scout | `scout` | fast (0.72× move), innate crossbow, half-dmg, longest sight |
+| Bruiser | `bruiser` | slow (1.35×), breaks walls (`beginCharge :2848`) |
+| Tactician | `tactician` | lays a mine every 10 s on the target's escape path |
+| The Blind One | `blind` | infinite hearing of tile crossings, deaf to stillness, wall-phase |
+
+- **Sixth sense / scent** = the existing scent lock: sight locks scent, then intercept-predict
+  along the target's real A\* trajectory (`getScentTarget :2756`). "Scent activates once you
+  spot them" is *already the rule*.
+- **The slayer** already exists (`:828`): a 3-charge relic, 3 hits on one minotaur =
+  permanent kill, with `_slayerHits` tracked through save/restore (`:1473/1564`). This IS
+  the "prey can kill you" hook.
+- **The asymmetry is a gift:** the minotaur is a 2×2 footprint and physically **cannot enter
+  the 1-wide squeeze gaps / loop passages the prey escapes through** (Gotcha G6). The
+  Bruiser's wall-break is the built-in counter, instant class identity.
+
+##### The one system that does NOT exist: the entire cost center: **prey AI**
+
+Today the prey is the human. Hunter Mode needs an AI prey that:
+
+1. **Routes** key → exit. Nearly free: `astar` exists, and the engine *already* computes the
+   player→exit path for the WARDEN role, so the escape route is sitting there.
+2. **Flees** along an avoid-weighted path. Reuses `astar`'s `avoidSet` + a cost penalty on
+   the minotaur's *predicted* intercept cells (the same `getScentTarget` math, inverted).
+3. **Detours for powerups/weapons** by threat-distance valuation (speed when you're far,
+   shadow when you're close). ← actual design work.
+4. **Flips flee → hunt** on grabbing the slayer, risk-pricing the kill (stalk a slow
+   Bruiser-you, run from a fast Scout-you). ← actual design work.
+
+##### Hyper-human prey = tier-scaled competence × warden-flavored style
+
+Per the design call: prey mirrors the Warden. **The Warden fingerprint sets the *flavor*;
+the tier sets the *competence*.**
+
+- The warden already stores how *this profile's human* plays (`profile.warden`, EMA-folded
+  by `foldWardenStats()`, Gotcha G17). Inverted, the prey escapes the way you escape, a
+  sprinter profile breeds bolting prey, a statue profile breeds prey that freezes to shake
+  scent. You hunt a ghost of your own habits.
+- **Competence scales with tier**, NOT flat:
+  - *Early tiers:* greedy routing, ignores squeeze gaps, no scent-modeling, fumbles the slayer. Catchable.
+  - *Late tiers:* juke-routes through the gaps you can't follow, deliberately breaks LOS to
+    drop your scent, **stops moving against the Blind One** (the taught counter, howto `:724`),
+    hunts you with the slayer. Plays the profile's human ghost.
+- **You** scale the mirror way: start slow (`moveDurMult > 1`), faster per tier; multi-prey
+  "several tiers down" via the spawning that already handles N actors.
+
+##### The balance risk: read this before building anything
+
+**A flawless hyper-human prey is uncatchable** (the squeeze-gap asymmetry guarantees escape).
+So hyper-human must be the *ceiling*, reached late, never the floor. The *catch* against
+smart prey has to come from: (a) your prediction camping the key/exit chokepoints, (b)
+multi-prey forced to converge on shared chokepoints, (c) tier-scaled prey mistakes. **That
+chokepoint-camping vs. gap-juking tension is the whole skill ceiling, and it's unproven.**
+
+**De-risk first, render later.** Before any UI work, build a headless catch-rate sim in the
+existing harness (`tests/env.js`, seeded RNG, virtual clock, stub canvas, built for exactly
+this): smart-prey vs. tier, measure catch-rate, find the winnable-but-sweaty band. If it
+can't be tuned winnable, the mode's premise changes before a pixel is drawn.
+
+##### The Blind One as a *playable* class: defer to v1.1
+
+All-fog + glowing wall-lines + a minimap (moving prey = outline, still prey = pulsing
+circle) is a custom fog-canvas render mode. The fog canvas already hosts the compass and
+mine-markers (`:5564`, Gotcha G13), so there's precedent, but it's the most expensive of
+the five. **Ship Hunter v1 with classic / scout / bruiser, single prey.** Add Blind One +
+Tactician + multi-prey in v1.1.
+
+##### Unlock & scoring
+- **Unlock: a per-profile `highScore` ladder, NOT a win-count.** `highScore` is the
+  monotonic peak cumulative score (`:5358`, persisted per profile, shown as "BEST:");
+  dailies don't count (they skip all progression, `:5615`). Per-win earning is
+  `150 + priorWins×25`, so the cumulative curve makes these gates equivalent to roughly the
+  win counts shown. **Hunter Mode itself opens at 25k; each +5k unlocks one more playable
+  class**, accessible→advanced (this order also mirrors the build phases below, the Blind
+  One is the most complex, so it's the rarest, last unlock):
+
+  | highScore | Unlocks |
+  |---|---|
+  | 5,000 | Hunter Mode + **Classic Minotaur** |
+  | 10,000 | **Scout** (also unlocks Ironman) |
+  | 15,000 | **Bruiser** |
+  | 20,000 | **Tactician** |
+  | 25,000 | **Blind One** |
+
+  (Lowered 2026-06-14 from the original 25k→45k ladder, the old gate was effectively
+  unreachable. `preySkill` spans 5k→25k, so prey is dim at the 5k entry and razor-sharp
+  by the full-roster 25k.)
+
+  Implementation: a single `hunterClassesUnlocked(highScore)` helper returns the class list;
+  the mode picker and class-select screen read it. Add the `dailyMode` no-op gate (G15) so a
+  daily can never bump the ladder.
+- **Scoring:** own leaderboard slice (`hunter:'…'`), prey-caught + tier reached.
+
+Implementation anchors: new prey actor type (own update path, NOT `minotaurAI`); player-as-
+minotaur driven by the existing input → reuse `VARIANTS` stats for the player's class;
+win/lose inversion at the exit check (`:4312`) and `killPlayer` (`:4744`); prey routing via
+`astar (:2480)` + inverted `getScentTarget (:2756)`; competence dial keyed off `getTier()`;
+flavor keyed off `profile.warden`.
+
+---
+
+##### Recommended build order
+1. **Ironman**, builds the mode-flag + leaderboard-slice seam every later mode reuses.
+2. **Endless**, builds time-based escalation (the speed scalar Hunter's tier-ramp also wants).
+3. **Hunter v1** (classic/scout/bruiser, single prey): gated behind a headless catch-rate
+   prototype. Then **v1.1**: Blind One + Tactician + multi-prey.
+
+This sequences the engineering as much as the content: each mode hands the next a tested seam.
+
+### NEXT_STEPS
+
+*HORNFALL, What To Touch Next*
+
+Ordered by (player pain × fix cost). IDs reference chapter `AUDIT`. After each fix, run
+`node tests/runner.js`, the five KNOWN-BUG tests flip to `FIXED?` automatically when their
+bug is repaired, so the suite tells you when you're done.
+
+#### P0: ✅ shipped 2026-06-11 (all six landed, suite green: 54 PASS / 2 KNOWN-BUG)
+
+1. ✅ **A6: periodic autosave.** `saveRunState()` now called from `movePlayer()`'s
+   `cellChanged` block (throttled internally to one write per 2.5 s).
+   Test: `save_restore.test.js :: autosave`.
+2. ✅ **B11: minotaur hit sound.** File renamed `minotaur_hit.mp3` → `hit_minotaur.mp3`.
+   Test: `assets.test.js`.
+3. ✅ **B1: defuse toast button.** `holdFire` → `holdKey`; stale "5 seconds / fire button"
+   header comment also corrected. Test: `smoke.js :: defuse prompt`.
+4. ✅ **B4: ARSENAL achievement.** New `ARSENAL_TYPES` const (the canonical 7; exotics
+   excluded); pickup now does `achSet('weaponRunSet', held∩canonical)`. COLLECTOR composite
+   reuses the same list. Test: `achievements.test.js :: ARSENAL`.
+5. ✅ **B6: trap-type filter in `startEnemyMove`.** Footprint check now requires
+   `t.def===WEAPONS.mine`. Test: `variants_test.js :: noisemaker`.
+6. ✅ **B12: stun xbow copy.** Confirmed design is 10 shots; shop card no longer says
+   "Infinite". Test: `core_unit.test.js :: stun xbow shop copy`.
+
+#### P1: next sprint (a day-ish each)
+
+7. ✅ **B5: scout half damage.** SHIPPED 2026-06-11: fractional accrual only, full HP
+   deducted per whole unit; projectiles now carry the shooter's `dmg`, and `hpFrac`
+   rides the run save. Tests: `variants_test.js` (two).
+8. ✅ **B7: save all player traps + fuses.** SHIPPED 2026-06-11: all trap kinds
+   round-trip with noisemaker ring time and dynamite fuse progress/direction.
+   Test: `save_restore.test.js`.
+9. ✅ **P3: A\* off the render path.** SHIPPED 2026-07-02: see session log below.
+10. ✅ **P4: viewport culling.** SHIPPED 2026-06-11: `drawMaze` clamps to camera
+    bounds (+1 tile shake pad); items, traps, powerups and enemies skip offscreen
+    draws via `onScreen()`. ~18× overdraw cut at the 87×67 cap.
+11. ✅ **B2, B3, B8, B9**, SHIPPED (B3 earlier; B2/B8/B9 + B13 on 2026-07-02): defuse
+    ring shares `defuseNeededMs()`; `_runMoveTime += dt/1000`; achievement call below the
+    alive guard in `stunEnemy`; `restoreRun` relocates an entombed player; names escaped
+    at render. Tests: `audit_fixes.test.js`.
+
+#### P2: design-level (plan before coding)
+
+12. ✅ **P1 (audit): widen the enemy nav graph.** SHIPPED 2026-06-11: wide loop
+    breaches in genMaze + `repairEnemyGraph()` healing vault-caused splits + doors
+    scaling with maze size. Median detour ratio measured 26× → ≤6×. **Watch live
+    difficulty:** hunters now arrive much faster; if tier feel spikes, soften
+    `TIERS[n].moveDur` slightly.
+13. ✅ **P2 (audit): reachability-aware `nearestValid2x2`.** SHIPPED 2026-06-11:
+    `comp2x2` component map (enemy semantics), component-filtered anchor picks,
+    camp-the-entrance fallback, dominant-component enemy spawns.
+14. ✅ **Dead code sweep**, SHIPPED 2026-07-02: see session log below.
+15. ✅ **T1: How-To/UI copy pass.** SHIPPED 2026-06-11: tier table corrected
+    (T4=3/T5=4 + ASCENSION row), gold/score split documented, shop costs labeled 💰
+    everywhere, slots 1 to 5, autosave copy, new "THE NEW RITES" section covering sealed
+    doors / Warden / Daily / pace ghost, and the "COMING SOON" profile stub replaced
+    with honest labels.
+
+#### P3: features (see chapter FEATURES)
+
+16. ✅ Daily Gauntlet, SHIPPED 2026-06-11 (date-seeded maze, tier III lock, loaner
+    loadout, one attempt/day, zero progression impact). The `_rand` seam also makes
+    bug repros deterministic.
+17. ✅ Ghost replay, SHIPPED 2026-06-11 as the **pace ghost** (per-bracket best-time
+    👻 split in the status bar) rather than a literal dot: mazes differ per run, so a
+    drawn ghost would walk through walls. A literal replay dot remains a natural
+    follow-up for dailies once multi-day daily history exists.
+18. ✅ Merchant contracts, SHIPPED (2 of 5 offered at the shop, gold-only payouts,
+    suspend/resume-safe; tests in `contracts_test.js`). This line was stale, the
+    feature landed with the game-modes batch but the doc was never updated.
+19. NEW (shipped beyond the original list): The Warden Remembers (adaptive enemy
+    composition), keyed exits, run stats + share strings, Ascension modifiers (tier 6+).
+
+#### Field fixes: ✅ shipped 2026-06-11 (playtest report, tests in roadmap.test.js)
+
+- Viewport grows toward a square (21×21 cap) on tall/narrow screens, fog radius
+  no longer clipped top/bottom with Lantern/Clarity/torch stacks.
+- Quit-to-title left touch controls disabled for every subsequently started run
+  (read as "the game froze", first noticed entering the Daily), `initGame` now
+  re-enables; the render loop also survives thrown frames instead of dying.
+- Blind One vs vault: component-aware targeting had silently disabled his
+  wall-phase; restored with raw sound anchors + stalk-to-wall-then-attune, and
+  vault-looting footsteps no longer reset his 5s charge.
+- Minotaurs can no longer spawn inside the treasure vault (explicit exclusion
+  on both spawn filters, on top of the dominant-component rule).
+
+#### v1.0.1 hotfix: ✅ shipped 2026-06-12 (post-launch player reports)
+
+- **Perpetual shake/static after a Slayer clear:** with every hunter dead,
+  `nearestEnemy()` returns null and `update()` skipped the whole rumble/glitch
+  block, including decay, freezing the dread effects at whatever intensity the
+  final kill happened at. New else-branch decays both when no hunters live.
+  Test: `roadmap.test.js :: LAUNCH FIX dread decays`.
+- **Profile form "LEAVE BLANK FOR NOW":** leftover platform-login stub copy.
+  Second field is now "PLAYER NAME (OPTIONAL, shown on the leaderboard)",
+  placeholder "DEFAULTS TO HERO NAME" (which is what it always did).
+  Test: `roadmap.test.js :: LAUNCH FIX profile form`.
+- **Profile form simplified to a single name field:** the old form had HERO NAME
+  + an optional PLAYER NAME (leftover from the abandoned platform-login plan,
+  hence the "leave blank" placeholder). For a local single-player game two name
+  fields is confusing, collapsed to one "NAME" field (16 chars) used as both
+  profile and leaderboard identity. Leaderboard now hides the redundant second
+  line for single-name profiles while still showing both for legacy two-name
+  saves. Tests: `roadmap.test.js :: LAUNCH FIX` (form / identity / leaderboard).
+- Versions: desktop 1.0.1, Android versionCode 2 / versionName 1.0.1 (artifacts
+  rebuilt in place, 1.0.1 was never published, so no version bump needed).
+
+#### 2026-07-02 session: ✅ shipped (repo re-audit + Endless)
+
+- **Last four open AUDIT bugs fixed** (B2 defuse ring, B8 stun-ach guard, B9 restore
+  entombment, B13 name escaping), regression tests in `tests/audit_fixes.test.js`.
+- **Mode-isolation leaks fixed:** Ironman quit no longer writes the abandoned life as
+  a resumable NORMAL run; Daily quit now resets `dailyMode` (previously every later
+  run that session silently ran under daily rules); Ascension no longer fires in deep
+  Hunter runs; prey 'shadow' gear (depth 6+) now actually suppresses scent; pause note
+  is mode-aware.
+- **ENDLESS SIEGE shipped**, the last mode from chapter GAME_MODES. Unlock 15k highScore.
+  No exit (tile inert + not drawn), tier-III arena, waves via `pickWardenVariants` up
+  to 7 hunters, 30s quicken ticks (moveDur ×0.94, floor 45%), 60s weapon / 90s powerup
+  supply drops with compass hints, camping >3s fast-forwards all director clocks 2.5×,
+  score = seconds survived on its own board (`labyrinth_leaderboard_endless`). Full
+  isolation (G15 gates). Tests in `tests/endless_test.js`.
+
+- **P3 (perf) shipped same day:** binary-heap A\* open set (~0.6ms/call on the 87×67
+  max maze) + `playerExitPath()` cache shared by the status bar, WARDEN role, and
+  pace ghost.
+- **Dead-code sweep shipped same day:** A1 (aim mode; click-to-fire kept), A2 (legacy
+  joystick tick), A3 (armed-minotaur AI; Blind One's live path kept), A4/A9 (stale
+  comments / vestigial return), D1, D13 incl. D9 duplicate CSS and the D13 filter →
+  `isPristineDefaultProfile()`. `tests/_debug3.js` scratch file also deleted.
+
+- **T3/T4 shipped same day:** one-per-session toast when storage writes fail
+  (quota/private mode); deleting a profile now purges its run save, daily record,
+  replay, and every leaderboard row (`purgeProfileStorage`). ENDLESS SIEGE row
+  added to the How-To's UNLOCKABLE MODES.
+
+#### Still open
+
+- A5 platform stubs (UNLOCK MORE PROFILES / 3-profile cap): ship-or-strip decision
+  still with the owner.
+
+#### Testing backlog (coverage gaps from AUDIT §6)
+
+- Secret-door runtime cycle (open → blocked-close retry → reseal), headless-testable today.
+- Slayer 3-hit kill; blink min-distance guarantee; vault loot distribution histogram.
+- Browser-level smoke (Playwright): screenshot of first frame, joystick touch path,
+  shop scroll-vs-tap guard, background-tab save trigger.
+- Fuzz: 200 seeded idle runs watching heap and `traps/items/projectiles` array growth.
+
+### AUDIT
+
+*HORNFALL, Code Audit*
+
+**File audited:** `labyrinth.html` (6,211 lines: ~790 CSS, ~290 HTML, ~5,120 JS)
+**Date:** 2026-06-11
+**Verification:** every finding below was confirmed either by grep/line inspection or by an
+automated test in `tests/` (IDs like **B4** are referenced from the test suite's KNOWN-BUG
+markers, run `node tests/runner.js`).
+**Line numbers:** captured before the P0 fix batch (2026-06-11), which added a net +4 lines;
+citations after `:1226` may be offset by up to 4 lines in the current file.
+
+---
+
+#### 1. Bugs (confirmed, ranked by player impact)
+
+##### B1: Defuse prompt tells the player to hold the WRONG button, ✅ FIXED 2026-06-11
+`labyrinth.html:4722`, `tryStartDefuse()` shows `holdFire` (**"HOLD F / 🔥"**), but the defuse
+timer only advances while `KEYS['e'] || interactButtonHeld` is true (`:5364`). Defusing is
+started by **E** and must be *held* on **E**; holding F instead does nothing (and tapping F
+fires your weapon next to a mine). One-token fix: use `holdKey` instead of `holdFire`.
+
+##### B5: Scout "half damage" deals *double* damage *(test: variants_test.js)*, ✅ FIXED 2026-06-11
+`labyrinth.html:4744-4764`, the `dmg<1` branch in `killPlayer()` decrements a **full HP**
+(`P.hp=Math.max(1,P.hp-1)`) *and* accrues `P.hpFrac+=dmg`, which removes **another** HP every
+second hit. Measured: 3 HP → **0 HP after two glancing hits** (intended: 2 HP). The in-code
+comment "Actually implement true half-hp: use a fractional hp tracker" shows the refactor was
+abandoned mid-flight. Bonus inconsistency: the Scout's *ranged* shots bypass `dmg` entirely, `update()` calls `killPlayer('HIT BY PROJECTILE')` with default `dmg=1` (`:5446`), so the
+advertised half damage (How-To `:707`) never applies to its primary attack.
+
+##### B6: Noisemakers (and waiting dynamite) detonate as mines under enemies *(test: variants_test.js)*, ✅ FIXED 2026-06-11
+`labyrinth.html:4437`, `startEnemyMove()`'s footprint check matches **any** trap with
+`owner:'player'`, with no `def===WEAPONS.mine` filter. An enemy walking over your ringing
+noisemaker silently consumes it with a 0 ms "stun", which also pollutes the
+`stun_<variant>` achievement counters (see B8). Same for a placed dynamite still on its fuse.
+
+##### B4: ARSENAL achievement is effectively impossible *(test: achievements.test.js)*, ✅ FIXED 2026-06-11
+`labyrinth.html:4343`, on pickup, the code runs `achProgress('weaponRunSet', 1)` once per
+pickup *after* the run already holds 7 distinct types. The achievement def
+(`weapon_all_run`, `:1215`) requires the **counter** to reach 7: so you must repeat the
+"all 7 in one run" feat ~7 times across your save's lifetime. Fix:
+`achSet('weaponRunSet', _runWeaponsHeld.size)`. Related: `_runWeaponsHeld` counts *any*
+type (dynamite/stunbow/slayer included), so 7 distinct exotics also trips the intended-canonical set.
+
+##### B7: Mid-run save silently drops noisemakers, dynamite, and fuses *(test: save_restore.test.js)*, ✅ FIXED 2026-06-11
+`labyrinth.html:1357`, `saveRunState()` filters traps to `t.def===WEAPONS.mine` only, and
+never serializes `dynamiteFuses`. Suspend/resume during an active noisemaker or burning
+dynamite deletes them; the weapon was already consumed, so the player just loses it.
+
+##### B11: Minotaur hit sound has never played *(test: assets.test.js)*, ✅ FIXED 2026-06-11 (file renamed)
+`labyrinth.html:1596`, `SOUND_FILES.hit_minotaur` requests `sounds/hit_minotaur.mp3`; the
+shipped file is **`sounds/minotaur_hit.mp3`**. The loader's silent-failure design hid this.
+Every other referenced asset (32 sprites, 17 other sounds) exists. Rename either side.
+
+##### B3: Survival achievement clock assumes 60 fps, ✅ FIXED (uses dt/1000)
+`labyrinth.html:4259`, `_runMoveTime += 0.016` per frame instead of `dt/1000`. On a 120 Hz
+display the MARATHON timer runs 2× fast; on a throttled 30 fps phone, half speed. Use `dt`.
+
+##### B2: Defuse progress ring ignores perk-modified time, ✅ FIXED 2026-07-02 (shared defuseNeededMs())
+`labyrinth.html:5761`, the canvas ring is drawn from `defuseTimer/DEFUSE_TIME`, while the
+actual completion uses `defuseNeeded` (Steady Hands ×0.5, Nimble Fingers ×0.85/stack,
+`:5371`). With perks, the mine defuses when the ring shows ~50%.
+
+##### B8: Stun achievements count before validity check, ✅ FIXED 2026-07-02 (guard moved above; also removed a null-deref)
+`labyrinth.html:4666-4670`, `stunEnemy()` runs `achProgress('stun_'+vid)` *before*
+`if(!E||!E.alive) return;`. Dead enemies (and B6's 0 ms noisemaker "stuns") inflate counters.
+Move the achievement call below the guard.
+
+##### B9: Restore can entomb the player inside a re-sealed secret door, ✅ FIXED 2026-07-02 (relocate to nearest floor)
+`labyrinth.html:1383-1389`, `restoreRun()` force-seals all secret-door cells to WALL.
+Doors stay open 2.2 s and the player *can* walk through them while open; if the run was
+saved (pause / pagehide) at that moment, the restored player is inside solid wall and can
+never move again, `wk()` fails on all sides. Enemies escape (the `_enemyPathing` flag treats
+door cells as walkable); the player softlocks. Low probability, run-ending impact.
+Fix: after re-sealing, if `!wk(P.r,P.c)`, relocate the player to the nearest floor tile.
+
+##### B12: Premium shop item description lies, ✅ FIXED 2026-06-11 (copy now says 10 shots)
+`labyrinth.html:1459` vs `:817`, STUN XBOW shop card says **"Infinite shots"** at 1000 gold;
+`WEAPONS.stunxbow.maxShots` is **10**. The toast/HUD code paths even branch on
+`maxShots===Infinity` (`:4514-4522`), which is never true. Decide which is the design and fix
+the other.
+
+##### B13: Profile/leaderboard names are injected into innerHTML unsanitized, ✅ FIXED 2026-07-02 (esc() at render)
+`labyrinth.html:1790-1791, 1853`, names go straight into template strings. Today this is
+only self-XSS on a local game, but the moment the planned platform login / shared leaderboard
+(see A5) lands, it becomes stored XSS. Sanitize at render.
+
+---
+
+#### 2. Incomplete / abandoned features
+
+##### A1: Mouse aim mode (abandoned, fully dead), ✅ DELETED 2026-07-02 (click-to-fire kept)
+`aimMode` is **never set to `true` anywhere** (grep-verified). Dead with it: the `#aimCursor`
+SVG element (`:160, 547-554`), the `mousemove` aim handlers (`:5080-5091`), the dashed
+aim-line render in `drawAll()` (`:5580-5585`), and the `aimMode` branch in `playerFire()`
+(`:4499`). Click-to-fire (`:5071`) works without it. Either finish (set `aimMode=true` on
+weapon hover / right-click) or delete ~40 lines.
+
+##### A2: Legacy step-movement joystick (superseded, still ticking), ✅ DELETED 2026-07-02
+Two `tickJoystick` definitions: an empty one at `:4363` ("intentionally empty") and the real
+one at `:5147` that wins via hoisting. It runs **every frame** (`update()` `:5214`), computes
+repeat timers, and calls `startPlayerMove()`, which is a documented no-op (`:4357-4360`).
+The entire path is vestigial since continuous `movePlayer()` reads `JOY` directly (`:4238`).
+Delete both plus `joyMoveTimer`.
+
+##### A3: The original "armed Minotaur" AI (unreachable), ✅ DELETED 2026-07-02 (Blind One's live sound logic kept)
+The weapon-pickup / mine-laying / flanking state machine, `EQUIP` and `MINE_PLACE` states
+(`:4038-4068`), `FLANK` (`:4017-4029`), `aiScore_weapon` (`:3503`),
+`findMinePlacementTarget` (`:3510`), `countAlternatePaths` (`:2879`), is dead. Control flow:
+mineLayer returns at `:3737`, wallBreaker at `:3832`, and the unified scent block
+(`:3835-3973`) returns on every path for classic/scout. Only the Blind One reaches the legacy
+block, and it can't equip (`canEquip` false) or carry mines, so only its HUNT branch runs.
+Consequences:
+- `VARIANTS.*.canPickupWeapons / canPickupRangedOnly` are dead config (Scout's xbow is innate).
+- The "MINOTAUR ARMED" toast (`:4044`) and "MINE LAID" toast (`:4061`) can never fire, only
+  the Tactician lays mines now.
+- How-To still says "The Minotaur picks up mines and lays them strategically" (`:636`).
+- `WEAPONS[].score` (`:809-824`) is only consumed by this dead scoring.
+
+##### A4: 8-direction sprite sheets (plan abandoned, comments stale), ✅ comments corrected 2026-07-02
+Comment block `:2180-2194` documents 8 sprite rows including diagonals; actual configs are
+`cols:4, rows:4` and `DIR_ROW` (`:2246-2250`) maps diagonals onto cardinals. Harmless, but
+the comment will mislead the next artist/integrator.
+
+##### A5: Platform monetization stubs
+"✦ UNLOCK MORE PROFILES, COMING SOON ✦" (`:1947`, splash variant `:6413`),
+`MAX_FREE_PROFILES=3` (`:1036`), and the profile form's
+"USERNAME (OPTIONAL, for future platform login)" (`:1999`). Intentional hooks for an
+unbuilt platform; decide ship-or-strip before release polish.
+
+##### A6: Periodic autosave was designed but never wired, ✅ FIXED 2026-06-11 (saveRunState on cell change)
+`saveRunState(force)` has a 2.5 s throttle (`:1335-1339`) that only makes sense for per-frame
+calls, but the only call sites are pause (`:3382`), quit (`:6576`), restore, and
+pagehide/visibilitychange (`:6594-6595`). A hard process kill (mobile OOM, battery pull, exactly the audience for "close the app and come back") loses everything since the last
+pause, while the pause menu promises "YOUR RUN IS SAVED AUTOMATICALLY" (`:767`).
+**Fix is one line:** call `saveRunState()` in `movePlayer()`'s `cellChanged` block, the
+throttle already rate-limits it.
+
+##### A7: `WEAPONS[].key` hotbar keybinds (vestigial, self-conflicting)
+`:809-824`, `key:'4'` on both bow and stunbow, `'5'` on xbow/stunxbow/slayer. Selection
+actually uses hotbar slot indexes 1 to 5 (`:5056`). Dead data.
+
+##### A8: Fractional HP system (`P.hpFrac`)
+Root cause of B5; half-built, never initialized in `initGame()`, not saved by `saveRunState`.
+
+##### A9: `genMaze()` vestigial return, ✅ DELETED 2026-07-02
+`:2445` returns `{exitR:-1,exitC:-1}`; ignored by `initGame()` (`:2914`) since exit placement
+moved out. Cosmetic.
+
+---
+
+#### 3. Dead code inventory (safe deletions): ✅ ALL SWEPT 2026-07-02 (D1, D13; D13 refactored into `isPristineDefaultProfile()`)
+
+| ID | What | Where |
+|----|------|-------|
+| D1 | duplicate `variant:` key in `makeEnemy` object literal (first one dead) | `:2662-2663` |
+| D2 | `E.chargeTargetR/C` written, never read | `:2851` |
+| D3 | `hideGrace` written 3×, never read | `:1000, 2907, 4567, 4736` |
+| D4 | `E.playerStuckTimer` never used | `:2659` |
+| D5 | `E.turnsChasing` only used inside unreachable FLANK (A3) | `:2659, 4011-4019` |
+| D6 | `E.mineTimer` field + misleading "lays immediately" comment (Tactician uses `_tacLastMine`, stamped at INIT, so first mine is at ~10 s, not 0) | `:2672-2673` |
+| D7 | `fireButtonHeld` written, never read (relic of fire-button defuse; header comment `:4708-4710` still says "hold attack… 5 seconds", it's 2 s on E) | `:5169-5176` |
+| D8 | global `stunTimer/stunMax` written in `stunEnemy` but HUD reads per-enemy values | `:994, 4680-4681` vs `:5304-5306` |
+| D9 | duplicated CSS rule blocks: `.profile-add`, `.pc-form*`, `.profile-card`, `.pc-btn*` each defined twice (~60 dead lines) | `:297-336` vs `:325-354` |
+| D10 | unused locals: `tierCfg` in `showOverlay` win path; `varLabels` in `initGame` | `:4955, 3273` |
+| D11 | `drawSprite` `flipH` parameter never passed by any caller | `:2306` |
+| D12 | `WEAPONS[].score` only feeds dead A3 AI | `:809-824` |
+| D13 | default-profile filter expression duplicated 4× | `:1041, 1042, 1085, 2024` |
+
+---
+
+#### 4. Performance & AI-robustness opportunities
+
+##### P1: Enemy nav graph is nearly loop-free → 200+ tile "detours" ⭐ biggest gameplay lever
+The loop passages that give the maze "multiple routes" are carved **1 tile wide**
+(`:2395-2402`), so they widen only the *player's* graph. The enemies' 2×2 graph
+(`wk2x2`) stays the raw backtracker **tree**. Measured in the harness (seed 30): player and
+classic Minotaur 9 manhattan tiles apart, optimal 2×2 path **234 nodes**, ~2.5 minutes of
+walking. To the player this reads as "the AI gave up / ran away."
+Options (cheapest first): (a) when punching loop passages, make ~25% of them 2×2 openings;
+(b) post-process: find long 2×2-graph detours between adjacent corridors and punch one wide
+shortcut per region; (c) let enemies path size-1 with corner-slide (bigger change).
+Secret doors (`:2961-2991`) already mitigate exactly this, consider scaling `doors` with
+maze size, not just tier.
+
+##### P2: `nearestValid2x2` ignores reachability → null paths, stalls, frozen hunters
+`:2858-2876` ring-searches by manhattan only. Anchors inside the **vault** (wk2x2 interior,
+1-wide entrance) or squeeze pockets are 2×2-disconnected; downstream `astar(...,2)` returns
+null and the AI burns the fallback chain (`bestReachablePathToPlayer` = up to **8 more A\***
+calls, `:2721-2742`). Terminal case: every anchor near the player unreachable → fallback
+direct-step picks a `wk()` tile (`:3921-3933`) that `startEnemyMove` then rejects via its
+`wk2x2` validation (`:4428`) → hunter freezes in place until the player moves. Fix: have the
+ring search validate with a cheap component-id map (computed once per maze change).
+
+##### P3: A\* is O(V²) and runs on the render path, ✅ FIXED 2026-07-02 (binary heap + `playerExitPath()` cache)
+The open set is a `Map` scanned linearly per pop (`:2491-2493`); V ≈ 5,829 at the 87×67 cap.
+Worse: the status bar's `hasMineOnPath` (`:5539`) runs a **full player→exit A\* every frame**
+whenever any enemy mine exists, i.e., precisely in late-game Tactician runs on the biggest
+mazes. Fixes: binary-heap open set; cache the player→exit path and recompute only on player
+cell change / grid change (the same cache serves `packTarget`'s WARDEN role `:2565` and
+`getScentTarget`'s trajectory projection `:2775`).
+
+##### P4: Full-maze redraw every frame, ✅ FIXED 2026-06-11 (camera-bounds culling)
+`drawMaze()` (`:5600-5635`) paints all ROWS×COLS tiles (up to 5,829 × ~5 canvas ops) while
+the viewport shows 21×15 = 315. Clamp the loops to
+`[floor(camY/T) .. ceil((camY+vh)/T)]` × same for X: ~18× overdraw reduction at max maze
+size, on every frame. Same culling applies to `drawItems`/`drawTraps`.
+
+##### P5: Minor: `updateHUD`/backpack rebuild DOM per pickup (fine at scale), glitch grain up
+to 320 fillRects/frame (acceptable), fog gradient is full-canvas per frame (acceptable).
+
+---
+
+#### 5. Tech debt & documentation drift
+
+| ID | Issue | Where |
+|----|-------|-------|
+| T1 | How-To drift: tier table says T3=2/T5=3 minotaurs (code: T3=2, T4=3, **T5=4**); "Points = currency" predates the gold/score split (`:1013`); shop cards label costs "PTS" while the meta row says GOLD; weapon slots "1 to 9" vs code 1 to 5; defuse header comment "5 seconds" vs 2000 ms; `updateMazeSize` size-step comment stale | `:704-709` vs `:1022-1026`; `:696-699`; `:4856`; `:600` vs `:5056`; `:4709` vs `:997`; `:794-795` |
+| T2 | Monolith: one 6.2k-line file, shared mutable globals. Acknowledged constraint (no build system), section banners help. The test harness already extracts the `<script>`, which is the seam a future bundler can use. | n/a |
+| T3 | ✅ FIXED 2026-07-02, `warnStorageFail()` toasts once per session from the profile/run-save/achievement write catches. | `:1061, 1301, 1361…` |
+| T4 | ✅ FIXED 2026-07-02, `purgeProfileStorage()` removes run save, daily, replay, and every board row on delete. | `:1877-1893` |
+| T5 | ~40 hand-rolled click+touchend listener pairs; a `bindTap(el,fn)` helper removes ~150 lines and future drift | throughout UI code |
+| T6 | Survival achievements only persist on WIN (`achSet('moveTime')` in the win branch only), a 5-minute run that ends in death counts nothing. If intended, document; if not, mirror the call in the death path. | `:4969` |
+| T7 | No achievements for dynamite/stunbow/stunxbow/slayer, yet they count toward the ARSENAL set (B4-adjacent) | `:1208-1216` |
+| T8 | `loadProgress` legacy single-save migration only fires when `profiles.length===1 && totalRuns===0`, fine, but delete it once the install base has rolled over | `:1311-1327` |
+
+---
+
+#### 6. Test coverage report
+
+**Harness:** `tests/`: zero dependencies, Node ≥18. `node tests/runner.js` (≈3 s).
+The game's inline script is evaluated in a `vm` context against stub DOM/canvas/storage with
+a **virtual clock** and **seeded RNG**; tests drive the real `initGame/update/astar/...`.
+
+**Important:** the brief referred to "existing smoke tests (smoke.js, variants_test.js)", **no test files existed in this project** before this audit. The names were honored:
+`tests/smoke.js` and `tests/variants_test.js` now exist as described, built from scratch.
+
+**Current results: 88 PASS · 0 FAIL · 0 KNOWN-BUG**, every audited bug is fixed; the former KNOWN-BUG tests now run as permanent regression guards.
+
+Covered: boot & profile init · maze solvability (20 seeds) · idle sim with live AI ·
+draw-path smoke · asset references · movement physics & wall containment · pause gate ·
+A\* contracts (start-node inclusion, adjacency, 2×2 footprint, trap penalty) · economy math ·
+perm-perk math · tier table · maze growth brackets · profile migration · hotbar/backpack ·
+sell pro-rata · all 5 variant behaviors · mine trigger/stun · **full keyboard-driven
+run-to-win** · 5-win meta progression (score curve, tier-up, maze growth) · death flow &
+score floor · shop purchase lifecycle · exit detection · **mid-run save → process restart →
+restore integrity** · corrupted-save fallback · meta save round-trip · clearProgress ·
+per-profile run-save isolation · achievement thresholds/composites/persistence/popup.
+
+**Gaps (not reachable headlessly, or not yet written):**
+1. **Pixel correctness**, canvas is a no-op proxy; needs Playwright screenshot tests.
+2. **Audio behavior**, crossfades, proximity gain, noisemaker loop (only *references* are tested).
+3. **Touch input**, joystick math, multi-touch, fire/interact buttons, scroll-protection on shop cards.
+4. **DOM UI flows**, shop/backpack/profile-form interactions (stubs don't parse innerHTML).
+5. **Secret doors**, open/close cycle, blocked-close retry, Bruiser interplay (only incidentally exercised by idle sim).
+6. **Slayer 3-hit kill, blink safety guarantee, vault loot distribution**, unit-testable, not yet written.
+7. **Real-browser timing**, rAF throttling in background tabs, `visibilitychange` save trigger.
+8. **Long-horizon fuzz**, hundreds of randomized runs watching for memory growth / state corruption.

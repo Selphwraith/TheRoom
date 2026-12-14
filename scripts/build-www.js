@@ -30,7 +30,7 @@ for (const t of targets) {
   fs.copyFileSync(path.join(ROOT, 'labyrinth.html'), path.join(out, 'index.html'));
   fs.copyFileSync(path.join(ROOT, 'splash.jpg'), path.join(out, 'splash.jpg'));
   copyDir(path.join(ROOT, 'sounds'), path.join(out, 'sounds'));
-  copyDir(path.join(ROOT, 'video'), path.join(out, 'video')); // the opening video (docs/OPENING_VIDEO.md)
+  copyDir(path.join(ROOT, 'video'), path.join(out, 'video')); // the opening video (docs/HORNFALL_MASTER.md (OPENING_VIDEO))
   copyDir(path.join(ROOT, 'sprites'), path.join(out, 'sprites'));
   console.log('built', out);
 }

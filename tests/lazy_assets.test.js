@@ -1,7 +1,7 @@
 'use strict';
 // lazy_assets.test.js: the game downloads what it needs when it needs it
-// (docs/LAZY_LOADING.md), and the phone UI size fits the space it has
-// (docs/UI_SCALE.md).
+// (docs/HORNFALL_MASTER.md (LAZY_LOADING)), and the phone UI size fits the space it has
+// (docs/HORNFALL_MASTER.md (UI_SCALE)).
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');

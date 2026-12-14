@@ -1,5 +1,5 @@
 'use strict';
-// plates_blocks.test.js: the Plates and Blocks puzzle room (docs/TRAP_ROOMS_DESIGN.md section 25).
+// plates_blocks.test.js: the Plates and Blocks puzzle room (docs/HORNFALL_MASTER.md (TRAP_ROOMS_DESIGN) section 25).
 const { demoRoom, room } = require('./puzzle_util');
 const { test, assert, assertEq } = require('./t');
 

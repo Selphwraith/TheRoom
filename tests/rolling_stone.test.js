@@ -1,5 +1,5 @@
 'use strict';
-// rolling_stone.test.js: the Rolling Stone trap room (docs/TRAP_ROOMS_DESIGN.md sections 4 and 18).
+// rolling_stone.test.js: the Rolling Stone trap room (docs/HORNFALL_MASTER.md (TRAP_ROOMS_DESIGN) sections 4 and 18).
 const { createGame } = require('./env');
 const { test, assert, assertEq } = require('./t');
 

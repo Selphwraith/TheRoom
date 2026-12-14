@@ -30,7 +30,7 @@ test('every sprite path referenced in code exists on disk', () => {
 test('every sound path referenced in code exists on disk', () => {
   const g = createGame({ seed: 91 });
   const { sound } = collectPaths(g);
-  // A sound with a stand-in made in code (SOUND_STANDIN, docs/SOUNDS.md) may have no recording yet.
+  // A sound with a stand-in made in code (SOUND_STANDIN, docs/HORNFALL_MASTER.md (SOUNDS)) may have no recording yet.
   const standIn = new Set(JSON.parse(g.eval('JSON.stringify(Object.keys(SOUND_STANDIN))')).map(n => `sounds/${n}.mp3`));
   const missing = sound.filter(p => !fs.existsSync(path.join(ROOT, p)) && !standIn.has(p));
   // Regression guard for AUDIT B11: hit_minotaur.mp3 shipped under the wrong
