@@ -469,6 +469,7 @@ enemies) · Aegis rare (30%/run): +1 HP + haste ✅.
 | Run stats + share | win/death overlays show ⏱ time, ⭐ stuns, 🗺 tiles-from-exit (death); `_shareText` + 📋 COPY RUN via clipboard with graceful fallback | ✅ |
 | Daily Gauntlet | date-seeded generation (identical maze for everyone), tier locked III, perm/shop perks neutralized, loaner bow, gold stays in the gauntlet, one attempt burned at start, no suspends, zero progression impact, result + share on finish | ✅ |
 | Pace ghost | per-bracket best clear time on profile (`ghosts`), 👻 ±s split in status bar, NEW BEST PACE toast, neutral on restore and in dailies | ✅ |
+| Phone layout (`html.ph`) | `#rmRow` chips row above the map, `#msgStrip` under it (`phoneHome`), `calcTile` leaves `PH_CTL` + `PH_STRIP` for the controls and messages, `phoneChrome`, `fitRunMods`; nothing over the map box on a touch device | ✅ tests/phone_layout.test.js + real browser check |
 | Pressures (past Tier V) | from 25 escapes on Tier V a new pressure every 5 escapes, three at most, strengths I to III (`pressuresAtDepth`): FADING LIGHT, VEILED MINES, FOG OF MEMORY, QUIET FEET, SHIFTING WALLS, LOCKDOWN, THE HOUND, FAMINE, MOVING EXIT, THE WARDEN'S MEMORY, TWIN WARDENS, SWIFT DEATH, SEALED EXIT. Replaced the rotating Ascension rite. See chapter `ENDLESS_CLIMB_DESIGN` section 12 | ✅ |
 | PC polish | settings screen (three volume buses through `masterGain`), controller (`gpStep`, `gpTargets`), PC window state and bridge (`desktop/preload.js`), framed sides, click wording | ✅ tested (pc_polish.test.js); browser and Electron checks by script, no real controller, not on Windows |
 | X-ray, Seeing Stone | perk `xray` (`xrayList`, `drawXray`), item `seeingstone` (`_seeingMs`, `seeingThrough`, `seeingStonePlace`), run save `sg` | ✅ tested (xray.test.js); pictures at phone size, not played |
@@ -650,15 +651,27 @@ Pause menu, **UI SIZE**: Normal, Large (the default on a touch device), Extra La
 
 - **Text, chips, menus** by the chosen size (`--uiz`: 1, 1.25, 1.4): toasts, the tutorial bar, pause, merchant, achievements, profiles, leaderboard, level up, end screens. The status bar and the chips over the map stop at 1.25 so they do not eat the map.
 - **Thumb controls** (`--ui`): joystick, fire, interact, hotbar slots. `uiFit(want, W, free)` picks the biggest size that fits in the height left once the title, status bar and map are on screen. It tries two arrangements (hotbar across the full width above the controls, or beside the fire column as before) and steps down by 0.05 until one fits.
-- **The map, the fog and the art never scale.** The title, status bar and map centre in the space above the controls (`--ctl`), so the thumbs no longer sit on the bottom of the map when there is room.
+- **The map, the fog and the art never scale.** The title, status bar and map sit at the top of the screen and the controls take the space under the map (see the phone layout below).
+
+#### Phone layout: nothing on the map (14 Dec 2026)
+
+Every touch device gets `html.ph` (Normal size too). The rule: the map box holds the map and nothing else.
+
+- **Top of the screen:** the title row (the menu button sits in it), the status bar, then a fixed row for the chips (`#rmRow`, two lines on a phone, one on a PC). The page is anchored to the top, no longer centred. A chip that does not fit becomes one "+N" chip (`fitRunMods`). The status bar and chips grow at most 1.1 times on a phone (1 under 380 px wide), so the block above the map stays short.
+- **Under the map:** `#msgStrip` (fixed, top is `--mapB`, the bottom of the map). The tutorial bar, the stun bar, the dig, hide and defuse boxes and the toast are moved into it by `phoneHome`. A toast only takes room while it shows (`_toastOn`).
+- **Bottom:** hotbar, joystick, fire and interact, as before. `calcTile` leaves room for them (`PH_CTL` 184 px, the smallest they ever need) and for the strip (`PH_STRIP` 56 px), measuring the real height above the map (`phoneChrome`). On a short phone the map gets smaller (down to 10 px tiles) before anything is allowed to cover it. `uiFit` then gives the controls whatever is left.
+- A `ResizeObserver` on the status bar and the font loading re-run `resizeCanvas`, so a status bar that wraps to a third line moves the map, not the controls onto it.
+- The tutorial bar, when it shows, can be taller than the strip and may cover the hotbar for its few seconds. Never the map.
+- Not changed: a PC (`pointer:fine`) still has its hotbar and toasts over the bottom of the map. Words drawn inside the map by the game itself (EXIT, MINE, a Minotaur's name) are part of the map.
+- Tests: `tests/phone_layout.test.js`. A real browser check at 320x568 up to 430x932 found no element over the map box.
 
 #### What Normal is
 
-Exactly the old layout: the `html.uiS` class is off and none of the rules apply.
+The text and thumb sizes as the old layout (the `html.uiS` class is off); the phone layout above still applies.
 
 #### Limits
 
-- On a short screen (about 640 px tall) the controls cannot grow: text still does, and the map moves up as far as it can.
+- On a short screen (about 640 px tall) the controls cannot grow: text still does, and the map gets smaller so the controls never cover it.
 - The backpack panel keeps its slot size (48 px already); only its small text grows.
 
 #### Code
@@ -3152,6 +3165,9 @@ on the title screen. Isolated from progression; being caught restarts the room. 
 
 #### UI size on phones
 Pause menu, UI SIZE: Normal, Large (default on touch), Extra Large. Text, menus and thumb controls grow; the map and art do not. See chapter `UI_SCALE`.
+
+#### Nothing on the map (phone)
+Title, status bar and the chips row sit at the top, the tutorial, stun, hold boxes and toasts show in a strip under the map, the controls take the rest, and the map shrinks on a short phone rather than let anything cover it. See chapter `UI_SCALE`.
 
 #### Lazy loading
 The title screen downloads about 1.4 MB instead of about 19 MB. Minotaur and weapon sheets, and each music track, are fetched when they first turn up. See chapter `LAZY_LOADING`.
