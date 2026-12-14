@@ -2362,7 +2362,8 @@ Tests: `tests/versus.test.js` (15). Title screen: **VERSUS (4 v 4, BOTS)**. Ever
 - **The merchant** (`vsStop`, 30 s, then the round starts by itself): gold 400 to start, 150 at each stop, 100 more for the side behind, and what I pick up in the maze. As an adventurer I buy from twelve of the shop's perks; as a Minotaur I pick a kind (free; Classic, then Tactician in round 2, Bruiser in 3, Scout and Blind One in 4) and buy abilities. **What is bought lasts one round.** Bots buy by a simple rule.
 
 - **The same look as Hunter Mode (Alex, 14 Dec 2026: the two are alike, so they should look alike).** The roster pill is Hunter Mode's red one ("VERSUS", the kind I steer or the pack I face, the round). A noticed adventurer's trail is Hunter Mode's red footprints and he wears its pulsing red halo, which fades over 4 s after he slips out of the notice distance. The Horn's dots are red. The rules were not changed: Hunter Mode still shows the prey everywhere, versus still shows an adventurer only inside the notice distance.
-- **The swing (both modes).** FIRE while steering a Minotaur swings (`minoSwing`): the attack animation the way it faces and the swing sound, a punch for a kind with no weapon, at most one every 450 ms. It is for the feel: a catch is still by touch. A Scout looses a bolt the way it faces (2 s to wind again): a real one in versus, a harmless one in Hunter Mode, where the hunt is won by touch. Before this FIRE did nothing in Hunter Mode.
+- **The swing is an attack (both modes; Alex, 14 Dec 2026).** FIRE while steering a Minotaur swings (`minoSwing`, at most one every 700 ms): the attack animation the way it faces and the swing sound, a punch for a kind with no weapon. **It strikes the adventurer in front of it and in reach** (`minoStrike`: beside it or with one empty tile between, within 60 degrees of its facing, never through a wall), by the same HP rules as a touch, so a wounded one is taken to a cell. A Scout looses a bolt the way it faces (2 s to wind again). **In Hunter Mode a swing that lands or a bolt that reaches the prey wins the hunt** ("YOU STRUCK IT DOWN", "YOU SHOT IT DOWN"). The touch catch is unchanged. Bots do not swing.
+- **A person's Bruiser aims and charges (both modes).** `minoCharge`: eight tiles in a straight line the way it faces, carving its full 2 by 2 through any wall with the NPC's own step (`chargeStep`, now shared), stopping dead at a fortress room; the stick does nothing until it ends; 12 s to recover. In versus it is the CHARGE slot (and INTERACT when it is first on the bar); in Hunter Mode it is INTERACT.
 - **Fixed the same day:** the merchant's list could not be scrolled on a phone (the page takes no touch scrolling unless a list asks for it; a finger that slides more than 10 px is now a scroll, not a purchase, and the list keeps its place after a purchase). Other adventurers' footsteps were all heard at full volume, because the listener was whoever was taking his turn; the listener is now always this screen's own actor, and a teammate's steps are quieter and carry 12 tiles.
 
 - **Every ability has its own picture** (horn, nose, spyglass, gust, crystal ball; a bomb for the mine), in the merchant and on the bar. The merchant's kind list shows each kind's head.
@@ -2374,7 +2375,6 @@ Tests: `tests/versus.test.js` (15). Title screen: **VERSUS (4 v 4, BOTS)**. Ever
 
 - **The bots are simple.** A bot adventurer explores, runs from Minotaurs it sees or hears within 9 tiles, shares the exit and goes to free a teammate (it is told which cell, which a person is not). It does not fight, pick anything up or use what it bought except Iron Skin and Fleet Foot.
 - **Trap rooms as cells** are not in: the rooms are built around one adventurer, so versus has none. Cells are the treasure room and nooks.
-- **A person's Bruiser cannot charge walls.**
 - The other adventurers do not pick up items or gold. Only I do.
 - No pre-game choice of side or number of rounds, no blocks of 2 rounds, no spectating a chosen teammate.
 - The Minotaur's hearing without the Horn is only the ordinary positional step sounds.
@@ -2385,7 +2385,7 @@ Tests: `tests/versus.test.js` (15). Title screen: **VERSUS (4 v 4, BOTS)**. Ever
 | Step | What | Model |
 |---|---|---|
 | 2 | Measure and tune with many mazes: bot skill, Minotaur pace, head start, disc size, clock, points, gold | Sonnet |
-| 2b | Bots that fight and pick up; a person's Bruiser charge; items for the other adventurers | Fable |
+| 2b | Bots that fight and pick up; items for the other adventurers | Fable |
 | 3 | Over the net, one human a side (relay, host authority, `pl.input`) | Fable |
 | 4 | Four humans a side | Fable |
 
