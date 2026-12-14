@@ -2773,6 +2773,7 @@ function planPreyExplore(){
 }
 // Step the human-controlled minotaur one tile in the input direction (when idle).
 function humanMinotaurStep(E){
+  if(E.state==='CHARGING'){ chargeStep(E); return; } // mid-charge: it runs its line, the stick does nothing
   let ix=0,iy=0;
   if(KEYS['arrowleft']||KEYS['a']) ix-=1;
   if(KEYS['arrowright']||KEYS['d']) ix+=1;
@@ -3184,10 +3185,25 @@ function vsRush(E){
   try{ minoVoice(E,'snort'); }catch(e){}
   return true;
 }
-// FIRE while steering a Minotaur (Hunter Mode and versus): it swings what it carries. A club or an axe is
-// swung and a bare-handed kind throws a punch (the look and the sound; the catch is still by touch). A Scout
-// looses a bolt the way it faces: a real one in versus, a harmless one in Hunter Mode (the hunt is won by touch).
-const MINO_SWING_MS=450;
+// FIRE while steering a Minotaur (Hunter Mode and versus): it attacks with what it carries. A club or an axe
+// is swung and a bare-handed kind throws a punch: an adventurer in front of it and in reach is struck (minoStrike),
+// by the same HP rules as a touch. A Scout looses a bolt the way it faces. In Hunter Mode either ends the hunt.
+const MINO_SWING_MS=700, MINO_SWING_REACH=2.7, MINO_SWING_ARC=Math.PI/3; // reach from the middle of its four squares: an adventurer beside it, or with one empty tile between; 60 degrees either side
+// Who a swing lands on: an adventurer in front of it and in reach, with no wall between
+function minoStrike(E){
+  const cx=E.rx-T*0.5, cy=E.ry-T*0.5;
+  let i=DIR8_NAMES.indexOf(getDir8Enemy(E)); if(i<0) i=({right:0,down:2,left:4,up:6})[E.dir]||0;
+  const fa=i*Math.PI/4, cands=hunterMode?[P]:(players.length>1?players.filter(playerIn):[P]);
+  for(const pl of cands){
+    if(!pl||!pl.alive||pl.invincible||pl.ghost) continue;
+    const dx=pl.rx-cx, dy=pl.ry-cy, dist=Math.hypot(dx,dy); if(dist>T*MINO_SWING_REACH) continue;
+    let da=Math.atan2(dy,dx)-fa; while(da>Math.PI) da-=2*Math.PI; while(da<-Math.PI) da+=2*Math.PI;
+    if(dist>T*1.1&&Math.abs(da)>MINO_SWING_ARC) continue; // right against it counts whichever way it faces
+    if(![[E.r,E.c],[E.r-1,E.c],[E.r,E.c-1],[E.r-1,E.c-1]].some(t=>hasLOS(t[0],t[1],pl.r,pl.c))) continue;
+    return pl;
+  }
+  return null;
+}
 function minoSwing(E){
   if(!E||!E.alive||E.stunned||phase!=='PLAY') return false;
   const now=performance.now(); if((E._swingAt||-1e9)+MINO_SWING_MS>now) return false;
@@ -3201,9 +3217,17 @@ function minoSwing(E){
     const ang=i*Math.PI/4;
     try{ playSoundAt('bow_fire',0.7,0.08,E.r,E.c); }catch(e){}
     fireProjectile(E.r,E.c,E.r+Math.round(Math.sin(ang)*8),E.c+Math.round(Math.cos(ang)*8),'enemy',E.weapon.def,(E.vDef&&E.vDef.dmg)||1);
-    if(hunterMode) projectiles[projectiles.length-1].harmless=true;
+    projectiles[projectiles.length-1].byHand=true;
     E.shootCooldown=2000;
-  } else { try{ playSoundAt('melee_swing',0.7,0.08,E.r,E.c); }catch(e){} }
+  } else {
+    try{ playSoundAt('melee_swing',0.7,0.08,E.r,E.c); }catch(e){}
+    const pl=minoStrike(E);
+    if(pl){
+      if(hunterMode){ endHunter(true,'YOU STRUCK IT DOWN'); return true; }
+      const back=P, name=(E.vDef&&E.vDef.id!=='classic')?E.vDef.name:'MINOTAUR';
+      usePlayer(pl); try{ killPlayer('STRUCK BY THE '+name,(E.vDef&&E.vDef.dmg)||1); } finally { usePlayer(back); }
+    }
+  }
   return true;
 }
 // The interact button and the ability slots while steering a Minotaur
@@ -3212,18 +3236,21 @@ function minoSwing(E){
 function vsSlots(E){
   const out=[]; if(!E) return out;
   if(E.vDef&&E.vDef.mineLayer) out.push({id:'mine',icon:'💣',name:'MINE'});
+  if(E.vDef&&E.vDef.wallBreaker) out.push({id:'charge',icon:'💥',name:'CHARGE'});
   if(E.abil&&E.abil.rush) out.push({id:'rush',icon:'💨',name:'RUSH'});
   if(E.abil&&E.abil.stone) out.push({id:'stone',icon:'🔮',name:'STONE'});
   return out;
 }
 function vsSlotReady(E,id){
   if(id==='mine') return (E._mineReady||0)<=VS.t;
+  if(id==='charge') return minoChargeReady(E)&&E.state!=='CHARGING';
   if(id==='rush') return (E._rushReady||0)<=VS.t;
   if(id==='stone') return !VS.stoneUsed;
   return false;
 }
 function vsSlotLabel(E,s){
   if(s.id==='mine') return vsSlotReady(E,'mine')?'MINE':Math.ceil((E._mineReady-VS.t)/1000)+'s';
+  if(s.id==='charge') return E.state==='CHARGING'?'CHARGING':minoChargeReady(E)?'CHARGE':Math.ceil((E._chargeReady-performance.now())/1000)+'s';
   if(s.id==='rush') return (E._rushUntil||0)>VS.t?'RUSHING':vsSlotReady(E,'rush')?'RUSH':Math.ceil((E._rushReady-VS.t)/1000)+'s';
   if(s.id==='stone') return VS.stoneUntil>VS.t?'LIT':VS.stoneUsed?'SPENT':'STONE';
   return s.name;
@@ -3261,6 +3288,8 @@ function vsMinoAct(what){
     if(traps.some(t=>t.r===E.r&&t.c===E.c)){ showToast('💣 A MINE LIES HERE ALREADY',900); return; }
     traps.push({r:E.r,c:E.c,owner:'enemy',def:WEAPONS.mine}); E._mineReady=VS.t+10000;
     try{ playSoundAt('mine_place',0.6,0,E.r,E.c); }catch(e){} showToast('💣 MINE LAID',900);
+  } else if(what==='charge'){
+    minoCharge(E);
   } else if(what==='rush'){
     if(!E.abil.rush) return;
     if(vsRush(E)) showToast('💨 BULL RUSH',700);
@@ -7108,6 +7137,50 @@ function chargeAim(){
   let r=P.r,c=P.c;
   for(let i=0;i<lead;i++){ if(!wk(r+vr,c+vc)) break; r+=vr;c+=vc; }
   return [r,c];
+}
+// One step of a charge: the next tile of the line, carving the full 2 by 2 through any wall. Ends the charge
+// when the line or its length runs out, and stops dead at a fortress room. (The AI's Bruiser and a person's.)
+function chargeStep(E){
+  if(!E.chargePath||E.chargePath.length===0||E.chargeDuration<=0){
+    E.state='HUNT'; E.pathStale=true; E.cachedPath=[]; return false;
+  }
+  const next=E.chargePath.shift();
+  E.chargeDuration--;
+  // a fortress room stops a charge dead: he does not carve into it
+  let _locked=false;
+  for(let rr=next.r-1;rr<=next.r;rr++) for(let cc=next.c-1;cc<=next.c;cc++) if(inB(rr,cc)&&grid[rr][cc]===WALL&&trapWallLocked(rr,cc)) _locked=true;
+  if(_locked){ E.state='HUNT'; E.pathStale=true; E.cachedPath=[]; E.chargePath=[]; E._noChargeUntil=performance.now()+4000; return false; }
+  // Carve full 2×2 footprint: bulldozer
+  for(let rr=next.r-1;rr<=next.r;rr++) for(let cc=next.c-1;cc<=next.c;cc++){
+    if(rr>0&&rr<ROWS-1&&cc>0&&cc<COLS-1&&grid[rr][cc]===WALL){
+      grid[rr][cc]=FLOOR;
+      playWallSmash(E.r,E.c);
+      invalidateFloorCache();
+    }
+  }
+  startEnemyMove(E,next.r,next.c);
+  return true;
+}
+// A person's Bruiser: aim (the way it faces) and charge. Eight tiles in a straight line through whatever is there.
+const MINO_CHARGE_TILES=8, MINO_CHARGE_CD=12000;
+function minoFacing(E){ // the way it faces as one of four: [dr,dc]
+  let i=DIR8_NAMES.indexOf(getDir8Enemy(E));
+  if(i<0||i%2===1){ const m={right:[0,1],left:[0,-1],down:[1,0],up:[-1,0]}; if(m[E.dir]) return m[E.dir]; if(i<0) return [0,-1]; }
+  return [[0,1],[1,0],[1,0],[1,0],[0,-1],[-1,0],[-1,0],[-1,0]][i]; // east, (se), south, (sw), west, (nw), north, (ne)
+}
+function minoChargeReady(E){ return !!E&&(E._chargeReady||0)<=performance.now(); }
+function minoCharge(E){
+  if(!E||!E.alive||E.stunned||phase!=='PLAY'||!(E.vDef&&E.vDef.wallBreaker)) return false;
+  if(E.state==='CHARGING') return false;
+  if(!minoChargeReady(E)){ showToast('💥 CHARGE READY IN '+Math.ceil((E._chargeReady-performance.now())/1000)+'s',900); return false; }
+  const v=minoFacing(E), path=[];
+  for(let k=1;k<=MINO_CHARGE_TILES;k++){ const r=E.r+v[0]*k, c=E.c+v[1]*k; if(r<2||c<2||r>ROWS-2||c>COLS-2) break; path.push({r:r,c:c}); }
+  if(!path.length){ showToast('💥 NOTHING TO CHARGE THAT WAY',900); return false; }
+  E.chargePath=path; E.chargeDuration=path.length; E.state='CHARGING'; E.cachedPath=[];
+  E._chargeReady=performance.now()+MINO_CHARGE_CD;
+  try{ minoRoar(E); }catch(e){} try{ playWallSmash(E.r,E.c); }catch(e){}
+  showToast('💥 CHARGE',700);
+  return true;
 }
 function beginCharge(E){
   const[ar,ac]=chargeAim();
@@ -10963,28 +11036,7 @@ function minotaurAI(E,dt){
     }
 
     // Execute CHARGING state
-    if(E.state==='CHARGING'){
-      if(!E.chargePath||E.chargePath.length===0||E.chargeDuration<=0){
-        E.state='HUNT'; E.pathStale=true; E.cachedPath=[];
-      } else {
-        const next=E.chargePath.shift();
-        E.chargeDuration--;
-        // a fortress room stops a charge dead: he does not carve into it
-        let _locked=false;
-        for(let rr=next.r-1;rr<=next.r;rr++) for(let cc=next.c-1;cc<=next.c;cc++) if(inB(rr,cc)&&grid[rr][cc]===WALL&&trapWallLocked(rr,cc)) _locked=true;
-        if(_locked){ E.state='HUNT'; E.pathStale=true; E.cachedPath=[]; E.chargePath=[]; E._noChargeUntil=performance.now()+4000; return; }
-        // Carve full 2×2 footprint — bulldozer
-        for(let rr=next.r-1;rr<=next.r;rr++) for(let cc=next.c-1;cc<=next.c;cc++){
-          if(rr>0&&rr<ROWS-1&&cc>0&&cc<COLS-1&&grid[rr][cc]===WALL){
-            grid[rr][cc]=FLOOR;
-            playWallSmash(E.r,E.c);
-            invalidateFloorCache();
-          }
-        }
-        startEnemyMove(E,next.r,next.c);
-      }
-      return;
-    }
+    if(E.state==='CHARGING'){ chargeStep(E); return; }
 
     // HUNT state — chase player, decide whether to charge
     const hasScent=E.scentR>=0&&E.scentC>=0&&!hasShadow;
@@ -11896,6 +11948,7 @@ function blinkBarred(r,c){
 // Triggered by E key or the dedicated interact button — never fires weapons
 function playerInteract(){
   if(vsMinoSide()){ vsMinoAct('use'); return; }
+  if(hunterMode){ const E=enemies[0]; if(E&&E._human&&E.vDef&&E.vDef.wallBreaker) minoCharge(E); return; } // a hunter has nothing else to interact with
   if(!P.alive||phase!=='PLAY') return;
   // Don't start a new action if one is already running — keyup/release cancels
   if(defusing||hidingMine||digging||doorOpening) return;
@@ -13304,7 +13357,10 @@ function update(dt){
     } else if(!wk(gr,gc)){projectiles.splice(i,1);continue;}
     if(pr.owner==='enemy'){
       let _hit=false;
-      if(!pr.harmless) eachPlayer(()=>{ if(_hit) return; const dx=pr.x-P.rx,dy=pr.y-P.ry;
+      if(hunterMode&&pr.byHand){ // a bolt a person loosed in Hunter Mode: it brings the prey down
+        const dx=pr.x-P.rx,dy=pr.y-P.ry;
+        if(P.alive&&dx*dx+dy*dy<(T*.48)*(T*.48)){ projectiles.splice(i,1); endHunter(true,'YOU SHOT IT DOWN'); return; }
+      } else eachPlayer(()=>{ if(_hit) return; const dx=pr.x-P.rx,dy=pr.y-P.ry;
         if(dx*dx+dy*dy<(T*.48)*(T*.48)){ _hit=true; killPlayer('HIT BY PROJECTILE',pr.dmg||1); } });
       if(_hit){projectiles.splice(i,1);continue;}
     } else {

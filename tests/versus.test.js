@@ -197,19 +197,54 @@ test('versus and Hunter Mode: FIRE swings what the Minotaur carries; INTERACT is
   assertEq(g.eval('_snd.length'), n, 'not twice within the swing time');
   g.eval('playerInteract()'); assert(g.eval('E._rushUntil>VS.t'), 'INTERACT is the Bull Rush');
   // a Scout looses a real bolt the way it faces
-  g.eval('E.weapon={r:-1,c:-1,type:"xbow",def:WEAPONS.xbow}; E.shootCooldown=0; E._swingAt=-1e9; E.dir8="east"; projectiles.length=0; playerFire(0);');
-  assert(g.eval('projectiles.length===1&&projectiles[0].owner==="enemy"&&!projectiles[0].harmless&&Math.abs(projectiles[0].angle)<0.01'), 'a bolt flies east');
+  g.eval('E.weapon={r:-1,c:-1,type:"xbow",def:WEAPONS.xbow}; E.shootCooldown=0; E._swingAt=-1e9; E.dir8="right"; E.dir="right"; projectiles.length=0; playerFire(0);');
+  assert(g.eval('projectiles.length===1&&projectiles[0].owner==="enemy"&&Math.abs(projectiles[0].angle)<0.01'), 'a bolt flies east');
   assertEq(g.eval('E.shootCooldown'), 2000);
 });
 
-test('Hunter Mode: FIRE swings too, and the bolt of a Scout there is only for show', () => {
-  const g = createGame({ seed: 621 });
+test('Hunter Mode: FIRE is an attack too. A bolt that reaches the prey, or a swing that lands, ends the hunt', () => {
+  let g = createGame({ seed: 621 });
   g.eval('getActiveProfile().highScore=30000; startHunterRun("scout")');
   assert(g.eval('hunterMode&&enemies[0]._human'), 'hunting');
-  g.eval('var E=enemies[0]; E.shootCooldown=0; E.dir8="east"; projectiles.length=0; playerFire(0);');
-  assert(g.eval('projectiles.length===1&&projectiles[0].harmless===true'), 'a harmless bolt');
+  g.eval('var E=enemies[0]; E.shootCooldown=0; E.dir8="right"; E.dir="right"; projectiles.length=0; playerFire(0);');
+  assert(g.eval('projectiles.length===1&&projectiles[0].byHand===true'), 'a bolt');
   g.eval('projectiles[0].x=P.rx; projectiles[0].y=P.ry; projectiles[0].speed=0;'); g.tick(16);
-  assert(g.eval('hunterMode&&P.alive'), 'the prey is not hurt and the hunt goes on');
+  assert(!g.eval('hunterMode'), 'the hunt is over'); assert(/SHOT IT DOWN/.test(g.eval('document.getElementById("ov").innerHTML||document.getElementById("ov")._innerHTML')), 'and won');
+  g = createGame({ seed: 626 });
+  g.eval('getActiveProfile().highScore=30000; startHunterRun("classic")');
+  g.eval('var E=enemies[0]; E.dir8="right"; E.dir="right"; P.r=E.r; P.c=E.c+2; P.rx=tx(P.c); P.ry=ty(P.r); grid[P.r][P.c]=FLOOR; grid[E.r][E.c+1]=FLOOR; var _far=false;');
+  g.eval('E.dir8="left"; E.dir="left"; playerFire(0);'); assert(g.eval('hunterMode'), 'a swing the other way misses');
+  g.eval('E._swingAt=-1e9; E.dir8="right"; E.dir="right"; playerFire(0);');
+  assert(!g.eval('hunterMode'), 'a swing at him lands and wins the hunt');
+});
+
+test('versus: a swing strikes the adventurer in front and in reach, by the HP rules, and not through a wall', () => {
+  const g = match(627); g.eval('vsNextRound()'); g.eval('players.forEach(p=>{ p.alive=false; p.out=true; p.lost=true; });'); g.tick(16); g.eval('vsNextRound()');
+  g.eval('var E=VS.myMino, A=players[0], B=players[1]; VS.t=VS_HEAD_MS+1; E.dir8="right"; E.dir="right"; players.forEach(p=>{p.bot=false; p.r=1; p.c=1; p.rx=tx(1); p.ry=ty(1);});');
+  g.eval('for(let k=1;k<=3;k++){ grid[E.r][E.c+k]=FLOOR; grid[E.r-1][E.c+k]=FLOOR; } invalidateFloorCache(); A.hp=2; A.r=E.r; A.c=E.c+2; A.rx=tx(A.c); A.ry=ty(A.r);');
+  assert(g.eval('minoStrike(E)===A'), 'in reach, in front');
+  g.eval('playerFire(0)'); assert(g.eval('A.alive&&A.hp===1&&P===ME'), 'the first swing wounds (he had 2 HP)');
+  g.eval('A.invincible=false; E._swingAt=-1e9; playerFire(0)');
+  assert(g.eval('A.captive&&VS.caps===1'), 'the second takes him to a cell');
+  g.eval('B.r=E.r; B.c=E.c+4; B.rx=tx(B.c); B.ry=ty(B.r);'); assert(g.eval('minoStrike(E)===null'), 'four tiles off is out of reach');
+  g.eval('B.c=E.c+2; B.rx=tx(B.c); E.dir8="left"; E.dir="left";'); assert(g.eval('minoStrike(E)===null'), 'behind it is not struck');
+  g.eval('E.dir8="right"; E.dir="right"; grid[E.r][E.c+1]=WALL; grid[E.r-1][E.c+1]=WALL; invalidateFloorCache();'); assert(g.eval('minoStrike(E)===null'), 'not through a wall');
+});
+
+test('a Bruiser steered by a person aims and charges: eight tiles straight through the walls, then a rest', () => {
+  const g = match(628); g.eval('vsNextRound()'); g.eval('players.forEach(p=>{ p.alive=false; p.out=true; p.lost=true; });'); g.tick(16);
+  g.eval('VS.round=2; vsPickKind("bruiser"); VS.round=1; vsNextRound()');
+  g.eval('var E=VS.myMino; E.variant="bruiser"; E.vDef=VARIANTS.bruiser; VS.t=VS_HEAD_MS+1; players.forEach(p=>{p.bot=false;});');
+  assert(g.eval('vsSlots(E).some(s=>s.id==="charge")'), 'the bar has a CHARGE slot');
+  // stand it in open ground with a wall three tiles thick to its east
+  g.eval('E.r=20; E.c=20; E.rx=tx(20); E.ry=ty(20); E.tx=E.rx; E.ty=E.ry; E.moving=false; for(let r=18;r<=21;r++) for(let c=18;c<=40;c++) grid[r][c]=(c>=22&&c<=24)?WALL:FLOOR; invalidateFloorCache(); E.dir8="right"; E.dir="right";');
+  g.eval('playerInteract()');
+  assertEq(g.eval('E.state'), 'CHARGING'); assertEq(g.eval('E.chargePath.length'), 8);
+  for (let i = 0; i < 1200 && g.eval('E.state') === 'CHARGING'; i++) g.tick(16);
+  assert(g.eval('E.c>=27&&E.r===20'), 'it ran east: ' + g.eval('E.c'));
+  assert(g.eval('[22,23,24].every(c=>grid[20][c]===FLOOR&&grid[19][c]===FLOOR)'), 'and the wall is broken through, two tiles high');
+  assert(!g.eval('minoCharge(E)'), 'no second charge at once'); assert(g.eval('!minoChargeReady(E)'), 'it must rest');
+  assert(/s$/.test(g.eval('vsSlotLabel(E,{id:"charge"})')), 'the slot counts down');
 });
 
 test('versus: the roster pill reads VERSUS in the red of Hunter Mode, on both sides', () => {
