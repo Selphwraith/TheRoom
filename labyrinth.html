@@ -438,6 +438,10 @@ canvas{display:block}
 #splashOv .splashRune{font-size:clamp(48px,12vw,96px);margin-bottom:12px;animation:splashPulse 2.8s ease-in-out infinite;}
 #splashOv h1{font-family:'Cinzel Decorative',serif;font-size:clamp(18px,5vw,42px);letter-spacing:8px;color:var(--gold);text-shadow:0 0 40px rgba(201,168,76,.5);margin-bottom:8px;}
 #splashOv .splashSub{font-size:clamp(9px,2vw,13px);letter-spacing:4px;color:var(--dim);margin-bottom:40px;}
+#introOv{position:fixed;inset:0;z-index:2500;background:#000;display:none;opacity:0;transition:opacity .45s;cursor:pointer;-webkit-tap-highlight-color:transparent;align-items:center;justify-content:center;}
+#introOv video{width:100%;height:100%;object-fit:contain;background:#000;display:block;pointer-events:none;}
+#introSkip{position:absolute;right:max(14px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));background:rgba(0,0,0,.45);border:1px solid rgba(201,168,76,.45);color:rgba(201,168,76,.85);font-family:'Cinzel',serif;font-size:10px;letter-spacing:3px;padding:8px 14px;border-radius:3px;cursor:pointer;}
+#introLoad{position:absolute;left:0;right:0;top:50%;text-align:center;font-family:'Cinzel',serif;font-size:11px;letter-spacing:5px;color:rgba(201,168,76,.55);pointer-events:none;transition:opacity .4s;}
 #splashOv .splashTap{font-size:clamp(10px,2.2vw,14px);letter-spacing:5px;color:rgba(201,168,76,.5);animation:splashBlink 1.6s ease-in-out infinite;}
 @keyframes splashPulse{0%,100%{transform:scale(1);filter:drop-shadow(0 0 8px rgba(201,168,76,.2));}50%{transform:scale(1.06);filter:drop-shadow(0 0 28px rgba(201,168,76,.5));}}
 @keyframes splashBlink{0%,100%{opacity:.3;}50%{opacity:1;}}
@@ -593,6 +597,7 @@ html.uiS #hideWrap,html.uiS #defuseWrap,html.uiS #digWrap{bottom:calc((var(--hbB
     <div id="splashButtons" style="display:flex;flex-direction:column;align-items:center;gap:12px;width:100%;"></div>
   </div>
 </div>
+<div id="introOv"><video id="introVid" playsinline webkit-playsinline preload="none"></video><div id="introLoad">LOADING</div><div id="introSkip">SKIP</div></div>
 <div id="hitFlash"></div>
 <div id="achPopup">
   <div class="ap-shine"></div>
@@ -965,6 +970,7 @@ html.uiS #hideWrap,html.uiS #defuseWrap,html.uiS #digWrap{bottom:calc((var(--hbB
       <div class="setNote" id="setDifficulty" style="text-align:center;letter-spacing:2px;color:#cdb978;">DIFFICULTY: NORMAL · CHOSEN AT NEW GAME</div>
       <button class="pauseBtn" id="pbAim">AIM LINE: ON</button>
       <button class="pauseBtn" id="setFs">FULLSCREEN: OFF</button>
+      <button class="pauseBtn" id="setIntro">OPENING VIDEO: ALWAYS</button>
       <button class="pauseBtn" id="setTips">SHOW THE FIRST RUN TIPS AGAIN</button>
     </div>
     <div class="setSec" id="setSec-info" style="display:none">
@@ -1335,8 +1341,8 @@ const wk=(r,c)=>inB(r,c)&&(grid[r]?.[c]!==WALL||(_enemyPathing&&_secretDoorCells
 const SETTINGS_KEY='labyrinth_settings';
 const MUSIC_BASE_GAIN=0.35; // the music bus at full MUSIC volume
 const GAME_VERSION='1.1.0'; // shown in SETTINGS, INFO. Keep in step with desktop/package.json.
-const SETTINGS={master:1,music:1,sfx:1,steps:1};
-(function(){ try{ const o=JSON.parse(localStorage.getItem(SETTINGS_KEY)||'{}'); for(const k of ['master','music','sfx','steps']) if(typeof o[k]==='number'&&isFinite(o[k])) SETTINGS[k]=Math.max(0,Math.min(1,o[k])); }catch(e){} })();
+const SETTINGS={master:1,music:1,sfx:1,steps:1,intro:'always',introSeen:false}; // intro: the opening video (docs/OPENING_VIDEO.md)
+(function(){ try{ const o=JSON.parse(localStorage.getItem(SETTINGS_KEY)||'{}'); for(const k of ['master','music','sfx','steps']) if(typeof o[k]==='number'&&isFinite(o[k])) SETTINGS[k]=Math.max(0,Math.min(1,o[k])); if(o.intro==='first'||o.intro==='off') SETTINGS.intro=o.intro; if(o.introSeen===true) SETTINGS.introSeen=true; }catch(e){} })();
 function settingsSave(){ try{ localStorage.setItem(SETTINGS_KEY,JSON.stringify(SETTINGS)); }catch(e){} }
 function applyVolumes(){ try{ if(masterGain) masterGain.gain.value=SETTINGS.master; if(sfxGain) sfxGain.gain.value=SETTINGS.sfx; if(musicGain) musicGain.gain.value=MUSIC_BASE_GAIN*SETTINGS.music; }catch(e){} }
 // A controller (see the GAMEPAD block lower down). mx,my: the left stick this frame. moving: it is pushed.
@@ -13601,9 +13607,86 @@ document.getElementById('howtoClose').addEventListener('touchend',e=>{e.preventD
 ['keydown','touchstart','mousedown'].forEach(ev=>{
   document.addEventListener(ev,()=>{
     initAudio();
-    if(!currentTrack) startMusicTrack('menu');
+    if(!currentTrack&&!introShouldPlay()) startMusicTrack('menu'); // the opening video has its own sound: the menu music starts when it ends
   },{once:true});
 });
+
+// ═══════════════════════════════════════
+// OPENING VIDEO (docs/OPENING_VIDEO.md)
+// Plays after the first tap or key on the splash, before the profile screen. Skippable by a tap, a click,
+// any key (not a modifier or F key), a controller button or the SKIP box. The file is only asked for when it
+// plays (no src until then), so the menu never pays for it. A missing or stalled file skips itself.
+// SETTINGS.intro: 'always' (default), 'first' (once on this machine) or 'off'.
+// ═══════════════════════════════════════
+const INTRO_SRC='video/hornfall_intro.mp4';
+var _introRunning=false, _introPlayed=false;
+function introShouldPlay(){
+  if(_introPlayed||_introRunning) return false;
+  if(typeof document==='undefined'||!document.getElementById('introVid')) return false;
+  if(SETTINGS.intro==='off') return false;
+  if(SETTINGS.intro==='first'&&SETTINGS.introSeen) return false;
+  return true;
+}
+function introLabel(){
+  const b=document.getElementById('setIntro'); if(!b) return;
+  b.textContent='OPENING VIDEO: '+(SETTINGS.intro==='off'?'OFF':SETTINGS.intro==='first'?'FIRST TIME ONLY':'ALWAYS');
+}
+function introCycle(){
+  SETTINGS.intro=SETTINGS.intro==='always'?'first':SETTINGS.intro==='first'?'off':'always';
+  settingsSave(); introLabel();
+}
+function playIntro(done){
+  const ov=document.getElementById('introOv'), v=document.getElementById('introVid');
+  const skipBox=document.getElementById('introSkip'), ld=document.getElementById('introLoad');
+  if(!ov||!v||typeof v.play!=='function'){ done(); return; }
+  _introRunning=true;
+  let over=false, wd=0, raf=0, base=null;
+  const t0=performance.now();
+  const skipOK=()=>performance.now()-t0>600; // the tap that began it cannot also skip it
+  function finish(){
+    if(over) return; over=true;
+    SETTINGS.introSeen=true; settingsSave();
+    clearTimeout(wd); cancelAnimationFrame(raf);
+    document.removeEventListener('keydown',onKey,true);
+    document.removeEventListener('visibilitychange',onVis);
+    ov.style.opacity='0';
+    setTimeout(()=>{
+      ov.style.display='none';
+      try{ v.pause(); v.removeAttribute('src'); v.load(); }catch(e){}
+      _introRunning=false; _introPlayed=true;
+      done();
+    },480);
+  }
+  function skip(){ if(skipOK()) finish(); }
+  function onKey(e){
+    if(e.ctrlKey||e.altKey||e.metaKey||/^(F\d+|Shift|Control|Alt|Meta|CapsLock)$/.test(e.key)) return; // F11 and Alt+Enter keep working
+    e.preventDefault(); e.stopPropagation(); skip();
+  }
+  function onVis(){ try{ if(document.hidden) v.pause(); else if(!over) v.play().catch(()=>{}); }catch(e){} }
+  function padPoll(){
+    if(over) return;
+    try{
+      const ps=navigator.getGamepads?navigator.getGamepads():[]; let down=false;
+      for(const p of ps) if(p&&p.buttons) for(const b of p.buttons) if(b.pressed) down=true;
+      if(base===null) base=down; else if(!down) base=false; else if(!base) skip(); // a new press, not one already held
+    }catch(e){}
+    raf=requestAnimationFrame(padPoll);
+  }
+  ov.onclick=skip;
+  ov.ontouchend=e=>{ e.preventDefault(); skip(); };
+  if(skipBox) skipBox.textContent=isTouchDevice?'TAP TO SKIP':'SKIP · CLICK OR ANY KEY';
+  document.addEventListener('keydown',onKey,true);
+  document.addEventListener('visibilitychange',onVis);
+  v.onended=finish; v.onerror=finish;
+  v.onplaying=()=>{ if(ld) ld.style.opacity='0'; };
+  v.volume=Math.max(0,Math.min(1,SETTINGS.master)); v.muted=false;
+  if(ld) ld.style.opacity='1';
+  ov.style.display='flex'; void ov.offsetWidth; ov.style.opacity='1';
+  v.src=INTRO_SRC;
+  try{ const p=v.play(); if(p&&p.catch) p.catch(()=>finish()); }catch(e){ finish(); return; }
+  wd=setTimeout(()=>{ if(!(v.currentTime>0)) finish(); },15000); // a file that never starts (no network) must not trap him
+  raf=requestAnimationFrame(padPoll);
+}
 
 // Splash screen — profile-aware entry point
 (function(){
@@ -13676,6 +13759,8 @@ document.getElementById('howtoClose').addEventListener('touchend',e=>{e.preventD
   }
 
   function splashToProfile(mode){
+    if(_introRunning) return; // a second tap or key while the video plays is the video's to handle
+    if(introShouldPlay()){ playIntro(()=>splashToProfile(mode)); return; }
     dismissSplash(()=>{
       if(mode==='create'){
         // Open profile overlay then show the creation form inside it
@@ -13830,6 +13915,7 @@ function fsSet(on){
 }
 function fsToggle(){ fsSet(!_fsOn); }
 function settingsFill(){
+  try{ introLabel(); }catch(e){}
   for(const k of ['master','music','sfx','steps']){
     const id='set'+k[0].toUpperCase()+k.slice(1), el=document.getElementById(id), v=document.getElementById(id+'V');
     if(el) el.value=Math.round(SETTINGS[k]*100);
@@ -13871,6 +13957,7 @@ function closeSettings(){
     el.addEventListener('change',()=>{ try{ if(k==='steps') playSound('step_stone',0.8*SETTINGS.steps); else if(k!=='music') playSound('equip_click',0.8); }catch(e){} });
   }
   on('setFs',fsToggle);
+  on('setIntro',introCycle);
   on('setDone',closeSettings);
   for(const b of document.querySelectorAll('.setTab')) on2(b,()=>settingsTab(b.dataset.tab));
   // HOW TO PLAY from here comes back here

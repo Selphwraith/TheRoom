@@ -112,3 +112,5 @@ achievement popup queue (logic ✅) · WebAudio: music crossfade, proximity loop
 round-robin, map-wide smash falloff — ✅ B11 fixed (file renamed; every referenced asset now ships).
 
 ✅ 2026-07-02: dead presentation removed — aim mode/cursor/aim line deleted (A1, click-to-fire kept), sprite comments corrected (A4), duplicate profile-card CSS deleted (D9).
+
+✅ 2026-12-13: opening video (docs/OPENING_VIDEO.md): plays after the first splash tap, skippable, setting ALWAYS / FIRST TIME ONLY / OFF, not fetched until it plays; checked in the real PC app, not on a phone.

@@ -35,3 +35,6 @@ The game downloads what it needs when it needs it, so the title screen is light 
 - The game music starts a few seconds into the first run on a slow connection (silence until then, not the menu track).
 - The first mp3s are not re-encoded; the four newer ones are about 135 kbps.
 - Back at the title after a run, the title track is decoded again (the cap of two), so it can start a moment late.
+
+## The opening video
+`video/hornfall_intro.mp4` (15.7 MB) is not fetched by the page: the `<video>` has no `src` and `preload="none"`, and the file is asked for only when the intro plays after the first tap. `tests/opening_video.test.js` holds this.
