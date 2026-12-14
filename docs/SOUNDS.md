@@ -47,6 +47,7 @@ and not louder than the existing effects (the game sets the volume).
 | `hound_howl.mp3` | The Hound (a pressure past Tier V) has found the trail you walked: it howls, stands a moment, then comes | A long wolf howl that climbs, holds and sinks, heard from far off | about 1.5 s |
 | `xray_on.mp3` | A Seeing Stone is used: walls stop blocking sight for 10 seconds | A rising glassy tone, like a wet finger on a glass rim sliding up | about 0.7 s |
 | `xray_off.mp3` | The Seeing Stone runs out and the walls close in again | The same glassy tone sliding down and fading | about 0.6 s |
+| `pickaxe_tink.mp3` | Each swing while he digs a wall with the pickaxe: one tink about every 0.4 s, played twice at slightly different pitch (the game raises every second one) | Steel striking stone: one short bright metallic ping with a tiny click at the start, gone at once, no ring | about 0.2 s |
 | `block_push.mp3` | A stone block slides one tile in the plates and blocks room (played lower when the blocks slide back) | A short heavy scrape of stone on stone, ending in a dull stop | about 0.3 s |
 
 A file of the same name must be an MP3 that the browser can decode. `tests/shop_sounds.test.js`
