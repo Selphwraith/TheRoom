@@ -185,3 +185,47 @@ test('versus: whole rounds of bots against bots finish without an error, on both
   assertEq(g.eval('_errs'), 0, 'no caught errors');
   assert(g.eval('VS.history.every(h=>h.rows.length===4&&h.pts[0]+h.pts[1]>0)'), 'both rounds scored');
 });
+
+test('versus and Hunter Mode: FIRE swings what the Minotaur carries; INTERACT is the ability', () => {
+  const g = match(620); g.eval('vsNextRound()'); g.eval('players.forEach(p=>{ p.alive=false; p.out=true; p.lost=true; });'); g.tick(16);
+  g.eval('vsBuy("rush")'); g.eval('vsNextRound()');
+  g.eval('var E=VS.myMino; VS.t=VS_HEAD_MS+1; var _snd=[]; var _ps=playSoundAt; playSoundAt=function(n){ _snd.push(n); return _ps.apply(null,arguments); };');
+  g.eval('playerFire(0)');
+  assert(g.eval('_snd.indexOf("melee_swing")>=0'), 'a swing is heard');
+  assert(!g.eval('(E._rushUntil||0)>VS.t'), 'FIRE no longer spends the rush');
+  const n = g.eval('_snd.length'); g.eval('playerFire(0)');
+  assertEq(g.eval('_snd.length'), n, 'not twice within the swing time');
+  g.eval('playerInteract()'); assert(g.eval('E._rushUntil>VS.t'), 'INTERACT is the Bull Rush');
+  // a Scout looses a real bolt the way it faces
+  g.eval('E.weapon={r:-1,c:-1,type:"xbow",def:WEAPONS.xbow}; E.shootCooldown=0; E._swingAt=-1e9; E.dir8="east"; projectiles.length=0; playerFire(0);');
+  assert(g.eval('projectiles.length===1&&projectiles[0].owner==="enemy"&&!projectiles[0].harmless&&Math.abs(projectiles[0].angle)<0.01'), 'a bolt flies east');
+  assertEq(g.eval('E.shootCooldown'), 2000);
+});
+
+test('Hunter Mode: FIRE swings too, and the bolt of a Scout there is only for show', () => {
+  const g = createGame({ seed: 621 });
+  g.eval('getActiveProfile().highScore=30000; startHunterRun("scout")');
+  assert(g.eval('hunterMode&&enemies[0]._human'), 'hunting');
+  g.eval('var E=enemies[0]; E.shootCooldown=0; E.dir8="east"; projectiles.length=0; playerFire(0);');
+  assert(g.eval('projectiles.length===1&&projectiles[0].harmless===true'), 'a harmless bolt');
+  g.eval('projectiles[0].x=P.rx; projectiles[0].y=P.ry; projectiles[0].speed=0;'); g.tick(16);
+  assert(g.eval('hunterMode&&P.alive'), 'the prey is not hurt and the hunt goes on');
+});
+
+test('versus: the roster pill reads VERSUS in the red of Hunter Mode, on both sides', () => {
+  const g = match(622); g.eval('vsNextRound()');
+  const el = 'document.getElementById("sRun")';
+  assert(/VERSUS/.test(g.eval(el + '.innerHTML')) && /R1\/4/.test(g.eval(el + '.innerHTML')), 'adventurer side');
+  assert(/220,80,80/.test(g.eval(el + '.style.color')), 'red');
+  g.eval('players.forEach(p=>{ p.alive=false; p.out=true; p.lost=true; });'); g.tick(16); g.eval('vsNextRound()');
+  assert(/VERSUS/.test(g.eval(el + '.innerHTML')) && /MINOTAUR/.test(g.eval(el + '.innerHTML')) && /R2\/4/.test(g.eval(el + '.innerHTML')), 'Minotaur side names my kind');
+});
+
+test('versus: the merchant list can be scrolled by touch, and a slide is not a tap', () => {
+  const g = match(623);
+  const html = g.eval('document.getElementById("ov")._innerHTML||document.getElementById("ov").innerHTML');
+  assert(/id="vsList"[^>]*touch-action:pan-y/.test(html), 'the list takes vertical touch scrolling');
+  const src = require('fs').readFileSync(require('./env').GAME_FILE, 'utf8');
+  const w = src.slice(src.indexOf('function vsWire('), src.indexOf('function vsWire(') + 900);
+  assert(/clientY-y0\)>10/.test(w) && /return; \} \/\/ a scroll/.test(w), 'a finger that moved more than 10 px does not buy');
+});

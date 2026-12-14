@@ -2900,8 +2900,8 @@ const VS_ABIL=[
   {id:'horn', name:'LISTENING HORN', cost:200,desc:'Adventurer steps show as dots on the edge of the screen, out to 30 tiles',bot:false},
   {id:'scent',name:'SCENT SIGHT',    cost:120,desc:'A noticed adventurer\'s trail stays in sight three times as long',bot:false},
   {id:'far',  name:'FAR SIGHT',      cost:150,desc:'Notice adventurers 3 tiles farther off',bot:true},
-  {id:'rush', name:'BULL RUSH',      cost:150,desc:'FIRE: a 3 second burst of speed, then 20 seconds to recover',bot:true},
-  {id:'stone',name:'TRACKER\'S STONE',cost:180,desc:'INTERACT: once a round, see every adventurer through the walls for 10 seconds',bot:false},
+  {id:'rush', name:'BULL RUSH',      cost:150,desc:'INTERACT: a 3 second burst of speed, then 20 seconds to recover',bot:true},
+  {id:'stone',name:'TRACKER\'S STONE',cost:180,desc:'INTERACT (when the rush is spent): once a round, see every adventurer through the walls for 10 seconds',bot:false},
 ];
 const VS_ADV_SHOP=['extraHP','startSpeed','longStun','extraWeapon','compass','wideFog','mineDetect','xray','horn','quickDefuse','pickaxe','stunbow'];
 function vsMinoSide(){ return !!(vsMode&&VS&&VS.myMino); } // this device is steering a Minotaur this round
@@ -2913,7 +2913,7 @@ function viewActor(){
     if(VS.myMino) return VS.myMino;
     if(ME&&!playerIn(ME)&&VS.watch&&playerIn(VS.watch)) return VS.watch;
   }
-  return P;
+  return (players.length>1&&ME)?ME:P; // never `P` while another adventurer is taking his turn: the ears and the eyes stay with this screen
 }
 function vsMember(name,bot){ return {name:name,bot:bot,gold:VS_GOLD_START,perks:{},kind:'classic',abil:{},caps:0,escapes:0,rescues:0}; }
 function vsStart(opts){
@@ -3183,22 +3183,51 @@ function vsRush(E){
   try{ minoVoice(E,'snort'); }catch(e){}
   return true;
 }
-// The fire and interact buttons while steering a Minotaur
+// FIRE while steering a Minotaur (Hunter Mode and versus): it swings what it carries. A club or an axe is
+// swung and a bare-handed kind throws a punch (the look and the sound; the catch is still by touch). A Scout
+// looses a bolt the way it faces: a real one in versus, a harmless one in Hunter Mode (the hunt is won by touch).
+const MINO_SWING_MS=450;
+function minoSwing(E){
+  if(!E||!E.alive||E.stunned||phase!=='PLAY') return false;
+  const now=performance.now(); if((E._swingAt||-1e9)+MINO_SWING_MS>now) return false;
+  E._swingAt=now;
+  const dir=getDir8Enemy(E), ranged=!!(E.weapon&&E.weapon.def&&E.weapon.def.proj);
+  try{ const id=pxEnemyId(E);
+    if(id){ const row=(!E.weapon&&PX.frames(id,'punch'))?'punch':(PX.frames(id,'attack')?'attack':'punch'); pxEnemyAct(E,id,row,{rate:PX_E_ATTACK_RATE,dir:DIR8_NAMES.indexOf(dir)>=0?dir:null}); } }catch(e){}
+  if(ranged){
+    if(E.shootCooldown>0) return true; // the motion, but the crossbow is not wound yet
+    let i=DIR8_NAMES.indexOf(dir); if(i<0) i=({right:0,down:2,left:4,up:6})[dir]||0;
+    const ang=i*Math.PI/4;
+    try{ playSoundAt('bow_fire',0.7,0.08,E.r,E.c); }catch(e){}
+    fireProjectile(E.r,E.c,E.r+Math.round(Math.sin(ang)*8),E.c+Math.round(Math.cos(ang)*8),'enemy',E.weapon.def,(E.vDef&&E.vDef.dmg)||1);
+    if(hunterMode) projectiles[projectiles.length-1].harmless=true;
+    E.shootCooldown=2000;
+  } else { try{ playSoundAt('melee_swing',0.7,0.08,E.r,E.c); }catch(e){} }
+  return true;
+}
+// The interact button and the ability slots while steering a Minotaur
 function vsMinoAct(what){
   const E=VS&&VS.myMino; if(!E||phase!=='PLAY') return;
-  if(what==='rush'){
+  if(what==='use'){ // INTERACT: a Tactician's mine when it is ready, else the Bull Rush when it is ready, else the Stone
+    if(E.vDef&&E.vDef.mineLayer&&(E._mineReady||0)<=VS.t) what='mine';
+    else if(E.abil.rush&&(E._rushReady||0)<=VS.t) what='rush';
+    else if(E.abil.stone&&!VS.stoneUsed) what='stone';
+    else what=E.abil.rush?'rush':E.abil.stone?'stone':(E.vDef&&E.vDef.mineLayer)?'mine':'none';
+  }
+  if(what==='mine'){
+    if(!(E.vDef&&E.vDef.mineLayer)) return;
+    if((E._mineReady||0)>VS.t){ showToast('NEXT MINE IN '+Math.ceil((E._mineReady-VS.t)/1000)+'s',900); return; }
+    if(!traps.some(t=>t.r===E.r&&t.c===E.c)){ traps.push({r:E.r,c:E.c,owner:'enemy',def:WEAPONS.mine}); E._mineReady=VS.t+10000;
+      try{ playSoundAt('mine_place',0.6,0,E.r,E.c); }catch(e){} showToast('MINE LAID',900); }
+  } else if(what==='rush'){
     if(!E.abil.rush){ showToast('NO BULL RUSH: BUY IT AT THE MERCHANT',1200); return; }
     if(!vsRush(E)) showToast('RUSH READY IN '+Math.ceil(((E._rushReady||0)-VS.t)/1000)+'s',900);
+    else showToast('BULL RUSH',700);
   } else if(what==='stone'){
-    if(E.vDef&&E.vDef.mineLayer&&(E._mineReady||0)<=VS.t){ // a Tactician's own trick: a mine where it stands, one every 10 seconds
-      if(!traps.some(t=>t.r===E.r&&t.c===E.c)){ traps.push({r:E.r,c:E.c,owner:'enemy',def:WEAPONS.mine}); E._mineReady=VS.t+10000;
-        try{ playSoundAt('mine_place',0.6,0,E.r,E.c); }catch(e){} showToast('MINE LAID',900); }
-      return;
-    }
     if(!E.abil.stone){ showToast('NO TRACKER\'S STONE: BUY IT AT THE MERCHANT',1200); return; }
     if(VS.stoneUsed){ showToast('THE STONE IS SPENT',900); return; }
     VS.stoneUsed=true; VS.stoneUntil=VS.t+VS_STONE_MS; showToast('THE STONE SHOWS THEM ALL',1600);
-  }
+  } else showToast('FIRE SWINGS. BUY ABILITIES AT THE MERCHANT',1400);
 }
 // An adventurer's footstep, as a Minotaur with the Listening Horn hears it: a dot on the edge of the screen
 function vsStepHeard(pl){
@@ -3213,7 +3242,7 @@ function vsDrawDots(){
   for(const o of VS.dots){
     const q=hornDotPos(o,vw,vh), a=1-(now-o.t)/(HORN_DOT_MS*2);
     fogCtx.save(); fogCtx.globalCompositeOperation='source-over'; fogCtx.globalAlpha=0.85*a;
-    fogCtx.fillStyle='rgba(255,170,60,1)';
+    fogCtx.fillStyle='rgba(220,60,60,1)';
     fogCtx.beginPath(); fogCtx.arc(q.x+bleed,q.y+bleed,Math.max(3,T*0.13),0,Math.PI*2); fogCtx.fill();
     fogCtx.restore();
   }
@@ -3293,14 +3322,24 @@ function vsResultHTML(res){
   return h;
 }
 const VS_BTN='display:block;width:270px;max-width:86vw;margin:4px auto;padding:7px 10px;background:rgba(201,168,76,.08);border:1px solid rgba(201,168,76,.5);color:#e8dcc0;font-family:\'Cinzel\',serif;font-size:9px;letter-spacing:1px;cursor:pointer;border-radius:3px;text-align:left;';
-function vsWire(id,fn){ const b=document.getElementById(id); if(!b) return; const go=e=>{ if(e&&e.preventDefault) e.preventDefault(); fn(); }; b.addEventListener('click',go); b.addEventListener('touchend',go,{passive:false}); }
+// A button of the versus screens. A finger that slid (he was scrolling the list) is not a tap.
+function vsWire(id,fn){
+  const b=document.getElementById(id); if(!b) return;
+  let y0=null,x0=null,last=0;
+  const go=()=>{ const n=Date.now(); if(n-last<350) return; last=n; fn(); };
+  b.addEventListener('touchstart',e=>{ const t=e.changedTouches&&e.changedTouches[0]; if(t){ y0=t.clientY; x0=t.clientX; } },{passive:true});
+  b.addEventListener('touchend',e=>{ const t=e.changedTouches&&e.changedTouches[0];
+    if(t&&y0!==null&&(Math.abs(t.clientY-y0)>10||Math.abs(t.clientX-x0)>10)){ y0=null; return; } // a scroll
+    y0=null; if(e.preventDefault) e.preventDefault(); go(); },{passive:false});
+  b.addEventListener('click',e=>{ if(e&&e.preventDefault) e.preventDefault(); go(); });
+}
 // The merchant stop between rounds: the last round's result, and what I spawn with next
 function vsStop(){
   const ov=document.getElementById('ov'); if(!ov) return;
   const me=VS.teams[0].m[0], side=vsNextSide(0), res=VS.history[VS.history.length-1];
   let h='<h2 style="margin-bottom:2px;">VERSUS</h2>'+(res?vsResultHTML(res):'<p style="font-size:9px;letter-spacing:1px;line-height:1.8;max-width:290px;">Four adventurers against four Minotaurs, bots in every other seat. '+VS.rounds+' rounds, sides swap each round. Escape, or get close, to score. A caught adventurer is held in a cell until a teammate frees him.</p>');
   h+='<div style="font-size:10px;letter-spacing:2px;color:var(--gold);margin:8px 0 2px;">THE MERCHANT · ROUND '+(VS.round+1)+': YOU PLAY '+(side==='adv'?'AN ADVENTURER':'A MINOTAUR')+'</div>';
-  h+='<div id="vsGold" style="font-size:10px;letter-spacing:2px;margin-bottom:4px;">GOLD '+me.gold+'</div><div style="max-height:38vh;overflow-y:auto;">';
+  h+='<div id="vsGold" style="font-size:10px;letter-spacing:2px;margin-bottom:4px;">GOLD '+me.gold+'</div><div id="vsList" style="max-height:38vh;overflow-y:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;border-top:1px solid rgba(201,168,76,.25);border-bottom:1px solid rgba(201,168,76,.25);padding:2px 0;">';
   if(side==='adv'){
     for(const id of VS_ADV_SHOP){ const it=SHOP_ITEMS.find(i=>i.id===id); if(!it) continue; const own=!!me.perks[id];
       h+='<button id="vsBuy_'+id+'" style="'+VS_BTN+(own?'border-color:#80e860;':me.gold<it.cost?'opacity:.45;':'')+'">'+it.icon+' '+vsEsc(it.name)+' <span style="color:var(--gold)">'+(own?'BOUGHT':it.cost)+'</span><br><span style="font-size:8px;color:#9d9070;">'+vsEsc(it.desc)+'</span></button>'; }
@@ -3314,7 +3353,9 @@ function vsStop(){
   }
   h+='</div><button id="vsNext" style="margin-top:8px;">START ROUND '+(VS.round+1)+'</button>'+
      '<button id="vsQuit" style="margin-top:4px;padding:6px 16px;background:transparent;border:1px solid var(--dim);color:var(--dim);font-family:\'Cinzel\',serif;font-size:9px;letter-spacing:2px;cursor:pointer;border-radius:3px;">LEAVE THE MATCH</button>';
+  const _old=document.getElementById('vsList'), _st=_old?_old.scrollTop:0; // a purchase redraws the list: stay where he had scrolled to
   ov.innerHTML=h; ov.style.display='flex';
+  { const l=document.getElementById('vsList'); if(l) l.scrollTop=_st; }
   if(side==='adv') for(const id of VS_ADV_SHOP) vsWire('vsBuy_'+id,()=>{ if(vsBuy(id)) vsStop(); });
   else { for(const k of Object.keys(VS_KIND_ROUND)) vsWire('vsKind_'+k,()=>{ if(vsPickKind(k)) vsStop(); });
          for(const a of VS_ABIL) vsWire('vsBuy_'+a.id,()=>{ if(vsBuy(a.id)) vsStop(); }); }
@@ -3357,7 +3398,19 @@ function vsDrawWorld(){
   if(myE){
     const keep=myE.abil&&myE.abil.scent?12000:4000;
     for(const pl of players){ for(const k of pl.trail){ if(!k.n||now-k.t>keep) continue;
-      ctx.fillStyle='rgba(255,170,60,'+(0.5*(1-(now-k.t)/keep)).toFixed(3)+')'; ctx.beginPath(); ctx.arc(tx(k.c),ty(k.r),T*0.16,0,Math.PI*2); ctx.fill(); } }
+      ctx.globalAlpha=(1-(now-k.t)/keep)*0.6; ctx.fillStyle='rgba(220,60,60,0.9)'; ctx.beginPath(); ctx.arc(tx(k.c),ty(k.r),T*0.18,0,Math.PI*2); ctx.fill(); } } // Hunter Mode's red footprints
+    ctx.globalAlpha=1;
+    for(const pl of players){ // and its pulsing red halo on an adventurer I have noticed, fading over 4 s once he slips away
+      if(playerIn(pl)&&vsMinoSees(pl)) pl._haloAt=now;
+      const age=now-(pl._haloAt===undefined?-1e9:pl._haloAt); if(!playerIn(pl)||age>=4000) continue;
+      const hx=age<50?pl.rx:(pl._haloX||pl.rx), hy=age<50?pl.ry:(pl._haloY||pl.ry); if(age<50){ pl._haloX=pl.rx; pl._haloY=pl.ry; }
+      const pulse=0.5+0.5*Math.sin(performance.now()/180);
+      ctx.globalAlpha=0.7*pulse*Math.max(0,1-age/4000);
+      const grd=ctx.createRadialGradient(hx,hy,0,hx,hy,T*1.3);
+      grd.addColorStop(0,'rgba(255,80,80,1)'); grd.addColorStop(0.45,'rgba(220,40,40,0.5)'); grd.addColorStop(1,'rgba(180,20,20,0)');
+      ctx.fillStyle=grd; ctx.beginPath(); ctx.arc(hx,hy,T*1.3,0,Math.PI*2); ctx.fill();
+    }
+    ctx.globalAlpha=1;
     for(const k of VS.pings){ const f=(k.until-now)/VS_PING_MS;
       ctx.strokeStyle='rgba(255,90,70,'+(0.8*f).toFixed(3)+')'; ctx.lineWidth=3; ctx.beginPath(); ctx.arc(tx(k.c),ty(k.r),T*(1.6-f),0,Math.PI*2); ctx.stroke(); }
     for(const E of enemies){ if(E.alive&&E._weary){ ctx.fillStyle='rgba(190,190,210,0.85)'; ctx.font='bold '+Math.round(T*0.5)+'px sans-serif'; ctx.textAlign='center'; ctx.fillText('WEARY',E.rx-T/2,E.ry-T*1.9); } }
@@ -4828,7 +4881,7 @@ function playSound(name,volume=1,pitchVariance=0){
 // In Hunter Mode the human IS the minotaur, not P.
 function getListenerPos(){
   if(hunterMode&&enemies.length&&enemies[0]._human) return enemies[0];
-  if(vsMode) return viewActor()||{r:0,c:0};
+  if(vsMode||players.length>1) return viewActor()||{r:0,c:0}; // another adventurer's sounds are heard from where I stand, not from where he does
   return P||{r:0,c:0};
 }
 
@@ -6892,6 +6945,13 @@ function updateRosterDisplay(){
     const gearStr=_preyGear&&_preyGear.length?' · PREY '+_preyGear.map(g=>gearIcons[g]||'?').join(''):'';
     const depthStr=hunterDepth>0?' D'+(hunterDepth+1):'';
     el.innerHTML='🗡 HUNT · '+headHTML(cls.id,14)+' '+cls.name+depthStr+gearStr;
+    el.style.color='rgba(220,80,80,0.9)';
+    return;
+  }
+  if(vsMode&&VS){ // versus wears Hunter Mode's red pill: the side, the kind I steer or the pack I face, the round
+    const mine=VS.myMino, heads=enemies.filter(E=>E.alive!==false).map(E=>headHTML(E.variant||'classic',14)).join('');
+    el.innerHTML=mine?('🗡 VERSUS · '+headHTML(mine.variant||'classic',14)+' '+((VARIANTS[mine.variant]||VARIANTS.classic).name)+' · R'+VS.round+'/'+VS.rounds)
+                     :('🗡 VERSUS · '+heads+' · R'+VS.round+'/'+VS.rounds);
     el.style.color='rgba(220,80,80,0.9)';
     return;
   }
@@ -11696,7 +11756,8 @@ function drawAimLine(){
   ctx.restore();
 }
 function playerFire(aimAng){
-  if(vsMinoSide()){ vsMinoAct('rush'); return; }
+  if(vsMinoSide()){ minoSwing(VS.myMino); return; }
+  if(hunterMode){ if(enemies[0]&&enemies[0]._human) minoSwing(enemies[0]); return; }
   if(!P.alive||phase!=='PLAY') return;
   if(!P.activeWeapon) return;
   const w=P.activeWeapon.def;
@@ -11790,7 +11851,7 @@ function blinkBarred(r,c){
 // Interact = defuse enemy mines or start hide mode for player mines
 // Triggered by E key or the dedicated interact button — never fires weapons
 function playerInteract(){
-  if(vsMinoSide()){ vsMinoAct('stone'); return; }
+  if(vsMinoSide()){ vsMinoAct('use'); return; }
   if(!P.alive||phase!=='PLAY') return;
   // Don't start a new action if one is already running — keyup/release cancels
   if(defusing||hidingMine||digging||doorOpening) return;
@@ -12031,7 +12092,7 @@ function othersTick(dt){
 // Another adventurer's footsteps: heard like any sound in the maze (by distance and side), one per tile of ground
 function otherStepBeat(dist){
   P._stepAcc=(P._stepAcc||0)+dist;
-  if(P._stepAcc>=T){ P._stepAcc=0; try{ playSoundAt(STEP_KEYS[(P.seat||0)%STEP_KEYS.length],0.5,0.08,P.r,P.c,16); }catch(e){} }
+  if(P._stepAcc>=T){ P._stepAcc=0; try{ playSoundAt(STEP_KEYS[(P.seat||0)%STEP_KEYS.length],0.4,0.08,P.r,P.c,12); }catch(e){} }
 }
 function killPlayer(reason,dmg=1){
   if(!P.alive) return;
@@ -13198,7 +13259,7 @@ function update(dt){
     } else if(!wk(gr,gc)){projectiles.splice(i,1);continue;}
     if(pr.owner==='enemy'){
       let _hit=false;
-      eachPlayer(()=>{ if(_hit) return; const dx=pr.x-P.rx,dy=pr.y-P.ry;
+      if(!pr.harmless) eachPlayer(()=>{ if(_hit) return; const dx=pr.x-P.rx,dy=pr.y-P.ry;
         if(dx*dx+dy*dy<(T*.48)*(T*.48)){ _hit=true; killPlayer('HIT BY PROJECTILE',pr.dmg||1); } });
       if(_hit){projectiles.splice(i,1);continue;}
     } else {

@@ -113,3 +113,12 @@ test('players: a new run starts again with a list of one', () => {
   g.eval(`var s=${SPOT}(8); addPlayer(s[0],s[1],{bot:true}); initGame();`);
   assert(g.eval('players.length===1&&players[0]===P&&ME===P'), 'back to one');
 });
+
+test('players: the sounds of another adventurer are heard from where I stand, never from where he stands', () => {
+  const g = createGame({ seed: 510 }); g.eval('initGame()'); g.eval('phase="PLAY"'); g.clearEnemies();
+  g.eval(`var s=${SPOT}(20); var B=addPlayer(s[0],s[1],{}); var _L=[]; var _gl=getListenerPos;`);
+  g.eval('usePlayer(B); _L.push(getListenerPos()===ME); usePlayer(ME); _L.push(getListenerPos()===ME);');
+  assertEq(g.eval('JSON.stringify(_L)'), '[true,true]', 'the listener is ME even while B takes his turn');
+  // so a step B takes 20 or more tiles away is past the 12 tile range and silent, and one beside me is not
+  assert(g.eval('Math.hypot(B.r-ME.r,B.c-ME.c)>12'), 'B is far');
+});
