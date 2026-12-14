@@ -263,7 +263,7 @@ test('settings: four tabs, and the pause menu keeps only what belongs to the run
   const pause = SRC.slice(SRC.indexOf('<div id="pauseOv">'), SRC.indexOf('<div id="settingsOv">'));
   const sett = SRC.slice(SRC.indexOf('<div id="settingsOv">'), SRC.indexOf('<div id="gpRing">'));
   for (const id of ['pbContinue', 'pbHowTo', 'pbSettings', 'pbQuit']) assert(pause.includes(`id="${id}"`), 'pause has ' + id);
-  for (const id of ['pbSight', 'pbAim', 'pbUiSize', 'pbDiag', 'setSteps', 'setHowTo', 'setVersion', 'setTouch'])
+  for (const id of ['setDifficulty', 'pbAim', 'pbUiSize', 'pbDiag', 'setSteps', 'setHowTo', 'setVersion', 'setTouch'])
     { assert(sett.includes(`id="${id}"`), 'settings has ' + id); assert(!pause.includes(`id="${id}"`), 'pause no longer has ' + id); }
   const g = createGame({ seed: 32 });
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'desktop', 'package.json'), 'utf8'));

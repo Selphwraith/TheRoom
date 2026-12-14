@@ -45,6 +45,8 @@ and not louder than the existing effects (the game sets the volume).
 | `rune_turn.mp3` | You turn a rune wheel to its next rune | A short stone click with a small ring | about 0.3 s |
 | `glyph_step.mp3` | You hop onto a right glyph tile in the hopscotch room | A soft stone tick and a faint chime | about 0.25 s |
 | `hound_howl.mp3` | The Hound (a pressure past Tier V) has found the trail you walked: it howls, stands a moment, then comes | A long wolf howl that climbs, holds and sinks, heard from far off | about 1.5 s |
+| `xray_on.mp3` | A Seeing Stone is used: walls stop blocking sight for 10 seconds | A rising glassy tone, like a wet finger on a glass rim sliding up | about 0.7 s |
+| `xray_off.mp3` | The Seeing Stone runs out and the walls close in again | The same glassy tone sliding down and fading | about 0.6 s |
 | `block_push.mp3` | A stone block slides one tile in the plates and blocks room (played lower when the blocks slide back) | A short heavy scrape of stone on stone, ending in a dull stop | about 0.3 s |
 
 A file of the same name must be an MP3 that the browser can decode. `tests/shop_sounds.test.js`

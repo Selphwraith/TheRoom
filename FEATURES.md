@@ -150,3 +150,10 @@ The machinery for dungeon trap rooms is in (`registerTrapKind`, `stampTrapRooms`
 - A controller plays the whole game: stick or d-pad to walk, A to interact, X or right trigger for the weapon, right stick to aim, LB and RB for the hotbar, Y for the pack, START to pause. In menus a gold ring moves over the buttons, A presses, B goes back.
 - The PC window opens to fit the screen and remembers where it was. F11 or Alt with Enter for fullscreen. QUIT TO DESKTOP on the title menu.
 - On a wide screen the dimmed splash art fills the sides of the square board. A PC is told to click where a phone is told to tap.
+
+## X-ray and the Seeing Stone (built, docs/XRAY_DESIGN.md)
+- X-RAY, 250 gold for one run: faint grey shapes of Minotaurs, items, powerups and the exit show through walls inside your light. Not mines, not trap rooms, not the tunnels.
+- SEEING STONE, found in about one maze in three: use it from the hotbar and for 10 seconds walls do not block your sight. What you saw stays as grey memory. An unused one is kept for later runs.
+
+## Difficulty (built, docs/DIFFICULTY.md)
+- Chosen when a game begins: NORMAL (walls block sight) or EASY (the old round light). The SIGHT switch is gone from the menus. Ironman and the Daily are always NORMAL.

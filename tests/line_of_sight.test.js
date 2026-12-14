@@ -9,7 +9,7 @@ const { test, assert, assertEq } = require('./t');
 //   A sealed pocket at (12,6..8) lies west of the room behind a 1 tile wall (col 9).
 function world(seed, storage, opts = {}) {
   const g = createGame({ seed, storage });
-  if (opts.classic) g.eval(`localStorage.setItem('labyrinth_sight','classic'); _losOn=null;`);
+  if (opts.classic) g.eval(`_losOn=false;`); // EASY: the old round light
   g.eval(`initGame();
     for(let r=0;r<ROWS;r++) for(let c=0;c<COLS;c++) grid[r][c]=WALL;
     for(let r=10;r<=14;r++) for(let c=10;c<=16;c++) grid[r][c]=FLOOR;
@@ -115,16 +115,15 @@ test('sight: Ironman keeps no plan; the fog draws in every mode without error', 
   for (let i = 0; i < 5; i++) g.eval('drawAll()');
 });
 
-test('sight: the old round light is one tap away and is as it was', () => {
+test('sight: the old round light (EASY) is as it was', () => {
   const st = makeStorage();
   const g = world(7, st, { classic: true });
   assert(!g.eval('losOn()'), 'the old light');
   assertEq(g.eval('fogInnerTiles()'), 5, 'clear to 5 tiles as before');
   assert(sees(g, 12, 7) && sees(g, 30, 30), 'nothing is hidden by walls');
   assert(g.eval('losSeesBody(7*T,12*T,T)'), 'Minotaurs are drawn as before');
-  g.eval('toggleSight()');
-  assert(g.eval('losOn()'), 'toggled back');
-  assertEq(st.getItem('labyrinth_sight'), 'los');
+  g.eval('_losOn=null'); // back to what the game's difficulty says: NORMAL
+  assert(g.eval('losOn()'), 'walls block sight on NORMAL');
   g.eval('put(12,13)');
   assert(!sees(g, 12, 7), 'and walls block sight again');
 });

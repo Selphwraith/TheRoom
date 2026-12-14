@@ -91,6 +91,8 @@ enemies) · Aegis rare (30%/run): +1 HP + haste ✅.
 | Pace ghost | per-bracket best clear time on profile (`ghosts`), 👻 ±s split in status bar, NEW BEST PACE toast, neutral on restore and in dailies | ✅ |
 | Pressures (past Tier V) | from 25 escapes on Tier V a new pressure every 5 escapes, three at most, strengths I to III (`pressuresAtDepth`): FADING LIGHT, VEILED MINES, FOG OF MEMORY, QUIET FEET, SHIFTING WALLS, LOCKDOWN, THE HOUND, FAMINE, MOVING EXIT, THE WARDEN'S MEMORY, TWIN WARDENS, SWIFT DEATH, SEALED EXIT. Replaced the rotating Ascension rite. See `docs/ENDLESS_CLIMB_DESIGN.md` section 12 | ✅ |
 | PC polish | settings screen (three volume buses through `masterGain`), controller (`gpStep`, `gpTargets`), PC window state and bridge (`desktop/preload.js`), framed sides, click wording | ✅ tested (pc_polish.test.js); browser and Electron checks by script, no real controller, not on Windows |
+| X-ray, Seeing Stone | perk `xray` (`xrayList`, `drawXray`), item `seeingstone` (`_seeingMs`, `seeingThrough`, `seeingStonePlace`), run save `sg` | ✅ tested (xray.test.js); pictures at phone size, not played |
+| Difficulty | `difficulty` on the profile, `losOn()`, choice screen at first start and at NEW GAME, Ironman and Daily forced NORMAL | ✅ tested (xray.test.js) |
 
 ## Game modes (all isolated per G15 — own leaderboard slice, zero profile impact)
 
