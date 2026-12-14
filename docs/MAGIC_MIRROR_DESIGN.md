@@ -6,7 +6,7 @@ Status: design only, 14 Dec 2026. No code changes until Alex says "go". Alex's i
 Today the Minotaurs of the next maze are a surprise until he is in it, so the merchant's choices (a pickaxe, Soft Shoes, mines, a noisemaker) are guesses. The Mirror turns the merchant visit into planning: it shows the kinds and the number that will hunt him next run.
 
 ## What it shows
-- A row at the merchant, after buying: one small portrait per Minotaur, in the order they will be placed, with the kind's name and its one line from the variant card (for example BLIND ONE: hears you moving within 14 tiles). A repeated kind shows once with a count (CLASSIC x2).
+- A row at the merchant, after buying: one small portrait per Minotaur, in the order they will be placed, with the kind's name and its one line from the variant card (for example BLIND ONE: hears you across the map, pinpoints you within 14 tiles). A repeated kind shows once with a count (CLASSIC x2).
 - Only the **lineup**. Not where they start, not the maze, not the items.
 - Also shown, because it is known at the same moment: any **extra Minotaur** from a pressure (the Twin) as "+1", and the run's pressure names, if the pressure for that depth is already fixed. (Open: show the pressures too, or keep the Mirror to Minotaurs only. My pick: Minotaurs only at first, so the item stays what it says.)
 

@@ -13,7 +13,7 @@ A way to play the maze by not being found, not only by outrunning or stunning wh
 - A hunting Minotaur notices him when the tile distance is at most `vDef.visionRadius` (`dToPlayer<=vr`, in the standard AI step). Classic 12, Bruiser 14, Scout 14, Tactician 12 (plus its own `TAC_REACT` of 5 tiles). Walls do not block it.
 - Noticing sets `E.scentR/scentC`. That latch is never cleared by distance or time. Shadow (the powerup) stops new sightings and ignores the scent while it lasts.
 - Pressure THE HOUND finds his trail without seeing him (`houndSmells`). Stealth does not stop that.
-- The **Blind One** does not see at all. Today it hears every change of tile anywhere on the map, and standing still is silent. **This design changes that** (below).
+- The **Blind One** does not see at all. Today it hears every change of tile anywhere on the map, exactly, and standing still is silent. **This design changes that** (below).
 - Walking itself makes no noise a Minotaur reacts to. The noises that do are `loudNoise` events (mine 16, dynamite 20, dig 10, trap 14), which pull a Minotaur to a place, not to him.
 
 ## STEALTHY (level-up, permanent)
@@ -25,22 +25,35 @@ A way to play the maze by not being found, not only by outrunning or stunning wh
 - Press: **sneak** for 8 seconds. While on:
   - he moves at 60 percent speed;
   - the notice range is halved, after STEALTHY is taken off: `range = max(3, (base - stealthyStacks) / 2)`. Classic with 4 stacks: 8 down to 4. Never below 3 tiles, so a Minotaur next to him still notices;
-  - the Blind One's hearing range is cut by the same rule as everyone's (see THE BLIND ONE below);
+  - the Blind One's pinpoint range is cut by the same rule as everyone's, and its general hearing stays on (see THE BLIND ONE below);
   - a faint ring on the floor around him shows the current notice range (Alex: only while the shoes are on). The ring is the point: without it nobody can read stealth.
 - After the 8 seconds it recharges for 25 seconds (a thin bar on the button). Both numbers are first guesses to tune.
 - The shoes do not mask noise events (a mine or a trap still pulls Minotaurs) and do not clear scent. If a Minotaur has already noticed him, pressing the shoes only slows him down; the button says so (a small "SEEN" mark on it once any Minotaur has his scent).
 - A Minotaur that notices him anyway shows a clear cue (a brief red flash on its edge of the screen and a sound), so the player learns what the ring means.
 
-## THE BLIND ONE (decided 14 Dec 2026)
-Problem (Alex): it hears every step anywhere on the map, so it is always on his trail and a stealth run or the Unseen contract is lost at once.
+## THE BLIND ONE (decided 14 Dec 2026, revised the same morning)
+Problem (Alex): it hears every step anywhere on the map, so it is always on his trail and a stealth run or the Unseen contract is lost at once. His answer: let it keep a **general sense of where he is** across the whole map, but only **pinpoint** him when he comes close.
 
-Two ways were weighed. **Chosen: a hearing range that sneaking shortens.**
-- It still hears only tile changes, and standing still is still silent. It still has no sight and no scent latch.
-- Its range is now a number like everyone's: **14 tiles** (the same as the Bruiser and Scout), put through `noticeRadius(E)`. STEALTHY takes 1 off per stack; the shoes halve it, floor 3. With the shoes and no STEALTHY: 14 down to 7 (Alex asked for 8; one halving rule for every kind keeps the item card to one sentence. 8 is a one number change if 7 feels harsh).
-- Outside the range it wanders, as it does when it has heard nothing.
-- This is a **change for every run, shoes or not**: today's whole-map hearing becomes 14 tiles. That makes the Blind One easier all round, so the build re-checks it over generated mazes (how often it finds him) and may offset it, for example a little more speed, before shipping.
-- The other way weighed: 14 tiles always and the shoes irrelevant to it. Not chosen, because then the shoes do nothing against one of the five kinds and the Unseen contract becomes a coin toss whenever one is in the lineup.
-- Its card text changes from "Hears movement across the entire map" to "Hears you moving within 14 tiles. Stand still and it loses you." (How To Play and the variant description.)
+Two layers of hearing. Both hear tile changes only; standing still is silent in both. It still has no sight and no scent latch.
+- **Pinpoint zone: 14 tiles** (the same as the Bruiser and Scout), put through `noticeRadius(E)`. STEALTHY takes 1 off per stack; the shoes halve it, floor 3. With the shoes and no STEALTHY: 14 down to 7 (Alex first said 8; 7 keeps one halving rule for every kind, and 8 is a one number change). Inside the zone it hears his exact tile and heads for it. **This is the only place it counts as noticing him** (`_runNoticed`).
+- **General zone: the whole map.** Outside the pinpoint zone, when he changes tile it hears only the area. Its target is his real tile moved by a random shift of up to **20 tiles** (kept on floor and inside the map). It walks toward that blurred spot. The shift is re-rolled every few seconds, not every step, so it walks with purpose instead of twitching.
+- The shoes shrink the pinpoint zone only. The general layer stays on with the shoes (Alex: it still hears the general area), so a Blind One is always loosely drifting his way and never locks on until he walks into the pinpoint zone.
+- Without the shoes the rule is the same, with the full 14 tile pinpoint zone.
+- This **changes the Blind One for every run**. Today's exact whole-map hearing becomes a blurred one, so it is easier to shake all round. The build measures, over generated mazes, how often it reaches him with and without the shoes, and may offset it (a little more speed) before shipping.
+- Other ways weighed and not chosen: a 14 tile hearing range with nothing beyond it (it then wanders blind and is nearly harmless); 14 tiles with the shoes irrelevant to it (the shoes would do nothing against one kind and Unseen becomes a coin toss).
+- Its card text changes from "Hears movement across the entire map" to "Hears you moving across the map, but only pinpoints you within 14 tiles. Stand still and it loses you." (How To Play and the variant description.)
+
+## LISTENING HORN (gold purchase, one run)
+Alex's idea (14 Dec): a purchase that improves **your** hearing, beside the shoes and the X-ray, so he can hear Minotaurs beyond 14 tiles and know when to sneak. Price he set: **200 gold**.
+- Name: LISTENING HORN (a hearing aid fits the shape of the game less; the name is one string).
+- Info button: "LISTENING HORN: Hear Minotaurs moving far beyond your own range, so you know when to sneak."
+- While it is carried, each Minotaur that is **moving** within about **28 tiles** (double the pinpoint zone; tune to the map size) shows as a faint arrow on the screen edge pointing at it, in three strengths: far, near, close. Only direction and closeness, never a position. A Minotaur that stands still is silent, like him.
+- The arrow turns **amber** when that Minotaur is within its own notice radius plus 6 tiles. That is the "sneak now" cue: it gives him time to press the shoes before it can notice him, which matters because the shoes recharge for 25 s.
+- A low horn rumble pans toward the loudest arrow when one first turns amber (a new row in `docs/SOUNDS.md` at the build, with a stand-in).
+- It never counts as noticing and changes nothing about the Minotaurs.
+- **Against X-ray (250 gold):** X-ray shows exact places through walls, so the horn is the cheaper, weaker one. With X-ray already bought the horn adds nothing, so its card shows greyed "X-RAY ALREADY SHOWS THEM" and cannot be bought that run.
+- Pairs with the Magic Mirror: the Mirror says what is coming, the Horn says where it is now, the Shoes are the answer.
+- **Sonnet** job (a HUD overlay and a shop item), but it reads the notice radius helper from the stealth build, so it is built after it.
 
 ## UNSEEN (merchant contract)
 - "Escape without any Minotaur noticing you." Pays a flat +120 gold, the highest contract.
@@ -68,6 +81,7 @@ Two ways were weighed. **Chosen: a hearing range that sneaking shortens.**
 ## Tests planned
 - `noticeRadius` for each variant, with 0 to 4 STEALTHY stacks, shoes on and off, floor of 3.
 - The shoes: 8 s of effect, 60 percent speed, 25 s recharge, no effect on scent, the SEEN mark.
-- The Blind One: range 14, 7 while sneaking, 3 at the floor, nothing heard while he stands still, no whole-map hearing left.
+- The Blind One: pinpoint range 14 (7 with the shoes, floor 3); beyond it only a blurred target within 20 tiles; nothing heard while he stands still; `_runNoticed` set only on a pinpoint.
+- LISTENING HORN: arrows only for moving Minotaurs inside 28 tiles; amber at notice radius plus 6; greyed when X-ray is owned; not offered in the tutorial or the Daily.
 - `_runNoticed` set by sight, by the Hound, by the Blind One; kept in the save; UNSEEN pays only when it is false at the win, and is offered only with STEALTHY.
 - Controls list, How To Play rows, and the stand-in sounds (noticed cue, shoe press) in `docs/SOUNDS.md`.
