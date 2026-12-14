@@ -1,6 +1,6 @@
 # HORNFALL: Stealth (Stealthy, Soft Shoes, Unseen)
 
-Status: design only, 14 Dec 2026. No code changes until Alex says "go". Alex's answers (14 Dec): the notice ring shows only while the shoes are on; Soft Shoes cost gold each run; Stealthy is the level-up unlock; a stealthy Hard mode is welcome later. Light Foot was retired the same day (Unseen takes its place as the "do not be spotted" contract).
+Status: design only, 14 Dec 2026, **except the LISTENING HORN, which is built**. No other code changes until Alex says "go". Alex's answers (14 Dec): the notice ring shows only while the shoes are on; Soft Shoes cost gold each run; Stealthy is the level-up unlock; a stealthy Hard mode is welcome later. Light Foot was retired the same day (Unseen takes its place as the "do not be spotted" contract).
 
 ## What it is and why
 A way to play the maze by not being found, not only by outrunning or stunning what finds you. Today a Minotaur notices him from 12 tiles away (14 for the Bruiser and Scout) through walls, and once it has noticed him it keeps his scent for the rest of the run, until the Shadow powerup clears it. So the only moment stealth can act is **before the first notice**. This design is three small pieces that work together:
@@ -53,10 +53,15 @@ What the code does today (`playMinoStep`, `playSoundAt`): every Minotaur step is
 - **The cue for sneaking:** the pinpoint range of the Minotaurs is 12 to 14 tiles, so steps that are faint but audible mean it is out past that range. When the steps get as loud as today's, it is close. The sound is the whole signal.
 - **Edge dots (optional, small):** each far step it hears also lights one small dot on the screen edge toward it, which fades in half a second. Dots only come from steps beyond 16 tiles, so they never show anything he could not hear, and they are not arrows and do not point at the nearest one. A setting, SOUND DOTS, turns them off (and a player with the sound off keeps them). Alex said "maybe": built in the same job, cut if it looks busy.
 - The dots and the faint steps never count as noticing and change nothing about the Minotaurs.
-- **Against X-ray (250 gold):** X-ray shows exact places through walls, so the horn is the cheaper, weaker one. With X-ray already bought the horn adds nothing, so its card shows greyed "X-RAY ALREADY SHOWS THEM" and cannot be bought that run.
+- **Against X-ray (250 gold):** X-ray shows shapes only on the screen; the Horn hears about twice as far as the screen reaches. They do different jobs, so both can be bought. (The first draft greyed the Horn out when X-ray was owned; dropped at the build, because that claim was wrong.)
 - Pairs with the Magic Mirror: the Mirror says what is coming, the Horn lets him hear it coming, the Shoes are the answer.
 - **How it is built:** `playMinoStep` passes a range of 16 today; with the Horn it passes a second, longer range and the tail shape above. Nothing else in `playSoundAt` changes, so every other sound is unaffected. Needs no new recording: it is the same step files, quieter and filtered.
-- A **Sonnet** job (one sound function, one shop item, an edge dot), independent of the stealth build, so it can go first.
+- **Built 14 Dec 2026** (branch horn-mirror, `tests/horn_mirror.test.js`), ahead of the rest of this doc. As built:
+  - Shop item `horn`, 200 gold, one run. `hornOn()`, `minoStepVol(dist,horn)`, `playMinoStepFar`, `hornDotPos`, `_hornDots`.
+  - The step volume is the louder of today's curve (silent at 16 tiles) and the tail (0.22 of full at the Minotaur, fading in a line to nothing at `HORN_RANGE` 30). The two cross at about 14 tiles, so **inside 14 tiles nothing changes at all**, and from 14 out the tail carries it. It never gets louder with distance.
+  - The tail is low passed: about 1500 Hz at 14 tiles down to 450 Hz at 30.
+  - Each far step lights a dot on the screen edge for half a second. Setting GAME, SOUND DOTS: ON or OFF (`SETTINGS.hornDots`). The dots show with the sound muted.
+  - Not in Hunter Mode. No new recording. Not yet tuned by ear.
 
 ## UNSEEN (merchant contract)
 - "Escape without any Minotaur noticing you." Pays a flat +120 gold, the highest contract.
@@ -85,6 +90,6 @@ What the code does today (`playMinoStep`, `playSoundAt`): every Minotaur step is
 - `noticeRadius` for each variant, with 0 to 4 STEALTHY stacks, shoes on and off, floor of 3.
 - The shoes: 8 s of effect, 60 percent speed, 25 s recharge, no effect on scent, the SEEN mark.
 - The Blind One: pinpoint range 14 (7 with the shoes, floor 3); beyond it only a blurred target within 20 tiles; nothing heard while he stands still; `_runNoticed` set only on a pinpoint.
-- LISTENING HORN: Minotaur steps at 16 tiles or closer are exactly as before; between 16 and 30 a faint muffled tail, panned; none past 30; none for a still Minotaur; edge dots only for steps past 16 and off with SOUND DOTS; greyed when X-ray is owned; not offered in the tutorial or the Daily.
+- LISTENING HORN: Minotaur steps at 16 tiles or closer are exactly as before; between 16 and 30 a faint muffled tail, panned; none past 30; none for a still Minotaur; edge dots only for far steps and off with SOUND DOTS.
 - `_runNoticed` set by sight, by the Hound, by the Blind One; kept in the save; UNSEEN pays only when it is false at the win, and is offered only with STEALTHY.
 - Controls list, How To Play rows, and the stand-in sounds (noticed cue, shoe press) in `docs/SOUNDS.md`.

@@ -765,6 +765,8 @@ html.uiS #hideWrap,html.uiS #defuseWrap,html.uiS #digWrap{bottom:calc((var(--hbB
           <div class="htCard"><div class="ci">🕯️</div><div class="cn">LANTERN</div><div class="cd">You see 2 tiles farther</div><div class="cs">140 💰</div></div>
           <div class="htCard"><div class="ci">🔮</div><div class="cn">SIXTH SENSE</div><div class="cd">Enemy mines glow through the dark and through walls so you can see them before stepping on them</div><div class="cs">150 💰</div></div>
           <div class="htCard"><div class="ci">👁️</div><div class="cn">X-RAY</div><div class="cd">Faint grey shapes of Minotaurs and items show through walls, inside your light. Not mines, and not the tunnels.</div><div class="cs">250 💰</div></div>
+          <div class="htCard"><div class="ci">📯</div><div class="cn">LISTENING HORN</div><div class="cd">Minotaur steps carry about twice as far, faint and muffled, from the side they come from. Close steps sound the same as ever. A small dot on the screen edge marks each far step.</div><div class="cs">200 💰</div></div>
+          <div class="htCard"><div class="ci">🪞</div><div class="cn">MAGIC MIRROR</div><div class="cd">Shows which Minotaurs will hunt you next run, and how many. Sold from 5 escapes. The lineup is fixed once you look.</div><div class="cs">60 💰</div></div>
           <div class="htCard"><div class="ci">🧤</div><div class="cn">STEADY HANDS</div><div class="cd">Halves both defuse and camouflage time to 1 second each. Stacks with Nimble Fingers perm perk.</div><div class="cs">100 💰</div></div>
         </div>
       </div>
@@ -892,6 +894,7 @@ html.uiS #hideWrap,html.uiS #defuseWrap,html.uiS #digWrap{bottom:calc((var(--hbB
     <span>RUN <span class="val" id="shopRunVal">1</span></span>
   </div>
   <div id="shopPressure" style="display:none;margin:10px auto 2px;max-width:360px;font-size:9px;letter-spacing:1.5px;line-height:1.6;color:#c9a0a0;border:1px solid rgba(160,60,60,.35);border-radius:3px;padding:6px 10px;"></div>
+  <div id="shopMirror" style="display:none;margin:8px auto 2px;max-width:360px;font-size:9px;letter-spacing:1px;line-height:1.5;color:#9fb4c4;border:1px solid rgba(110,160,200,.4);border-radius:3px;padding:7px 10px;"></div>
   <div id="contractSection" style="display:none;margin:10px auto 2px;max-width:360px;">
     <h3 style="font-size:11px;letter-spacing:3px;color:#cdb978;margin:0 0 3px;">📜 MERCHANT CONTRACTS</h3>
     <div id="contractHint" style="font-size:9px;letter-spacing:1px;color:#8a7a5a;margin-bottom:7px;">TAP TO ACCEPT · PAID IN GOLD ON ESCAPE · FAIL = NO PAY</div>
@@ -975,6 +978,7 @@ html.uiS #hideWrap,html.uiS #defuseWrap,html.uiS #digWrap{bottom:calc((var(--hbB
       <button class="pauseBtn" id="pbAim">AIM LINE: ON</button>
       <button class="pauseBtn" id="setFs">FULLSCREEN: OFF</button>
       <button class="pauseBtn" id="setIntro">OPENING VIDEO: ALWAYS</button>
+      <button class="pauseBtn" id="setHornDots">SOUND DOTS: ON</button>
       <button class="pauseBtn" id="setTips">SHOW THE FIRST RUN TIPS AGAIN</button>
     </div>
     <div class="setSec" id="setSec-info" style="display:none">
@@ -1345,8 +1349,8 @@ const wk=(r,c)=>inB(r,c)&&(grid[r]?.[c]!==WALL||(_enemyPathing&&_secretDoorCells
 const SETTINGS_KEY='labyrinth_settings';
 const MUSIC_BASE_GAIN=0.35; // the music bus at full MUSIC volume
 const GAME_VERSION='1.1.0'; // shown in SETTINGS, INFO. Keep in step with desktop/package.json.
-const SETTINGS={master:1,music:1,sfx:1,steps:1,intro:'always',introSeen:false}; // intro: the opening video (docs/OPENING_VIDEO.md)
-(function(){ try{ const o=JSON.parse(localStorage.getItem(SETTINGS_KEY)||'{}'); for(const k of ['master','music','sfx','steps']) if(typeof o[k]==='number'&&isFinite(o[k])) SETTINGS[k]=Math.max(0,Math.min(1,o[k])); if(o.intro==='first'||o.intro==='off') SETTINGS.intro=o.intro; if(o.introSeen===true) SETTINGS.introSeen=true; }catch(e){} })();
+const SETTINGS={master:1,music:1,sfx:1,steps:1,intro:'always',introSeen:false,hornDots:true}; // intro: the opening video (docs/OPENING_VIDEO.md)
+(function(){ try{ const o=JSON.parse(localStorage.getItem(SETTINGS_KEY)||'{}'); for(const k of ['master','music','sfx','steps']) if(typeof o[k]==='number'&&isFinite(o[k])) SETTINGS[k]=Math.max(0,Math.min(1,o[k])); if(o.intro==='first'||o.intro==='off') SETTINGS.intro=o.intro; if(o.introSeen===true) SETTINGS.introSeen=true; if(o.hornDots===false) SETTINGS.hornDots=false; }catch(e){} })();
 function settingsSave(){ try{ localStorage.setItem(SETTINGS_KEY,JSON.stringify(SETTINGS)); }catch(e){} }
 function applyVolumes(){ try{ if(masterGain) masterGain.gain.value=SETTINGS.master; if(sfxGain) sfxGain.gain.value=SETTINGS.sfx; if(musicGain) musicGain.gain.value=MUSIC_BASE_GAIN*SETTINGS.music; }catch(e){} }
 // A controller (see the GAMEPAD block lower down). mx,my: the left stick this frame. moving: it is pushed.
@@ -3436,6 +3440,81 @@ function pickWardenVariants(count){
   return result;
 }
 
+// ─── MAGIC MIRROR (docs/MAGIC_MIRROR_DESIGN.md) ───
+// The next run's lineup is rolled ONCE when the Mirror is bought, stored on the profile, and used by initGame.
+// It is never read from the random numbers a second time, so what the Mirror shows is what turns up.
+const MIRROR_FROM=5; // escapes: before a second kind can turn up there is nothing to learn
+function mirrorAllowed(){ return !dailyMode&&!endlessMode&&!hunterMode&&!tutorialMode&&totalRuns>=MIRROR_FROM; }
+// The pressures of the run to come are worked out from the escape count, so the Twin's extra and the Hound are known
+function nextRunPressure(id){
+  try{
+    if(_pressureForced){ const f=_pressureForced.find(o=>o.id===id); return f?(f.s||1):0; }
+    if(!pressuresAllowed()) return 0;
+    const o=pressuresAtDepth(pressureDepth()).find(x=>x.id===id); return o?o.s:0;
+  }catch(e){ return 0; }
+}
+function nextRunMinoCount(){ return getTier().minos+(TWIN_EXTRA[nextRunPressure('twin')]||0); }
+function lineupValid(L){ return !!(L&&Array.isArray(L.ids)&&L.ids.length&&L.runs===totalRuns&&L.tier===tier&&L.ids.every(v=>VARIANTS[v])); }
+function mirrorLineup(){ const p=getActiveProfile(); return (p&&mirrorAllowed()&&lineupValid(p.nextLineup))?p.nextLineup.ids.slice():null; }
+function mirrorRoll(){
+  const p=getActiveProfile(); if(!p) return null;
+  if(lineupValid(p.nextLineup)) return p.nextLineup.ids.slice(); // never rolled twice
+  const ids=pickWardenVariants(nextRunMinoCount());
+  if(nextRunPressure('hounds')&&ids.length&&!ids.some(houndFit)) ids[0]='classic';
+  p.nextLineup={runs:totalRuns,tier:tier,ids:ids};
+  try{ saveProfiles(); }catch(e){}
+  return ids.slice();
+}
+// initGame asks here first. The stored lineup is used once and then gone (a retry after a death rolls afresh).
+function lineupTake(count){
+  if(!mirrorAllowed()) return null;
+  const p=getActiveProfile(); if(!p||!p.nextLineup) return null;
+  const L=p.nextLineup; delete p.nextLineup;
+  try{ saveProfiles(); }catch(e){}
+  if(!lineupValid(L)) return null;
+  const ids=L.ids.slice(0,count);
+  while(ids.length<count) ids.push(weightedVariantPick(wardenWeights())); // a count the Mirror could not know
+  return ids;
+}
+// The Mirror's row: each kind once, with a count, in the order they are placed
+function mirrorRows(ids){
+  const out=[];
+  for(const v of ids){ const o=out.find(x=>x.id===v); if(o) o.n++; else out.push({id:v,n:1,name:VARIANTS[v].name,desc:VARIANTS[v].desc,color:VARIANTS[v].color}); }
+  return out;
+}
+function mirrorRender(){
+  const el=document.getElementById('shopMirror'); if(!el) return;
+  const ids=mirrorLineup();
+  if(!ids){ el.style.display='none'; el.textContent=''; return; }
+  el.style.display=''; el.textContent='';
+  const h=document.createElement('div'); h.textContent='🪞 NEXT RUN: '+ids.length+(ids.length===1?' MINOTAUR':' MINOTAURS'); h.style.cssText='color:#cfe3f2;margin-bottom:4px;'; el.appendChild(h);
+  for(const r of mirrorRows(ids)){
+    const row=document.createElement('div'); row.style.cssText='display:flex;gap:7px;align-items:flex-start;margin-top:4px;text-align:left;';
+    const dot=document.createElement('span'); dot.style.cssText='flex:0 0 9px;height:9px;margin-top:3px;border-radius:50%;border:1px solid rgba(255,255,255,.35);background:'+String(r.color).replace(/[\d.]+\)$/,'0.9)')+';';
+    const tx_=document.createElement('span');
+    const b=document.createElement('b'); b.textContent=r.name+(r.n>1?' x'+r.n:''); b.style.color='#e6eef5';
+    const ds=document.createElement('span'); ds.textContent=': '+r.desc;
+    tx_.appendChild(b); tx_.appendChild(ds);
+    row.appendChild(dot); row.appendChild(tx_); el.appendChild(row);
+  }
+}
+
+// ─── LISTENING HORN (docs/STEALTH_DESIGN.md) ───
+// Today a Minotaur's step is heard to 16 tiles and is silent past that. With the Horn the step carries on as a faint,
+// muffled tail out to HORN_RANGE. Inside about 14 tiles nothing changes: the louder of the two is used.
+const MINO_STEP_RANGE=16, HORN_RANGE=30, HORN_TAIL=0.22, HORN_DOT_MS=520;
+let _hornDots=[];
+function hornOn(){ return !!(P&&P.perks&&P.perks.horn)&&!hunterMode; }
+// How loud a Minotaur step at this distance is (0 to 1 of full), and whether it is the Horn's far tail
+function minoStepVol(dist,horn){
+  const near=Math.max(0,1-dist/MINO_STEP_RANGE);
+  if(!horn) return {vol:near,far:false,cut:0};
+  const tail=HORN_TAIL*Math.max(0,1-dist/HORN_RANGE);
+  if(tail<=near) return {vol:near,far:false,cut:0};
+  const k=clamp((dist-14)/(HORN_RANGE-14),0,1); // muffled a little more with every tile
+  return {vol:tail,far:true,cut:1500-1050*k};
+}
+
 // Score values
 const SCORE_WIN=150;   // base points for escaping
 const SCORE_DEATH=-50; // penalty for dying
@@ -3450,6 +3529,8 @@ const SHOP_ITEMS=[
   {id:'wideFog',    name:'LANTERN',      icon:'🕯️', cost:140, desc:'See 2 tiles farther',         color:'#e0a030'},
   {id:'mineDetect', name:'SIXTH SENSE',  icon:'🔮', cost:150, desc:'Enemy mines glow through the dark',   color:'#a040c0'},
   {id:'xray',       name:'X-RAY',        icon:'👁️', cost:250, desc:'Faint shapes of Minotaurs and items show through walls', color:'#b9bcc4'},
+  {id:'horn',       name:'LISTENING HORN',icon:'📯', cost:200, desc:'Hear Minotaurs walking far beyond your normal range, so you know when to hide', color:'#c9a070'},
+  {id:'mirror',     name:'MAGIC MIRROR', icon:'🪞', cost:60,  desc:'See which Minotaurs will hunt you next run, so you can plan what to buy', color:'#9fc4e0', special:true},
   {id:'quickDefuse',name:'STEADY HANDS', icon:'🧤', cost:100, desc:'Defuse & hide time halved (1s each)', color:'#40a060'},
   {id:'pickaxe',    name:'PICKAXE',      icon:'⛏️', cost:200, desc:'Hold interact at a wall to dig through it — breaks after this run', color:'#b08040'},
   {id:'stunbow',    name:'STUN BOW',     icon:'🌟', cost:250,  desc:'3 shots — stuns as long as a mine, reloads every 3s', color:'#e0d020'},
@@ -4522,7 +4603,34 @@ function playStep(srcR,srcC){
 // Heavy minotaur thud — same step files pitched to 0.62× for a beastly low rumble.
 function playMinoStep(srcR,srcC){
   const key=MINO_STEP_KEYS[minoStepIdx%MINO_STEP_KEYS.length]; minoStepIdx++;
-  playSoundAt(key,0.95,0.06,srcR,srcC,16,0.62);
+  if(hornOn()){
+    const L=getListenerPos(), sv=minoStepVol(Math.hypot(srcR-L.r,srcC-L.c),true);
+    if(sv.far){ playMinoStepFar(key,sv,srcR,srcC,L); return; }
+  }
+  playSoundAt(key,0.95,0.06,srcR,srcC,MINO_STEP_RANGE,0.62);
+}
+// The Listening Horn's far step: the same recording, quiet and muffled, panned to its side. Lights an edge dot.
+function playMinoStepFar(key,sv,srcR,srcC,L){
+  if(SETTINGS.hornDots!==false){ _hornDots.push({r:srcR,c:srcC,t:performance.now()}); if(_hornDots.length>24) _hornDots.shift(); }
+  if(!audioCtx||!sounds[key]) return;
+  try{
+    const vol=clamp(0.95*sv.vol,0,1); if(vol<0.004) return;
+    const src=audioCtx.createBufferSource(); src.buffer=sounds[key];
+    src.playbackRate.value=0.62+(Math.random()*2-1)*0.06;
+    const g=audioCtx.createGain(); g.gain.value=vol;
+    let tail=src;
+    if(audioCtx.createBiquadFilter){ const f=audioCtx.createBiquadFilter(); f.type='lowpass'; f.frequency.value=sv.cut; src.connect(f); tail=f; }
+    tail.connect(g);
+    const pan=clamp((srcC-L.c)/(HORN_RANGE*0.55),-1,1);
+    if(Math.abs(pan)>0.01&&audioCtx.createStereoPanner){ const pn=audioCtx.createStereoPanner(); pn.pan.value=pan; g.connect(pn); pn.connect(sfxOut()); }
+    else g.connect(sfxOut());
+    trackSrc(src,g); src.start(0);
+  }catch(e){}
+}
+// Where on the screen edge a far step shows: a point on an ellipse just inside the view, toward the sound
+function hornDotPos(dot,w,h){
+  const ang=Math.atan2(ty(dot.r)-P.ry,tx(dot.c)-P.rx), m=Math.min(w,h)*0.045;
+  return {x:w/2+Math.cos(ang)*(w/2-m), y:h/2+Math.sin(ang)*(h/2-m), ang:ang};
 }
 
 // Wall smash — audible across the entire map (cubic falloff) + stereo panning
@@ -8958,6 +9066,7 @@ function initGame(){
   losReset(); // a new maze: nothing seen yet
   resizeCanvas();buildPalette();
   projectiles=[];traps=[];items=[];powerupItems=[];activePowerups=[];
+  _hornDots=[];
   trapRooms=[];_trapCell=null;_trapPlayerRoom=null;_trapLockMs=0;
   try{updatePowerupBar();}catch(e){}
   stopNoisemakerLoop(); // clear any active noisemaker sound
@@ -9191,7 +9300,7 @@ function initGame(){
   // How many Minotaurs: 1 for runs 1-9, +1 every 10 wins
   // Count is TIER-driven (was: totalRuns/10, decoupled from tier)
   const minoCount=getTier().minos+TWIN_EXTRA[pressureOn('twin')];
-  const variantIds=pickWardenVariants(minoCount);
+  const variantIds=lineupTake(minoCount)||pickWardenVariants(minoCount); // the Magic Mirror's stored lineup, when there is one
   if(pressureOn('hounds')&&variantIds.length&&!variantIds.some(houndFit)) variantIds[0]='classic'; // the Hound must be one that hunts by scent
   variantFirstMeet(variantIds);
 
@@ -11199,12 +11308,14 @@ function openShop(preserveScroll){
     const el=document.getElementById('shopPressure'), lines=pressureShopLines();
     el.style.display=lines.length?'':'none'; el.textContent=''; lines.forEach(ln=>{ const d=document.createElement('div'); d.textContent=ln; el.appendChild(d); });
   }catch(e){}
+  try{ mirrorRender(); }catch(e){}
   // Build grid
   const grid=document.getElementById('shopGrid');
   grid.innerHTML='';
   for(const item of SHOP_ITEMS){
     if(item.id==='xray'&&!losOn()) continue; // on EASY walls hide nothing, so there is nothing to sell
-    const bought=!!pendingPerks[item.id];
+    if(item.id==='mirror'&&!mirrorAllowed()) continue; // nothing to learn until a second kind can turn up
+    const bought=item.id==='mirror'?!!mirrorLineup():!!pendingPerks[item.id];
     const afford=gold>=item.cost;
     const card=document.createElement('div');
     card.className='shopCard'+(bought?' bought':!afford?' unaffordable':'');
@@ -11447,9 +11558,11 @@ function drawReplayFrame(){
 
 function buyPerk(item){
   if(pendingPerks[item.id]||gold<item.cost) return;
+  if(item.id==='mirror'&&(mirrorLineup()||!mirrorAllowed())) return;
   gold-=item.cost;
   try{syncProfileFromGame();saveProfiles();}catch(e){}
-  pendingPerks[item.id]=true;
+  if(item.id==='mirror') mirrorRoll(); // not a perk he carries: it shows the lineup and is done
+  else pendingPerks[item.id]=true;
   playSound('cha_ching',0.9,0.02);
   document.getElementById('shopScoreVal').textContent=gold;
   document.getElementById('scoreDisplay').textContent=goldHud();
@@ -13436,6 +13549,20 @@ function drawFog(){
       fogCtx.restore();
     }
   }
+  // Listening Horn: a small dot on the screen edge for each far step heard, gone in half a second
+  if(_hornDots.length){
+    const now=performance.now(); _hornDots=_hornDots.filter(o=>now-o.t<HORN_DOT_MS);
+    if(P.alive&&hornOn()&&SETTINGS.hornDots!==false){
+      const bleed=4/viewZ, vw=viewW(), vh=viewH();
+      for(const o of _hornDots){
+        const q=hornDotPos(o,vw,vh), a=1-(now-o.t)/HORN_DOT_MS;
+        fogCtx.save(); fogCtx.globalCompositeOperation='source-over'; fogCtx.globalAlpha=0.8*a;
+        fogCtx.fillStyle='rgba(222,188,130,1)';
+        fogCtx.beginPath(); fogCtx.arc(q.x+bleed,q.y+bleed,Math.max(2.5,T*0.11),0,Math.PI*2); fogCtx.fill();
+        fogCtx.restore();
+      }
+    }
+  }
   // Hunter's Eye perk — viewport-space arrow toward nearest Minotaur
   if(P.perks&&P.perks.compass&&P.alive){
     const ne=nearestEnemy();
@@ -13668,6 +13795,8 @@ function introLabel(){
   const b=document.getElementById('setIntro'); if(!b) return;
   b.textContent='OPENING VIDEO: '+(SETTINGS.intro==='off'?'OFF':SETTINGS.intro==='first'?'FIRST TIME ONLY':'ALWAYS');
 }
+function hornDotsLabel(){ const b=document.getElementById('setHornDots'); if(b) b.textContent='SOUND DOTS: '+(SETTINGS.hornDots!==false?'ON':'OFF'); }
+function hornDotsToggle(){ SETTINGS.hornDots=SETTINGS.hornDots===false; settingsSave(); hornDotsLabel(); }
 function introCycle(){
   SETTINGS.intro=SETTINGS.intro==='always'?'first':SETTINGS.intro==='first'?'off':'always';
   settingsSave(); introLabel();
@@ -13961,7 +14090,7 @@ function fsSet(on){
 }
 function fsToggle(){ fsSet(!_fsOn); }
 function settingsFill(){
-  try{ introLabel(); }catch(e){}
+  try{ introLabel(); hornDotsLabel(); }catch(e){}
   for(const k of ['master','music','sfx','steps']){
     const id='set'+k[0].toUpperCase()+k.slice(1), el=document.getElementById(id), v=document.getElementById(id+'V');
     if(el) el.value=Math.round(SETTINGS[k]*100);
@@ -14005,6 +14134,7 @@ function closeSettings(){
   on('setFs',fsToggle);
   on('quitBack',()=>{ document.getElementById('quitOv').style.display='none'; });
   on('setIntro',introCycle);
+  on('setHornDots',hornDotsToggle);
   on('setDone',closeSettings);
   for(const b of document.querySelectorAll('.setTab')) on2(b,()=>settingsTab(b.dataset.tab));
   // HOW TO PLAY from here comes back here
