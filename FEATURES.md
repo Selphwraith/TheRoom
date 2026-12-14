@@ -174,3 +174,7 @@ The machinery for dungeon trap rooms is in (`registerTrapKind`, `stampTrapRooms`
 
 ## Stealth (design only, docs/STEALTH_DESIGN.md)
 - Planned: STEALTHY (level-up, notice range 1 tile shorter per stack), SOFT SHOES (bought each run, sneak for 8 s, halves the notice range, shows a ring), UNSEEN (contract: escape without any Minotaur noticing). Nothing built yet.
+
+## Stealth and the Blind One, Magic Mirror (design only)
+- Decided: the Blind One hears within 14 tiles (7 while sneaking) instead of across the whole map. docs/STEALTH_DESIGN.md.
+- Planned: MAGIC MIRROR (60 gold, one run) shows the next run's Minotaur lineup at the merchant. docs/MAGIC_MIRROR_DESIGN.md. Nothing built yet.
