@@ -185,5 +185,7 @@ The machinery for dungeon trap rooms is in (`registerTrapKind`, `stampTrapRooms`
 - **MAGIC MIRROR** (60 gold, sold from 5 escapes): shows the next run's Minotaurs at the merchant, each kind with a count and its line. The lineup is rolled once when bought, stored on the profile and used by the next run.
 - Tests: `tests/horn_mirror.test.js`. Docs: `docs/STEALTH_DESIGN.md` (LISTENING HORN), `docs/MAGIC_MIRROR_DESIGN.md`.
 
-## Minotaur voices (design only)
-- Planned: snorts and low growls while a Minotaur walks, a louder growl when it notices you, a roar when it gives chase, a few of each so it does not repeat. docs/MINOTAUR_VOICES_DESIGN.md. Nothing built yet.
+## Minotaur voices (built 14 Dec 2026)
+- Snorts and low growls while a Minotaur walks, a louder growl when it notices you, a roar 0.8 s later when it gives chase (also when a Bruiser starts a wall charge). Three snorts, three growls, two notice growls, two roars; stand-in sounds until you add recordings (rows in docs/SOUNDS.md).
+- Snorts, growls and the notice growl carry no further than a step (16 tiles); the Listening Horn adds the faint far tail. The roar carries across the whole map and is never panned, so every player could hear it in a future multiplayer game.
+- Tests: `tests/minotaur_voices.test.js`. Doc: `docs/MINOTAUR_VOICES_DESIGN.md`.

@@ -116,3 +116,14 @@ A music download that fails (a weak signal) is written to the Crash Log (kind `m
 Tests: `tests/music_pools.test.js` (fake audio context).
 
 Listening Horn (14 Dec 2026): no file of its own. A Minotaur step heard past about 14 tiles with the Horn is the same `step_stone` recordings, pitched down as ever, played quietly through a low pass filter (`playMinoStepFar`).
+
+## Minotaur voices (14 Dec 2026, docs/MINOTAUR_VOICES_DESIGN.md)
+Alex records or finds these. Until a file is at its path the game plays a stand-in made in code. Pitched per kind in code, so one file serves all five Minotaurs.
+
+| File | When it plays | What it should sound like | Length |
+|---|---|---|---|
+| `mino_snort1.mp3`, `mino_snort2.mp3`, `mino_snort3.mp3` | Now and then while a Minotaur walks (every 6 to 14 s, 4 to 10 s once it has him), heard to 16 tiles | A short, wet snort through a big nose, three that differ in length and weight. A big animal, not a pig | 0.2 to 0.4 s |
+| `mino_growl1.mp3`, `mino_growl2.mp3`, `mino_growl3.mp3` | The same ambient timer as the snorts, heard to 16 tiles | A long low growl from a big chest, with a rough edge. Three that differ in pitch and length. Quiet enough to sit under the footsteps | 1 to 1.7 s |
+| `mino_notice1.mp3`, `mino_notice2.mp3` | The moment a Minotaur notices him (a scent, or the Blind One hears him), heard to 16 tiles, louder up close | A deep growl that rises and sharpens: it has you | about 1.1 s |
+| `mino_roar1.mp3`, `mino_roar2.mp3` | 0.8 s after the notice growl while it still has him, and as a Bruiser starts a wall charge. Heard across the whole map, from no direction | A full roar. The loudest sound in the game. Mono is best (it is never panned) | about 2 s |
+
