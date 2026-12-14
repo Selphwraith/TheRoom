@@ -17,6 +17,7 @@ The whole design, in one file. Every system has one chapter. To work on a system
   - [AIMING](#aiming)
   - [LINE_OF_SIGHT](#line_of_sight)
   - [UI_SCALE](#ui_scale)
+  - [GAME_PACE](#game_pace)
   - [TUTORIAL](#tutorial)
   - [VARIANT_UNLOCKS](#variant_unlocks)
   - [TRAP_ROOMS_DESIGN](#trap_rooms_design)
@@ -470,6 +471,7 @@ enemies) · Aegis rare (30%/run): +1 HP + haste ✅.
 | Run stats + share | win/death overlays show ⏱ time, ⭐ stuns, 🗺 tiles-from-exit (death); `_shareText` + 📋 COPY RUN via clipboard with graceful fallback | ✅ |
 | Daily Gauntlet | date-seeded generation (identical maze for everyone), tier locked III, perm/shop perks neutralized, loaner bow, gold stays in the gauntlet, one attempt burned at start, no suspends, zero progression impact, result + share on finish | ✅ |
 | Pace ghost | per-bracket best clear time on profile (`ghosts`), 👻 ±s split in status bar, NEW BEST PACE toast, neutral on restore and in dailies | ✅ |
+| Game pace | `SETTINGS.pace` (50 to 100), `paceSet`, `loop` passes `sdt`, projectile step, swing and charge waits; one number for the whole world in every mode | ✅ tests/game_pace.test.js; not yet felt on a phone |
 | Phone layout (`html.ph`) | `#rmRow` chips row above the map, `#msgStrip` under it (`phoneHome`), `calcTile` leaves `PH_CTL` + `PH_STRIP` for the controls and messages, `phoneChrome`, `fitRunMods`; nothing over the map box on a touch device | ✅ tests/phone_layout.test.js + real browser check |
 | List of players | `players`, `ME`, `usePlayer`, `eachPlayer`, `addPlayer`, `preyOf`, `mpHooks`; single player is a list of one | ✅ tests/players_list.test.js |
 | Versus against bots | `vsStart`, `vsStartRound`, `vsTick`, `vsCapture`, `vsFree`, `vsScoreRound`, `vsStop`, `vsAI`, hint disc, weary rule; isolated from the profile | ✅ tests/versus.test.js + a browser playthrough; balance not tuned |
@@ -688,6 +690,36 @@ smaller (`hotbarNameScale`, floor 55%) and `NOISEMAKER` is shortened to `NOISE` 
 (`HOTBAR_SHORT`); the full name stays in the backpack, the merchant stash and the status bar.
 Backpack and merchant slot names shrink a little for the longest names (`--lf`) so they stay inside the slot.
 Test: `tests/replay_heads_names.test.js`.
+
+### GAME_PACE
+
+*One speed for the whole world (14 Dec 2026)*
+
+Alex found the little boxes darting about too fast to read and asked for the speed to come down for everybody at once: the adventurer, every Minotaur, in every mode, so that nobody gains over anybody else.
+
+#### What it does
+
+- **Settings, GAME tab, GAME PACE.** A slider from 50 to 100 percent in steps of 5, default 100 (nothing changes until he moves it). Kept per device with the other settings (`SETTINGS.pace`, saved in `labyrinth_settings`). `paceSet(pct)` is the one way to set it; a bad saved value is ignored.
+- **The simulation runs on a slowed clock.** `loop` hands `update` the frame time times `SETTINGS.pace` (`sdt`). Everything in `update` that counts frame time therefore slows by the same share together: the adventurer's walk, every Minotaur step, stuns, powerups, the Minotaur's pauses, the quickening, Hunter Mode, Endless, the versus clock and the Minotaurs' head start, trap timers, the walking animation. This is why timers do not get stronger against movement: nothing was left at the old speed.
+- **Shots.** A projectile moves a fixed step per frame, so its step is multiplied by the pace. The aim line is a drawing of the path and is unchanged.
+- **Waits kept on the real clock.** The Minotaur's swing gap (`MINO_SWING_MS`) and charge recovery (`MINO_CHARGE_CD`) are real time, so both are divided by the pace to stretch with the world.
+- **Not scaled.** The run timer shown on screen and kept for the pace ghost and the leaderboard is real time, so a run at a slower pace takes longer on the clock. Scores and ghost times set at different paces are not comparable. Sound, music and screen effects keep real time.
+
+#### Rules to remember
+
+- A new speed or per-frame step in the game must be multiplied by `SETTINGS.pace`, unless it is built from the `dt` that `update` already receives. A new wait kept with `performance.now()` that should stretch with the world divides its length by `SETTINGS.pace`.
+- Tests call `update(ms)` directly, which is full pace. A test of the pace goes through `loop(ts)` or sets `SETTINGS.pace` and checks a per-frame step.
+
+#### Decisions
+
+- A slider first, so the right number can be felt on a phone. Once one is chosen it becomes the default and the slider can go.
+- Ratios between the adventurer and the Minotaurs are not touched: `HUNTER_MIN_MS` (a Hunter is never faster than 92 percent of the adventurer) and the tier table keep their meaning.
+
+#### Not built
+
+- No per-mode pace and no pace for one side only.
+- Other short waits kept on the real clock (a Minotaur's lurk at a post, the Hound's howl, how long a noise is remembered) are not stretched; they are well under a second or two.
+- No tuned default yet. Versus balance numbers (the 10 s head start, the 6 minute clock) were set at full pace.
 
 ### TUTORIAL
 
@@ -3391,6 +3423,9 @@ Pause menu, UI SIZE: Normal, Large (default on touch), Extra Large. Text, menus 
 
 #### Versus, 4 v 4 against bots
 Title screen, VERSUS. Four adventurers against four Minotaurs, bots in every other seat, four rounds with the sides swapping, a merchant between rounds, captives held in cells and freed by teammates, a hint disc in place of the exit for the Minotaurs. See chapter `MULTIPLAYER_DESIGN`.
+
+#### Game pace
+Settings, GAME tab, GAME PACE slider (50 to 100 percent, default 100). Slows you, every Minotaur, shots, stuns, powerups and the versus clock by the same amount, in every mode. See chapter `GAME_PACE`.
 
 #### Nothing on the map (phone)
 Title, status bar and the chips row sit at the top, the tutorial, stun, hold boxes and toasts show in a strip under the map, the controls take the rest, and the map shrinks on a short phone rather than let anything cover it. See chapter `UI_SCALE`.
