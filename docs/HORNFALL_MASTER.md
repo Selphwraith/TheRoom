@@ -471,6 +471,8 @@ enemies) · Aegis rare (30%/run): +1 HP + haste ✅.
 | Daily Gauntlet | date-seeded generation (identical maze for everyone), tier locked III, perm/shop perks neutralized, loaner bow, gold stays in the gauntlet, one attempt burned at start, no suspends, zero progression impact, result + share on finish | ✅ |
 | Pace ghost | per-bracket best clear time on profile (`ghosts`), 👻 ±s split in status bar, NEW BEST PACE toast, neutral on restore and in dailies | ✅ |
 | Phone layout (`html.ph`) | `#rmRow` chips row above the map, `#msgStrip` under it (`phoneHome`), `calcTile` leaves `PH_CTL` + `PH_STRIP` for the controls and messages, `phoneChrome`, `fitRunMods`; nothing over the map box on a touch device | ✅ tests/phone_layout.test.js + real browser check |
+| List of players | `players`, `ME`, `usePlayer`, `eachPlayer`, `addPlayer`, `preyOf`, `mpHooks`; single player is a list of one | ✅ tests/players_list.test.js |
+| Versus against bots | `vsStart`, `vsStartRound`, `vsTick`, `vsCapture`, `vsFree`, `vsScoreRound`, `vsStop`, `vsAI`, hint disc, weary rule; isolated from the profile | ✅ tests/versus.test.js + a browser playthrough; balance not tuned |
 | Pressures (past Tier V) | from 25 escapes on Tier V a new pressure every 5 escapes, three at most, strengths I to III (`pressuresAtDepth`): FADING LIGHT, VEILED MINES, FOG OF MEMORY, QUIET FEET, SHIFTING WALLS, LOCKDOWN, THE HOUND, FAMINE, MOVING EXIT, THE WARDEN'S MEMORY, TWIN WARDENS, SWIFT DEATH, SEALED EXIT. Replaced the rotating Ascension rite. See chapter `ENDLESS_CLIMB_DESIGN` section 12 | ✅ |
 | PC polish | settings screen (three volume buses through `masterGain`), controller (`gpStep`, `gpTargets`), PC window state and bridge (`desktop/preload.js`), framed sides, click wording | ✅ tested (pc_polish.test.js); browser and Electron checks by script, no real controller, not on Windows |
 | X-ray, Seeing Stone | perk `xray` (`xrayList`, `drawXray`), item `seeingstone` (`_seeingMs`, `seeingThrough`, `seeingStonePlace`), run save `sg` | ✅ tested (xray.test.js); pictures at phone size, not played |
@@ -2176,7 +2178,7 @@ Alex said "a couple" of choices, so three of each ambient sound and two of each 
 
 *HORNFALL: Versus, four adventurers against four Minotaurs*
 
-Status: design only, first written 14 Dec 2026 and **revised twice the same day with Alex's answers** (listed below). No code changed. Alex's brief: a versus mode, four people on each team (adventurers and Minotaurs), and a way to stop the Minotaurs simply guarding the exit. His idea: the Minotaurs are not told exactly where the exit is, only a region that contains it, and the exit may sit anywhere in that region.
+Status: **steps 1a and 1b are built (14 Dec 2026): versus against bots on one device.** See "As built" at the end of this chapter for what is in and what is not. The network steps are not started. First written 14 Dec 2026 and revised twice the same day with Alex's answers (listed below). Alex's brief: a versus mode, four people on each team (adventurers and Minotaurs), and a way to stop the Minotaurs simply guarding the exit. His idea: the Minotaurs are not told exactly where the exit is, only a region that contains it, and the exit may sit anywhere in that region.
 
 #### Alex's answers (14 Dec 2026)
 
@@ -2331,12 +2333,55 @@ All of these are guesses until a simulation of many generated mazes, with bots o
 - The gold: the allowance, the stop payment, the catch-up payment, the price of each Minotaur kind and ability.
 - How quickly a pack finds the exit by following adventurers after one has found it, with and without noisemakers.
 
-#### Alex decides (what is left)
+#### Alex's last answers (14 Dec 2026)
 
-1. **Is the Minotaur kind schedule right?** Round 1 Classic, round 2 Tactician, round 3 Bruiser, round 4 Scout and Blind One, each free once open.
-2. **Are the five Minotaur abilities right** (Horn, Scent Sight, Far Sight, Bull Rush, Tracker's Stone)? Add, drop or rename?
-3. **Swap every round**, with blocks of 2 as a host setting: confirm.
-4. **The number of rounds:** 4 by default (about 30 minutes with the stops), 6 as a longer option.
+The kind schedule, the five abilities, swapping every round and four rounds by default: all yes. "Go."
+
+#### As built: step 1a, the list of players (branch `players-list`)
+
+Tests: `tests/players_list.test.js` (10).
+
+- `P` is still what almost every function reads, but it now means "the adventurer being worked on". `players` is everyone in the maze and `ME` is the one this device shows. With one player the list is `[P]` and `usePlayer()` does nothing, so single player is unchanged (every older test passes).
+- `usePlayer(pl)` points `P` at an adventurer and swaps the few globals that belong to one adventurer (`PLAYER_CTX`: his powerups, his walk cycle, the bot's route and memory). `eachPlayer(fn)` does it for all and always ends on `ME`.
+- `addPlayer(r,c,{bot,hp,perks,name})` adds one. A bot uses Hunter Mode's AI adventurer (`huntPreyInput`); anyone else moves by `pl.input = {x,y}`, never by this device's keys. **`pl.input` is the hook a remote player will use.**
+- A Minotaur hunts the nearest adventurer still in the maze (`preyOf`), and holds on unless another is 4 tiles nearer. It catches whoever it touches. An enemy arrow hits whoever it reaches.
+- Another adventurer who loses his last HP is out (`playerDown`), one who reaches the exit is out and safe (`playerEscaped`); the run goes on. `mpHooks.down` and `mpHooks.escape` let a mode decide what that means.
+- Not for the others yet: picking up items and gold, weapons, defusing, digging, the sheet actions (they walk and nothing else).
+
+#### As built: step 1b, versus against bots (branch `versus-bots`)
+
+Tests: `tests/versus.test.js` (15). Title screen: **VERSUS (4 v 4, BOTS)**. Everything is in `labyrinth.html` between the `VERSUS` banner and `hunterBtnHTML`.
+
+- **The match.** `vsStart()`: team 0 is this device's player and three bots, team 1 is four bots. Four rounds, the sides swap every round (I am an adventurer in rounds 1 and 3). It opens on the merchant. The profile's numbers are put back when the match ends or is left (`_vsSnap`, `vsRestore`); a match is never saved or resumed.
+- **A round** (`vsStartRound`): a 71 by 55 maze at Tier III pace, no key, no trap rooms, no pressures. Four adventurers start together; four Minotaurs start about the middle, at least 16 tiles away, and **wait 10 seconds** (`VS_HEAD_MS`, new: without it the bots were caught at the start). Six minute clock.
+- **Caught** (`vsCapture`): by the ordinary HP rules. He is put in a cell: the treasure room if an adventurer can walk into it, otherwise one of up to ten closed-in nooks, spread apart and away from the exit. A teammate within about a tile and a half for 3 s frees him with 1 HP (`vsFree`); 90 s unfreed and he is lost. He cries every 6 s (a sound with direction). If I am taken I watch a teammate, and the game runs three times as fast while I do.
+- **Points** (`vsScoreRound`): as designed. Escape 100, first out 20 more, closeness up to 60 (by the least walking distance to the exit he reached), capture minus 15, rescue plus 15; Minotaurs 20 a capture plus the denial.
+- **The exit.** Adventurers must find it (a bot by coming within its sight; the find is shared, and I am told the direction). **A Minotaur is not shown it**: instead the hint disc (radius a quarter of the shorter side, the exit anywhere in it by area), which shrinks to 65 percent inside itself at 2 and 4 minutes. **A bot Minotaur runs the NPC's own AI with the exit swapped for a guess inside the disc** (`vsAI`, `vsGuess`), so it patrols the disc and cannot guard what it does not know. A Minotaur that comes within 3 tiles of the real exit finds it for the pack.
+- **The weary rule**: 25 s within 6 tiles of one spot and a Minotaur moves at 70 percent until it walks off (bots and people alike).
+- **Steering a Minotaur.** No fog. An adventurer is drawn only inside the notice distance (by distance, no line of sight, as the NPC; the Blind One only what moved within 14 tiles in the last second), or while the Tracker's Stone is lit; the Shadow powerup hides him. Noticed trails fade over 4 s (12 with Scent Sight), a teammate's notice pings for 3 s. FIRE is Bull Rush, INTERACT is the Tracker's Stone, or a mine for a Tactician (one every 10 s). A Scout shoots by itself as the NPC does.
+- **The merchant** (`vsStop`, 30 s, then the round starts by itself): gold 400 to start, 150 at each stop, 100 more for the side behind, and what I pick up in the maze. As an adventurer I buy from twelve of the shop's perks; as a Minotaur I pick a kind (free; Classic, then Tactician in round 2, Bruiser in 3, Scout and Blind One in 4) and buy abilities. **What is bought lasts one round.** Bots buy by a simple rule.
+
+**What a simulation of bots against bots says** (8 mazes, one round each): 1.5 of 4 adventurers escape, 4.3 captures and 1.8 rescues a round, and a round lasts about 2 minutes of the 6. So the Minotaurs are ahead and the clock and the shrinking disc hardly matter yet. Step 2 (measure and tune) is still to do with many more mazes.
+
+**Not built, or different from the design:**
+
+- **The bots are simple.** A bot adventurer explores, runs from Minotaurs it sees or hears within 9 tiles, shares the exit and goes to free a teammate (it is told which cell, which a person is not). It does not fight, pick anything up or use what it bought except Iron Skin and Fleet Foot.
+- **Trap rooms as cells** are not in: the rooms are built around one adventurer, so versus has none. Cells are the treasure room and nooks.
+- **A person's Bruiser cannot charge walls.**
+- The other adventurers do not pick up items or gold. Only I do.
+- No pre-game choice of side or number of rounds, no blocks of 2 rounds, no spectating a chosen teammate.
+- The Minotaur's hearing without the Horn is only the ordinary positional step sounds.
+- The roster pill still says "R10 TIER III" in a match.
+- Not checked by a person at all: how it plays, the balance, the sounds, the screens on a real phone. A browser at phone size was played through all four rounds with no script error.
+
+#### Next
+
+| Step | What | Model |
+|---|---|---|
+| 2 | Measure and tune with many mazes: bot skill, Minotaur pace, head start, disc size, clock, points, gold | Sonnet |
+| 2b | Bots that fight and pick up; a person's Bruiser charge; items for the other adventurers | Fable |
+| 3 | Over the net, one human a side (relay, host authority, `pl.input`) | Fable |
+| 4 | Four humans a side | Fable |
 
 ---
 
@@ -3337,6 +3382,9 @@ on the title screen. Isolated from progression; being caught restarts the room. 
 
 #### UI size on phones
 Pause menu, UI SIZE: Normal, Large (default on touch), Extra Large. Text, menus and thumb controls grow; the map and art do not. See chapter `UI_SCALE`.
+
+#### Versus, 4 v 4 against bots
+Title screen, VERSUS. Four adventurers against four Minotaurs, bots in every other seat, four rounds with the sides swapping, a merchant between rounds, captives held in cells and freed by teammates, a hint disc in place of the exit for the Minotaurs. See chapter `MULTIPLAYER_DESIGN`.
 
 #### Nothing on the map (phone)
 Title, status bar and the chips row sit at the top, the tutorial, stun, hold boxes and toasts show in a strip under the map, the controls take the rest, and the map shrinks on a short phone rather than let anything cover it. See chapter `UI_SCALE`.
