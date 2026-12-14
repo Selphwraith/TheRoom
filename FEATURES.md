@@ -160,3 +160,6 @@ The machinery for dungeon trap rooms is in (`registerTrapKind`, `stampTrapRooms`
 
 ## Room at the edge of the map
 - The view runs up to 5 tiles past each edge of the maze, black there, so at an edge you are no longer pressed against the top or side of the screen under the tags.
+
+## Opening video (built, docs/OPENING_VIDEO.md)
+- A 90 second cinematic plays after the first tap on the splash. Skip by tap, click, any key, a controller button or the SKIP box. SETTINGS, GAME tab: OPENING VIDEO is ALWAYS, FIRST TIME ONLY or OFF. The file is only fetched when it plays.
