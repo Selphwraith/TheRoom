@@ -3778,6 +3778,10 @@ const SOUND_FILES={
   step_stone:      'sounds/step_stone.mp3',
   step_stone2:     'sounds/step_stone2.mp3',
   step_stone3:     'sounds/step_stone3.mp3',
+  step_player1:    'sounds/step_player1.mp3',
+  step_player2:    'sounds/step_player2.mp3',
+  step_player3:    'sounds/step_player3.mp3',
+  step_player4:    'sounds/step_player4.mp3',
   // Minotaur proximity loop
   minotaur_rumble: 'sounds/minotaur_rumble.mp3',
   // Pickups and interactions
@@ -3885,9 +3889,9 @@ let minoLoaded=false;
 
 // Step sound round-robin indices
 let stepIdx=0;
-const STEP_KEYS=['step_stone','step_stone2','step_stone3'];
+const STEP_KEYS=['step_player1','step_player2','step_player3','step_player4']; // the player's own steps (concrete recording, see CREDITS)
 let minoStepIdx=0;
-const MINO_STEP_KEYS=['step_stone','step_stone2','step_stone3']; // same files, pitched down in playMinoStep
+const MINO_STEP_KEYS=['step_stone','step_stone2','step_stone3']; // the older stone steps, pitched down in playMinoStep
 
 // The music tracks are most of the sound: they wait their turn.
 const SOUND_MUSIC={music_game:1,music_menu:1,music_labyrinth:1,music_labyrinth2:1,music_escalation1:1,music_escalation2:1};
@@ -3896,7 +3900,7 @@ const _soundAsked={}; // name -> the one promise for that file (settles either w
 // with a soft limiter so a quiet recording can be lifted without clipping. The footsteps were recorded
 // about 10 dB under everything else and their peaks leave no room to turn them up with volume alone.
 // Applies to whatever file is in sounds/ at the name, so a replacement recording is levelled the same way.
-const SOUND_LEVEL={step_stone:-21,step_stone2:-21,step_stone3:-21};
+const SOUND_LEVEL={step_stone:-21,step_stone2:-21,step_stone3:-21,step_player1:-21,step_player2:-21,step_player3:-21,step_player4:-21};
 const SOUND_LEVEL_MAXGAIN=6; // never lift more than about 15 dB (a near-silent file stays near-silent)
 function levelSound(name,buf){
   const target=SOUND_LEVEL[name];
@@ -14309,6 +14313,8 @@ function quitGame(){
 const CREDITS=[
   {kind:'SOUND',title:'Monster Growls and Grunt',by:'LaurenPonder',url:'https://freesound.org/s/638897/',license:'Attribution 4.0',licenseUrl:'https://creativecommons.org/licenses/by/4.0/',
    used:'The Minotaur snorts, growls, notice growls and roars.',changed:'Cut into ten short sounds, faded and made the same loudness.'},
+  {kind:'SOUND',title:'Footstep concrete walking running scuff clean concrete dry hard 001',by:'freesound_community (Pixabay)',url:'https://pixabay.com/users/freesound_community-46691455/',license:'Pixabay Content License',licenseUrl:'https://pixabay.com/service/license-summary/',
+   used:'The adventurer\'s footsteps.',changed:'Four single steps cut out of a long recording, faded and made the same loudness.'},
   {kind:'MUSIC',own:true,title:'Hornfall soundtrack',by:'Selphwraith',producer:'Wraithbound Sounds',used:'All six music tracks: the title and shop music, the run music and the danger music.'},
   {kind:'FONT',title:'Cinzel and Cinzel Decorative',by:'Natanael Gama',url:'https://fonts.google.com/specimen/Cinzel',license:'SIL Open Font License 1.1',licenseUrl:'https://openfontlicense.org/',
    used:'All the lettering in the game.'},

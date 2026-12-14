@@ -2279,15 +2279,15 @@ there is a stand-in for it.
 
 Quiet recordings are brought to a set average level when they load (`SOUND_LEVEL`, `levelSound`),
 with a soft limiter, because a sound's `volume` cannot go above 1 and the footsteps were recorded
-about 10 dB under everything else with no headroom. Today only the three `step_stone` files are
-listed (target -21 dB average, about 7 dB louder than the files as they sit on disk). To make
+about 10 dB under everything else with no headroom. Today the three `step_stone` files and the
+four `step_player` files are listed (target -21 dB average, about 7 dB louder than the files as they sit on disk). To make
 another sound louder or quieter, add it to `SOUND_LEVEL`; it applies to whatever file is at that
 name, so a replacement recording is levelled the same way. Player steps play at volume 0.8
 (`playStep`), Minotaur steps at 0.95 (`playMinoStep`), both fading out over 16 tiles.
 
 #### Recordings in the game
 
-`step_stone`, `step_stone2`, `step_stone3`, `minotaur_rumble`, `pickup`, `stun_hit`,
+`step_player1` to `step_player4` (the adventurer's steps), `step_stone`, `step_stone2`, `step_stone3` (now only the Minotaur's steps, pitched down), `minotaur_rumble`, `pickup`, `stun_hit`,
 `mine_place`, `mine_explode`, `noisemaker_ring`, `stone_break`, `wall_smash`, `bow_fire`,
 `melee_swing`, `hit_player`, `hit_minotaur`, and the six music tracks (see Music below).
 
@@ -2576,6 +2576,7 @@ The one list of every third party asset (sound, music, image, font, code) that n
 |---|---|---|---|---|---|
 | Monster Growls and Grunt | LaurenPonder | https://freesound.org/s/638897/ | Attribution 4.0 (CC BY 4.0, https://creativecommons.org/licenses/by/4.0/) | The ten Minotaur voice files: `mino_snort1..3`, `mino_growl1..3`, `mino_notice1..2`, `mino_roar1..2` | Yes: cut into ten short sounds, faded in and out, levelled to one loudness, saved as mono mp3. `scripts/cut_minotaur_voices.py` lists each cut by time. |
 | Cinzel and Cinzel Decorative | Natanael Gama | https://fonts.google.com/specimen/Cinzel | SIL Open Font License 1.1 (https://openfontlicense.org/) | All the lettering in the game, loaded from Google Fonts | No |
+| Footstep concrete walking running scuff clean concrete dry hard 001 | freesound_community (Pixabay) | https://pixabay.com/users/freesound_community-46691455/ | Pixabay Content License (https://pixabay.com/service/license-summary/) | The adventurer's footsteps: `step_player1` to `step_player4` | Yes: four single steps cut out of a 2.5 minute recording of walking, running and scuffing on concrete, faded, made the same loudness. `scripts/cut_player_steps.py` lists each cut by time. |
 | Hornfall soundtrack | Artist: Selphwraith, Producer: Wraithbound Sounds | Alex's own | none (his own music) | All six music tracks | n/a |
 
 The sound licence asks for the author's name, a link to the source, a link to the licence and a note of any changes. The CREDITS screen shows all four. It must stay in every build (web, PC app, phone apps).
@@ -2595,7 +2596,7 @@ Alex believes these are free but cannot find where they came from. Replace them,
 | `bow_fire.mp3`, `melee_swing.mp3`, `hit_player.mp3`, `hit_minotaur.mp3`, `stun_hit.mp3` | combat |
 | `mine_place.mp3`, `mine_explode.mp3`, `stone_break.mp3`, `wall_smash.mp3` | mines and walls |
 | `minotaur_rumble.mp3`, `noisemaker_ring.mp3`, `pickup.mp3` | the rumble loop, the noisemaker, item pickup |
-| `step_stone.mp3`, `step_stone2.mp3`, `step_stone3.mp3` | footsteps |
+| `step_stone.mp3`, `step_stone2.mp3`, `step_stone3.mp3` | the Minotaur's footsteps (pitched down) |
 
 #### Still to check
 
