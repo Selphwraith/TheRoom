@@ -269,3 +269,8 @@ test('settings: four tabs, and the pause menu keeps only what belongs to the run
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'desktop', 'package.json'), 'utf8'));
   assertEq(g.eval('GAME_VERSION'), pkg.version, 'the version shown matches the PC build');
 });
+
+test('title menu: the PC app has a plain QUIT GAME button, gated on the desktop bridge', () => {
+  assert(/DESKTOP\?`<button id="btnQuitDesktop"[^`]*>QUIT GAME<\/button>`:''/.test(SRC), 'QUIT GAME, only when the PC bridge is there');
+  assert(/else if\(DESKTOP\) DESKTOP\.quit\(\)/.test(SRC), 'it closes the app');
+});
