@@ -11,6 +11,7 @@ Hornfall was made for a phone first. A Steam player expects a settings screen wi
 - Opened from the title menu (SETTINGS) and from the pause menu, which is Esc on a PC, the ☰ button on a phone and START on a controller. Esc, DONE, or B on a controller closes it. Opened from pause, it returns to pause.
 - Four tabs.
   - **SOUND**: MASTER, MUSIC, EFFECTS and YOUR STEPS, each 0 to 100 in steps of 5. All start at 100, so nothing sounds different until a slider is moved. YOUR STEPS changes only what the player hears of his own footsteps; the Minotaur's steps follow EFFECTS, and what the Minotaur hears is never changed.
+  - **Walking beat**: his footsteps come once per stride of ground really covered (`walkBeat`, one tile, lengthened by a speed boost so taps are never closer than 140 ms), not once per tile edge crossed. Before, diagonal walks and wobbling over a tile edge tapped in quick bunches. A step sound is a two part heel and toe recording about 0.4 s long, so a step sounds like two close taps by design.
   - **CONTROLS**: a touch list on a touch screen, then keys and controller side by side.
   - **GAME**: UI SIZE (phones), AIM LINE (moved here from the pause menu, same ids), a DIFFICULTY line (the SIGHT switch became the difficulty choice, see `docs/DIFFICULTY.md`), FULLSCREEN (hidden on a phone), and SHOW THE FIRST RUN TIPS AGAIN, which clears `labyrinth_tutorial_seen`.
   - **INFO**: the name, the version (`GAME_VERSION`, kept equal to `desktop/package.json` by a test), where saves are kept, HOW TO PLAY, and DIAGNOSTICS (moved from the pause menu).
