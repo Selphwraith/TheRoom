@@ -29,7 +29,7 @@ Notes:
   code-signing certificate (~$100+/yr) — skip until revenue justifies it.
 - The window icon comes from `desktop/build/icon.ico` (regenerate with
   `npx electron make-icon.js` if the splash art changes).
-- F11 toggles fullscreen; the dynamic square viewport handles any window size.
+- F11 or Alt with Enter toggles fullscreen, and SETTINGS has a switch. The window opens to fit the screen and remembers its size and place (`window-state.json` beside the saves). `desktop/preload.js` is the page's only bridge to the app. See `docs/PC_POLISH.md`.
 
 ---
 

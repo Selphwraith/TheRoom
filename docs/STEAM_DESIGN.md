@@ -1,6 +1,6 @@
-# THE LABYRINTH: Steam release plan
+# HORNFALL: Steam release plan
 
-Status: design only. No code changed. Written 13 Dec 2026 after a PC check of the game.
+Status: Step A (PC polish) built 13 Dec 2026, see `docs/PC_POLISH.md`. Steps B and C are design only. Decided by Alex 13 Dec 2026: the name is Hornfall everywhere, the view stays square, Windows only for 1.0.
 
 ## 1. What the PC check found
 

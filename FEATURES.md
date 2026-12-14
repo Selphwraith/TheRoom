@@ -145,3 +145,8 @@ The machinery for dungeon trap rooms is in (`registerTrapKind`, `stampTrapRooms`
 
 ## Messages at the bottom
 - PICKED UP and every other message box now shows low on the board, just above the hotbar, so it no longer covers the way ahead.
+## PC polish: settings, controller, window (built, docs/PC_POLISH.md)
+- SETTINGS on the title menu and in the pause menu: MASTER, MUSIC and EFFECTS volume, FULLSCREEN, the controls list, and a way to see the first run tips again. Kept per machine.
+- A controller plays the whole game: stick or d-pad to walk, A to interact, X or right trigger for the weapon, right stick to aim, LB and RB for the hotbar, Y for the pack, START to pause. In menus a gold ring moves over the buttons, A presses, B goes back.
+- The PC window opens to fit the screen and remembers where it was. F11 or Alt with Enter for fullscreen. QUIT TO DESKTOP on the title menu.
+- On a wide screen the dimmed splash art fills the sides of the square board. A PC is told to click where a phone is told to tap.

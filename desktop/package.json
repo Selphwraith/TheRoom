@@ -19,7 +19,7 @@
   "build": {
     "appId": "com.theroom.labyrinth",
     "productName": "Hornfall",
-    "files": ["main.js", "www/**"],
+    "files": ["main.js", "preload.js", "www/**"],
     "directories": { "output": "dist" },
     "win": {
       "target": ["portable", "nsis"],

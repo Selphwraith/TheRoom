@@ -187,6 +187,31 @@ canvas{display:block}
 #diagPanel h3{margin:0;color:var(--gold);font-size:14px;letter-spacing:4px;text-align:center;font-family:'Cinzel',serif;}
 #diagText{margin:0;overflow:auto;flex:1;min-height:120px;max-height:64vh;font-size:9px;line-height:1.5;color:#d8cfa8;white-space:pre-wrap;word-break:break-word;user-select:text;-webkit-user-select:text;background:rgba(255,255,255,.04);padding:8px;border-radius:4px;}
 #diagBtns{display:flex;gap:8px;justify-content:center;}
+#settingsOv{position:fixed;inset:0;z-index:1900;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.86);overflow-y:auto;}
+#settingsPanel{background:#14100a;border:2px solid var(--gold);border-radius:8px;padding:16px 22px 14px;display:flex;flex-direction:column;gap:9px;width:min(94vw,440px);max-height:94vh;overflow-y:auto;box-shadow:0 0 40px rgba(201,168,76,.25);}
+#settingsPanel h3{margin:0 0 4px;color:var(--gold);font-size:15px;letter-spacing:4px;text-align:center;font-family:'Cinzel',serif;}
+.setRow{display:flex;align-items:center;gap:10px;font-size:10px;letter-spacing:2px;color:var(--gold);}
+.setRow label{width:88px;}
+.setRow input{flex:1;accent-color:#c9a84c;height:22px;touch-action:pan-x;}
+.setRow span{width:30px;text-align:right;color:#e8dcc0;}
+#setTabs{display:flex;gap:4px;}
+.setTab{flex:1;padding:8px 2px;background:transparent;border:1px solid rgba(201,168,76,.35);color:var(--dim);font-family:'Cinzel',serif;font-size:9px;letter-spacing:1.5px;cursor:pointer;border-radius:3px;}
+.setTab.on{border-color:var(--gold);color:var(--gold);background:rgba(201,168,76,.12);}
+.setSec{display:flex;flex-direction:column;gap:9px;min-height:150px;flex-shrink:0;}
+#settingsPanel>button,#setTabs{flex-shrink:0;}
+.setNote{font-size:8px;letter-spacing:1px;line-height:1.6;color:var(--dim);}
+.setInfo{text-align:center;font-size:10px;letter-spacing:2px;line-height:1.9;color:#cdb978;}
+.setInfo b{color:var(--gold);font-size:14px;letter-spacing:5px;font-family:'Cinzel',serif;}
+.setTable{width:100%;border-collapse:collapse;font-size:9px;letter-spacing:1px;color:#cdb978;margin:4px 0;}
+.setTable th{color:var(--dim);font-weight:normal;text-align:left;padding:3px 6px;letter-spacing:2px;}
+
+.setTable td{padding:3px 6px;border-top:1px solid rgba(201,168,76,.15);}
+.setTable td:first-child{color:var(--gold);}
+#gpRing{position:fixed;display:none;z-index:99999;pointer-events:none;border:2px solid #ffd76a;border-radius:6px;box-shadow:0 0 12px rgba(255,215,106,.8),inset 0 0 8px rgba(255,215,106,.35);}
+/* A wide screen with a mouse (a PC): the square board sits in the middle and the splash art, dimmed, fills the sides */
+@media (pointer:fine) and (min-aspect-ratio:4/3){
+  body::before{content:'';position:fixed;inset:-24px;z-index:-1;pointer-events:none;background:#0a0806 url(splash.jpg) center/cover no-repeat;filter:blur(9px) brightness(.2) saturate(.75);}
+}
 #pauseNote{font-size:7px;color:var(--dim);letter-spacing:2px;text-align:center;margin-top:4px;}
 #menuBtn{position:fixed;top:64px;right:10px;width:34px;height:34px;border-radius:50%;background:rgba(0,0,0,.7);border:1.5px solid rgba(201,168,76,.5);color:var(--gold);display:none;align-items:center;justify-content:center;font-size:16px;cursor:pointer;z-index:42;-webkit-tap-highlight-color:transparent;}
 #menuBtn:active{transform:scale(.92);}
@@ -533,7 +558,8 @@ html.uiS #hdr{min-height:calc(34px*var(--uiz) + 4px);align-items:center;margin-b
 html.uiS #tutBar,html.uiS #toast,html.uiS #stunWrap,
 html.uiS #hideWrap,html.uiS #defuseWrap,html.uiS #digWrap,html.uiS #achPopup,
 html.uiS #ov,html.uiS #shopOv,html.uiS #achOv,html.uiS #profileOv,html.uiS #lbOv,
-html.uiS #levelUpOv,html.uiS #pausePanel,html.uiS #diagPanel{zoom:var(--uiz);}
+html.uiS #levelUpOv,html.uiS #pausePanel,html.uiS #settingsPanel,html.uiS #diagPanel{zoom:var(--uiz);}
+html.uiS #settingsPanel{max-height:calc(94vh/var(--uiz));width:min(calc(94vw/var(--uiz)),440px);}
 html.uiS #toast{white-space:normal;max-width:84%;width:max-content;top:auto;bottom:calc((var(--hbB) + var(--hbS) + 34px)/var(--uiz));}
 /* toasts and the stun bar sit over the top of the map, not over the status bar */
 html.uiS #stunWrap{top:calc((var(--mapT) + 8px)/var(--uiz));}
@@ -889,14 +915,67 @@ html.uiS #hideWrap,html.uiS #defuseWrap,html.uiS #digWrap{bottom:calc((var(--hbB
     <h3>⏸ PAUSED</h3>
     <button class="pauseBtn" id="pbContinue">CONTINUE</button>
     <button class="pauseBtn" id="pbHowTo">HOW TO PLAY</button>
-    <button class="pauseBtn" id="pbUiSize" style="display:none">UI SIZE: LARGE</button>
-    <button class="pauseBtn" id="pbSight">SIGHT: WALLS BLOCK IT</button>
-    <button class="pauseBtn" id="pbAim">AIM LINE: ON</button>
+    <button class="pauseBtn" id="pbSettings">SETTINGS</button>
     <button class="pauseBtn" id="pbQuit">QUIT TO TITLE</button>
-    <button class="pauseBtn" id="pbDiag" style="font-size:9px;opacity:.75">🐞 DIAGNOSTICS</button>
     <div id="pauseNote">YOUR RUN IS SAVED AUTOMATICALLY</div>
   </div>
 </div>
+<div id="settingsOv">
+  <div id="settingsPanel">
+    <h3>⚙ SETTINGS</h3>
+    <div id="setTabs">
+      <button class="setTab on" data-tab="sound">SOUND</button>
+      <button class="setTab" data-tab="controls">CONTROLS</button>
+      <button class="setTab" data-tab="game">GAME</button>
+      <button class="setTab" data-tab="info">INFO</button>
+    </div>
+    <div class="setSec" id="setSec-sound">
+      <div class="setRow"><label for="setMaster">MASTER</label><input type="range" id="setMaster" min="0" max="100" step="5"><span id="setMasterV">100</span></div>
+      <div class="setRow"><label for="setMusic">MUSIC</label><input type="range" id="setMusic" min="0" max="100" step="5"><span id="setMusicV">100</span></div>
+      <div class="setRow"><label for="setSfx">EFFECTS</label><input type="range" id="setSfx" min="0" max="100" step="5"><span id="setSfxV">100</span></div>
+      <div class="setRow"><label for="setSteps">YOUR STEPS</label><input type="range" id="setSteps" min="0" max="100" step="5"><span id="setStepsV">100</span></div>
+      <div class="setNote">EFFECTS covers everything that is not music, the Minotaur included. YOUR STEPS is only your own footsteps. The Minotaur hears you the same either way.</div>
+    </div>
+    <div class="setSec" id="setSec-controls" style="display:none">
+      <table class="setTable" id="setTouch">
+        <tr><th></th><th>TOUCH</th></tr>
+        <tr><td>WALK</td><td>The stick, bottom left</td></tr>
+        <tr><td>INTERACT (HOLD)</td><td>The 🔧 button</td></tr>
+        <tr><td>USE WEAPON</td><td>The 🔥 button. Drag from it to aim.</td></tr>
+        <tr><td>HOTBAR</td><td>Tap a slot</td></tr>
+        <tr><td>PACK</td><td>The 🎒 slot</td></tr>
+        <tr><td>PAUSE</td><td>The ☰ button, top right</td></tr>
+      </table>
+      <table class="setTable" id="setControls">
+        <tr><th></th><th>KEYS</th><th>CONTROLLER</th></tr>
+        <tr><td>WALK</td><td>W A S D or arrows</td><td>Left stick or d-pad</td></tr>
+        <tr><td>INTERACT (HOLD)</td><td>E</td><td>A</td></tr>
+        <tr><td>USE WEAPON</td><td>F, Space or click</td><td>X or right trigger</td></tr>
+        <tr><td>AIM</td><td>Mouse</td><td>Right stick</td></tr>
+        <tr><td>HOTBAR</td><td>1 to 5</td><td>LB and RB</td></tr>
+        <tr><td>PACK</td><td>I</td><td>Y</td></tr>
+        <tr><td>PAUSE</td><td>Esc</td><td>Start</td></tr>
+        <tr><td>MENUS</td><td>Mouse</td><td>D-pad, A to choose, B to go back</td></tr>
+        <tr><td>FULLSCREEN</td><td>Alt and Enter</td><td>GAME tab</td></tr>
+      </table>
+    </div>
+    <div class="setSec" id="setSec-game" style="display:none">
+      <button class="pauseBtn" id="pbUiSize" style="display:none">UI SIZE: LARGE</button>
+      <button class="pauseBtn" id="pbSight">SIGHT: WALLS BLOCK IT</button>
+      <button class="pauseBtn" id="pbAim">AIM LINE: ON</button>
+      <button class="pauseBtn" id="setFs">FULLSCREEN: OFF</button>
+      <button class="pauseBtn" id="setTips">SHOW THE FIRST RUN TIPS AGAIN</button>
+    </div>
+    <div class="setSec" id="setSec-info" style="display:none">
+      <div class="setInfo"><b>HORNFALL</b><br>A Natural 20 game<br><span id="setVersion"></span></div>
+      <div class="setNote">Your run is saved by itself as you play. Profiles, gold and unlocks are kept on this device. These settings are kept on this device too, for every profile.</div>
+      <button class="pauseBtn" id="setHowTo">HOW TO PLAY</button>
+      <button class="pauseBtn" id="pbDiag" style="font-size:9px;opacity:.75">🐞 DIAGNOSTICS</button>
+    </div>
+    <button class="pauseBtn" id="setDone">DONE</button>
+  </div>
+</div>
+<div id="gpRing"></div>
 <div id="diagOv">
   <div id="diagPanel">
     <h3>🐞 DIAGNOSTICS</h3>
@@ -1247,10 +1326,20 @@ var secretDoors=[];           // [{cells:[[r,c]x4], open, closeAt}]
 var _secretDoorCells=new Set(); // keys of CLOSED door cells
 var _enemyPathing=false;
 const wk=(r,c)=>inB(r,c)&&(grid[r]?.[c]!==WALL||(_enemyPathing&&_secretDoorCells.has(r*COLS+c)));
+// Settings kept per machine, not per profile: the three volumes (0 to 1). See the SETTINGS block lower down.
+const SETTINGS_KEY='labyrinth_settings';
+const MUSIC_BASE_GAIN=0.35; // the music bus at full MUSIC volume
+const GAME_VERSION='1.1.0'; // shown in SETTINGS, INFO. Keep in step with desktop/package.json.
+const SETTINGS={master:1,music:1,sfx:1,steps:1};
+(function(){ try{ const o=JSON.parse(localStorage.getItem(SETTINGS_KEY)||'{}'); for(const k of ['master','music','sfx','steps']) if(typeof o[k]==='number'&&isFinite(o[k])) SETTINGS[k]=Math.max(0,Math.min(1,o[k])); }catch(e){} })();
+function settingsSave(){ try{ localStorage.setItem(SETTINGS_KEY,JSON.stringify(SETTINGS)); }catch(e){} }
+function applyVolumes(){ try{ if(masterGain) masterGain.gain.value=SETTINGS.master; if(sfxGain) sfxGain.gain.value=SETTINGS.sfx; if(musicGain) musicGain.gain.value=MUSIC_BASE_GAIN*SETTINGS.music; }catch(e){} }
+// A controller (see the GAMEPAD block lower down). mx,my: the left stick this frame. moving: it is pushed.
+const GP={mx:0,my:0,moving:false,aim:false,holdA:false,used:false,prev:[],navAt:0,navHeld:false,focus:null,on:false,covered:false};
 // Detect touch vs PC so hold prompts show the right key
 const isTouchDevice=('ontouchstart' in window)||navigator.maxTouchPoints>0;
-const holdKey=isTouchDevice?'HOLD 🔧':'HOLD E';
-const holdFire=isTouchDevice?'HOLD 🔥':'HOLD F';
+let holdKey=isTouchDevice?'HOLD 🔧':'HOLD E';   // both change while a controller is in use (inputPrompts)
+let holdFire=isTouchDevice?'HOLD 🔥':'HOLD F';
 // 2×2 walkable — checks the 2×2 block where r,c is the TOP-LEFT corner
 // Uses r-1..r, c-1..c so the footprint is centered on the (r,c) corner point
 // This prevents edge issues where enemies can't approach walls from below/right
@@ -2506,6 +2595,7 @@ function humanMinotaurStep(E){
   if(KEYS['arrowup']||KEYS['w']) iy-=1;
   if(KEYS['arrowdown']||KEYS['s']) iy+=1;
   if(JOY.active){ const ax=Math.abs(JOY.dx),ay=Math.abs(JOY.dy); if(ax>DEAD||ay>DEAD){ix=JOY.dx;iy=JOY.dy;} }
+  if(GP.moving){ ix=GP.mx; iy=GP.my; }
   if(Math.abs(ix)<0.01&&Math.abs(iy)<0.01) return;
   let dr=0,dc=0;
   if(Math.abs(ix)>=Math.abs(iy)) dc=ix>0?1:-1; else dr=iy>0?1:-1;
@@ -3591,7 +3681,10 @@ const MUSIC_POOLS={
 const MUSIC_MAX_DECODED=2; // a decoded track is about 75 MB: never more than two at once (a run needs the game one and the danger one)
 const MUSIC_SLOTS={ menu:{gain:null,src:null,srcKey:null,key:null}, game:{gain:null,src:null,srcKey:null,key:null}, danger:{gain:null,src:null,srcKey:null,key:null} };
 const _musicUsed={};      // key -> when it was last wanted (the one unused longest is dropped first)
-let musicGain=null;       // master music gain → destination
+let musicGain=null;       // master music gain → masterGain
+let masterGain=null;      // everything goes through this one (the MASTER slider)
+let sfxGain=null;         // every effect and the Minotaur's sounds (the EFFECTS slider)
+function sfxOut(){ return sfxGain||audioCtx.destination; } // a test that makes its own audioCtx has no buses
 let currentTrack=null;    // the scene: 'game' | 'menu' | null
 
 // Minotaur proximity audio node chain:
@@ -3845,13 +3938,16 @@ function initAudio(){
     // Minotaur proximity gain
     minoGain=audioCtx.createGain();
     minoGain.gain.value=0;
-    minoGain.connect(audioCtx.destination);
+    masterGain=audioCtx.createGain(); masterGain.connect(audioCtx.destination);
+    sfxGain=audioCtx.createGain(); sfxGain.connect(masterGain);
+    minoGain.connect(sfxGain);
     // Music node graph:
     //   source → its own gain → slot gain (menu | game | danger) ─┐
     //                                                              ├→ musicGain → destination
     musicGain=audioCtx.createGain();
-    musicGain.gain.value=0.35; // master music volume
-    musicGain.connect(audioCtx.destination);
+    musicGain.gain.value=MUSIC_BASE_GAIN;
+    musicGain.connect(masterGain);
+    applyVolumes();
     for(const k of Object.keys(MUSIC_SLOTS)){
       const g=audioCtx.createGain(); g.gain.value=0; g.connect(musicGain); MUSIC_SLOTS[k].gain=g;
     }
@@ -3900,7 +3996,7 @@ function playSound(name,volume=1,pitchVariance=0){
     if(pitchVariance>0) src.playbackRate.value=1+(Math.random()*2-1)*pitchVariance;
     const g=audioCtx.createGain();
     g.gain.value=clamp(volume,0,1);
-    src.connect(g);g.connect(audioCtx.destination);
+    src.connect(g);g.connect(sfxOut());
     trackSrc(src,g);
     src.start(0);
   }catch(e){}
@@ -3935,9 +4031,9 @@ function playSoundAt(name,vol,pitchVar,srcR,srcC,maxDist=20,basePitch=1.0){
     if(Math.abs(pan)>0.01&&audioCtx.createStereoPanner){
       const panner=audioCtx.createStereoPanner();
       panner.pan.value=pan;
-      g.connect(panner);panner.connect(audioCtx.destination);
+      g.connect(panner);panner.connect(sfxOut());
     } else {
-      g.connect(audioCtx.destination);
+      g.connect(sfxOut());
     }
     trackSrc(src,g);
     src.start(0);
@@ -4360,8 +4456,8 @@ function playNoisemakerLoop(trapR,trapC){
     if(Math.abs(pan)>0.01&&audioCtx.createStereoPanner){
       const panner=audioCtx.createStereoPanner();
       panner.pan.value=pan;
-      _noiseGain.connect(panner);panner.connect(audioCtx.destination);
-    } else { _noiseGain.connect(audioCtx.destination); }
+      _noiseGain.connect(panner);panner.connect(sfxOut());
+    } else { _noiseGain.connect(sfxOut()); }
     _noiseSrc.start(0);
     setTimeout(stopNoisemakerLoop,5000);
   }catch(e){}
@@ -4374,7 +4470,8 @@ function stopNoisemakerLoop(){
 // In Hunter Mode P is the prey (not the listener), so passing P.r,P.c makes prey steps fade with distance.
 function playStep(srcR,srcC){
   const key=STEP_KEYS[stepIdx%STEP_KEYS.length]; stepIdx++;
-  playSoundAt(key,0.8,0.08,srcR,srcC,16);
+  if(SETTINGS.steps<=0) return;
+  playSoundAt(key,0.8*SETTINGS.steps,0.08,srcR,srcC,16); // YOUR STEPS slider: only what he hears, never what the Minotaur hears
 }
 // Heavy minotaur thud — same step files pitched to 0.62× for a beastly low rumble.
 function playMinoStep(srcR,srcC){
@@ -4402,8 +4499,8 @@ function playWallSmash(sourceR,sourceC){
     if(Math.abs(pan)>0.01&&audioCtx.createStereoPanner){
       const panner=audioCtx.createStereoPanner();
       panner.pan.value=pan;
-      g.connect(panner);panner.connect(audioCtx.destination);
-    } else { g.connect(audioCtx.destination); }
+      g.connect(panner);panner.connect(sfxOut());
+    } else { g.connect(sfxOut()); }
     trackSrc(src,g); src.start();
   }catch(e){}
 }
@@ -6132,7 +6229,7 @@ function abandonTutorial(){ if(tutorialMode) _tutRestore(); }
 // Skip button on the banner: the second tap skips (no confirm() dialogs in this game)
 function tutorialSkipTap(){
   const s=document.getElementById('tutSkip');
-  if(s&&!s._armed){ s._armed=true; s.textContent='TAP AGAIN TO SKIP'; setTimeout(()=>{ if(s._armed){s._armed=false;s.textContent='SKIP';} },2500); return; }
+  if(s&&!s._armed){ s._armed=true; s.textContent=(isTouchDevice?'TAP':'CLICK')+' AGAIN TO SKIP'; setTimeout(()=>{ if(s._armed){s._armed=false;s.textContent='SKIP';} },2500); return; }
   tutorialLeave();
 }
 function tutorialLeave(){
@@ -6759,7 +6856,7 @@ function trapDoorOpen(room,d){
 function trapDoorOpenTick(dt){
   if(!doorOpening) return;
   const o=doorOpening, held=KEYS['e']||interactButtonHeld;
-  const moving=JOY.active||(KEYS['arrowup']||KEYS['w']||KEYS['arrowdown']||KEYS['s']||KEYS['arrowleft']||KEYS['a']||KEYS['arrowright']||KEYS['d']);
+  const moving=JOY.active||GP.moving||(KEYS['arrowup']||KEYS['w']||KEYS['arrowdown']||KEYS['s']||KEYS['arrowleft']||KEYS['a']||KEYS['arrowright']||KEYS['d']);
   if(!held||moving||!trapDoorShut(o.d)||Math.abs(o.r-P.r)+Math.abs(o.c-P.c)!==1){
     const m=moving; cancelDoorOpen(); if(m) showToast('DOOR CANCELLED: MOVED',700); return;
   }
@@ -10241,6 +10338,7 @@ function movePlayer(dt){
     const ax=Math.abs(JOY.dx),ay=Math.abs(JOY.dy);
     if(ax>DEAD||ay>DEAD){ ix=JOY.dx; iy=JOY.dy; }
   }
+  if(GP.moving){ ix=GP.mx; iy=GP.my; } // a controller's left stick or d-pad
   // Hunter Mode: P is the AI PREY — the prey AI drives it, human input is ignored here
   // (human input drives the minotaur instead, in the enemy loop).
   if(hunterMode){ const pv=huntPreyInput(); ix=pv.x; iy=pv.y; }
@@ -11071,7 +11169,7 @@ function openShop(preserveScroll){
     sWrap.style.display='none';
   } else {
     sWrap.style.display='block';
-    document.getElementById('stashHint').textContent='TAP TO BRING (MAX 2) · OR SELL FOR GOLD';
+    document.getElementById('stashHint').textContent=(isTouchDevice?'TAP':'CLICK')+' TO BRING (MAX 2) · OR SELL FOR GOLD';
     _stp.stash.forEach((entry,si)=>{
       const t=stashType(entry);
       const def=WEAPONS[t]; if(!def) return;
@@ -11934,7 +12032,7 @@ function update(dt){
     }
   }
   if(defusing&&defuseTarget){
-    const moving=JOY.active||(KEYS['arrowup']||KEYS['w']||KEYS['arrowdown']||KEYS['s']||KEYS['arrowleft']||KEYS['a']||KEYS['arrowright']||KEYS['d']);
+    const moving=JOY.active||GP.moving||(KEYS['arrowup']||KEYS['w']||KEYS['arrowdown']||KEYS['s']||KEYS['arrowleft']||KEYS['a']||KEYS['arrowright']||KEYS['d']);
     const fireHeld=KEYS['e']||interactButtonHeld;
     if(moving){
       cancelDefuse();showToast('DEFUSE CANCELLED — MOVED',900);
@@ -11958,7 +12056,7 @@ function update(dt){
   // ── Pickaxe digging timer ──
   if(digging){
     const fireHeld=KEYS['e']||interactButtonHeld;
-    const moving=JOY.active||(KEYS['arrowup']||KEYS['w']||KEYS['arrowdown']||KEYS['s']||KEYS['arrowleft']||KEYS['a']||KEYS['arrowright']||KEYS['d']);
+    const moving=JOY.active||GP.moving||(KEYS['arrowup']||KEYS['w']||KEYS['arrowdown']||KEYS['s']||KEYS['arrowleft']||KEYS['a']||KEYS['arrowright']||KEYS['d']);
     // Check wall is still there and still adjacent
     const dirMap={right:[0,1],left:[0,-1],down:[1,0],up:[-1,0]};
     const[dr,dc]=dirMap[P.dir]||[0,1];
@@ -13203,7 +13301,7 @@ function buildTitleScreen(){
       `<button id="btnStart">${hasRunSave()?'▶ CONTINUE RUN':'CONTINUE'}</button>`+
       `<button id="btnNewGame">NEW GAME</button>`+
       `<button id="btnHowTo" style="margin-top:6px;padding:7px 20px;background:transparent;border:1px solid rgba(201,168,76,.5);color:#c9a84c;font-family:'Cinzel',serif;font-size:10px;letter-spacing:3px;cursor:pointer;border-radius:3px;">HOW TO PLAY</button>`+
-      tutorialBtnHTML()+dailyBtnHTML()+ironmanBtnHTML()+endlessBtnHTML()+hunterBtnHTML()+diagBtnHTML()+
+      tutorialBtnHTML()+dailyBtnHTML()+ironmanBtnHTML()+endlessBtnHTML()+hunterBtnHTML()+diagBtnHTML()+settingsBtnHTML()+
       `<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;justify-content:center;">`+
       `<button id="btnMenuProfile" style="padding:6px 14px;background:transparent;border:1px solid rgba(255,255,255,.2);color:var(--dim);font-family:'Cinzel',serif;font-size:8px;letter-spacing:2px;cursor:pointer;border-radius:3px;">👤 PROFILES</button>`+
       `<button id="btnMenuAch" style="padding:6px 14px;background:transparent;border:1px solid rgba(255,255,255,.2);color:var(--dim);font-family:'Cinzel',serif;font-size:8px;letter-spacing:2px;cursor:pointer;border-radius:3px;">🏆 ACHIEVEMENTS</button>`+
@@ -13217,7 +13315,7 @@ function buildTitleScreen(){
       `<p style="font-size:9px;letter-spacing:2px;color:var(--dim);text-align:center;max-width:260px;line-height:1.9">You are hunted by something ancient.<br>Find the exit before it finds you.</p>`+
       `<button id="btnStart">ENTER HORNFALL</button>`+
       `<button id="btnHowTo" style="margin-top:4px;padding:7px 20px;background:transparent;border:1px solid rgba(201,168,76,.5);color:#c9a84c;font-family:'Cinzel',serif;font-size:10px;letter-spacing:3px;cursor:pointer;border-radius:3px;">HOW TO PLAY</button>`+
-      tutorialBtnHTML()+dailyBtnHTML()+ironmanBtnHTML()+endlessBtnHTML()+hunterBtnHTML()+diagBtnHTML();
+      tutorialBtnHTML()+dailyBtnHTML()+ironmanBtnHTML()+endlessBtnHTML()+hunterBtnHTML()+diagBtnHTML()+settingsBtnHTML();
   }
   wireOvButtons();
 }
@@ -13323,6 +13421,13 @@ document.getElementById('howtoClose').addEventListener('touchend',e=>{e.preventD
     splashToProfile(_hasExisting?'select':'create');
   }
   splash.addEventListener('click',onSplashTap);
+  // On a PC any key begins, as the mouse does (not a modifier or a function key, and not while he types a name)
+  document.addEventListener('keydown',e=>{
+    if(splash.style.display==='none'||splash.style.opacity==='0') return;
+    if(e.ctrlKey||e.altKey||e.metaKey||/^(F\d+|Shift|Control|Alt|Meta|Tab|Escape|CapsLock)$/.test(e.key)) return;
+    const t=e.target&&e.target.tagName; if(t==='INPUT'||t==='TEXTAREA') return;
+    splashToProfile(_hasExisting?'select':'create');
+  });
   splash.addEventListener('touchend',e=>{e.preventDefault();onSplashTap(e);},{passive:false});
 
   // Build buttons immediately using local _hasExisting/_existingCount
@@ -13503,6 +13608,321 @@ function wireOvButtons(){
   newOv.addEventListener('click',    handleOv);
   newOv.addEventListener('touchend', handleOv,{passive:false});
 }
+
+// ═══════════════════════════════════════
+// SETTINGS (docs/PC_POLISH.md): the three volumes, fullscreen, the controls list.
+// Kept per machine in SETTINGS_KEY. Opened from the title menu and from the pause menu.
+// ═══════════════════════════════════════
+var settingsOpen=false, _settingsReturn=null, _fsOn=false;
+const DESKTOP=(typeof window!=='undefined'&&window.hornfallDesktop)?window.hornfallDesktop:null; // the PC app's bridge (desktop/preload.js); null in a browser and on a phone
+function settingsBtnHTML(){
+  const st="margin-top:4px;padding:7px 20px;background:transparent;border:1px solid rgba(201,168,76,.5);color:#c9a84c;font-family:'Cinzel',serif;font-size:10px;letter-spacing:3px;cursor:pointer;border-radius:3px;";
+  return `<button id="btnSettings" style="${st}">⚙ SETTINGS</button>`+(DESKTOP?`<button id="btnQuitDesktop" style="${st}border-color:rgba(255,255,255,.25);color:var(--dim);">QUIT TO DESKTOP</button>`:'');
+}
+function fsLabel(){ try{ const b=document.getElementById('setFs'); if(b){ b.textContent='FULLSCREEN: '+(_fsOn?'ON':'OFF'); b.style.display=(isTouchDevice&&!DESKTOP)?'none':''; } }catch(e){} }
+function fsSet(on){
+  try{
+    if(DESKTOP){ DESKTOP.setFullscreen(!!on); _fsOn=!!on; }
+    else if(on){ const el=document.documentElement; if(el.requestFullscreen) el.requestFullscreen().catch(()=>{}); }
+    else if(document.fullscreenElement&&document.exitFullscreen) document.exitFullscreen().catch(()=>{});
+  }catch(e){}
+  fsLabel();
+}
+function fsToggle(){ fsSet(!_fsOn); }
+function settingsFill(){
+  for(const k of ['master','music','sfx','steps']){
+    const id='set'+k[0].toUpperCase()+k.slice(1), el=document.getElementById(id), v=document.getElementById(id+'V');
+    if(el) el.value=Math.round(SETTINGS[k]*100);
+    if(v) v.textContent=Math.round(SETTINGS[k]*100);
+  }
+  fsLabel();
+}
+function settingsSet(k,pct){
+  SETTINGS[k]=Math.max(0,Math.min(1,(+pct||0)/100));
+  settingsSave(); applyVolumes();
+  try{ const v=document.getElementById('set'+k[0].toUpperCase()+k.slice(1)+'V'); if(v) v.textContent=Math.round(SETTINGS[k]*100); }catch(e){}
+}
+function settingsTab(name){
+  for(const b of document.querySelectorAll('.setTab')) b.classList.toggle('on',b.dataset.tab===name);
+  for(const t of ['sound','controls','game','info']){ const el=document.getElementById('setSec-'+t); if(el) el.style.display=(t===name)?'flex':'none'; }
+}
+function openSettings(onClose){
+  _settingsReturn=onClose||null; settingsOpen=true;
+  settingsFill(); settingsTab('sound');
+  try{ aimLabel(); losLabel(); }catch(e){}
+  document.getElementById('settingsOv').style.display='flex';
+}
+function closeSettings(){
+  if(!settingsOpen) return;
+  settingsOpen=false;
+  document.getElementById('settingsOv').style.display='none';
+  const f=_settingsReturn; _settingsReturn=null; if(typeof f==='function') f();
+}
+(function(){
+  if(typeof document==='undefined') return;
+  const on2=(el,fn)=>{ if(!el) return;
+    el.addEventListener('click',e=>{e.preventDefault();fn(e);});
+    el.addEventListener('touchend',e=>{e.preventDefault();fn(e);},{passive:false}); };
+  const on=(id,fn)=>on2(document.getElementById(id),fn);
+  for(const k of ['master','music','sfx','steps']){
+    const el=document.getElementById('set'+k[0].toUpperCase()+k.slice(1)); if(!el) continue;
+    el.addEventListener('input',()=>settingsSet(k,el.value));
+    // let him hear the level he chose
+    el.addEventListener('change',()=>{ try{ if(k==='steps') playSound('step_stone',0.8*SETTINGS.steps); else if(k!=='music') playSound('equip_click',0.8); }catch(e){} });
+  }
+  on('setFs',fsToggle);
+  on('setDone',closeSettings);
+  for(const b of document.querySelectorAll('.setTab')) on2(b,()=>settingsTab(b.dataset.tab));
+  // HOW TO PLAY from here comes back here
+  on('setHowTo',()=>{ document.getElementById('settingsOv').style.display='none'; openHowTo(()=>{ if(settingsOpen) document.getElementById('settingsOv').style.display='flex'; }); });
+  try{ const v=document.getElementById('setVersion'); if(v) v.textContent='Version '+GAME_VERSION+(DESKTOP?' · PC':''); const tt=document.getElementById('setTouch'); if(tt&&!isTouchDevice) tt.style.display='none'; }catch(e){}
+  on('setTips',()=>{ try{localStorage.removeItem(TUT_SEEN_KEY);}catch(e){} showToast('THE FIRST RUN TIPS WILL SHOW AGAIN',1800); });
+  on('pbSettings',()=>{ document.getElementById('pauseOv').style.display='none'; openSettings(()=>{ if(pauseOpen) document.getElementById('pauseOv').style.display='flex'; }); });
+  // The title menu is rebuilt and its listeners are dropped each time, so these two are caught here, before the menu's own handler
+  let _last=0;
+  const menuTap=e=>{
+    const id=e.target&&e.target.id; if(id!=='btnSettings'&&id!=='btnQuitDesktop') return;
+    e.preventDefault(); e.stopPropagation();
+    const now=Date.now(); if(now-_last<350) return; _last=now;
+    if(id==='btnSettings') openSettings(); else if(DESKTOP) DESKTOP.quit();
+  };
+  document.addEventListener('click',menuTap,true);
+  document.addEventListener('touchend',menuTap,{capture:true,passive:false});
+  document.addEventListener('keydown',e=>{
+    if(e.key==='Enter'&&e.altKey){ e.preventDefault(); fsToggle(); return; }
+    if(DESKTOP&&e.key==='F11'){ e.preventDefault(); fsToggle(); return; } // the PC app takes F11 itself first; this is the spare
+    if(settingsOpen&&e.key==='Escape'){ e.preventDefault(); e.stopPropagation(); closeSettings(); }
+  },true);
+  document.addEventListener('fullscreenchange',()=>{ if(!DESKTOP){ _fsOn=!!document.fullscreenElement; fsLabel(); } });
+  if(DESKTOP){ try{ DESKTOP.onFullscreen(v=>{ _fsOn=!!v; fsLabel(); }); DESKTOP.isFullscreen().then(v=>{ _fsOn=!!v; fsLabel(); }); }catch(e){} }
+  // Words for a mouse where the phone says TAP
+  try{
+    if(!isTouchDevice){
+      const set=(id,t)=>{ const el=document.getElementById(id); if(el) el.textContent=t; };
+      set('splashTapHint','PRESS ANY KEY');
+      set('contractHint','CLICK TO ACCEPT · PAID IN GOLD ON ESCAPE · FAIL = NO PAY');
+      set('bpHint','CLICK AN ITEM, THEN CLICK A HOTBAR SLOT');
+      const lu=document.querySelector('#levelUpOv .luSub'); if(lu) lu.textContent='Click one to select it, then confirm';
+    }
+  }catch(e){}
+})();
+
+// ═══════════════════════════════════════
+// GAMEPAD (docs/PC_POLISH.md). A standard-layout controller, read once a frame.
+// In a run: left stick or d-pad walks, A is the interact button (hold), X or the right trigger
+// uses the weapon, the right stick aims it, LB and RB change the hotbar slot, Y opens the pack,
+// START pauses. In any menu: d-pad or stick moves a gold ring over the buttons, A presses the
+// one it is on, B goes back, the right stick scrolls.
+// It drives the same functions the keys and the touch buttons call, so nothing in the game
+// knows a controller exists except movement (GP.mx, GP.my) and the prompts (inputPrompts).
+// ═══════════════════════════════════════
+const GP_DEAD=0.3, GP_NAV_FIRST=320, GP_NAV_NEXT=150;
+function inputPrompts(){
+  // the HOLD prompts name the button he is really using
+  if(GP.used){ holdKey='HOLD Ⓐ'; holdFire='HOLD Ⓧ'; }
+  else { holdKey=isTouchDevice?'HOLD 🔧':'HOLD E'; holdFire=isTouchDevice?'HOLD 🔥':'HOLD F'; }
+}
+function gpPad(){
+  try{
+    const ps=(typeof navigator!=='undefined'&&navigator.getGamepads)?navigator.getGamepads():[];
+    for(const p of ps) if(p&&p.connected!==false&&p.buttons&&p.buttons.length>=10&&p.axes) return p;
+  }catch(e){}
+  return null;
+}
+function gpMenuMode(){ return phase!=='PLAY'||pauseOpen||backpackOpen||settingsOpen||tutorialFrozen()||GP.covered; }
+// A safety net: some screen with buttons is in front of the board though the run is still going (looked at four times a second)
+function gpCovered(){
+  try{
+    const r=cv.getBoundingClientRect(); let el=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+    if(!el||el===cv||el===fogCv) return false;
+    for(;el&&el!==document.body&&el!==wrap;el=el.parentElement){
+      for(const b of el.querySelectorAll('button')){ const q=b.getBoundingClientRect(); if(q.width>2&&q.height>2) return true; }
+    }
+  }catch(e){}
+  return false;
+}
+function gpLetGo(){
+  // the stick and the held button are released (a menu opened, or the controller was unplugged)
+  GP.mx=0; GP.my=0; GP.moving=false;
+  if(GP.aim){ GP.aim=false; AIM.ptr=null; }
+  if(GP.holdA){
+    GP.holdA=false; interactButtonHeld=false;
+    if(digging) cancelDig();
+    if(hidingMine) cancelHide();
+    if(doorOpening) cancelDoorOpen();
+  }
+}
+function gpHotbarStep(dir){
+  if(!P||!P.hotbar) return;
+  const n=P.hotbar.length; let i=P.hotbar.indexOf(P.activeWeapon); if(i<0) i=dir>0?-1:n;
+  for(let k=0;k<n;k++){ i=(i+dir+n)%n; if(P.hotbar[i]){ P.activeWeapon=P.hotbar[i]; updateHUD(); try{playSound('equip_click',0.5);}catch(e){} return; } }
+}
+function gpStep(pad,now){
+  const B=i=>{ const b=pad.buttons[i]; return !!(b&&(b.pressed||b.value>0.5)); };
+  const hit=i=>B(i)&&!GP.prev[i];
+  let lx=pad.axes[0]||0, ly=pad.axes[1]||0; const rx=pad.axes[2]||0, ry=pad.axes[3]||0;
+  if(B(14)) lx=-1; if(B(15)) lx=1; if(B(12)) ly=-1; if(B(13)) ly=1;
+  const lm=Math.hypot(lx,ly), rm=Math.hypot(rx,ry);
+  let any=lm>0.5||rm>0.5; for(let i=0;i<pad.buttons.length&&!any;i++) if(B(i)) any=true;
+  if(any&&!GP.used){ GP.used=true; inputPrompts(); }
+  GP.on=true;
+  if(gpMenuMode()){
+    gpLetGo();
+    gpMenu(pad,now,B,hit,lx,ly,ry);
+  } else {
+    GP.focus=null;
+    // walk
+    if(lm>GP_DEAD){ GP.mx=lx; GP.my=ly; GP.moving=true; } else { GP.mx=0; GP.my=0; GP.moving=false; }
+    // aim a ranged weapon with the right stick
+    if(rm>0.5&&aimRanged()){ AIM.ptr=Math.atan2(ry,rx); GP.aim=true; }
+    else if(GP.aim){ GP.aim=false; AIM.ptr=null; }
+    // A: the interact button. Held, it lifts, digs, opens and defuses just as E does.
+    if(hit(0)){ GP.holdA=true; interactButtonHeld=true; playerInteract(); }
+    else if(GP.holdA&&!B(0)){
+      GP.holdA=false; interactButtonHeld=false;
+      if(digging){cancelDig();showToast('DIG CANCELLED',600);}
+      if(hidingMine){cancelHide();showToast('CANCELLED',600);}
+      if(doorOpening){cancelDoorOpen();showToast('DOOR CANCELLED',600);}
+    }
+    if(hit(2)||hit(7)) playerFire(GP.aim?AIM.ptr:undefined);
+    if(hit(4)) gpHotbarStep(-1);
+    if(hit(5)) gpHotbarStep(1);
+    if(hit(3)) toggleBackpack();
+    if(hit(1)){ cancelDefuse(); cancelHide(); }
+    if(hit(9)) togglePause();
+  }
+  for(let i=0;i<pad.buttons.length;i++) GP.prev[i]=B(i);
+}
+// ── Menus ──
+function gpTargets(){
+  const out=[], W=window.innerWidth, H=window.innerHeight;
+  const all=document.querySelectorAll('button,input,select,a,div,span,label,li,td,canvas');
+  for(const el of all){
+    const r=el.getBoundingClientRect();
+    if(r.width<6||r.height<6||r.bottom<2||r.top>H-2||r.right<2||r.left>W-2) continue;
+    const tag=el.tagName, native=(tag==='BUTTON'||tag==='INPUT'||tag==='SELECT'||tag==='A');
+    if(native){ if(el.disabled) continue; }
+    else {
+      if(r.width>W*0.6&&r.height>H*0.6) continue;               // a whole-screen tap area is not a button
+      if(getComputedStyle(el).cursor!=='pointer') continue;
+      const par=el.parentElement;                                 // cursor is inherited: only the element that sets it counts
+      if(par&&getComputedStyle(par).cursor==='pointer') continue;
+    }
+    const cx=Math.max(1,Math.min(W-1,r.left+r.width/2)), cy=Math.max(1,Math.min(H-1,r.top+r.height/2));
+    const top=document.elementFromPoint(cx,cy);
+    if(!top||!(el===top||el.contains(top))) continue;             // something is in front of it
+    out.push({el,cx,cy});
+  }
+  return out;
+}
+function gpFocusOk(){
+  const el=GP.focus; if(!el||!el.isConnected) return false;
+  const r=el.getBoundingClientRect(); if(r.width<2||r.height<2) return false;
+  const top=document.elementFromPoint(Math.max(1,Math.min(window.innerWidth-1,r.left+r.width/2)),Math.max(1,Math.min(window.innerHeight-1,r.top+r.height/2)));
+  return !!top&&(el===top||el.contains(top));
+}
+function gpFirst(ts){
+  // where the ring starts: a main button if one is showing, else the highest thing on the screen
+  ts=ts||gpTargets(); if(!ts.length) return null;
+  for(const id of ['btnStart','pbContinue','setDone','pcFormSubmit','shopEnter']){ const m=ts.find(t=>t.el.id===id); if(m) return m.el; }
+  const b=ts.filter(t=>t.el.tagName==='BUTTON'); const pool=b.length?b:ts;
+  pool.sort((a,c)=>(a.cy-c.cy)||(a.cx-c.cx));
+  return pool[0].el;
+}
+function gpScroller(from){
+  let el=from||document.elementFromPoint(window.innerWidth/2,window.innerHeight/2);
+  for(;el&&el!==document.body;el=el.parentElement){
+    if(el.scrollHeight>el.clientHeight+4){ const oy=getComputedStyle(el).overflowY; if(oy==='auto'||oy==='scroll') return el; }
+  }
+  return null;
+}
+function gpMove(dx,dy){
+  const ts=gpTargets(); if(!ts.length){ GP.focus=null; return; }
+  if(!gpFocusOk()){ GP.focus=gpFirst(ts); return; }
+  const r=GP.focus.getBoundingClientRect(), fx=r.left+r.width/2, fy=r.top+r.height/2;
+  let best=null, bs=1e9;
+  for(const t of ts){
+    if(t.el===GP.focus) continue;
+    const ox=t.cx-fx, oy=t.cy-fy, along=ox*dx+oy*dy, across=Math.abs(ox*dy)+Math.abs(oy*dx);
+    if(along<6||across>along*1.6) continue;                      // only what lies that way, not something beside him and a hair further on
+    const sc=along+across*2.5; if(sc<bs){ bs=sc; best=t.el; }
+  }
+  if(best){ GP.focus=best; try{ best.scrollIntoView({block:'nearest'}); }catch(e){} }
+  else if(dy){ const sc=gpScroller(GP.focus); if(sc) sc.scrollTop+=dy*140; } // nothing further that way on screen: there may be more below
+}
+function gpPress(el){
+  if(!el) return;
+  const tag=el.tagName, type=(el.type||'').toLowerCase();
+  if(tag==='INPUT'&&type==='range') return;
+  if(tag==='INPUT'||tag==='SELECT'){ try{el.focus();}catch(e){} if(type==='checkbox'||type==='radio') el.click(); return; }
+  el.click();
+}
+function gpBackBtn(){
+  // the way out of the screen on top: its BACK, CLOSE, DONE or CANCEL button, even when that is scrolled out of sight
+  let root=document.elementFromPoint(window.innerWidth/2,window.innerHeight/2);
+  while(root&&root.parentElement&&root.parentElement!==document.body) root=root.parentElement;
+  if(!root||root===document.body) return null;
+  for(const el of root.querySelectorAll('button')){
+    const r=el.getBoundingClientRect(); if(r.width<2||r.height<2||el.disabled) continue;
+    if(/^(✕|×|x|back|back to title|return to title|close|got it\b.*close|cancel|done|skip shop)$/i.test((el.textContent||'').trim())) return el;
+  }
+  return null;
+}
+function gpBack(){
+  if(settingsOpen){ closeSettings(); return; }
+  if(backpackOpen){ toggleBackpack(false); return; }
+  const m=gpBackBtn(); if(m){ m.click(); return; }
+  if(pauseOpen&&document.getElementById('pauseOv').style.display!=='none') togglePause(false);
+}
+function gpMenu(pad,now,B,hit,lx,ly,ry){
+  if(tutorialFrozen()){ if(hit(0)) tutorialContinue(); return; }
+  // one step per push, then repeats while it is held
+  let dx=0,dy=0;
+  if(Math.abs(lx)>0.55||Math.abs(ly)>0.55){ if(Math.abs(lx)>Math.abs(ly)) dx=lx>0?1:-1; else dy=ly>0?1:-1; }
+  if(!dx&&!dy){ GP.navHeld=false; }
+  else if(!GP.navHeld||now>=GP.navAt){
+    GP.navAt=now+(GP.navHeld?GP_NAV_NEXT:GP_NAV_FIRST); GP.navHeld=true;
+    const f=GP.focus;
+    if(dx&&f&&f.tagName==='INPUT'&&(f.type||'')==='range'&&gpFocusOk()){
+      const st=(+f.step||1), v=Math.max(+f.min||0,Math.min(+f.max||100,(+f.value||0)+dx*st));
+      f.value=v; f.dispatchEvent(new Event('input',{bubbles:true})); f.dispatchEvent(new Event('change',{bubbles:true}));
+    } else gpMove(dx,dy);
+  }
+  if(Math.abs(ry)>GP_DEAD){ const sc=gpScroller(gpFocusOk()?GP.focus:null)||gpScroller(null); if(sc) sc.scrollTop+=ry*16; }
+  if(hit(0)){ if(gpFocusOk()) gpPress(GP.focus); else GP.focus=gpFirst(); }
+  if(hit(1)) gpBack();
+  if(hit(9)&&pauseOpen&&!settingsOpen&&document.getElementById('pauseOv').style.display!=='none') togglePause(false);
+}
+function gpRing(now){
+  const ring=document.getElementById('gpRing'); if(!ring) return;
+  if(!GP.used||!gpMenuMode()||tutorialFrozen()){ ring.style.display='none'; return; }
+  if(!gpFocusOk()){ GP.focus=null; if(now>=(GP._lookAt||0)){ GP._lookAt=now+250; GP.focus=gpFirst(); } }
+  if(!GP.focus){ ring.style.display='none'; return; }
+  const r=GP.focus.getBoundingClientRect();
+  ring.style.display='block';
+  ring.style.left=(r.left-4)+'px'; ring.style.top=(r.top-4)+'px'; ring.style.width=(r.width+8)+'px'; ring.style.height=(r.height+8)+'px';
+}
+function gpFrame(ts){
+  try{
+    const pad=gpPad(), now=(typeof ts==='number')?ts:Date.now();
+    if(pad&&now>=(GP._covAt||0)){ GP._covAt=now+250; GP.covered=(phase==='PLAY')&&gpCovered(); }
+    if(pad) gpStep(pad,now); else if(GP.on){ GP.on=false; gpLetGo(); }
+    gpRing(now);
+  }catch(e){ try{crashLog('gamepad',e&&e.message,e&&e.stack);}catch(_){ } }
+  GP._raf=requestAnimationFrame(gpFrame);
+}
+function gpStart(){ if(GP._raf||typeof requestAnimationFrame!=='function') return; GP._raf=requestAnimationFrame(gpFrame); }
+(function(){
+  if(typeof window==='undefined') return;
+  try{
+    window.addEventListener('gamepadconnected',gpStart);
+    if(gpPad()) gpStart();
+    // the mouse or a key takes over again: the ring goes and the prompts name the keys
+    const back=()=>{ if(GP.used){ GP.used=false; inputPrompts(); } };
+    window.addEventListener('mousemove',back,{passive:true});
+    window.addEventListener('keydown',back,{passive:true});
+  }catch(e){}
+})();
 
 // Kick off button wiring at page load
 (function(){
