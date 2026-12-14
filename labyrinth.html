@@ -2897,11 +2897,11 @@ const VS_BOT_HEAR=9, VS_BOT_SKILL=0.8, VS_HEAD_MS=10000; // how sharp a bot adve
 const VS_TIER=3, VS_RUNS=10; // the maze every round is built for: Tier III pace, the 71 by 55 maze
 const VS_KIND_ROUND={classic:1,tactician:2,bruiser:3,scout:4,blind:4}; // the round a Minotaur kind opens in
 const VS_ABIL=[
-  {id:'horn', name:'LISTENING HORN', cost:200,desc:'Adventurer steps show as dots on the edge of the screen, out to 30 tiles',bot:false},
-  {id:'scent',name:'SCENT SIGHT',    cost:120,desc:'A noticed adventurer\'s trail stays in sight three times as long',bot:false},
-  {id:'far',  name:'FAR SIGHT',      cost:150,desc:'Notice adventurers 3 tiles farther off',bot:true},
-  {id:'rush', name:'BULL RUSH',      cost:150,desc:'INTERACT: a 3 second burst of speed, then 20 seconds to recover',bot:true},
-  {id:'stone',name:'TRACKER\'S STONE',cost:180,desc:'INTERACT (when the rush is spent): once a round, see every adventurer through the walls for 10 seconds',bot:false},
+  {id:'horn', icon:'📯',name:'LISTENING HORN', cost:200,desc:'Adventurer steps show as dots on the edge of the screen, out to 30 tiles',bot:false},
+  {id:'scent',icon:'👃',name:'SCENT SIGHT',    cost:120,desc:'A noticed adventurer\'s trail stays in sight three times as long',bot:false},
+  {id:'far',  icon:'🔭',name:'FAR SIGHT',      cost:150,desc:'Notice adventurers 3 tiles farther off',bot:true},
+  {id:'rush', icon:'💨',name:'BULL RUSH',      cost:150,desc:'Slot or INTERACT: a 3 second burst of speed, then 20 seconds to recover',bot:true},
+  {id:'stone',icon:'🔮',name:'TRACKER\'S STONE',cost:180,desc:'Slot or INTERACT: once a round, see every adventurer through the walls for 10 seconds',bot:false},
 ];
 const VS_ADV_SHOP=['extraHP','startSpeed','longStun','extraWeapon','compass','wideFog','mineDetect','xray','horn','quickDefuse','pickaxe','stunbow'];
 function vsMinoSide(){ return !!(vsMode&&VS&&VS.myMino); } // this device is steering a Minotaur this round
@@ -3145,6 +3145,7 @@ function vsTick(dt){
     if(!last||last.r!==pl.r||last.c!==pl.c){ pl._movedAt=VS.t; tr.push({r:pl.r,c:pl.c,t:VS.t,n:!!(myE&&vsMinoSees(pl))}); if(tr.length>60) tr.shift(); }
   }
   VS.pings=VS.pings.filter(k=>k.until>VS.t);
+  if(myE) vsSlotsTick();
   // ── captives: rescue, or lost ──
   let cry=false;
   for(const pl of players){
@@ -3206,28 +3207,70 @@ function minoSwing(E){
   return true;
 }
 // The interact button and the ability slots while steering a Minotaur
+// What a person steering a Minotaur can use, in the order of the slots on the bar: its kind's own trick first,
+// then the abilities bought. (Listening Horn, Scent Sight and Far Sight work by themselves and take no slot.)
+function vsSlots(E){
+  const out=[]; if(!E) return out;
+  if(E.vDef&&E.vDef.mineLayer) out.push({id:'mine',icon:'💣',name:'MINE'});
+  if(E.abil&&E.abil.rush) out.push({id:'rush',icon:'💨',name:'RUSH'});
+  if(E.abil&&E.abil.stone) out.push({id:'stone',icon:'🔮',name:'STONE'});
+  return out;
+}
+function vsSlotReady(E,id){
+  if(id==='mine') return (E._mineReady||0)<=VS.t;
+  if(id==='rush') return (E._rushReady||0)<=VS.t;
+  if(id==='stone') return !VS.stoneUsed;
+  return false;
+}
+function vsSlotLabel(E,s){
+  if(s.id==='mine') return vsSlotReady(E,'mine')?'MINE':Math.ceil((E._mineReady-VS.t)/1000)+'s';
+  if(s.id==='rush') return (E._rushUntil||0)>VS.t?'RUSHING':vsSlotReady(E,'rush')?'RUSH':Math.ceil((E._rushReady-VS.t)/1000)+'s';
+  if(s.id==='stone') return VS.stoneUntil>VS.t?'LIT':VS.stoneUsed?'SPENT':'STONE';
+  return s.name;
+}
+// The bar at the bottom while steering a Minotaur: one slot for each thing it can use, with its own picture
+function vsRenderSlots(){
+  const hud=document.getElementById('weaponHUD'); if(!hud) return;
+  hud.innerHTML='';
+  const E=VS.myMino, list=vsSlots(E);
+  for(let i=0;i<5;i++){
+    const s=list[i], el=document.createElement('div');
+    el.className='wslot'+(s?'':' empty');
+    el.innerHTML='<span class="wkey">'+(i+1)+'</span>'+(s?'<span class="vsSlotIcon" style="font-size:20px;line-height:1.1;">'+s.icon+'</span><span class="wlabel" id="vsSlot_'+s.id+'" style="--lf:.85">'+vsSlotLabel(E,s)+'</span>':'·');
+    if(s){ let last=0; const use=e=>{ if(e){ e.preventDefault(); e.stopPropagation(); } const n=Date.now(); if(n-last<350) return; last=n; vsMinoAct(s.id); };
+      el.addEventListener('click',use); el.addEventListener('touchend',use,{passive:false}); }
+    hud.appendChild(el);
+  }
+  const w=document.getElementById('sWeap'); if(w) w.textContent=(E.weapon&&E.weapon.def)?E.weapon.def.name:'FISTS';
+}
+function vsSlotsTick(){
+  const E=VS.myMino; if(!E||(VS._slotAt||0)>VS.t) return; VS._slotAt=VS.t+250;
+  for(const s of vsSlots(E)){ const el=document.getElementById('vsSlot_'+s.id); if(el){ const t=vsSlotLabel(E,s); if(el.textContent!==t) el.textContent=t; if(el.parentNode&&el.parentNode.style) el.parentNode.style.opacity=vsSlotReady(E,s.id)?'1':'0.5'; } }
+}
+// A slot, a number key or INTERACT while steering a Minotaur. Each press speaks only of the thing it used.
 function vsMinoAct(what){
   const E=VS&&VS.myMino; if(!E||phase!=='PLAY') return;
-  if(what==='use'){ // INTERACT: a Tactician's mine when it is ready, else the Bull Rush when it is ready, else the Stone
-    if(E.vDef&&E.vDef.mineLayer&&(E._mineReady||0)<=VS.t) what='mine';
-    else if(E.abil.rush&&(E._rushReady||0)<=VS.t) what='rush';
-    else if(E.abil.stone&&!VS.stoneUsed) what='stone';
-    else what=E.abil.rush?'rush':E.abil.stone?'stone':(E.vDef&&E.vDef.mineLayer)?'mine':'none';
+  if(what==='use'){ // INTERACT: the first thing on the bar that is ready
+    const list=vsSlots(E);
+    if(!list.length){ showToast('NOTHING TO USE YET. FIRE SWINGS',1300); return; }
+    what=(list.find(s=>vsSlotReady(E,s.id))||list[0]).id;
   }
   if(what==='mine'){
     if(!(E.vDef&&E.vDef.mineLayer)) return;
-    if((E._mineReady||0)>VS.t){ showToast('NEXT MINE IN '+Math.ceil((E._mineReady-VS.t)/1000)+'s',900); return; }
-    if(!traps.some(t=>t.r===E.r&&t.c===E.c)){ traps.push({r:E.r,c:E.c,owner:'enemy',def:WEAPONS.mine}); E._mineReady=VS.t+10000;
-      try{ playSoundAt('mine_place',0.6,0,E.r,E.c); }catch(e){} showToast('MINE LAID',900); }
+    if(!vsSlotReady(E,'mine')){ showToast('💣 NEXT MINE IN '+Math.ceil((E._mineReady-VS.t)/1000)+'s',900); return; }
+    if(traps.some(t=>t.r===E.r&&t.c===E.c)){ showToast('💣 A MINE LIES HERE ALREADY',900); return; }
+    traps.push({r:E.r,c:E.c,owner:'enemy',def:WEAPONS.mine}); E._mineReady=VS.t+10000;
+    try{ playSoundAt('mine_place',0.6,0,E.r,E.c); }catch(e){} showToast('💣 MINE LAID',900);
   } else if(what==='rush'){
-    if(!E.abil.rush){ showToast('NO BULL RUSH: BUY IT AT THE MERCHANT',1200); return; }
-    if(!vsRush(E)) showToast('RUSH READY IN '+Math.ceil(((E._rushReady||0)-VS.t)/1000)+'s',900);
-    else showToast('BULL RUSH',700);
+    if(!E.abil.rush) return;
+    if(vsRush(E)) showToast('💨 BULL RUSH',700);
+    else showToast('💨 RUSH READY IN '+Math.ceil(((E._rushReady||0)-VS.t)/1000)+'s',900);
   } else if(what==='stone'){
-    if(!E.abil.stone){ showToast('NO TRACKER\'S STONE: BUY IT AT THE MERCHANT',1200); return; }
-    if(VS.stoneUsed){ showToast('THE STONE IS SPENT',900); return; }
-    VS.stoneUsed=true; VS.stoneUntil=VS.t+VS_STONE_MS; showToast('THE STONE SHOWS THEM ALL',1600);
-  } else showToast('FIRE SWINGS. BUY ABILITIES AT THE MERCHANT',1400);
+    if(!E.abil.stone) return;
+    if(VS.stoneUsed){ showToast('🔮 THE STONE IS SPENT FOR THIS ROUND',1000); return; }
+    VS.stoneUsed=true; VS.stoneUntil=VS.t+VS_STONE_MS; showToast('🔮 THE STONE SHOWS THEM ALL',1600);
+  }
+  VS._slotAt=0; vsSlotsTick();
 }
 // An adventurer's footstep, as a Minotaur with the Listening Horn hears it: a dot on the edge of the screen
 function vsStepHeard(pl){
@@ -3346,10 +3389,10 @@ function vsStop(){
   } else {
     h+='<div style="font-size:9px;letter-spacing:2px;color:#cdb978;margin:4px 0;">YOUR KIND (FREE)</div>';
     for(const k of Object.keys(VS_KIND_ROUND)){ const open=VS_KIND_ROUND[k]<=VS.round+1, v=VARIANTS[k], sel=me.kind===k;
-      h+='<button id="vsKind_'+k+'" style="'+VS_BTN+(sel?'border-color:#80e860;':open?'':'opacity:.4;')+'">'+vsEsc(v.name)+(sel?' <span style="color:#80e860">CHOSEN</span>':open?'':' <span style="color:#9d9070">OPENS IN ROUND '+VS_KIND_ROUND[k]+'</span>')+'<br><span style="font-size:8px;color:#9d9070;">'+vsEsc(v.desc)+'</span></button>'; }
+      h+='<button id="vsKind_'+k+'" style="'+VS_BTN+(sel?'border-color:#80e860;':open?'':'opacity:.4;')+'">'+headHTML(k,14)+' '+vsEsc(v.name)+(sel?' <span style="color:#80e860">CHOSEN</span>':open?'':' <span style="color:#9d9070">OPENS IN ROUND '+VS_KIND_ROUND[k]+'</span>')+'<br><span style="font-size:8px;color:#9d9070;">'+vsEsc(v.desc)+'</span></button>'; }
     h+='<div style="font-size:9px;letter-spacing:2px;color:#cdb978;margin:6px 0 4px;">ABILITIES</div>';
     for(const a of VS_ABIL){ const own=!!me.abil[a.id];
-      h+='<button id="vsBuy_'+a.id+'" style="'+VS_BTN+(own?'border-color:#80e860;':me.gold<a.cost?'opacity:.45;':'')+'">'+vsEsc(a.name)+' <span style="color:var(--gold)">'+(own?'BOUGHT':a.cost)+'</span><br><span style="font-size:8px;color:#9d9070;">'+vsEsc(a.desc)+'</span></button>'; }
+      h+='<button id="vsBuy_'+a.id+'" style="'+VS_BTN+(own?'border-color:#80e860;':me.gold<a.cost?'opacity:.45;':'')+'">'+a.icon+' '+vsEsc(a.name)+' <span style="color:var(--gold)">'+(own?'BOUGHT':a.cost)+'</span><br><span style="font-size:8px;color:#9d9070;">'+vsEsc(a.desc)+'</span></button>'; }
   }
   h+='</div><button id="vsNext" style="margin-top:8px;">START ROUND '+(VS.round+1)+'</button>'+
      '<button id="vsQuit" style="margin-top:4px;padding:6px 16px;background:transparent;border:1px solid var(--dim);color:var(--dim);font-family:\'Cinzel\',serif;font-size:9px;letter-spacing:2px;cursor:pointer;border-radius:3px;">LEAVE THE MATCH</button>';
@@ -10600,6 +10643,7 @@ function fitRunMods(el){
 }
 function updateHUD(){
   renderRunMods();
+  if(vsMinoSide()){ vsRenderSlots(); updateHealthHUD(); return; } // steering a Minotaur: its own slots, not an adventurer's weapons
   const hud=document.getElementById('weaponHUD');
   hud.innerHTML='';
   // Exactly 5 fixed slots — overflow lives in the backpack, never on the canvas
@@ -12668,7 +12712,8 @@ document.addEventListener('keydown',e=>{
   }
   else{
     const num=parseInt(e.key);
-    if(!isNaN(num)&&num>=1&&num<=5){
+    if(!isNaN(num)&&num>=1&&num<=5&&vsMinoSide()){ const s=vsSlots(VS.myMino)[num-1]; if(s) vsMinoAct(s.id); }
+    else if(!isNaN(num)&&num>=1&&num<=5){
       const w=P.hotbar[num-1];
       if(w){P.activeWeapon=w;updateHUD();}
     }
@@ -13735,7 +13780,15 @@ function drawPlayer(){
   ctx.restore();
 }
 
+// A Minotaur fills four squares and its place (E.rx,E.ry) is the middle of the bottom right one. It is drawn
+// about the point where the four meet, the way the adventurer is drawn about the middle of his one square
+// (a large figure on a 2 by 2 base beside a medium one): half a tile left, and its body centred on that cross.
+const MINO_DRAW_DX=-0.5, MINO_DRAW_DY=0.35;
 function drawMinotaur(E){
+  ctx.save(); ctx.translate(T*MINO_DRAW_DX,T*MINO_DRAW_DY);
+  try{ drawMinotaurBody(E); } finally { ctx.restore(); }
+}
+function drawMinotaurBody(E){
   if(E.alive===false){ // slain: only his body, if his sheet has a death row
     const pose=pxEnemyPose(E), sm=(E.vDef&&E.vDef.drawSizeMult)||1.0;
     if(pose.id) PX.draw(ctx,pose.id,pose.name,pose.dir,pose.t,E.rx,E.ry+T*PX_MINO_FOOT,pxEnemyFigH(pose.id,sm),{once:true});

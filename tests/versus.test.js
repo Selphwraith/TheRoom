@@ -229,3 +229,32 @@ test('versus: the merchant list can be scrolled by touch, and a slide is not a t
   const w = src.slice(src.indexOf('function vsWire('), src.indexOf('function vsWire(') + 900);
   assert(/clientY-y0\)>10/.test(w) && /return; \} \/\/ a scroll/.test(w), 'a finger that moved more than 10 px does not buy');
 });
+
+test('versus: a Minotaur\'s bar holds one slot for each thing it can use, each with its own picture, and each press speaks of itself', () => {
+  const g = match(624); g.eval('vsNextRound()'); g.eval('players.forEach(p=>{ p.alive=false; p.out=true; p.lost=true; });'); g.tick(16);
+  g.eval('VS.teams[0].m[0].gold=2000; vsPickKind("tactician"); vsBuy("rush"); vsBuy("stone"); vsBuy("far"); vsNextRound()');
+  g.eval('var E=VS.myMino; VS.t=VS_HEAD_MS+1; var _t=[]; var _st=showToast; showToast=function(m){ _t.push(String(m)); return _st.apply(null,arguments); };');
+  assertEq(g.eval('vsSlots(E).map(s=>s.id).join()'), 'mine,rush,stone', 'its own trick first, then what was bought; Far Sight takes no slot');
+  assertEq(g.eval('new Set(vsSlots(E).map(s=>s.icon)).size'), 3, 'three different pictures');
+  assertEq(g.eval('new Set(VS_ABIL.map(a=>a.icon)).size'), g.eval('VS_ABIL.length'), 'every ability has its own picture');
+  assert(g.eval('!!document.getElementById("vsSlot_mine")&&!!document.getElementById("vsSlot_rush")&&!!document.getElementById("vsSlot_stone")'), 'the bar shows them');
+  g.eval('vsMinoAct("mine")'); assert(g.eval('traps.some(t=>t.owner==="enemy"&&t.r===E.r&&t.c===E.c)'), 'a mine where it stands');
+  g.eval('_t.length=0; vsMinoAct("mine")'); assert(/NEXT MINE IN/.test(g.eval('_t.join("|")')) && !/STONE|RUSH/.test(g.eval('_t.join("|")')), 'the mine slot speaks only of the mine');
+  assertEq(g.eval('document.getElementById("vsSlot_mine").textContent'), '10s', 'and counts down on the bar');
+  g.eval('_t.length=0; playerInteract()'); assert(/BULL RUSH/.test(g.eval('_t.join("|")')), 'INTERACT takes the first one that is ready: the rush');
+  g.eval('_t.length=0; playerInteract()'); assert(/STONE SHOWS/.test(g.eval('_t.join("|")')), 'then the stone');
+  assert(g.eval('VS.stoneUntil>VS.t'), 'lit'); assertEq(g.eval('document.getElementById("vsSlot_stone").textContent'), 'LIT');
+  // a kind with nothing to use
+  g.eval('E.vDef=VARIANTS.classic; E.abil={}; _t.length=0; playerInteract()');
+  assert(/NOTHING TO USE/.test(g.eval('_t.join("|")')) && !/STONE|MERCHANT/.test(g.eval('_t.join("|")')), 'no talk of things it does not have');
+});
+
+test('a Minotaur is drawn about the middle of its four squares', () => {
+  const g = createGame({ seed: 625 }); g.eval('initGame()'); g.eval('phase="PLAY"');
+  assertEq(g.eval('MINO_DRAW_DX'), -0.5, 'half a tile left of its anchor square: the line between its two columns');
+  g.eval('var _tr=[]; var _ot=ctx.translate; ctx.translate=function(x,y){ _tr.push([x,y]); return _ot.apply(ctx,arguments); }; var E=enemies[0]; drawMinotaur(E);');
+  assert(g.eval('Math.abs(_tr[0][0]+T*0.5)<1e-6&&Math.abs(_tr[0][1]-T*MINO_DRAW_DY)<1e-6'), 'the whole figure, its glow and its name are shifted together');
+  // its body (PX_MINO_H tall, soles PX_MINO_FOOT below the anchor) is centred on the cross, as the adventurer is on his square
+  const mid = g.eval('(PX_MINO_FOOT+MINO_DRAW_DY)-PX_MINO_H/2'); assert(Math.abs(mid - (-0.5)) < 0.01, 'body centre on the cross: ' + mid);
+  const pm = g.eval('PX_PLAYER_FOOT-PX_PLAYER_H/2'); assert(Math.abs(pm) < 0.01, 'the adventurer is centred on his square: ' + pm);
+});
