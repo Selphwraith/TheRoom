@@ -25,6 +25,7 @@ The whole design, in one file. Every system has one chapter. To work on a system
   - [STEALTH_DESIGN](#stealth_design)
   - [MAGIC_MIRROR_DESIGN](#magic_mirror_design)
   - [MINOTAUR_VOICES_DESIGN](#minotaur_voices_design)
+  - [MULTIPLAYER_DESIGN](#multiplayer_design)
   - [LAZY_LOADING](#lazy_loading)
 - [PART 4: SOUND, ART, VIDEO AND CREDITS](#part-4-sound-art-video-and-credits)
   - [SOUNDS](#sounds)
@@ -1567,7 +1568,7 @@ Hunter Mode already lets a person play the Minotaur against an AI adventurer. Th
 | A | **Share codes.** Daily seeds and any run's seed as a short code or link (`?seed=...`). A friend plays the same maze. | No | The game is already deterministic by seed, which is how Daily works. |
 | B | **Trail Hunt.** Record a run's path (about 4 samples a second, a few KB). Another player plays the Minotaur hunting that recorded adventurer on the same seed. Score is time to catch. | No (the record travels as a code) | Honest limit: the recorded adventurer cannot react to you. It tests how well you predict a human's route, and it is a real puzzle, but it is not a live duel. |
 | C | **Shared leaderboard and run store.** Daily, Depth, Endless on one board. | **Yes** (small hosted store) | The local-only boards cannot be compared. This is also where cheating starts: decide how much to trust a score. |
-| D | **Live match, adventurer vs Minotaur.** | **Yes** (relay plus rules for who is right) | The game runs by frame time in floats, so exact lockstep is risky. Likely one client is authoritative. Treat as research first. |
+| D | **Live match, adventurer vs Minotaur.** | **Yes** (relay plus rules for who is right) | The game runs by frame time in floats, so exact lockstep is risky. Likely one client is authoritative. Treat as research first. **Designed on 14 Dec 2026, now a four against four team mode: chapter `MULTIPLAYER_DESIGN`.** |
 
 **Alex decides:** which hosted store (C), and whether D is wanted at all before the single-player ladder has been played.
 
@@ -2168,6 +2169,122 @@ Alex said "a couple" of choices, so three of each ambient sound and two of each 
 - Volumes (of the file's level): snort 0.4, growl 0.55, notice growl 0.95, roar 1.0. Pitch: Classic 1.0, Tactician 0.95, Bruiser 0.85, Scout 1.1, Blind One 1.05, with 5 percent of random wobble.
 - **Not done:** the real recordings; tuning the volumes and the gaps by ear; the Bruiser and Tactician having their own notice growl files.
 - **Recordings in (14 Dec 2026):** the ten files are cut from "Monster Growls and Grunt" by LaurenPonder (CC BY 4.0) with `scripts/cut_minotaur_voices.py`; the cut times are in chapter `SOUNDS`. Credited on the new CREDITS screen (main menu and SETTINGS, INFO) and in chapter `CREDITS_ATTRIBUTIONS`. Chosen by waveform, not by ear: the snorts are the least certain, because the source has only a few short grunt pulses.
+
+---
+
+### MULTIPLAYER_DESIGN
+
+*HORNFALL: Versus, up to four adventurers against up to four Minotaurs*
+
+Status: design only, 14 Dec 2026. No code changed. Alex's brief: a versus mode, up to four people on each team (adventurers and Minotaurs), and a way to stop the Minotaurs simply guarding the exit. His idea: the Minotaurs are not told exactly where the exit is, only a region that contains it, and the exit may sit anywhere in that region.
+
+#### What it is and why
+
+One maze, two teams. The adventurers must get out; the Minotaurs must stop them. A match is two rounds with the teams swapping sides, because the sides are not alike and a single round would only measure who drew the better one.
+
+Why it is worth building: the game's whole idea is a Minotaur that out-thinks a person. A person playing the Minotaur, and a team of them, is the same idea turned around. Almost everything the game needs already exists: five Minotaur kinds with real differences, hearing and scent, the Listening Horn dots, the global roar (made for this, see MINOTAUR_VOICES_DESIGN), a moving exit, traps, a shop.
+
+#### The rules (proposed)
+
+| Thing | Rule |
+|---|---|
+| Teams | 1 to 4 adventurers against 1 to 4 Minotaurs. Any mix is allowed (a 2 against 4 is a handicap game). A missing seat is filled by a bot or left empty, the host chooses. |
+| A round | Everyone starts together (adventurers at the start, Minotaurs spread near the middle). It ends when every adventurer has escaped or been caught, or the clock runs out. |
+| Adventurers win a round by | Getting out. Each one that escapes is out of the round and scores. The first one out scores a bonus. |
+| Minotaurs win a round by | Catching them. Each catch scores. Time running out with adventurers still in the maze counts for the Minotaurs. |
+| Caught | **Version 1: out for the round**, and he watches a teammate. A revive (a teammate stands on him for 3 s within 15 s) is a later option, once the first version is judged. |
+| A match | Two rounds, sides swapped. Higher total wins. A tie goes to the team that was faster. |
+| Round clock | About 6 minutes (to tune). Without a clock a team that hides can stall forever. |
+
+##### Same start for everyone
+
+Nothing from the single-player profile carries in: no perks, no gold, no levels. Before each round everyone spends **the same budget** (for example 400 gold, 30 seconds) in the ordinary shop: an adventurer on perks and items, a Minotaur on its kind and one trait. This keeps it fair, lets a new player be on equal terms with a veteran, and means a cheated profile cannot matter. Found items (weapons, powerups, mines) lie in the maze as now.
+
+##### What each side sees
+
+- **Adventurers:** as in single-player. Line of sight, the fog, what they remember. Teammates share what they have seen (one map memory for the team).
+- **Minotaurs:** they know the maze's layout (it is their labyrinth), but **not where the adventurers are**. They see an adventurer only in line of sight and within their own sight range (about 12 to 14 tiles, set per kind). Past that they have **hearing**: the Listening Horn's edge dots, as built, show where steps are, and quiet play (Soft Shoes, Stealthy, standing still, see STEALTH_DESIGN) hides from it. Scent trails (the AI's scent) can be shown as short fading marks. The Blind One keeps its identity: hearing only. Hunter Mode has no fog for the Minotaur, so this is new work.
+- **The roar** is the team call: it carries across the whole map with no direction (as built). Adventurers hear that someone was spotted but not where. A Minotaur's teammates also get a map ping at the spotted place for 3 s, so a pack can close in. That ping is the Minotaur team's only voice in version 1; no voice or text chat.
+
+##### The Minotaur kinds as classes
+
+Classic, Scout, Bruiser (breaks walls), Tactician (lays mines) and Blind One are already five different ways to play. A team may take duplicates; the budget shop prices them (a Bruiser costs more than a Classic). Their speeds are fixed per kind (no quickening clock for a person, who learns the maze themselves); the numbers are set by test, see "To measure".
+
+#### The exit: not a guard post
+
+The problem: if the Minotaurs know exactly where the exit is, the best play for all of them is to stand on it. Nothing else would be worth doing, and the adventurers could never win.
+
+**Assumption to confirm:** the adventurers know where the exit is, as a single-player run lets a player find it. The Minotaurs having to guess it, while the adventurers' moves give it away, is the heart of the mode.
+
+##### Recommended: the hint region (Alex's idea), with three helpers
+
+1. **A hint region, not a point.** The Minotaurs' map shows a faint disc. The true exit is placed **uniformly by area** inside it, not at its centre (so the centre is the least likely place to wait, and the edge the most). The disc lies wholly inside the maze and is centred on floor the Minotaurs can reach. A radius of about **22 percent of the shorter side**: about 10 tiles on the smallest maze (55 by 43) and 15 on the largest (87 by 67), which covers 12 to 14 percent of the floor. The exit is placed first, by the existing exit rules; the disc is then placed around it.
+2. **The disc shrinks.** At about a third and two thirds of the clock it contracts to a smaller disc **inside the old one** that still holds the exit (the new centre is chosen at random, as before). It stops hiding being a plan for the adventurers, puts them on a clock, and rewards the Minotaurs that searched instead of waiting.
+3. **The weary rule.** A Minotaur that stays within 6 tiles of one spot for 25 seconds turns WEARY: 30 percent slower, and it growls (so the adventurers hear it, with the usual range). It clears the moment it walks off. A guard post is made costly instead of being forbidden, and it needs no secret information, so it cannot leak where the exit is.
+4. **Searching leaves a trail the Minotaurs can read.** Adventurers heading for the exit are the Minotaurs' best clue (footsteps, scent, the Horn dots). That counter-play is the point: **the hint is a hint, and a good pack finds the exit by watching where the humans go.** Adventurers answer with decoy routes, quiet movement and noisemakers.
+
+##### Options, not recommended at first
+
+- **The shifting gate.** The first time a Minotaur comes within 6 tiles of the true exit, the exit moves once (the built Moving Exit does exactly this for a key: far from where it was, the adventurers are told the direction, and the disc moves with it). It solves a Minotaur that finds the exit early. It also throws away the adventurers' route, so it is a later choice.
+- **A ward.** Minotaurs cannot enter the 3 tiles around the exit. It works, but bumping into it tells them where the exit is, so it only helps if it is felt as a push and not shown.
+- **Several gates, one real.** The adventurers know which one; the Minotaurs cannot cover all of them. More work for the maze, and it dilutes the hint region.
+- **The last mouth is 1 wide and player-only.** The maze already has 1-wide passages a Minotaur (2 by 2) cannot enter. An exit whose last tiles are such a passage cannot be stood on, only watched from its mouth. It stacks well with the weary rule.
+
+#### How it is built
+
+The game is one browser page that runs by frame time in floats, so exact lockstep between phones is risky.
+
+| Question | Recommendation | Why |
+|---|---|---|
+| Who decides what is true | **One host player's game is the authority.** Others send inputs; the host sends back snapshots about 15 times a second (positions, states, items: a few KB). Each player predicts their own movement and is corrected. | No server has to run the game; the netcode is small; a Minotaur's tile steps are slow enough for 100 to 150 ms of delay. |
+| How people connect | **A tiny relay on the web**, a room by a short code (for example `HORN-4K7Q`) that only passes messages between the host and the others. | Peer to peer without a relay fails for some phones (a share of networks block it). A relay on a free cloud tier costs about nothing at this size. **Alex decides the host** (an account is needed). |
+| Cheating | Friends and codes only at first: no ranked play and no leaderboard until the server decides what is true. | A host can cheat. A later step is to run the same game on a server with no screen (the test harness already runs the game headless in Node), which would make the server the authority and fix it. |
+| Steam | Use Steam's lobbies and networking on the PC build later. The match rules do not change. | See STEAM_DESIGN. |
+| Drop out | A player who drops is replaced by a bot at once. | A round is never wrecked by a bad connection. |
+
+##### What has to change in the game
+
+The big cost: **the game assumes exactly one player** (`P`). The AI hunts `P`, the fog and the camera follow `P`, the win and death screens, the profile, the perks, the shop and the run save are all for one person. This must become a list of players, with one marked as "me" on each device. It is the riskiest single step, so single-player has to stay identical (a list of one) and every existing test must still pass.
+
+The pieces that can be reused:
+
+- A bot for each side: the AI Minotaur as it is (it fills empty Minotaur seats), and Hunter Mode's AI adventurer (empty adventurer seats).
+- A person-driven Minotaur: Hunter Mode already lets a person steer one.
+- Sound, stealth, the Horn dots, the roar, the moving exit, the shop, traps, the five Minotaur kinds.
+
+New: a lobby and room code, a ready check, rounds and scoring, the Minotaurs' limited view, the hint region, snapshots and prediction, the bot hand-over.
+
+#### Build order (each is its own branch)
+
+| Step | What | Model | Notes |
+|---|---|---|---|
+| 1 | **Versus against bots on one device.** One person plays either side; the rest are bots. Rules, scoring, two rounds with a swap, the Minotaurs' limited view, the hint region, the shrink, the weary rule. Needs the list of players. | **Fable** (two builds: the list of players first, then the mode) | This proves the rules and the balance **with no network at all**, which is where the real risk is. It is also the practice mode. |
+| 2 | Measure and tune (see below) | Sonnet | A simulation of many mazes with bots on both sides. |
+| 3 | **A 1 against 1 over the net.** Relay, host authority, prediction, the drop-in bot. | **Fable** | |
+| 4 | 4 against 4: lobby, room code, ready, rounds, spectating a teammate, quick pings. | **Fable** | |
+| 5 | Revive, voice or chat, ranked play, a server authority. | later | Only if the first four are liked. |
+
+#### To measure (before anyone trusts the numbers)
+
+All of these are guesses until a simulation of many generated mazes, with bots on both sides, says otherwise:
+
+- The disc radius: the share of adventurers that escape for 22 percent against 15 and 30, with 1 to 4 Minotaurs. The target is near half, with 4 Minotaurs not able to sweep the whole disc before the first shrink.
+- The Minotaur speed per kind against the adventurer's speed, and whether a person needs a short burst after a notice (as the AI quickens).
+- Whether the weary rule can be gamed by two Minotaurs swapping a post.
+- The round clock, and the points for the first escape, a catch and a timeout.
+- How quickly a pack finds the exit by following adventurers, with and without noisemakers.
+
+#### Alex decides
+
+1. **Do the adventurers know the exact exit?** Recommended: yes.
+2. **Two rounds with a swap, or one?** Recommended: two, swapped.
+3. **Caught means out for the round, or downed and revivable?** Recommended: out for version 1.
+4. **Equal budget at the start, or carry the profile in?** Recommended: equal budget, nothing carried.
+5. **Where does the relay live?** Needs your choice and an account; recommended a free cloud tier.
+6. **Start with the bots-only version (steps 1 and 2) before any network?** Recommended: yes.
+7. **Which of the optional exit rules, if any, should be on from the start?** Recommended: none; the hint region, the shrink and the weary rule first.
+
+---
 
 ### LAZY_LOADING
 
