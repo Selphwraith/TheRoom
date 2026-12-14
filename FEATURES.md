@@ -189,3 +189,7 @@ The machinery for dungeon trap rooms is in (`registerTrapKind`, `stampTrapRooms`
 - Snorts and low growls while a Minotaur walks, a louder growl when it notices you, a roar 0.8 s later when it gives chase (also when a Bruiser starts a wall charge). Three snorts, three growls, two notice growls, two roars; stand-in sounds until you add recordings (rows in docs/SOUNDS.md).
 - Snorts, growls and the notice growl carry no further than a step (16 tiles); the Listening Horn adds the faint far tail. The roar carries across the whole map and is never panned, so every player could hear it in a future multiplayer game.
 - Tests: `tests/minotaur_voices.test.js`. Doc: `docs/MINOTAUR_VOICES_DESIGN.md`.
+
+## Credits screen and the voice recordings (14 Dec 2026)
+- **CREDITS** button on the main menu (beside SETTINGS) and in SETTINGS, INFO: a screen listing every third party asset with author, source link, licence link, what it is used for and what was changed. The list is `CREDITS` in `labyrinth.html`; `docs/CREDITS_ATTRIBUTIONS.md` is the master list.
+- The ten Minotaur voice files are now real recordings, cut from "Monster Growls and Grunt" by LaurenPonder (CC BY 4.0). Tests: `tests/credits.test.js`.

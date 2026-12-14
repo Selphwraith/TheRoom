@@ -118,12 +118,21 @@ Tests: `tests/music_pools.test.js` (fake audio context).
 Listening Horn (14 Dec 2026): no file of its own. A Minotaur step heard past about 14 tiles with the Horn is the same `step_stone` recordings, pitched down as ever, played quietly through a low pass filter (`playMinoStepFar`).
 
 ## Minotaur voices (14 Dec 2026, docs/MINOTAUR_VOICES_DESIGN.md)
-Alex records or finds these. Until a file is at its path the game plays a stand-in made in code. Pitched per kind in code, so one file serves all five Minotaurs.
+The ten files are cut from one recording: "Monster Growls and Grunt" by LaurenPonder, https://freesound.org/s/638897/ , Attribution 4.0 (credited on the CREDITS screen and in `docs/CREDITS_ATTRIBUTIONS.md`). `scripts/cut_minotaur_voices.py <source.wav>` re-cuts them; every cut is a time range at the top of that script. All ten are levelled to the same loudness; the game sets the volume per kind. Pitched per Minotaur kind in code, so one file serves all five. If a file is deleted the game plays a stand-in made in code, and a different recording dropped in at the same path wins.
 
-| File | When it plays | What it should sound like | Length |
+The cuts were chosen from the waveform and spectrogram (the cutter could not listen). They are worth a listen: change a range in the script, or swap a file, if one sounds wrong.
+
+| File | Cut from the source | When it plays | What it sounds like |
 |---|---|---|---|
-| `mino_snort1.mp3`, `mino_snort2.mp3`, `mino_snort3.mp3` | Now and then while a Minotaur walks (every 6 to 14 s, 4 to 10 s once it has him), heard to 16 tiles | A short, wet snort through a big nose, three that differ in length and weight. A big animal, not a pig | 0.2 to 0.4 s |
-| `mino_growl1.mp3`, `mino_growl2.mp3`, `mino_growl3.mp3` | The same ambient timer as the snorts, heard to 16 tiles | A long low growl from a big chest, with a rough edge. Three that differ in pitch and length. Quiet enough to sit under the footsteps | 1 to 1.7 s |
-| `mino_notice1.mp3`, `mino_notice2.mp3` | The moment a Minotaur notices him (a scent, or the Blind One hears him), heard to 16 tiles, louder up close | A deep growl that rises and sharpens: it has you | about 1.1 s |
-| `mino_roar1.mp3`, `mino_roar2.mp3` | 0.8 s after the notice growl while it still has him, and as a Bruiser starts a wall charge. Heard across the whole map, from no direction | A full roar. The loudest sound in the game. Mono is best (it is never panned) | about 2 s |
+| `mino_snort1.mp3` | 15.47 to 15.80 s | Ambient while it walks (6 to 14 s apart, 4 to 10 s once it has him), heard to 16 tiles | the second short grunt pulse |
+| `mino_snort2.mp3` | 15.29 to 15.49 s | same | the first, shorter grunt pulse |
+| `mino_snort3.mp3` | 0.10 to 0.45 s | same | the short rough burst at the very start of the recording |
+| `mino_growl1.mp3` | 12.45 to 14.15 s | same ambient timer | the lowest, longest growl |
+| `mino_growl2.mp3` | 3.34 to 4.84 s | same | a mid growl with a rough edge |
+| `mino_growl3.mp3` | 8.26 to 9.36 s | same | a quiet, higher growl |
+| `mino_notice1.mp3` | 17.57 to 18.84 s | The moment a Minotaur notices him, heard to 16 tiles, louder up close | a growl that builds to a sharp peak |
+| `mino_notice2.mp3` | 6.35 to 7.55 s | same | a growl with a hard bark at the start |
+| `mino_roar1.mp3` | 19.75 to 21.90 s | 0.8 s after the notice growl while it still has him, and as a Bruiser starts a wall charge. Across the whole map, from no direction | the big roar with the long tail |
+| `mino_roar2.mp3` | 26.19 to 27.95 s | same | the loudest roar |
 
+Not used (spare cuts in the source): 0.10 to 2.36 s (a low growl), 10.34 to 11.86 s (a rough, raspy growl), 23.03 to 24.47 s (a third roar).

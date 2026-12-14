@@ -118,3 +118,5 @@ round-robin, map-wide smash falloff — ✅ B11 fixed (file renamed; every refer
 ✅ 2026-12-14: Listening Horn and Magic Mirror (docs/STEALTH_DESIGN.md, docs/MAGIC_MIRROR_DESIGN.md): far Minotaur steps with the Horn, edge dots and their setting; the Mirror's lineup matches what the run places (tiers I to V, Twin, Hound), is rolled once, stored on the profile and used once. Not checked by ear or on a phone.
 
 ✅ 2026-12-14: Minotaur voices (docs/MINOTAUR_VOICES_DESIGN.md): snort, growl, notice growl and roar through one door (`minoVoiceFire`); range rule (16 tiles, Horn tail, global roar) and the notice and roar timings are tested. Recordings and levels not checked by ear.
+
+✅ 2026-12-14: CREDITS screen (main menu and SETTINGS, INFO) and real Minotaur voice recordings (docs/CREDITS_ATTRIBUTIONS.md): every credit shows author, link, licence and changes; every voice file exists. Not listened to; the older sounds, music, art and fonts are not credited yet (listed in the credits doc to check before the stores).
