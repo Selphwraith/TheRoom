@@ -1,5 +1,5 @@
 'use strict';
-// glyph_hopscotch.test.js: Glyph Hopscotch, the fifth puzzle room (docs/TRAP_ROOMS_DESIGN.md section 23).
+// glyph_hopscotch.test.js: Glyph Hopscotch, the fifth puzzle room (docs/HORNFALL_MASTER.md (TRAP_ROOMS_DESIGN) section 23).
 const { demoRoom, room, createGame } = require('./puzzle_util');
 const { test, assert, assertEq } = require('./t');
 

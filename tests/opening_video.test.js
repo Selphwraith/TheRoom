@@ -1,5 +1,5 @@
 'use strict';
-// opening_video.test.js: the opening video (docs/OPENING_VIDEO.md): when it plays, how it is skipped, and that the menu never pays for it
+// opening_video.test.js: the opening video (docs/HORNFALL_MASTER.md (OPENING_VIDEO)): when it plays, how it is skipped, and that the menu never pays for it
 const fs = require('fs'), path = require('path');
 const { createGame } = require('./env');
 const { test, assert, assertEq } = require('./t');

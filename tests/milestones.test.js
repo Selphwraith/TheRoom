@@ -1,5 +1,5 @@
 'use strict';
-// milestones.test.js: places to reach on the endless climb (docs/ENDLESS_CLIMB_DESIGN.md, section 18)
+// milestones.test.js: places to reach on the endless climb (docs/HORNFALL_MASTER.md (ENDLESS_CLIMB_DESIGN), section 18)
 const { createGame, makeStorage } = require('./env');
 const { test, assert, assertEq } = require('./t');
 

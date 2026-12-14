@@ -1,5 +1,5 @@
 'use strict';
-// memory_tiles.test.js: Memory Tiles, the third puzzle room (docs/TRAP_ROOMS_DESIGN.md section 22.3).
+// memory_tiles.test.js: Memory Tiles, the third puzzle room (docs/HORNFALL_MASTER.md (TRAP_ROOMS_DESIGN) section 22.3).
 const { demoRoom, room, createGame } = require('./puzzle_util');
 const { test, assert, assertEq } = require('./t');
 

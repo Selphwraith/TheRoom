@@ -1,5 +1,5 @@
 'use strict';
-// trap_contracts.test.js: Untouched (Light Foot was retired 14 Dec 2026) and the trap room achievements (docs/TRAP_ROOMS_DESIGN.md section 28).
+// trap_contracts.test.js: Untouched (Light Foot was retired 14 Dec 2026) and the trap room achievements (docs/HORNFALL_MASTER.md (TRAP_ROOMS_DESIGN) section 28).
 const { createGame } = require('./env');
 const { test, assert, assertEq } = require('./t');
 

@@ -1,6 +1,6 @@
 'use strict';
 // horn_mirror.test.js: the Listening Horn (far Minotaur steps) and the Magic Mirror (next run's lineup)
-// docs/STEALTH_DESIGN.md (LISTENING HORN) and docs/MAGIC_MIRROR_DESIGN.md
+// docs/HORNFALL_MASTER.md (STEALTH_DESIGN) (LISTENING HORN) and docs/HORNFALL_MASTER.md (MAGIC_MIRROR_DESIGN)
 const { createGame } = require('./env');
 const { test, assert, assertEq } = require('./t');
 

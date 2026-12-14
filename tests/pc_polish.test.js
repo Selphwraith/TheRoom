@@ -1,5 +1,5 @@
 'use strict';
-// pc_polish.test.js: the settings screen, the volume buses and the controller (docs/PC_POLISH.md)
+// pc_polish.test.js: the settings screen, the volume buses and the controller (docs/HORNFALL_MASTER.md (PC_POLISH))
 const fs = require('fs');
 const path = require('path');
 const { createGame, makeStorage, GAME_FILE } = require('./env');
@@ -231,11 +231,11 @@ test('pc window: opens to fit the screen, remembers its place, and has the bridg
 
 test('pc polish: no long dashes in the new files', () => {
   const bad = new RegExp('[' + String.fromCharCode(0x2014, 0x2013) + ']');
-  for (const f of ['desktop/preload.js', 'docs/PC_POLISH.md', 'tests/pc_polish.test.js']) {
+  for (const f of ['desktop/preload.js', 'docs/HORNFALL_MASTER.md (PC_POLISH)', 'tests/pc_polish.test.js']) {
     const p = path.join(ROOT, f); if (!fs.existsSync(p)) continue;
     assert(!bad.test(fs.readFileSync(p, 'utf8')), f);
   }
-  const a = SRC.indexOf('// SETTINGS (docs/PC_POLISH.md)'), b = SRC.indexOf('// Kick off button wiring at page load');
+  const a = SRC.indexOf('// SETTINGS (docs/HORNFALL_MASTER.md (PC_POLISH))'), b = SRC.indexOf('// Kick off button wiring at page load');
   assert(a > 0 && b > a);
   assert(!bad.test(SRC.slice(a, b)), 'the settings and gamepad code');
 });

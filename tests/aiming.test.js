@@ -1,5 +1,5 @@
 'use strict';
-// aiming.test.js: 8-way shots, drag to aim, the aim line (docs/AIMING.md).
+// aiming.test.js: 8-way shots, drag to aim, the aim line (docs/HORNFALL_MASTER.md (AIMING)).
 const { createGame } = require('./env');
 const { test, assert, assertEq } = require('./t');
 

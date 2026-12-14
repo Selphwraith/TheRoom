@@ -1,5 +1,5 @@
 'use strict';
-// variant_unlocks.test.js: Minotaur kinds arrive one at a time (docs/VARIANT_UNLOCKS.md).
+// variant_unlocks.test.js: Minotaur kinds arrive one at a time (docs/HORNFALL_MASTER.md (VARIANT_UNLOCKS)).
 const { createGame } = require('./env');
 const { test, assert, assertEq } = require('./t');
 

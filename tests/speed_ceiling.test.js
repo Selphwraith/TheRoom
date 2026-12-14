@@ -1,7 +1,7 @@
 'use strict';
 // speed_ceiling.test.js: nothing that quickens a hunter takes it past HUNTER_MIN_MS (92 percent of the player's
 // base speed). A hunter whose own base is quicker (a Scout on Tier IV and V) is never quickened.
-// docs/ENDLESS_CLIMB_DESIGN.md, section 2.
+// docs/HORNFALL_MASTER.md (ENDLESS_CLIMB_DESIGN), section 2.
 const { createGame } = require('./env');
 const { test, assert, assertEq } = require('./t');
 const VARS = ['classic', 'bruiser', 'scout', 'blind', 'tactician'];

@@ -1,5 +1,5 @@
 'use strict';
-// rune_wheels.test.js: Rune Wheels, the fourth puzzle room (docs/TRAP_ROOMS_DESIGN.md section 22.4).
+// rune_wheels.test.js: Rune Wheels, the fourth puzzle room (docs/HORNFALL_MASTER.md (TRAP_ROOMS_DESIGN) section 22.4).
 const { demoRoom, room, createGame } = require('./puzzle_util');
 const { test, assert, assertEq } = require('./t');
 

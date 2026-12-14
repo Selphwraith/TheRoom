@@ -545,7 +545,7 @@ canvas{display:block}
 @keyframes luShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
 .hpip.half{background:linear-gradient(90deg,var(--red) 50%,#1a0a0a 50%);border-color:rgba(255,80,80,.4);box-shadow:0 0 4px rgba(200,30,30,.4);}
 
-/* ── UI SIZE on phones (docs/UI_SCALE.md) ──────────────────────────────
+/* ── UI SIZE on phones (docs/HORNFALL_MASTER.md (UI_SCALE)) ──────────────────────────────
    html.uiS is set by applyUiScale() on touch devices when the size is above
    Normal. --uiz scales text, chips and menus (the player's choice, as is);
    --ui scales the thumb controls and can come out smaller than the choice
@@ -1160,7 +1160,7 @@ const WEAPONS={
   dynamite:   {type:'dynamite',   name:'DYNAMITE',   icon:'🧨', stunMs:0,    range:0, proj:false, mine:true,  color:'#e03020',
                isDynamite:true, fuseMs:2000}, // placed like mine, detonates after fuse, 3w×2d blast
 };
-WEAPONS.seeingstone={type:'seeingstone',name:'SEEING STONE',icon:'💠',stunMs:0,range:0,proj:false,mine:false,color:'#9fd8ff',isSeeing:true}; // docs/XRAY_DESIGN.md: used, not swung
+WEAPONS.seeingstone={type:'seeingstone',name:'SEEING STONE',icon:'💠',stunMs:0,range:0,proj:false,mine:false,color:'#9fd8ff',isSeeing:true}; // docs/HORNFALL_MASTER.md (XRAY_DESIGN): used, not swung
 const ITEM_TYPES=['knife','club','torch','bow','xbow','mine','noisemaker','dynamite'];
 // Stash entries are type strings (legacy) or {t,sl} objects carrying shot pools
 function stashType(s){return typeof s==='string'?s:(s&&s.t);}
@@ -1173,7 +1173,7 @@ const PICKAXE_ITEM_DEF={name:'PICKAXE',icon:'⛏️',color:'#b08040'};
 const EXIT_KEY_DEF={name:'EXIT KEY',icon:'🗝️',color:'#f0d860'};
 // ─── Item icon PNGs: one file per type, emoji fallback until each loads ───
 // Weapon and device icons are pixel art made from the Pixellab player sheets (see
-// docs/SPRITES_PIXELLAB.md, "Item icons"): 40x40, drawn with smoothing OFF.
+// docs/HORNFALL_MASTER.md (SPRITES_PIXELLAB), "Item icons"): 40x40, drawn with smoothing OFF.
 const ITEM_ICON_FILES={
   knife:'sprites/icons/knife.png',      club:'sprites/icons/club.png',
   torch:'sprites/icons/torch.png',      bow:'sprites/icons/bow.png',
@@ -1230,7 +1230,7 @@ function headHTML(kind,px){
   return '<img class="mhead" src="'+HEAD_FILES[k]+'" alt="'+HEAD_FALLBACK[k]+'" width="'+sz+'" height="'+sz+'" style="width:'+sz+'px;height:'+sz+'px;image-rendering:pixelated;vertical-align:-3px;margin:0 1px" draggable="false">';
 }
 function goldAmount(vault){
-  // 20 fixed amounts, 5–150, weighted toward the lower-middle (a pile used to be 10 to 500: far too rich, docs/GOLD.md)
+  // 20 fixed amounts, 5 to 150, weighted toward the lower-middle (a pile used to be 10 to 500: far too rich, docs/HORNFALL_MASTER.md (GOLD))
   const steps=[5,5,10,10,10,15,15,20,20,25,25,30,35,40,50,60,75,90,120,150];
   const t=Math.pow(_rand(),vault?1.15:1.8); // vault gold skews richer
   return steps[Math.min(steps.length-1,Math.floor(t*steps.length))];
@@ -1355,7 +1355,7 @@ const wk=(r,c)=>inB(r,c)&&(grid[r]?.[c]!==WALL||(_enemyPathing&&_secretDoorCells
 const SETTINGS_KEY='labyrinth_settings';
 const MUSIC_BASE_GAIN=0.35; // the music bus at full MUSIC volume
 const GAME_VERSION='1.1.0'; // shown in SETTINGS, INFO. Keep in step with desktop/package.json.
-const SETTINGS={master:1,music:1,sfx:1,steps:1,intro:'always',introSeen:false,hornDots:true}; // intro: the opening video (docs/OPENING_VIDEO.md)
+const SETTINGS={master:1,music:1,sfx:1,steps:1,intro:'always',introSeen:false,hornDots:true}; // intro: the opening video (docs/HORNFALL_MASTER.md (OPENING_VIDEO))
 (function(){ try{ const o=JSON.parse(localStorage.getItem(SETTINGS_KEY)||'{}'); for(const k of ['master','music','sfx','steps']) if(typeof o[k]==='number'&&isFinite(o[k])) SETTINGS[k]=Math.max(0,Math.min(1,o[k])); if(o.intro==='first'||o.intro==='off') SETTINGS.intro=o.intro; if(o.introSeen===true) SETTINGS.introSeen=true; if(o.hornDots===false) SETTINGS.hornDots=false; }catch(e){} })();
 function settingsSave(){ try{ localStorage.setItem(SETTINGS_KEY,JSON.stringify(SETTINGS)); }catch(e){} }
 function applyVolumes(){ try{ if(masterGain) masterGain.gain.value=SETTINGS.master; if(sfxGain) sfxGain.gain.value=SETTINGS.sfx; if(musicGain) musicGain.gain.value=MUSIC_BASE_GAIN*SETTINGS.music; }catch(e){} }
@@ -1436,7 +1436,7 @@ let hidingMine=false,hideTimer=0,hideTarget=null;
 const HIDE_TIME=2000;
 // Pickaxe digging state
 let digging=false,digTimer=0;
-// A shut heavy door being opened by a hold of the interact button: {room,d,t,need}, or null (docs/TRAP_ROOMS_DESIGN.md section 26)
+// A shut heavy door being opened by a hold of the interact button: {room,d,t,need}, or null (docs/HORNFALL_MASTER.md (TRAP_ROOMS_DESIGN) section 26)
 let doorOpening=null;
 const DIG_TINK_MS=380; // one swing of the pickaxe (a tink) this often while he digs
 let _digTinkT=0, _digTinkAlt=false;
@@ -1468,7 +1468,7 @@ const TIERS={
   5:{moveDur:260, stateMs:[150,280],  shootCd:650,  minos:4, doors:5, label:'TIER V',   color:'#4080e0'},
 };
 
-// ═══ MILESTONES (docs/ENDLESS_CLIMB_DESIGN.md, sections 4 and 18) ═══
+// ═══ MILESTONES (docs/HORNFALL_MASTER.md (ENDLESS_CLIMB_DESIGN), sections 4 and 18) ═══
 // An endless climb has no ending, so it has places to reach: an escape count that pays gold, names the profile with
 // a TITLE and unlocks an achievement. Past the last named one there is another every 50 escapes.
 // The id is the achievement's id: never rename it. The titles are Alex's to rename (only the text).
@@ -1508,7 +1508,7 @@ function milestoneOnEscape(){
   return m;
 }
 
-// ═══ PRESSURES: the climb past Tier V (docs/ENDLESS_CLIMB_DESIGN.md, sections 3 and 12) ═══
+// ═══ PRESSURES: the climb past Tier V (docs/HORNFALL_MASTER.md (ENDLESS_CLIMB_DESIGN), sections 3 and 12) ═══
 // Past 25 escapes the stat curve is finished, so the climb goes on with PRESSURES: rules that change the maze or
 // the hunt. Every 5 escapes (a step of DEPTH) the next pressure of a fixed ladder switches on. At most three are on
 // at once (the oldest gives way), and when the ladder ends it starts again one strength higher.
@@ -2757,7 +2757,7 @@ function openHunterSelect(){
 
 // ═══════════════════════════════════════
 // ENDLESS SIEGE — no exit, escalating waves, score = seconds survived
-// The last mode from GAME_MODES.md. Same isolation contract as Ironman/Hunter
+// The last mode from docs/HORNFALL_MASTER.md (GAME_MODES). Same isolation contract as Ironman/Hunter
 // (G15): snapshot the profile's progression, run the siege on the globals,
 // restore on end/abandon. Never resumable; own leaderboard slice.
 // Anti-camping per the design note: the longer you hold one spot, the faster
@@ -3171,7 +3171,7 @@ function saveRunState(force){
     const data={
       v:1, ts:Date.now(),
       grid:grid.map(row=>row.join('')).join('|'),
-      seen:losSeenString(), // what he has seen (docs/LINE_OF_SIGHT.md)
+      seen:losSeenString(), // what he has seen (docs/HORNFALL_MASTER.md (LINE_OF_SIGHT))
       exit:{r:EXIT.r,c:EXIT.c},
       vault:vaultRect,
       trooms:trapRoomsSave(),
@@ -3375,7 +3375,7 @@ function wardenSignals(){
     fastR:(W.fast||0)/n,
   };
 }
-// ─── Variants arrive one at a time (docs/VARIANT_UNLOCKS.md) ───
+// ─── Variants arrive one at a time (docs/HORNFALL_MASTER.md (VARIANT_UNLOCKS)) ───
 // A new kind can appear after this many ESCAPES (totalRuns, the same count that raises the tier).
 // Until then only the Classic. Once a kind is open it is still a random draw: it just joins the pool,
 // at a third of its weight for its first 3 escapes, then full. The Daily Gauntlet and the Endless
@@ -3446,7 +3446,7 @@ function pickWardenVariants(count){
   return result;
 }
 
-// ─── MAGIC MIRROR (docs/MAGIC_MIRROR_DESIGN.md) ───
+// ─── MAGIC MIRROR (docs/HORNFALL_MASTER.md (MAGIC_MIRROR_DESIGN)) ───
 // The next run's lineup is rolled ONCE when the Mirror is bought, stored on the profile, and used by initGame.
 // It is never read from the random numbers a second time, so what the Mirror shows is what turns up.
 const MIRROR_FROM=5; // escapes: before a second kind can turn up there is nothing to learn
@@ -3505,7 +3505,7 @@ function mirrorRender(){
   }
 }
 
-// ─── LISTENING HORN (docs/STEALTH_DESIGN.md) ───
+// ─── LISTENING HORN (docs/HORNFALL_MASTER.md (STEALTH_DESIGN)) ───
 // Today a Minotaur's step is heard to 16 tiles and is silent past that. With the Horn the step carries on as a faint,
 // muffled tail out to HORN_RANGE. Inside about 14 tiles nothing changes: the louder of the two is used.
 const MINO_STEP_RANGE=16, HORN_RANGE=30, HORN_TAIL=0.22, HORN_DOT_MS=520;
@@ -3591,7 +3591,7 @@ const CONTRACTS=[
   {id:'bombsquad', icon:'🧰',  name:'BOMB DISPOSAL', desc:'Defuse 2 enemy mines before you escape',       flat:60, check:()=>_runWarden.defuses>=2},
   {id:'tombraider',icon:'⚰️',  name:'TOMB RAIDER',   desc:'Enter the treasure vault, then escape alive',  flat:80, check:()=>_runEnteredVault},
   {id:'loud',      icon:'📢',  name:'LOUD',          desc:'Carry no noisemaker; never stand still over 3s',flat:50, check:()=>!_runCarriedNoisemaker&&_runMaxStillMs<=3000},
-  // the trap room contract is only offered once a trap room can appear (needs:'traps', docs/TRAP_ROOMS_DESIGN.md section 28)
+  // the trap room contract is only offered once a trap room can appear (needs:'traps', docs/HORNFALL_MASTER.md (TRAP_ROOMS_DESIGN) section 28)
   {id:'untouched', icon:'🕊️',  name:'UNTOUCHED',     desc:'Clear a trap room without one mistake', flat:90, needs:'traps', check:()=>_runTrapClean>0},
 ];
 function contractById(id){return CONTRACTS.find(c=>c.id===id)||null;}
@@ -3781,7 +3781,7 @@ const SOUND_FILES={
   glyph_step:      'sounds/glyph_step.mp3',      // a right glyph tile in the hopscotch room: a soft stone tick and a faint chime
   xray_on:         'sounds/xray_on.mp3',         // SEEING STONE used: a rising glassy tone
   xray_off:        'sounds/xray_off.mp3',        // SEEING STONE ends: the same, falling
-  // Minotaur voices (docs/MINOTAUR_VOICES_DESIGN.md): snorts and low growls while it walks, a growl when it notices you, a roar when it gives chase
+  // Minotaur voices (docs/HORNFALL_MASTER.md (MINOTAUR_VOICES_DESIGN)): snorts and low growls while it walks, a growl when it notices you, a roar when it gives chase
   mino_snort1:     'sounds/mino_snort1.mp3',     // a short, wet snort through the nose
   mino_snort2:     'sounds/mino_snort2.mp3',
   mino_snort3:     'sounds/mino_snort3.mp3',
@@ -3804,7 +3804,7 @@ const SOUND_FILES={
 };
 
 // ─── Music system ─────────────────────
-// Three slots, each with a pool of tracks (docs/SOUNDS.md, Music):
+// Three slots, each with a pool of tracks (docs/HORNFALL_MASTER.md (SOUNDS), Music):
 //   menu   title screen, shop             music_menu, music_labyrinth
 //   game   a run, while it is quiet       music_game, music_labyrinth2
 //   danger a run, while something hunts   music_escalation1, music_escalation2
@@ -3896,7 +3896,7 @@ function soundLoadFailed(name,err){
 // ─── Stand-in sounds ───────────────────────────────────────────────
 // A sound with no file in sounds/ plays one made here, so a new effect works the day it is
 // wired. A recording dropped in at the table's path wins by itself (it loads and replaces
-// the stand-in). docs/SOUNDS.md lists every file name and what it should sound like.
+// the stand-in). docs/HORNFALL_MASTER.md (SOUNDS) lists every file name and what it should sound like.
 const SOUND_STANDIN={};
 function synthBuf(dur,fn){
   const sr=audioCtx.sampleRate, n=Math.max(1,Math.floor(dur*sr));
@@ -4100,7 +4100,7 @@ function initAudio(){
   if(audioCtx) return;
   try{
     audioCtx=new(window.AudioContext||window.webkitAudioContext)();
-    // Staged loading (docs/LAZY_LOADING.md): the small effects first (about
+    // Staged loading (docs/HORNFALL_MASTER.md (LAZY_LOADING)): the small effects first (about
     // 1.4 MB in all), then only the music track that is wanted now. The other
     // track is fetched when it is first played (startMusicTrack), so the menu
     // never pays for the run's music and a run never waits behind the menu's.
@@ -4131,7 +4131,7 @@ function initAudio(){
   }catch(e){}
 }
 
-// Every one-shot source is remembered while it plays, so the end of a map can cut them (docs/SOUNDS.md).
+// Every one-shot source is remembered while it plays, so the end of a map can cut them (docs/HORNFALL_MASTER.md (SOUNDS)).
 var _liveSrc=new Set();
 function trackSrc(src,g){
   try{ src._g=g; _liveSrc.add(src); src.onended=()=>{ _liveSrc.delete(src); }; }catch(e){}
@@ -4673,7 +4673,7 @@ function playMinoStepFar(key,sv,srcR,srcC,L){
     trackSrc(src,g); src.start(0);
   }catch(e){}
 }
-// ─── MINOTAUR VOICES (docs/MINOTAUR_VOICES_DESIGN.md) ───
+// ─── MINOTAUR VOICES (docs/HORNFALL_MASTER.md (MINOTAUR_VOICES_DESIGN)) ───
 // SNORT and LOW GROWL while it walks, a NOTICE GROWL the moment it has him, a ROAR 0.8 s later.
 // Range rule (Alex): no voice carries further than a step does (16 tiles) without the Listening Horn, so the Horn is worth buying;
 // with the Horn they take the steps' faint far tail. The ROAR is the exception: it carries across the whole map and from no
@@ -5004,7 +5004,7 @@ function musicDangerTick(){
 // SPRITE SYSTEM
 // ═══════════════════════════════════════
 // These are the ORIGINAL 4×4 sheets. A Pixellab export registered under the same
-// id (see PIXELLAB SHEETS below, docs/SPRITES_PIXELLAB.md) is drawn instead, with
+// id (see PIXELLAB SHEETS below, docs/HORNFALL_MASTER.md (SPRITES_PIXELLAB)) is drawn instead, with
 // any frame count and 8 facings; these stay as the fallback.
 // File names — place these in a sprites/ folder next to labyrinth.html.
 // Sheet layout (all sheets): 4 cols = walk cycle frames 0-3;
@@ -5084,7 +5084,7 @@ const PX_PLAYER_H=1.1, PX_PLAYER_FOOT=0.55;
 const PX_MINO_H=2.7,   PX_MINO_FOOT=0.5;
 
 // ═══════════════════════════════════════
-// PIXELLAB SHEETS (PX) — docs/SPRITES_PIXELLAB.md
+// PIXELLAB SHEETS (PX): docs/HORNFALL_MASTER.md (SPRITES_PIXELLAB)
 // ═══════════════════════════════════════
 // A Pixellab spritesheet export is one PNG: row 0 is the character standing in
 // each facing (4 or 8), then one row per animation per facing, frames across.
@@ -5106,7 +5106,7 @@ var PX=(function(){
   const PREF={south:0,north:1,east:2,west:3};
   const reg={};
 
-  // LAZY (docs/LAZY_LOADING.md): registering a sheet only records its layout.
+  // LAZY (docs/HORNFALL_MASTER.md (LAZY_LOADING)): registering a sheet only records its layout.
   // The picture is downloaded the first time something asks ready(id) or
   // want(id): a Minotaur kind when it is in the maze, a weapon sheet when the
   // weapon is. The lossless .webp (scripts/make_webp.py, a third of the bytes)
@@ -5452,7 +5452,7 @@ function faceEnemy(E,nr,nc){
   E.dir8=DIR8_NAMES[now];
 }
 
-// LAZY (docs/LAZY_LOADING.md). Boot downloads two pictures: the player and the
+// LAZY (docs/HORNFALL_MASTER.md (LAZY_LOADING)). Boot downloads two pictures: the player and the
 // basic Minotaur. Everything else comes when it turns up (pxWarmRun at the
 // start of a run, PX.ready as a net under it).
 function loadSprites(){
@@ -6104,7 +6104,7 @@ const VARIANTS={
     },
 };
 
-// ─── The speed ceiling (docs/ENDLESS_CLIMB_DESIGN.md, section 2) ───
+// ─── The speed ceiling (docs/HORNFALL_MASTER.md (ENDLESS_CLIMB_DESIGN), section 2) ───
 // Nothing that QUICKENS a hunter (the Swift Death rite, the Siege's quickens) may take its step time under
 // HUNTER_MIN_MS: 259 ms a tile is 92 percent of the player's base speed (PSPEED), so he can always be outrun
 // in the open. A hunter whose own base is already quicker (a Scout on Tier IV and V) keeps that base and is
@@ -6403,7 +6403,7 @@ function nearestValid2x2(tr,tc,er,ec){
 // TUTORIAL — a small hand-built map of five rooms, one lesson each, ending with one
 // Classic Minotaur. An isolated mode like the Endless Siege: it snapshots progression,
 // writes nothing to the profile, cannot be suspended, and the player cannot die for good
-// (being caught restarts the room). Skippable at any time. See docs/TUTORIAL.md.
+// (being caught restarts the room). Skippable at any time. See docs/HORNFALL_MASTER.md (TUTORIAL).
 // ═══════════════════════════════════════
 var tutorialMode=false, _tutSnap=null, _tut=null;
 const TUT_SEEN_KEY='labyrinth_tutorial_seen';
@@ -6683,7 +6683,7 @@ function tutorialFinish(){
   wireOvButtons();
 }
 // ═══════════════════════════════════════
-// TRAP ROOMS: the framework (docs/TRAP_ROOMS_DESIGN.md)
+// TRAP ROOMS: the framework (docs/HORNFALL_MASTER.md (TRAP_ROOMS_DESIGN))
 // A trap room is a walled room stamped into the maze like the vault. A KIND (arrow wall, blades, a
 // statue puzzle...) is a record handed to registerTrapKind; this block only knows how to place a
 // room safely, remember it, save it, draw its shell and call the kind's hooks.
@@ -6890,7 +6890,7 @@ function tryStampTrapRoom(kind,pSpawn,exitR,exitC){
   catch(e){ trapRooms.pop(); return fail(); }
   return room;
 }
-// ── The guarded vault (docs/TRAP_ROOMS_DESIGN.md section 27) ──
+// ── The guarded vault (docs/HORNFALL_MASTER.md (TRAP_ROOMS_DESIGN) section 27) ──
 // Some vaults are not reached straight from the maze: a guard chamber (a trap room) is stamped against the vault's ring,
 // over the vault's one opening, so the opening becomes the chamber's far door and the chamber's own door is the way in.
 function trapGuardChance(){ const t=dailyMode?3:Math.min(tier,5); return t<3?0:t===3?0.33:t===4?0.4:0.5; }
@@ -7067,7 +7067,7 @@ function trapNoise(room,r,c,scale){
   musicDangerTrap();
   try{ loudNoise(r,c,Math.round(NOISE_RANGE.trap*(scale||1))); }catch(e){}
 }
-// A trap hit the player: one hit point, like a mine (docs/TRAP_ROOMS_DESIGN.md, question 1).
+// A trap hit the player: one hit point, like a mine (docs/HORNFALL_MASTER.md (TRAP_ROOMS_DESIGN), question 1).
 function trapHurt(room,reason){
   if(room) room.hurt=(room.hurt||0)+1;
   killPlayer(reason||'CAUGHT BY A TRAP');
@@ -7078,7 +7078,7 @@ function trapRoomClear(room){
   if(room.sealed) trapRoomSeal(room,false);
   for(const E of enemies) E.pathStale=true;
 }
-// ── Interaction doors (docs/TRAP_ROOMS_DESIGN.md section 26) ──
+// ── Interaction doors (docs/HORNFALL_MASTER.md (TRAP_ROOMS_DESIGN) section 26) ──
 // A treasure room's front door may be a heavy door: shut (a wall cell, to the player and to every Minotaur) until the player
 // holds the interact button beside it. Once open it stays open, so a Minotaur that follows can use it.
 const DOOR_TYPES={ heavy:{holdMs:1000,noise:0.4,label:'OPENING THE DOOR'}, gate:{holdMs:1000,noise:0.4,label:'LIFTING THE GATE',done:'THE GATE LIFTS'} }; // noise: share of the trap noise range, made when it gives
@@ -7311,7 +7311,7 @@ function trapRoomsLoad(list){
   trapIndex();
 }
 // ═══════════════════════════════════════
-// TRAP KIND: ARROW WALL (docs/TRAP_ROOMS_DESIGN.md section 4)
+// TRAP KIND: ARROW WALL (docs/HORNFALL_MASTER.md (TRAP_ROOMS_DESIGN) section 4)
 // A treasure room whose floor holds pressure plates. Every plate is drawn, with a chevron showing the
 // way its arrows will fly. Step on one and a slit in the wall glints, a click sounds, and after a
 // short tell an arrow flies the whole row or column. The plate then reloads for a while.
@@ -7448,7 +7448,7 @@ registerTrapKind({id:'arrow_wall',name:'ARROW WALL',desc:'DON\'T STEP ON THE PLA
   build:arrowWallBuild,update:arrowWallUpdate,draw:arrowWallDraw});
 
 // ═══════════════════════════════════════
-// TRAP ART (docs/TRAP_ROOMS_DESIGN.md section 19)
+// TRAP ART (docs/HORNFALL_MASTER.md (TRAP_ROOMS_DESIGN) section 19)
 // Pixellab exports of trap objects: a strip of 8 rotations of one object, imported by scripts/import_trap_art.py
 // to sprites/traps/<name>.png. They are lazy like the sprite sheets: nothing is fetched until a room asks for it, and
 // until the picture lands (or if it never does) the room draws its code made shape, so a missing file changes nothing.
@@ -7522,7 +7522,7 @@ var TrapArt=(function(){
 })();
 
 // ═══════════════════════════════════════
-// TRAP KIND: HALLWAY OF BLADES (docs/TRAP_ROOMS_DESIGN.md section 4 and 16)
+// TRAP KIND: HALLWAY OF BLADES (docs/HORNFALL_MASTER.md (TRAP_ROOMS_DESIGN) section 4 and 16)
 // A shortcut room: a hallway two tiles wide (so a Minotaur fits) with a door at each end. Blades sit in
 // slots in the long wall, one every other tile, and slide across the whole hallway in a rhythm. The tiles
 // between the blades are safe, so you hop from gap to gap on the beat. The beat per blade is
@@ -7639,7 +7639,7 @@ registerTrapKind({id:'blades',name:'HALLWAY OF BLADES',desc:'CROSS BETWEEN THE S
   build:bladesBuild,update:bladesUpdate,draw:bladesDraw});
 
 // ═══════════════════════════════════════
-// TRAP KIND: PITFALL (docs/TRAP_ROOMS_DESIGN.md sections 4 and 17)
+// TRAP KIND: PITFALL (docs/HORNFALL_MASTER.md (TRAP_ROOMS_DESIGN) sections 4 and 17)
 // A treasure room whose floor is cracked flagstones. Some of the cracked tiles are hollow over a pit and
 // let dust sift out now and then; the others are only cracked. Step on a hollow tile and it crumbles after a
 // short tell: step off in time and you are safe (the tile stays a hole for good), stay and you fall.
@@ -7788,7 +7788,7 @@ registerTrapKind({id:'pitfall',name:'PITFALL',desc:'DUST MEANS A HOLLOW TILE',jo
   load:function(room){ if(room.st&&room.st.fall) _trapLockMs=Math.max(0,room.st.fall.t); }}); // (a maze can hold two pitfalls: only the one mid climb sets the lock)
 
 // ═══════════════════════════════════════
-// TRAP KIND: ROLLING STONE (docs/TRAP_ROOMS_DESIGN.md sections 4 and 18)
+// TRAP KIND: ROLLING STONE (docs/HORNFALL_MASTER.md (TRAP_ROOMS_DESIGN) sections 4 and 18)
 // A shortcut room: a hallway 2 wide with a pressure plate across the middle, so you cannot cross it without
 // pressing it. A rumble starts (loud, heard from far away), dust falls, and a boulder rolls the whole hallway
 // toward you from the end you were heading for. Little niches in the long walls, marked on the floor, are out
@@ -7937,7 +7937,7 @@ registerTrapKind({id:'rolling_stone',name:'ROLLING STONE',desc:'RUN TO A NICHE',
   build:stoneBuild,update:stoneUpdate,draw:stoneDraw});
 
 // ═══════════════════════════════════════
-// TRAP KIND: SPIKED HINGE DOOR (docs/TRAP_ROOMS_DESIGN.md sections 4 and 20)
+// TRAP KIND: SPIKED HINGE DOOR (docs/HORNFALL_MASTER.md (TRAP_ROOMS_DESIGN) sections 4 and 20)
 // A shortcut room: a hallway two tiles wide (so a Minotaur fits) with a heavy spiked door hung on a hinge in the long
 // wall. It rests flat against the wall (open, safe), squeaks (the tell), swings across the hallway spiked edge first,
 // stays across for a moment with a slam, then swings back. A door takes a station two tiles long, the tiles before and
@@ -8045,7 +8045,7 @@ registerTrapKind({id:'hinge_door',name:'SPIKED DOOR',desc:'SLIP THROUGH WHEN IT 
   build:hdoorBuild,update:hdoorUpdate,draw:hdoorDraw});
 
 // ═══════════════════════════════════════
-// TRAP KIND: FIRE VENTS (docs/TRAP_ROOMS_DESIGN.md sections 4 and 20)
+// TRAP KIND: FIRE VENTS (docs/HORNFALL_MASTER.md (TRAP_ROOMS_DESIGN) sections 4 and 20)
 // A treasure room whose floor is a grid of vents. Each vent runs dark (safe) -> glow and hiss (the tell) -> flames ->
 // cooling, on its own clock, and the clocks come in three groups that roll across the room in waves. The flames burn the
 // tile they stand on, and light the room (they cut the fog). The room is built backwards from the prize: a staircase of
@@ -8174,7 +8174,7 @@ registerTrapKind({id:'fire_vents',name:'FIRE VENTS',desc:'CROSS WHEN THE GRATE I
   build:ventsBuild,update:ventsUpdate,draw:ventsDraw,lights:ventsLights});
 
 // ═══════════════════════════════════════
-// THE PUZZLE SHELL (docs/TRAP_ROOMS_DESIGN.md section 22)
+// THE PUZZLE SHELL (docs/HORNFALL_MASTER.md (TRAP_ROOMS_DESIGN) section 22)
 // What every puzzle room shares, so a new puzzle is only its own rules and its own pictures. A puzzle room is a
 // fortress with one narrow door. The first tile inside the door is the plaque tile (the clue is carved there and shown on
 // the screen). One step past it the door slams, the doorway turns to stone and the gas meter starts. Solving opens the
@@ -8289,7 +8289,7 @@ function puzzleHud(room,c,w,h,clueFn,warn){
 }
 
 // ═══════════════════════════════════════
-// TRAP KIND: STATUE ROOM, the first puzzle room (docs/TRAP_ROOMS_DESIGN.md sections 4 and 21)
+// TRAP KIND: STATUE ROOM, the first puzzle room (docs/HORNFALL_MASTER.md (TRAP_ROOMS_DESIGN) sections 4 and 21)
 // A treasure room with stone statues on pedestals, each carrying a sign (sun, moon, star, eye) and facing one of four
 // ways. A plaque on the first tile inside the door shows two signs facing each other. Step past the plaque and the door
 // seals behind you and gas starts to fill the room on a meter. Stand next to a statue and press interact to turn it a
@@ -8497,7 +8497,7 @@ function puzzleSeqClue(c,R,maxW,seq,done){
 }
 
 // ═══════════════════════════════════════
-// TRAP KIND: LEVER ROOM (docs/TRAP_ROOMS_DESIGN.md section 22.2)
+// TRAP KIND: LEVER ROOM (docs/HORNFALL_MASTER.md (TRAP_ROOMS_DESIGN) section 22.2)
 // Levers stand in the two side walls, each with a sign. The carved order is a row of signs (on the plaque and on the
 // screen). Pull the levers in that order: press interact in front of one. A wrong pull throws every lever back, costs a
 // sixth of the meter and starts the order again. Three levers on Tier II; from Tier III there are four, one of them a
@@ -8563,7 +8563,7 @@ registerTrapKind({id:'levers',name:'LEVER ROOM',desc:'THE DOOR SEALS. PULL THE L
   build:leversBuild,update:leversUpdate,draw:leversDraw,interact:leversInteract,hud:leversHud});
 
 // ═══════════════════════════════════════
-// TRAP KIND: MEMORY TILES (docs/TRAP_ROOMS_DESIGN.md section 22.3)
+// TRAP KIND: MEMORY TILES (docs/HORNFALL_MASTER.md (TRAP_ROOMS_DESIGN) section 22.3)
 // Four pads on the floor, each with a sign and a note. The door seals, the pads light and ring in a sequence (the meter
 // waits), then it is your turn: stand on a pad until its ring fills (a pass through it does not count) and step on the
 // pads in the same order. A wrong pad costs an eighth of the meter and the tune plays again. Press interact to hear it
@@ -8677,7 +8677,7 @@ registerTrapKind({id:'memory',name:'MEMORY TILES',desc:'THE DOOR SEALS. WATCH TH
   build:memoryBuild,update:memoryUpdate,draw:memoryDraw,interact:memoryInteract,hud:memoryHud});
 
 // ═══════════════════════════════════════
-// TRAP KIND: RUNE WHEELS (docs/TRAP_ROOMS_DESIGN.md section 22.4)
+// TRAP KIND: RUNE WHEELS (docs/HORNFALL_MASTER.md (TRAP_ROOMS_DESIGN) section 22.4)
 // Wheels in the far wall, each showing one of four runes. The carved row of runes is the goal. Press interact in front of
 // a wheel to turn it to its next rune, but a wheel is linked to its neighbours by a carved chain: turning it turns them
 // too. Built backwards from the goal, so it is always solvable, in the exact number of turns in st.need. Three wheels, or
@@ -8770,7 +8770,7 @@ registerTrapKind({id:'runes',name:'RUNE WHEELS',desc:'THE DOOR SEALS. TURN THE W
   build:runesBuild,update:runesUpdate,draw:runesDraw,interact:runesInteract,hud:runesHud});
 
 // ═══════════════════════════════════════
-// TRAP KIND: GLYPH HOPSCOTCH (docs/TRAP_ROOMS_DESIGN.md section 23)
+// TRAP KIND: GLYPH HOPSCOTCH (docs/HORNFALL_MASTER.md (TRAP_ROOMS_DESIGN) section 23)
 // The whole floor is flagstones, each carved with a glyph (eight kinds: the four signs and four runes). The carved row, on
 // the plaque and on the screen, is a few glyphs in order. Hop across the room on glyphs of the row, in its order: from a
 // tile you may step to the next glyph of the row, stay on the same glyph, or go back one (so the way out is the way in).
@@ -8914,7 +8914,7 @@ registerTrapKind({id:'glyphs',name:'GLYPH HOPSCOTCH',desc:'THE DOOR SEALS. HOP T
   build:hopBuild,update:hopUpdate,draw:hopDraw,hud:hopHud});
 
 // ═══════════════════════════════════════
-// TRAP KIND: PLATES AND BLOCKS (docs/TRAP_ROOMS_DESIGN.md section 25)
+// TRAP KIND: PLATES AND BLOCKS (docs/HORNFALL_MASTER.md (TRAP_ROOMS_DESIGN) section 25)
 // A tiny block pushing puzzle. Stone blocks stand on the floor and as many plates are set into it. Walk into a block and
 // keep walking: after a moment it slides one tile away from you, if the tile beyond is free. Seat a block on every plate
 // and the door opens. A block cannot be pulled, so one pushed into a corner is stuck: press interact and every block
@@ -9154,7 +9154,7 @@ registerTrapKind({id:'plates',name:'PLATES AND BLOCKS',desc:'THE DOOR SEALS. WAL
   seeThrough:function(room){ return (room.st&&room.st.blocks||[]).map(b=>[b.r,b.c]); },
   build:platesBuild,update:platesUpdate,draw:platesDraw,interact:platesInteract,hud:platesHud});
 
-// The loot of treasure trap rooms (docs/TRAP_ROOMS_DESIGN.md 14.1): the vault is the only weapon room, so this pool
+// The loot of treasure trap rooms (docs/HORNFALL_MASTER.md (TRAP_ROOMS_DESIGN) 14.1): the vault is the only weapon room, so this pool
 // has gold (richer than the vault's) and a rare Aegis and nothing that is a weapon. A kind names its prize tiles in
 // room.st.prize; the framework fills them here, after the maze's own loot.
 const TRAP_LOOT_AEGIS_CHANCE=0.12;
@@ -9354,7 +9354,7 @@ function initGame(){
     reachable=flood(exitR,exitC);
   }
   EXIT={r:exitR,c:exitC};
-  // ── Trap rooms (docs/TRAP_ROOMS_DESIGN.md): stamped once spawn and exit are known ──
+  // ── Trap rooms (docs/HORNFALL_MASTER.md (TRAP_ROOMS_DESIGN)): stamped once spawn and exit are known ──
   if(stampTrapRooms(pSpawn,exitR,exitC)){ repairEnemyGraph(); reachable=flood(exitR,exitC); }
 
   const baseHP=permMaxHP();
@@ -10934,7 +10934,7 @@ function startEnemyMove(E,nr,nc){
 // ═══════════════════════════════════════
 // PLAYER WEAPON ACTIONS
 // ═══════════════════════════════════════
-// ─── Aiming (docs/AIMING.md) ───────────────────────────────────────
+// ─── Aiming (docs/HORNFALL_MASTER.md (AIMING)) ───────────────────────────────────────
 // A ranged shot goes: where the fire button is dragged (any angle), else the way he is drawn
 // facing (8 ways). The aim line shows that direction and what the shot would hit.
 const AIM_KEY='labyrinth_aim_line';
@@ -11074,7 +11074,7 @@ function playerFire(aimAng){
   }
   if(w.proj){
     // An angle handed in (a drag from the fire button, a tap on the playfield) or the way he
-    // faces, 8 ways. See docs/AIMING.md.
+    // faces, 8 ways. See docs/HORNFALL_MASTER.md (AIMING).
     const angle=(typeof aimAng==='number'&&isFinite(aimAng))?aimAng:aimAngle8();
     fireProjectileAngle(P.rx,P.ry,angle,'player',w);
     pxAttack(angle);
@@ -11107,7 +11107,7 @@ function playerFire(aimAng){
 }
 
 // A blink never lands inside a trap room (on a plate, a hollow tile, under a blade) or in a vault behind its guard chamber
-// (that would skip the trap). Found by the whole-game check, docs/TRAP_ROOMS_DESIGN.md section 29.
+// (that would skip the trap). Found by the whole-game check, docs/HORNFALL_MASTER.md (TRAP_ROOMS_DESIGN) section 29.
 function blinkBarred(r,c){
   if(_gateCells.size&&_gateCells.has(r*COLS+c)) return true; // not onto a fallen gate
   if(!trapRooms.length) return false;
@@ -12001,7 +12001,7 @@ const DEAD=0.22; let JMAX=38; // JMAX: how far the nub travels (grows with the U
 
 
 // ═══════════════════════════════════════
-// UI SIZE on phones (docs/UI_SCALE.md)
+// UI SIZE on phones (docs/HORNFALL_MASTER.md (UI_SCALE))
 // ═══════════════════════════════════════
 // Normal is the layout as it always was. Large (the default on a touch device)
 // and Extra Large make the text, chips, menus and thumb controls bigger. The
@@ -13226,7 +13226,7 @@ function drawGlitch(){
 
 
 // ═══════════════════════════════════════
-// LINE OF SIGHT (docs/LINE_OF_SIGHT.md)
+// LINE OF SIGHT (docs/HORNFALL_MASTER.md (LINE_OF_SIGHT))
 // ═══════════════════════════════════════
 // Walls block sight. He sees well for LOS_INNER_TILES, then it gets steadily
 // darker to black at FOG_OUTER_TILES (light bonuses add to both). Rays are
@@ -13437,7 +13437,7 @@ function drawTrapLights(bleed){
   }
 }
 // ═══════════════════════════════════════
-// X-RAY and the SEEING STONE (docs/XRAY_DESIGN.md)
+// X-RAY and the SEEING STONE (docs/HORNFALL_MASTER.md (XRAY_DESIGN))
 // X-RAY: a shop perk for one run. Inside his light, Minotaurs and items that walls hide show as
 // faint grey shapes. Never mines, never the inside of a trap room, never the tunnels themselves.
 // SEEING STONE: a found, carried, one-use item. For SEEING_MS walls do not block his sight at all,
@@ -13531,7 +13531,7 @@ function drawXray(){
 }
 
 // ═══════════════════════════════════════
-// DIFFICULTY (docs/DIFFICULTY.md). Chosen when a game begins, kept on the profile.
+// DIFFICULTY (docs/HORNFALL_MASTER.md (DIFFICULTY)). Chosen when a game begins, kept on the profile.
 // easy: the old round light, walls hide nothing. normal: walls block sight (the game as designed).
 // Ironman and the Daily are always normal, so their boards are fair.
 // ═══════════════════════════════════════
@@ -13598,7 +13598,7 @@ function drawFog(){
   const bleed=4/viewZ;
   const fx=fogX+bleed, fy=fogY+bleed;
 
-  if(losOn()) drawFogLOS(w,h); // walls block sight (docs/LINE_OF_SIGHT.md)
+  if(losOn()) drawFogLOS(w,h); // walls block sight (docs/HORNFALL_MASTER.md (LINE_OF_SIGHT))
   else {
   fogCtx.fillStyle='#000';
   fogCtx.fillRect(0,0,w,h);
@@ -13911,7 +13911,7 @@ document.getElementById('howtoClose').addEventListener('touchend',e=>{e.preventD
 });
 
 // ═══════════════════════════════════════
-// OPENING VIDEO (docs/OPENING_VIDEO.md)
+// OPENING VIDEO (docs/HORNFALL_MASTER.md (OPENING_VIDEO))
 // Plays after the first tap or key on the splash, before the profile screen. Skippable by a tap, a click,
 // any key (not a modifier or F key), a controller button or the SKIP box. The file is only asked for when it
 // plays (no src until then), so the menu never pays for it. A missing or stalled file skips itself.
@@ -14196,25 +14196,26 @@ function wireOvButtons(){
 }
 
 // ═══════════════════════════════════════
-// SETTINGS (docs/PC_POLISH.md): the three volumes, fullscreen, the controls list.
+// SETTINGS (docs/HORNFALL_MASTER.md (PC_POLISH)): the three volumes, fullscreen, the controls list.
 // Kept per machine in SETTINGS_KEY. Opened from the title menu and from the pause menu.
 // ═══════════════════════════════════════
 var settingsOpen=false, _settingsReturn=null, _fsOn=false;
 const DESKTOP=(typeof window!=='undefined'&&window.hornfallDesktop)?window.hornfallDesktop:null; // the PC app's bridge (desktop/preload.js); null in a browser and on a phone
 // QUIT GAME: the PC app closes. In a browser a page cannot close itself, so it tries and then shows a goodbye screen.
 // There is no button in the phone apps (App Store and Google Play): a phone app is left with the home gesture,
-// and Apple's guidelines say an app must not quit itself (docs/PC_POLISH.md).
+// and Apple's guidelines say an app must not quit itself (docs/HORNFALL_MASTER.md (PC_POLISH)).
 function inPhoneApp(){ try{ return !!(window.Capacitor&&typeof window.Capacitor.isNativePlatform==='function'&&window.Capacitor.isNativePlatform()); }catch(e){ return false; } }
 function quitGame(){
   try{ if(DESKTOP){ DESKTOP.quit(); return; } }catch(e){}
   try{ window.close(); }catch(e){}
   setTimeout(()=>{ const o=document.getElementById('quitOv'); if(o) o.style.display='flex'; },250); // still here: the tab did not close
 }
-// ─── CREDITS (docs/CREDITS_ATTRIBUTIONS.md is the one list: a third party asset goes in both the same day) ───
+// ─── CREDITS (docs/HORNFALL_MASTER.md (CREDITS_ATTRIBUTIONS) is the one list: a third party asset goes in both the same day) ───
 // Each entry: what it is, who made it, where it is from, its licence, what it is used for, and whether it was changed.
 const CREDITS=[
   {kind:'SOUND',title:'Monster Growls and Grunt',by:'LaurenPonder',url:'https://freesound.org/s/638897/',license:'Attribution 4.0',licenseUrl:'https://creativecommons.org/licenses/by/4.0/',
    used:'The Minotaur snorts, growls, notice growls and roars.',changed:'Cut into ten short sounds, faded and made the same loudness.'},
+  {kind:'MUSIC',own:true,title:'Hornfall soundtrack',by:'Selphwraith',producer:'Wraithbound Sounds',used:'All six music tracks: the title and shop music, the run music and the danger music.'},
   {kind:'FONT',title:'Cinzel and Cinzel Decorative',by:'Natanael Gama',url:'https://fonts.google.com/specimen/Cinzel',license:'SIL Open Font License 1.1',licenseUrl:'https://openfontlicense.org/',
    used:'All the lettering in the game.'},
 ];
@@ -14225,6 +14226,13 @@ function creditsHTML(){
   let kind=null;
   for(const c of CREDITS){
     if(c.kind&&c.kind!==kind){ kind=c.kind; h+='<div style="text-align:center;letter-spacing:3px;color:var(--gold);margin:10px 0 8px;">'+esc(kind)+'</div>'; }
+    if(c.own){ // the game's own music: artist and producer, no licence to show
+      h+='<div class="creditItem" style="border:1px solid rgba(201,168,76,.3);border-radius:3px;padding:9px 11px;margin-bottom:9px;">'
+        +'<div style="color:#e6d9a8;">'+esc(c.title)+'</div>'
+        +'<div>Artist: '+esc(c.by)+'</div>'+(c.producer?'<div>Producer: '+esc(c.producer)+'</div>':'')
+        +'<div style="color:#9d9070;">'+esc(c.used)+'</div></div>';
+      continue;
+    }
     h+='<div class="creditItem" style="border:1px solid rgba(201,168,76,.3);border-radius:3px;padding:9px 11px;margin-bottom:9px;">'
       +'<div style="color:#e6d9a8;">&ldquo;'+esc(c.title)+'&rdquo; by '+esc(c.by)+'</div>'
       +'<div>'+a(c.url)+'</div>'
@@ -14340,7 +14348,7 @@ function closeSettings(){
 })();
 
 // ═══════════════════════════════════════
-// GAMEPAD (docs/PC_POLISH.md). A standard-layout controller, read once a frame.
+// GAMEPAD (docs/HORNFALL_MASTER.md (PC_POLISH)). A standard-layout controller, read once a frame.
 // In a run: left stick or d-pad walks, A is the interact button (hold), X or the right trigger
 // uses the weapon, the right stick aims it, LB and RB change the hotbar slot, Y opens the pack,
 // START pauses. In any menu: d-pad or stick moves a gold ring over the buttons, A presses the

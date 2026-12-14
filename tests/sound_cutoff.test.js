@@ -1,5 +1,5 @@
 'use strict';
-// sound_cutoff.test.js: reaching the exit cuts every sound of the map that just ended (docs/SOUNDS.md).
+// sound_cutoff.test.js: reaching the exit cuts every sound of the map that just ended (docs/HORNFALL_MASTER.md (SOUNDS)).
 const { createGame } = require('./env');
 const { test, assert, assertEq } = require('./t');
 

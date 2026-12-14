@@ -1,5 +1,5 @@
 'use strict';
-// levers.test.js: the Lever Room, the second puzzle room (docs/TRAP_ROOMS_DESIGN.md section 22.2), and the shared puzzle shell.
+// levers.test.js: the Lever Room, the second puzzle room (docs/HORNFALL_MASTER.md (TRAP_ROOMS_DESIGN) section 22.2), and the shared puzzle shell.
 const { demoRoom, room, createGame } = require('./puzzle_util');
 const { test, assert, assertEq } = require('./t');
 

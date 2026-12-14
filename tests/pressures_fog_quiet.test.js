@@ -1,5 +1,5 @@
 'use strict';
-// pressures_fog_quiet.test.js: Fog of Memory and Quiet Feet (docs/ENDLESS_CLIMB_DESIGN.md, section 13)
+// pressures_fog_quiet.test.js: Fog of Memory and Quiet Feet (docs/HORNFALL_MASTER.md (ENDLESS_CLIMB_DESIGN), section 13)
 const { createGame, makeStorage } = require('./env');
 const { test, assert, assertEq } = require('./t');
 

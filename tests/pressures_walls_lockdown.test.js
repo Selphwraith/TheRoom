@@ -1,5 +1,5 @@
 'use strict';
-// pressures_walls_lockdown.test.js: Shifting Walls and Lockdown (docs/ENDLESS_CLIMB_DESIGN.md, section 16)
+// pressures_walls_lockdown.test.js: Shifting Walls and Lockdown (docs/HORNFALL_MASTER.md (ENDLESS_CLIMB_DESIGN), section 16)
 const { createGame, makeStorage } = require('./env');
 const { test, assert, assertEq } = require('./t');
 

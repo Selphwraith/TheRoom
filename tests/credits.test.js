@@ -16,7 +16,7 @@ test('credits: the list holds the freesound growls with author, link, licence an
   assertEq(m.license, 'Attribution 4.0');
   assert(/creativecommons\.org\/licenses\/by\/4\.0/.test(m.licenseUrl), 'links the licence');
   assert(m.changed && m.changed.length > 10, 'says it was changed');
-  for (const x of c) for (const k of ['title', 'by', 'url', 'license', 'licenseUrl', 'used']) assert(x[k], 'every credit has ' + k + ': ' + x.title);
+  for (const x of c) for (const k of x.own ? ['title', 'by', 'used'] : ['title', 'by', 'url', 'license', 'licenseUrl', 'used']) assert(x[k], 'every credit has ' + k + ': ' + x.title);
 });
 
 test('credits: the fonts are credited to their designer, and the screen groups credits under SOUND and FONT headings', () => {
@@ -28,12 +28,22 @@ test('credits: the fonts are credited to their designer, and the screen groups c
   assert(t.includes('SOUND') && t.includes('FONT') && t.indexOf('SOUND') < t.indexOf('FONT'), 'headings in order');
 });
 
+test('credits: the music is credited to Selphwraith as artist and Wraithbound Sounds as producer', () => {
+  const g = createGame({ seed: 6 });
+  const m = g.eval('CREDITS').find(x => x.kind === 'MUSIC');
+  assert(m && m.own); assertEq(m.by, 'Selphwraith'); assertEq(m.producer, 'Wraithbound Sounds');
+  g.eval('openCredits()');
+  const t = g.eval(TEXT + '(document.getElementById("creditsBody"))');
+  assert(/Artist: Selphwraith/.test(t) && /Producer: Wraithbound Sounds/.test(t), 'shown');
+  assert(t.indexOf('MUSIC') > t.indexOf('SOUND') && t.indexOf('MUSIC') < t.indexOf('FONT'), 'under its own heading');
+});
+
 test('credits: the screen shows every credit with its link, and no raw HTML gets in', () => {
   const g = createGame({ seed: 2 });
   g.eval('openCredits()');
   assertEq(g.eval('document.getElementById("creditsOv").style.display'), 'flex');
   const t = g.eval(TEXT + '(document.getElementById("creditsBody"))');
-  for (const x of g.eval('CREDITS')) { assert(t.includes(x.by) && t.includes(x.url) && t.includes(x.license), 'shows ' + x.title); }
+  for (const x of g.eval('CREDITS')) { assert(t.includes(x.by) && (x.own || (t.includes(x.url) && t.includes(x.license))), 'shows ' + x.title); }
   assert(/target="_blank" rel="noopener noreferrer"/.test(g.eval('creditsHTML()')), 'links open outside, safely');
   g.eval('CREDITS.push({title:"<b>X</b>",by:"A&B",url:"https://e.com/?a=1&b=2",license:"L",licenseUrl:"https://e.com/l",used:"u"})');
   const h = g.eval('creditsHTML()');
@@ -54,6 +64,6 @@ test('voices: every voice file named in the table exists in sounds/, and the cre
     const p = path.join(__dirname, '..', g.eval('SOUND_FILES["' + f + '"]'));
     assert(fs.existsSync(p) && fs.statSync(p).size > 1500, f + ' recording is there');
   }
-  const doc = fs.readFileSync(path.join(__dirname, '..', 'docs', 'CREDITS_ATTRIBUTIONS.md'), 'utf8');
+  const doc = fs.readFileSync(path.join(__dirname, '..', 'docs', 'HORNFALL_MASTER.md'), 'utf8');
   assert(/638897/.test(doc) && /LaurenPonder/.test(doc), 'the credits doc has the row');
 });

@@ -1,5 +1,5 @@
 'use strict';
-// line_of_sight.test.js: walls block sight (docs/LINE_OF_SIGHT.md).
+// line_of_sight.test.js: walls block sight (docs/HORNFALL_MASTER.md (LINE_OF_SIGHT)).
 // A hand-built room with a corridor round a corner, so every claim is about known tiles.
 const { createGame, makeStorage } = require('./env');
 const { test, assert, assertEq } = require('./t');

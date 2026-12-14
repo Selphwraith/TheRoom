@@ -1,5 +1,5 @@
 'use strict';
-// statues.test.js: the Statue Room, the first puzzle room (docs/TRAP_ROOMS_DESIGN.md sections 4 and 21).
+// statues.test.js: the Statue Room, the first puzzle room (docs/HORNFALL_MASTER.md (TRAP_ROOMS_DESIGN) sections 4 and 21).
 const { createGame } = require('./env');
 const { test, assert, assertEq } = require('./t');
 

@@ -1,5 +1,5 @@
 'use strict';
-// pitfall.test.js: the Pitfall trap room (docs/TRAP_ROOMS_DESIGN.md sections 4 and 17).
+// pitfall.test.js: the Pitfall trap room (docs/HORNFALL_MASTER.md (TRAP_ROOMS_DESIGN) sections 4 and 17).
 const { createGame } = require('./env');
 const { test, assert, assertEq } = require('./t');
 
