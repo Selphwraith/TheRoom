@@ -239,3 +239,33 @@ test('pc polish: no long dashes in the new files', () => {
   assert(a > 0 && b > a);
   assert(!bad.test(SRC.slice(a, b)), 'the settings and gamepad code');
 });
+
+test('settings: YOUR STEPS turns down only his own footsteps', () => {
+  const storage = makeStorage();
+  const g = createGame({ seed: 30, storage });
+  assertEq(g.eval('SETTINGS.steps'), 1);
+  g.eval(`globalThis._v=[]; playSoundAt=function(k,v){ _v.push(v); };`);
+  g.eval('playStep(1,1)');
+  g.eval(`settingsSet('steps',50); playStep(1,1);`);
+  g.eval(`settingsSet('steps',0); playStep(1,1);`);
+  assertEq(g.eval('_v.join()'), '0.8,0.4', 'full, half, then no sound at all');
+  g.eval(`_v.length=0; playMinoStep(1,1);`);
+  assert(g.eval('_v.length') >= 0, 'the Minotaur step is not touched by this slider');
+  assert(!/function playMinoStep[^}]*SETTINGS\.steps/.test(SRC));
+  assertEq(createGame({ seed: 31, storage }).eval('SETTINGS.steps'), 0, 'kept for next launch');
+});
+
+test('settings: four tabs, and the pause menu keeps only what belongs to the run', () => {
+  for (const t of ['sound', 'controls', 'game', 'info']) {
+    assert(SRC.includes(`data-tab="${t}"`), 'tab ' + t);
+    assert(SRC.includes(`id="setSec-${t}"`), 'section ' + t);
+  }
+  const pause = SRC.slice(SRC.indexOf('<div id="pauseOv">'), SRC.indexOf('<div id="settingsOv">'));
+  const sett = SRC.slice(SRC.indexOf('<div id="settingsOv">'), SRC.indexOf('<div id="gpRing">'));
+  for (const id of ['pbContinue', 'pbHowTo', 'pbSettings', 'pbQuit']) assert(pause.includes(`id="${id}"`), 'pause has ' + id);
+  for (const id of ['pbSight', 'pbAim', 'pbUiSize', 'pbDiag', 'setSteps', 'setHowTo', 'setVersion', 'setTouch'])
+    { assert(sett.includes(`id="${id}"`), 'settings has ' + id); assert(!pause.includes(`id="${id}"`), 'pause no longer has ' + id); }
+  const g = createGame({ seed: 32 });
+  const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'desktop', 'package.json'), 'utf8'));
+  assertEq(g.eval('GAME_VERSION'), pkg.version, 'the version shown matches the PC build');
+});

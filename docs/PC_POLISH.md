@@ -8,11 +8,14 @@ Hornfall was made for a phone first. A Steam player expects a settings screen wi
 ## As built
 
 ### Settings screen
-- Opened from the title menu (SETTINGS) and from the pause menu. Esc, the DONE button, or B on a controller closes it. Opened from pause, it returns to pause.
-- Three sliders, 0 to 100 in steps of 5: MASTER, MUSIC, EFFECTS. Kept per machine in `labyrinth_settings`, not per profile. All start at 100, so nothing sounds different until a slider is moved.
-- FULLSCREEN switch (hidden on a phone). In the PC app it goes through the bridge; in a browser it uses the browser's own fullscreen.
-- SHOW THE FIRST RUN TIPS AGAIN clears `labyrinth_tutorial_seen`.
-- A controls table: keys and controller side by side.
+- Opened from the title menu (SETTINGS) and from the pause menu, which is Esc on a PC, the ☰ button on a phone and START on a controller. Esc, DONE, or B on a controller closes it. Opened from pause, it returns to pause.
+- Four tabs.
+  - **SOUND**: MASTER, MUSIC, EFFECTS and YOUR STEPS, each 0 to 100 in steps of 5. All start at 100, so nothing sounds different until a slider is moved. YOUR STEPS changes only what the player hears of his own footsteps; the Minotaur's steps follow EFFECTS, and what the Minotaur hears is never changed.
+  - **CONTROLS**: a touch list on a touch screen, then keys and controller side by side.
+  - **GAME**: UI SIZE (phones), SIGHT, AIM LINE (all three moved here from the pause menu, same ids), FULLSCREEN (hidden on a phone), and SHOW THE FIRST RUN TIPS AGAIN, which clears `labyrinth_tutorial_seen`.
+  - **INFO**: the name, the version (`GAME_VERSION`, kept equal to `desktop/package.json` by a test), where saves are kept, HOW TO PLAY, and DIAGNOSTICS (moved from the pause menu).
+- Kept per machine in `labyrinth_settings`, not per profile.
+- The pause menu is now CONTINUE, HOW TO PLAY, SETTINGS, QUIT TO TITLE.
 
 ### Sound buses
 `masterGain` is the only node wired to the speakers. `sfxGain` and `musicGain` feed it. Every effect, the Minotaur's proximity sound and the stand-in sounds go to `sfxOut()`. Music keeps its base level of 0.35 (`MUSIC_BASE_GAIN`), multiplied by the MUSIC slider.
@@ -62,7 +65,7 @@ Where the phone says TAP, a PC says CLICK (contracts, stash, pack, level up, the
 ## Decisions
 - Square view kept on wide screens (Alex, 13 Dec 2026).
 - Windows only for 1.0 (Alex, 13 Dec 2026).
-- Sight, aim line and UI size stay in the pause menu where they were.
+- Sight, aim line, UI size and diagnostics moved from the pause menu into SETTINGS (Alex asked for one settings menu, 13 Dec 2026).
 - No key rebinding in 1.0.
 
 ## Not built or open

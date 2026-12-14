@@ -191,13 +191,22 @@ canvas{display:block}
 #settingsPanel{background:#14100a;border:2px solid var(--gold);border-radius:8px;padding:16px 22px 14px;display:flex;flex-direction:column;gap:9px;width:min(94vw,440px);max-height:94vh;overflow-y:auto;box-shadow:0 0 40px rgba(201,168,76,.25);}
 #settingsPanel h3{margin:0 0 4px;color:var(--gold);font-size:15px;letter-spacing:4px;text-align:center;font-family:'Cinzel',serif;}
 .setRow{display:flex;align-items:center;gap:10px;font-size:10px;letter-spacing:2px;color:var(--gold);}
-.setRow label{width:74px;}
+.setRow label{width:88px;}
 .setRow input{flex:1;accent-color:#c9a84c;height:22px;touch-action:pan-x;}
 .setRow span{width:30px;text-align:right;color:#e8dcc0;}
-#setControls{border-collapse:collapse;font-size:9px;letter-spacing:1px;color:#cdb978;margin:4px 0;}
-#setControls th{color:var(--dim);font-weight:normal;text-align:left;padding:3px 6px;letter-spacing:2px;}
-#setControls td{padding:3px 6px;border-top:1px solid rgba(201,168,76,.15);}
-#setControls td:first-child{color:var(--gold);white-space:nowrap;}
+#setTabs{display:flex;gap:4px;}
+.setTab{flex:1;padding:8px 2px;background:transparent;border:1px solid rgba(201,168,76,.35);color:var(--dim);font-family:'Cinzel',serif;font-size:9px;letter-spacing:1.5px;cursor:pointer;border-radius:3px;}
+.setTab.on{border-color:var(--gold);color:var(--gold);background:rgba(201,168,76,.12);}
+.setSec{display:flex;flex-direction:column;gap:9px;min-height:150px;flex-shrink:0;}
+#settingsPanel>button,#setTabs{flex-shrink:0;}
+.setNote{font-size:8px;letter-spacing:1px;line-height:1.6;color:var(--dim);}
+.setInfo{text-align:center;font-size:10px;letter-spacing:2px;line-height:1.9;color:#cdb978;}
+.setInfo b{color:var(--gold);font-size:14px;letter-spacing:5px;font-family:'Cinzel',serif;}
+.setTable{width:100%;border-collapse:collapse;font-size:9px;letter-spacing:1px;color:#cdb978;margin:4px 0;}
+.setTable th{color:var(--dim);font-weight:normal;text-align:left;padding:3px 6px;letter-spacing:2px;}
+
+.setTable td{padding:3px 6px;border-top:1px solid rgba(201,168,76,.15);}
+.setTable td:first-child{color:var(--gold);}
 #gpRing{position:fixed;display:none;z-index:99999;pointer-events:none;border:2px solid #ffd76a;border-radius:6px;box-shadow:0 0 12px rgba(255,215,106,.8),inset 0 0 8px rgba(255,215,106,.35);}
 /* A wide screen with a mouse (a PC): the square board sits in the middle and the splash art, dimmed, fills the sides */
 @media (pointer:fine) and (min-aspect-ratio:4/3){
@@ -549,7 +558,8 @@ html.uiS #hdr{min-height:calc(34px*var(--uiz) + 4px);align-items:center;margin-b
 html.uiS #tutBar,html.uiS #toast,html.uiS #stunWrap,
 html.uiS #hideWrap,html.uiS #defuseWrap,html.uiS #digWrap,html.uiS #achPopup,
 html.uiS #ov,html.uiS #shopOv,html.uiS #achOv,html.uiS #profileOv,html.uiS #lbOv,
-html.uiS #levelUpOv,html.uiS #pausePanel,html.uiS #diagPanel{zoom:var(--uiz);}
+html.uiS #levelUpOv,html.uiS #pausePanel,html.uiS #settingsPanel,html.uiS #diagPanel{zoom:var(--uiz);}
+html.uiS #settingsPanel{max-height:calc(94vh/var(--uiz));width:min(calc(94vw/var(--uiz)),440px);}
 html.uiS #toast{white-space:normal;max-width:84%;width:max-content;top:auto;bottom:calc((var(--hbB) + var(--hbS) + 34px)/var(--uiz));}
 /* toasts and the stun bar sit over the top of the map, not over the status bar */
 html.uiS #stunWrap{top:calc((var(--mapT) + 8px)/var(--uiz));}
@@ -906,34 +916,62 @@ html.uiS #hideWrap,html.uiS #defuseWrap,html.uiS #digWrap{bottom:calc((var(--hbB
     <button class="pauseBtn" id="pbContinue">CONTINUE</button>
     <button class="pauseBtn" id="pbHowTo">HOW TO PLAY</button>
     <button class="pauseBtn" id="pbSettings">SETTINGS</button>
-    <button class="pauseBtn" id="pbUiSize" style="display:none">UI SIZE: LARGE</button>
-    <button class="pauseBtn" id="pbSight">SIGHT: WALLS BLOCK IT</button>
-    <button class="pauseBtn" id="pbAim">AIM LINE: ON</button>
     <button class="pauseBtn" id="pbQuit">QUIT TO TITLE</button>
-    <button class="pauseBtn" id="pbDiag" style="font-size:9px;opacity:.75">🐞 DIAGNOSTICS</button>
     <div id="pauseNote">YOUR RUN IS SAVED AUTOMATICALLY</div>
   </div>
 </div>
 <div id="settingsOv">
   <div id="settingsPanel">
     <h3>⚙ SETTINGS</h3>
-    <div class="setRow"><label for="setMaster">MASTER</label><input type="range" id="setMaster" min="0" max="100" step="5"><span id="setMasterV">100</span></div>
-    <div class="setRow"><label for="setMusic">MUSIC</label><input type="range" id="setMusic" min="0" max="100" step="5"><span id="setMusicV">100</span></div>
-    <div class="setRow"><label for="setSfx">EFFECTS</label><input type="range" id="setSfx" min="0" max="100" step="5"><span id="setSfxV">100</span></div>
-    <button class="pauseBtn" id="setFs">FULLSCREEN: OFF</button>
-    <button class="pauseBtn" id="setTips">SHOW THE FIRST RUN TIPS AGAIN</button>
-    <table id="setControls">
-      <tr><th></th><th>KEYS</th><th>CONTROLLER</th></tr>
-      <tr><td>WALK</td><td>W A S D or arrows</td><td>Left stick or d-pad</td></tr>
-      <tr><td>INTERACT (HOLD)</td><td>E</td><td>A</td></tr>
-      <tr><td>USE WEAPON</td><td>F, Space or click</td><td>X or right trigger</td></tr>
-      <tr><td>AIM</td><td>Mouse</td><td>Right stick</td></tr>
-      <tr><td>HOTBAR</td><td>1 to 5</td><td>LB and RB</td></tr>
-      <tr><td>PACK</td><td>I</td><td>Y</td></tr>
-      <tr><td>PAUSE</td><td>Esc</td><td>Start</td></tr>
-      <tr><td>MENUS</td><td>Mouse</td><td>D-pad, A to choose, B to go back</td></tr>
-      <tr><td>FULLSCREEN</td><td>Alt and Enter</td><td>This screen</td></tr>
-    </table>
+    <div id="setTabs">
+      <button class="setTab on" data-tab="sound">SOUND</button>
+      <button class="setTab" data-tab="controls">CONTROLS</button>
+      <button class="setTab" data-tab="game">GAME</button>
+      <button class="setTab" data-tab="info">INFO</button>
+    </div>
+    <div class="setSec" id="setSec-sound">
+      <div class="setRow"><label for="setMaster">MASTER</label><input type="range" id="setMaster" min="0" max="100" step="5"><span id="setMasterV">100</span></div>
+      <div class="setRow"><label for="setMusic">MUSIC</label><input type="range" id="setMusic" min="0" max="100" step="5"><span id="setMusicV">100</span></div>
+      <div class="setRow"><label for="setSfx">EFFECTS</label><input type="range" id="setSfx" min="0" max="100" step="5"><span id="setSfxV">100</span></div>
+      <div class="setRow"><label for="setSteps">YOUR STEPS</label><input type="range" id="setSteps" min="0" max="100" step="5"><span id="setStepsV">100</span></div>
+      <div class="setNote">EFFECTS covers everything that is not music, the Minotaur included. YOUR STEPS is only your own footsteps. The Minotaur hears you the same either way.</div>
+    </div>
+    <div class="setSec" id="setSec-controls" style="display:none">
+      <table class="setTable" id="setTouch">
+        <tr><th></th><th>TOUCH</th></tr>
+        <tr><td>WALK</td><td>The stick, bottom left</td></tr>
+        <tr><td>INTERACT (HOLD)</td><td>The 🔧 button</td></tr>
+        <tr><td>USE WEAPON</td><td>The 🔥 button. Drag from it to aim.</td></tr>
+        <tr><td>HOTBAR</td><td>Tap a slot</td></tr>
+        <tr><td>PACK</td><td>The 🎒 slot</td></tr>
+        <tr><td>PAUSE</td><td>The ☰ button, top right</td></tr>
+      </table>
+      <table class="setTable" id="setControls">
+        <tr><th></th><th>KEYS</th><th>CONTROLLER</th></tr>
+        <tr><td>WALK</td><td>W A S D or arrows</td><td>Left stick or d-pad</td></tr>
+        <tr><td>INTERACT (HOLD)</td><td>E</td><td>A</td></tr>
+        <tr><td>USE WEAPON</td><td>F, Space or click</td><td>X or right trigger</td></tr>
+        <tr><td>AIM</td><td>Mouse</td><td>Right stick</td></tr>
+        <tr><td>HOTBAR</td><td>1 to 5</td><td>LB and RB</td></tr>
+        <tr><td>PACK</td><td>I</td><td>Y</td></tr>
+        <tr><td>PAUSE</td><td>Esc</td><td>Start</td></tr>
+        <tr><td>MENUS</td><td>Mouse</td><td>D-pad, A to choose, B to go back</td></tr>
+        <tr><td>FULLSCREEN</td><td>Alt and Enter</td><td>GAME tab</td></tr>
+      </table>
+    </div>
+    <div class="setSec" id="setSec-game" style="display:none">
+      <button class="pauseBtn" id="pbUiSize" style="display:none">UI SIZE: LARGE</button>
+      <button class="pauseBtn" id="pbSight">SIGHT: WALLS BLOCK IT</button>
+      <button class="pauseBtn" id="pbAim">AIM LINE: ON</button>
+      <button class="pauseBtn" id="setFs">FULLSCREEN: OFF</button>
+      <button class="pauseBtn" id="setTips">SHOW THE FIRST RUN TIPS AGAIN</button>
+    </div>
+    <div class="setSec" id="setSec-info" style="display:none">
+      <div class="setInfo"><b>HORNFALL</b><br>A Natural 20 game<br><span id="setVersion"></span></div>
+      <div class="setNote">Your run is saved by itself as you play. Profiles, gold and unlocks are kept on this device. These settings are kept on this device too, for every profile.</div>
+      <button class="pauseBtn" id="setHowTo">HOW TO PLAY</button>
+      <button class="pauseBtn" id="pbDiag" style="font-size:9px;opacity:.75">🐞 DIAGNOSTICS</button>
+    </div>
     <button class="pauseBtn" id="setDone">DONE</button>
   </div>
 </div>
@@ -1291,8 +1329,9 @@ const wk=(r,c)=>inB(r,c)&&(grid[r]?.[c]!==WALL||(_enemyPathing&&_secretDoorCells
 // Settings kept per machine, not per profile: the three volumes (0 to 1). See the SETTINGS block lower down.
 const SETTINGS_KEY='labyrinth_settings';
 const MUSIC_BASE_GAIN=0.35; // the music bus at full MUSIC volume
-const SETTINGS={master:1,music:1,sfx:1};
-(function(){ try{ const o=JSON.parse(localStorage.getItem(SETTINGS_KEY)||'{}'); for(const k of ['master','music','sfx']) if(typeof o[k]==='number'&&isFinite(o[k])) SETTINGS[k]=Math.max(0,Math.min(1,o[k])); }catch(e){} })();
+const GAME_VERSION='1.1.0'; // shown in SETTINGS, INFO. Keep in step with desktop/package.json.
+const SETTINGS={master:1,music:1,sfx:1,steps:1};
+(function(){ try{ const o=JSON.parse(localStorage.getItem(SETTINGS_KEY)||'{}'); for(const k of ['master','music','sfx','steps']) if(typeof o[k]==='number'&&isFinite(o[k])) SETTINGS[k]=Math.max(0,Math.min(1,o[k])); }catch(e){} })();
 function settingsSave(){ try{ localStorage.setItem(SETTINGS_KEY,JSON.stringify(SETTINGS)); }catch(e){} }
 function applyVolumes(){ try{ if(masterGain) masterGain.gain.value=SETTINGS.master; if(sfxGain) sfxGain.gain.value=SETTINGS.sfx; if(musicGain) musicGain.gain.value=MUSIC_BASE_GAIN*SETTINGS.music; }catch(e){} }
 // A controller (see the GAMEPAD block lower down). mx,my: the left stick this frame. moving: it is pushed.
@@ -4431,7 +4470,8 @@ function stopNoisemakerLoop(){
 // In Hunter Mode P is the prey (not the listener), so passing P.r,P.c makes prey steps fade with distance.
 function playStep(srcR,srcC){
   const key=STEP_KEYS[stepIdx%STEP_KEYS.length]; stepIdx++;
-  playSoundAt(key,0.8,0.08,srcR,srcC,16);
+  if(SETTINGS.steps<=0) return;
+  playSoundAt(key,0.8*SETTINGS.steps,0.08,srcR,srcC,16); // YOUR STEPS slider: only what he hears, never what the Minotaur hears
 }
 // Heavy minotaur thud — same step files pitched to 0.62× for a beastly low rumble.
 function playMinoStep(srcR,srcC){
@@ -13590,7 +13630,7 @@ function fsSet(on){
 }
 function fsToggle(){ fsSet(!_fsOn); }
 function settingsFill(){
-  for(const k of ['master','music','sfx']){
+  for(const k of ['master','music','sfx','steps']){
     const id='set'+k[0].toUpperCase()+k.slice(1), el=document.getElementById(id), v=document.getElementById(id+'V');
     if(el) el.value=Math.round(SETTINGS[k]*100);
     if(v) v.textContent=Math.round(SETTINGS[k]*100);
@@ -13602,9 +13642,14 @@ function settingsSet(k,pct){
   settingsSave(); applyVolumes();
   try{ const v=document.getElementById('set'+k[0].toUpperCase()+k.slice(1)+'V'); if(v) v.textContent=Math.round(SETTINGS[k]*100); }catch(e){}
 }
+function settingsTab(name){
+  for(const b of document.querySelectorAll('.setTab')) b.classList.toggle('on',b.dataset.tab===name);
+  for(const t of ['sound','controls','game','info']){ const el=document.getElementById('setSec-'+t); if(el) el.style.display=(t===name)?'flex':'none'; }
+}
 function openSettings(onClose){
   _settingsReturn=onClose||null; settingsOpen=true;
-  settingsFill();
+  settingsFill(); settingsTab('sound');
+  try{ aimLabel(); losLabel(); }catch(e){}
   document.getElementById('settingsOv').style.display='flex';
 }
 function closeSettings(){
@@ -13615,17 +13660,22 @@ function closeSettings(){
 }
 (function(){
   if(typeof document==='undefined') return;
-  const on=(id,fn)=>{ const el=document.getElementById(id); if(!el) return;
+  const on2=(el,fn)=>{ if(!el) return;
     el.addEventListener('click',e=>{e.preventDefault();fn(e);});
     el.addEventListener('touchend',e=>{e.preventDefault();fn(e);},{passive:false}); };
-  for(const k of ['master','music','sfx']){
+  const on=(id,fn)=>on2(document.getElementById(id),fn);
+  for(const k of ['master','music','sfx','steps']){
     const el=document.getElementById('set'+k[0].toUpperCase()+k.slice(1)); if(!el) continue;
     el.addEventListener('input',()=>settingsSet(k,el.value));
     // let him hear the level he chose
-    el.addEventListener('change',()=>{ try{ if(k!=='music') playSound('equip_click',0.8); }catch(e){} });
+    el.addEventListener('change',()=>{ try{ if(k==='steps') playSound('step_stone',0.8*SETTINGS.steps); else if(k!=='music') playSound('equip_click',0.8); }catch(e){} });
   }
   on('setFs',fsToggle);
   on('setDone',closeSettings);
+  for(const b of document.querySelectorAll('.setTab')) on2(b,()=>settingsTab(b.dataset.tab));
+  // HOW TO PLAY from here comes back here
+  on('setHowTo',()=>{ document.getElementById('settingsOv').style.display='none'; openHowTo(()=>{ if(settingsOpen) document.getElementById('settingsOv').style.display='flex'; }); });
+  try{ const v=document.getElementById('setVersion'); if(v) v.textContent='Version '+GAME_VERSION+(DESKTOP?' · PC':''); const tt=document.getElementById('setTouch'); if(tt&&!isTouchDevice) tt.style.display='none'; }catch(e){}
   on('setTips',()=>{ try{localStorage.removeItem(TUT_SEEN_KEY);}catch(e){} showToast('THE FIRST RUN TIPS WILL SHOW AGAIN',1800); });
   on('pbSettings',()=>{ document.getElementById('pauseOv').style.display='none'; openSettings(()=>{ if(pauseOpen) document.getElementById('pauseOv').style.display='flex'; }); });
   // The title menu is rebuilt and its listeners are dropped each time, so these two are caught here, before the menu's own handler
