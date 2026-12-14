@@ -44,16 +44,19 @@ Two layers of hearing. Both hear tile changes only; standing still is silent in 
 - Its card text changes from "Hears movement across the entire map" to "Hears you moving across the map, but only pinpoints you within 14 tiles. Stand still and it loses you." (How To Play and the variant description.)
 
 ## LISTENING HORN (gold purchase, one run)
-Alex's idea (14 Dec): a purchase that improves **your** hearing, beside the shoes and the X-ray, so he can hear Minotaurs beyond 14 tiles and know when to sneak. Price he set: **200 gold**.
-- Name: LISTENING HORN (a hearing aid fits the shape of the game less; the name is one string).
-- Info button: "LISTENING HORN: Hear Minotaurs moving far beyond your own range, so you know when to sneak."
-- While it is carried, each Minotaur that is **moving** within about **28 tiles** (double the pinpoint zone; tune to the map size) shows as a faint arrow on the screen edge pointing at it, in three strengths: far, near, close. Only direction and closeness, never a position. A Minotaur that stands still is silent, like him.
-- The arrow turns **amber** when that Minotaur is within its own notice radius plus 6 tiles. That is the "sneak now" cue: it gives him time to press the shoes before it can notice him, which matters because the shoes recharge for 25 s.
-- A low horn rumble pans toward the loudest arrow when one first turns amber (a new row in `docs/SOUNDS.md` at the build, with a stand-in).
-- It never counts as noticing and changes nothing about the Minotaurs.
+Alex's idea (14 Dec): a purchase that improves **your** hearing, beside the shoes and the X-ray, so he can hear Minotaurs beyond the usual range and know when to sneak. Price he set: **200 gold**. Revised: it is **about sound, not arrows**.
+
+What the code does today (`playMinoStep`, `playSoundAt`): every Minotaur step is heard only within **16 tiles**, fading in a straight line and panned left or right. Past 16 tiles it is silent. The Hunter's Eye (110 gold) already gives a red arrow to the nearest Minotaur, so the Horn does not add another arrow.
+- Name: LISTENING HORN (the name is one string). Info button: "LISTENING HORN: Hear Minotaurs walking far beyond your normal range, so you know when to sneak."
+- **What it does:** Minotaur steps stay exactly as loud as today inside 16 tiles (nothing gets louder up close), and past 16 tiles they carry on as a **faint tail out to about 30 tiles** (tune to the map), still panned to the side they come from. The tail starts at about a fifth of the volume at 16 tiles and fades to nothing at 30, and is **muffled** (a low pass filter, a little more at each tile) so far steps sound distant instead of just quiet.
+- It only hears what a Minotaur makes: a Minotaur that stands still is silent, and so is the Blind One when it hears nothing. Wall smashes already carry across the whole map and are unchanged.
+- **The cue for sneaking:** the pinpoint range of the Minotaurs is 12 to 14 tiles, so steps that are faint but audible mean it is out past that range. When the steps get as loud as today's, it is close. The sound is the whole signal.
+- **Edge dots (optional, small):** each far step it hears also lights one small dot on the screen edge toward it, which fades in half a second. Dots only come from steps beyond 16 tiles, so they never show anything he could not hear, and they are not arrows and do not point at the nearest one. A setting, SOUND DOTS, turns them off (and a player with the sound off keeps them). Alex said "maybe": built in the same job, cut if it looks busy.
+- The dots and the faint steps never count as noticing and change nothing about the Minotaurs.
 - **Against X-ray (250 gold):** X-ray shows exact places through walls, so the horn is the cheaper, weaker one. With X-ray already bought the horn adds nothing, so its card shows greyed "X-RAY ALREADY SHOWS THEM" and cannot be bought that run.
-- Pairs with the Magic Mirror: the Mirror says what is coming, the Horn says where it is now, the Shoes are the answer.
-- **Sonnet** job (a HUD overlay and a shop item), but it reads the notice radius helper from the stealth build, so it is built after it.
+- Pairs with the Magic Mirror: the Mirror says what is coming, the Horn lets him hear it coming, the Shoes are the answer.
+- **How it is built:** `playMinoStep` passes a range of 16 today; with the Horn it passes a second, longer range and the tail shape above. Nothing else in `playSoundAt` changes, so every other sound is unaffected. Needs no new recording: it is the same step files, quieter and filtered.
+- A **Sonnet** job (one sound function, one shop item, an edge dot), independent of the stealth build, so it can go first.
 
 ## UNSEEN (merchant contract)
 - "Escape without any Minotaur noticing you." Pays a flat +120 gold, the highest contract.
@@ -82,6 +85,6 @@ Alex's idea (14 Dec): a purchase that improves **your** hearing, beside the shoe
 - `noticeRadius` for each variant, with 0 to 4 STEALTHY stacks, shoes on and off, floor of 3.
 - The shoes: 8 s of effect, 60 percent speed, 25 s recharge, no effect on scent, the SEEN mark.
 - The Blind One: pinpoint range 14 (7 with the shoes, floor 3); beyond it only a blurred target within 20 tiles; nothing heard while he stands still; `_runNoticed` set only on a pinpoint.
-- LISTENING HORN: arrows only for moving Minotaurs inside 28 tiles; amber at notice radius plus 6; greyed when X-ray is owned; not offered in the tutorial or the Daily.
+- LISTENING HORN: Minotaur steps at 16 tiles or closer are exactly as before; between 16 and 30 a faint muffled tail, panned; none past 30; none for a still Minotaur; edge dots only for steps past 16 and off with SOUND DOTS; greyed when X-ray is owned; not offered in the tutorial or the Daily.
 - `_runNoticed` set by sight, by the Hound, by the Blind One; kept in the save; UNSEEN pays only when it is false at the win, and is offered only with STEALTHY.
 - Controls list, How To Play rows, and the stand-in sounds (noticed cue, shoe press) in `docs/SOUNDS.md`.

@@ -178,4 +178,4 @@ The machinery for dungeon trap rooms is in (`registerTrapKind`, `stampTrapRooms`
 ## Stealth and the Blind One, Magic Mirror (design only)
 - Decided: the Blind One hears within 14 tiles (7 while sneaking) instead of across the whole map. docs/STEALTH_DESIGN.md.
 - Planned: MAGIC MIRROR (60 gold, one run) shows the next run's Minotaur lineup at the merchant. docs/MAGIC_MIRROR_DESIGN.md. Nothing built yet.
-- Revised: the Blind One keeps whole map hearing but only as a blurred spot (20 tiles); it pinpoints within 14 (7 with the shoes). Planned: LISTENING HORN (200 gold, one run) shows arrows for moving Minotaurs within about 28 tiles. docs/STEALTH_DESIGN.md. Nothing built yet.
+- Revised: the Blind One keeps whole map hearing but only as a blurred spot (20 tiles); it pinpoints within 14 (7 with the shoes). Planned: LISTENING HORN (200 gold, one run) lets you hear Minotaur steps as a faint muffled tail out to about 30 tiles (16 today), with optional edge dots. docs/STEALTH_DESIGN.md. Nothing built yet.
