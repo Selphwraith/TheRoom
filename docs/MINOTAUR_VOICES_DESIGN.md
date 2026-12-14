@@ -24,8 +24,9 @@ Alex said "a couple" of choices, so three of each ambient sound and two of each 
 
 ## How it sounds to him
 - All of it goes through `playSoundAt` like the steps: quieter with distance, panned to its side, so he hears which side it is on.
-- Ranges: ambient **16 tiles** (the same as its steps), notice growl **24**, roar **32**. A loud sound that carries is part of the point: a roar from across the maze tells him it has his trail.
-- **Listening Horn:** the ambient voices get the Horn's faint, muffled far tail (the same shape as the steps, out to 30 tiles). Notice growls and roars already carry past it, so they are unchanged.
+- **Range rule (Alex, 14 Dec): no voice carries further than a step does without the Horn, 16 tiles.** If he could hear a growl or a roar from further off without the Horn, the Horn would have nothing left to sell. So every voice, the ambient snorts and growls, the notice growl and the roar, is silent past 16 tiles. The louder ones are louder up close, not further away.
+- **Listening Horn:** every voice gets the Horn's faint, muffled far tail, the same shape as the steps, out to 30 tiles. So with the Horn he can hear a Minotaur notice something, or roar, far off; without it he cannot. This is the Horn's whole job, and it uses the same `minoStepVol` curve so the two cannot drift apart.
+- The loud voices (notice growl, roar) are at full strength inside 16 tiles but are not given a longer range than a step. Because their tail is scaled up to the louder voice, the Horn's far tail of a roar is clearer than that of a snort.
 - No new edge dots: only far steps light a dot, and the voices do not.
 - Pitch: each variant sits a little differently on the same files, as the steps do: Bruiser lower (0.85), Scout higher (1.1), Tactician slightly lower than Classic (0.95), Blind One a touch up (1.05) and given to snorts more than growls (it smells and listens).
 - A pressure's Hound keeps its howl; the Hound's roar is its howl.
@@ -47,7 +48,7 @@ Alex said "a couple" of choices, so three of each ambient sound and two of each 
 - Notice growl fires once per notice, not twice on the same sighting, and again only after losing him and 10 s.
 - The roar follows the growl by about 0.8 s and only if it is still hunting.
 - Ambient: only while moving, never while stunned or standing, gaps between 4 and 14 s, never the same file twice in a row.
-- Range per voice; no voice in Hunter Mode; Horn extends only the ambient ones.
+- Range: **every voice is silent past 16 tiles without the Horn** (a test walks each voice out to 17 and 40 tiles); with the Horn each is faint out to 30 and silent past it; inside 14 tiles the Horn changes nothing. No voice in Hunter Mode.
 - A stand-in exists for every file; a real recording wins.
 
 ## Not built or open
