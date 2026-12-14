@@ -148,7 +148,7 @@ The machinery for dungeon trap rooms is in (`registerTrapKind`, `stampTrapRooms`
 ## PC polish: settings, controller, window (built, docs/PC_POLISH.md)
 - SETTINGS on the title menu and in the pause menu: MASTER, MUSIC and EFFECTS volume, FULLSCREEN, the controls list, and a way to see the first run tips again. Kept per machine.
 - A controller plays the whole game: stick or d-pad to walk, A to interact, X or right trigger for the weapon, right stick to aim, LB and RB for the hotbar, Y for the pack, START to pause. In menus a gold ring moves over the buttons, A presses, B goes back.
-- The PC window opens to fit the screen and remembers where it was. F11 or Alt with Enter for fullscreen. QUIT TO DESKTOP on the title menu.
+- The PC window opens to fit the screen and remembers where it was. F11 or Alt with Enter for fullscreen. QUIT GAME on the title menu (PC app only).
 - On a wide screen the dimmed splash art fills the sides of the square board. A PC is told to click where a phone is told to tap.
 
 ## X-ray and the Seeing Stone (built, docs/XRAY_DESIGN.md)

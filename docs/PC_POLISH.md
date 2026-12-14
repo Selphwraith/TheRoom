@@ -46,7 +46,7 @@ A standard-layout pad is read once a frame (`gpFrame`, `gpStep`). It calls the s
 - Size, place, maximised and fullscreen are kept in `window-state.json` beside the saves and restored next launch, if that place is still on a connected screen.
 - F11 and Alt with Enter toggle fullscreen.
 - `desktop/preload.js` gives the page one object, `window.hornfallDesktop` (fullscreen and quit). The page is still sandboxed with no Node access.
-- QUIT TO DESKTOP on the title menu, in the PC app only.
+- QUIT GAME on the title menu, last in the list, in the PC app only (a browser tab or a phone has nothing to quit; the pause menu's QUIT TO TITLE is separate).
 
 ### Wide screens
 The board stays square. On a screen with a mouse that is 4 to 3 or wider, the splash art, blurred and dimmed, fills the sides. The sides are free for something else later.

@@ -13817,7 +13817,7 @@ var settingsOpen=false, _settingsReturn=null, _fsOn=false;
 const DESKTOP=(typeof window!=='undefined'&&window.hornfallDesktop)?window.hornfallDesktop:null; // the PC app's bridge (desktop/preload.js); null in a browser and on a phone
 function settingsBtnHTML(){
   const st="margin-top:4px;padding:7px 20px;background:transparent;border:1px solid rgba(201,168,76,.5);color:#c9a84c;font-family:'Cinzel',serif;font-size:10px;letter-spacing:3px;cursor:pointer;border-radius:3px;";
-  return `<button id="btnSettings" style="${st}">⚙ SETTINGS</button>`+(DESKTOP?`<button id="btnQuitDesktop" style="${st}border-color:rgba(255,255,255,.25);color:var(--dim);">QUIT TO DESKTOP</button>`:'');
+  return `<button id="btnSettings" style="${st}">⚙ SETTINGS</button>`+(DESKTOP?`<button id="btnQuitDesktop" style="${st}border-color:rgba(255,255,255,.35);color:#ddd;">QUIT GAME</button>`:'');
 }
 function fsLabel(){ try{ const b=document.getElementById('setFs'); if(b){ b.textContent='FULLSCREEN: '+(_fsOn?'ON':'OFF'); b.style.display=(isTouchDevice&&!DESKTOP)?'none':''; } }catch(e){} }
 function fsSet(on){
