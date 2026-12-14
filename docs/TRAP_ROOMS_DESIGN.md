@@ -665,6 +665,11 @@ One for each kind (type `trap_<kind id>`): ARROW DODGER, BETWEEN THE BLADES, SUR
 - The How To Play screen has a TRAP ROOMS section (Modes tab) and the two contracts in its list.
 - Tests: `tests/trap_contracts.test.js` (14).
 
+### 28.4 Why a contract failed, and the Loud clock (14 Dec 2026)
+
+- The win screen now says why a contract paid nothing, in small text under the red cross (`contractWhy`): LOUD says a noisemaker was carried or how long he stood still; UNTOUCHED says no trap room was cleared, which room had a mistake or a hit, or that a timing room (blades, hinge door, rolling stone, fire vents) cannot pay it; LIGHT FOOT says where he was hurt. `_runTrapLog` (saved in the run as `ctl`) holds each room done: name, kind, clean, hurt.
+- **Loud used a wall clock.** It measured time since the last tile change, so a pause, the pack open, a tutorial freeze or the phone app sent to the background counted as standing still, and any of them over 3 s failed the contract. It now counts game time with no ground covered (`_loudAcc`, reset by real movement). The Minotaur's own "how long has he been still" clock (`playerStillMs`) is unchanged.
+
 ## 29. The whole-game check (12 Dec 2026)
 
 Done after step 7, over everything from section 13 on. The scripts were throwaway; what they proved is now in tests where a bug was found.

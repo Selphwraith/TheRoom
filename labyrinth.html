@@ -3199,7 +3199,7 @@ function saveRunState(force){
       // run resumes with them intact (otherwise an accepted contract silently drops).
       contracts:runContracts.map(c=>c.id),
       cgold:_runGoldEarned, cvault:_runEnteredVault, cstill:_runMaxStillMs, cnoise:_runCarriedNoisemaker,
-      ctrap:[_runTrapClears,_runTrapLight,_runTrapClean],
+      ctrap:[_runTrapClears,_runTrapLight,_runTrapClean], ctl:_runTrapLog,
       prs:pressuresSave(),
       sg:Math.round(_seeingMs),
     };
@@ -3286,6 +3286,7 @@ function restoreRun(){
     _runGoldEarned=data.cgold||0; _runEnteredVault=!!data.cvault;
     _runMaxStillMs=data.cstill||0; _runCarriedNoisemaker=!!data.cnoise;
     { const ct=data.ctrap||[0,0,0]; _runTrapClears=ct[0]||0; _runTrapLight=ct[1]||0; _runTrapClean=ct[2]||0; }
+    _runTrapLog=Array.isArray(data.ctl)?data.ctl.slice(0,40):[];
     pressuresLoad(data.prs);
     _seeingMs=(typeof data.sg==='number'&&data.sg>0)?Math.min(SEEING_MS,data.sg):0;
     saveRunState();
@@ -3491,6 +3492,8 @@ let _runMaxStillMs=0;         // Loud — longest motionless streak
 let _runCarriedNoisemaker=false; // Loud
 let _runTrapClears=0,_runTrapLight=0,_runTrapClean=0; // trap rooms done this run: all, unhurt (Light Foot), without one mistake (Untouched)
 let _contractReport=[];       // last win's per-contract outcome, for the win overlay
+let _loudAcc=0,_loudX=null,_loudY=null; // Loud: the current motionless streak in GAME time (paused, in the pack or in the background does not count)
+let _runTrapLog=[];           // trap rooms done this run: {n:name, k:kind id, clean, hurt}, so the win screen can say why Untouched failed
 function contractActive(id){return runContracts.some(c=>c.id===id);}
 // Each `check()` reads only state the game already tracks. `mult` scales the gold
 // earned THIS run (_runGoldEarned); `flat` pays a fixed bonus. `modifier:true` means
@@ -3507,6 +3510,24 @@ const CONTRACTS=[
   {id:'untouched', icon:'🕊️',  name:'UNTOUCHED',     desc:'Clear an arrow, pitfall or puzzle room without one mistake', flat:90, needs:'traps', check:()=>_runTrapClean>0},
 ];
 function contractById(id){return CONTRACTS.find(c=>c.id===id)||null;}
+// Why a contract failed, in a few words, for the win screen (empty when it paid). Only reads what the run already tracked.
+function contractWhy(c){
+  try{
+    if(c.id==='loud'){
+      if(_runCarriedNoisemaker) return 'YOU CARRIED A NOISEMAKER';
+      return 'STOOD STILL '+(_runMaxStillMs/1000).toFixed(1)+'S, THE LIMIT IS 3';
+    }
+    if(c.id==='lightfoot'||c.id==='untouched'){
+      if(!_runTrapLog.length) return 'NO TRAP ROOM WAS CLEARED';
+      if(c.id==='lightfoot') return 'HURT IN '+_runTrapLog[_runTrapLog.length-1].n;
+      const T4=['blades','rolling_stone','hinge_door','fire_vents'];
+      const L=_runTrapLog.find(x=>!T4.includes(x.k))||_runTrapLog[_runTrapLog.length-1], timing=T4.includes(L.k);
+      if(timing) return L.n+' CANNOT PAY THIS, ONLY AN ARROW WALL, PITFALL OR PUZZLE ROOM';
+      return (L.hurt?'HURT IN ':'A MISTAKE IN ')+L.n;
+    }
+  }catch(e){}
+  return '';
+}
 var vaultRect=null;    // treasure vault bounds for current maze (or null)
 
 function getPermStack(id){return permPerks[id]||0;}
@@ -6961,6 +6982,7 @@ function trapRoomDone(room){
   _runTrapClears++;
   if(!room.hurt) _runTrapLight++;
   if(trapRoomClean(room)) _runTrapClean++;
+  { const k=trapKind(room); _runTrapLog.push({n:(k&&k.name)||room.kind,k:room.kind,clean:trapRoomClean(room),hurt:!!room.hurt}); }
   try{
     achProgress('trap_'+room.kind); achProgress('trapClears');
     if(room.guard) achProgress('trapGuard');
@@ -8950,7 +8972,7 @@ function initGame(){
   // accepted contracts go live for this run, then the pending list is consumed.
   runContracts=dailyMode?[]:pendingContracts.map(contractById).filter(Boolean);
   pendingContracts=[];
-  _runGoldEarned=0;_runEnteredVault=false;_runMaxStillMs=0;_runCarriedNoisemaker=false;_contractReport=[];_runTrapClears=0;_runTrapLight=0;_runTrapClean=0;
+  _runGoldEarned=0;_runEnteredVault=false;_runMaxStillMs=0;_runCarriedNoisemaker=false;_contractReport=[];_runTrapClears=0;_runTrapLight=0;_runTrapClean=0;_runTrapLog=[];_loudAcc=0;_loudX=null;_loudY=null;
   _runStartTs=performance.now();
   clearRunSave(); // a fresh run invalidates any suspended one
   try{const _bp=getActiveProfile();if(_bp&&_bp.atMerchant){_bp.atMerchant=false;saveProfiles();}}catch(e){}
@@ -11499,7 +11521,7 @@ function showOverlay(type,reason=''){
       const ok=!!c.check();
       const pay=ok?(c.flat?c.flat:Math.round(_runGoldEarned*(c.mult-1))):0;
       if(pay>0) addGold(pay);
-      _contractReport.push({icon:c.icon,name:c.name,ok,pay});
+      _contractReport.push({icon:c.icon,name:c.name,ok,pay,why:ok?'':contractWhy(c)});
     }
     runContracts=[]; // consumed by this win
     // Bank carried items into the persistent stash (a club is banked like any weapon)
@@ -11565,7 +11587,7 @@ function showOverlay(type,reason=''){
       +(stashedN?`<br><span style="color:#9fd0ff;font-size:9px;letter-spacing:2px">🎒 ${stashedN} ITEM${stashedN>1?'S':''} STASHED</span>`:'')
       +(offerLevelUp?`<br><span style="color:var(--gold);font-size:9px;letter-spacing:2px">✨ LEVEL UP AVAILABLE</span>`:'')
       +(_contractReport.length?('<br><br>'+_contractReport.map(r=>
-          `<span style="font-size:9px;letter-spacing:2px;color:${r.ok?'#80e860':'#e06050'}">${r.ok?'✅':'❌'} ${r.icon} ${r.name}${r.ok&&r.pay?(' +'+r.pay+'💰'):''}</span>`
+          `<span style="font-size:9px;letter-spacing:2px;color:${r.ok?'#80e860':'#e06050'}">${r.ok?'✅':'❌'} ${r.icon} ${r.name}${r.ok&&r.pay?(' +'+r.pay+'💰'):''}</span>`+(r.why?`<br><span style="font-size:8px;letter-spacing:1px;color:#b08070">${r.why}</span>`:'')
         ).join('<br>')):'')
       +`</p>`+
       `<button id="btnStart">${offerLevelUp?'LEVEL UP &amp; SHOP':'VISIT MERCHANT'}</button>`+
@@ -11912,7 +11934,10 @@ function update(dt){
   if(P.alive&&!P.movedThisFrame) _runStillTime+=dt/1000; // warden fingerprint
   // Merchant Contract LOUD: longest motionless streak + whether a noisemaker was ever held
   if(P.alive&&runContracts.length){
-    const _ms=playerStillMs(); if(_ms>_runMaxStillMs) _runMaxStillMs=_ms;
+    // the streak counts game time with no ground covered: pausing, the pack, a lesson or switching apps no longer count as standing still
+    const _moved=_loudX===null||Math.hypot(P.rx-_loudX,P.ry-_loudY)>0.5; _loudX=P.rx; _loudY=P.ry;
+    if(_moved) _loudAcc=0; else _loudAcc+=dt;
+    if(_loudAcc>_runMaxStillMs) _runMaxStillMs=_loudAcc;
     if(P.weapons&&P.weapons.some(w=>w.type==='noisemaker')) _runCarriedNoisemaker=true;
   }
   // Endless Siege director: waves, quickens, supply drops, camping penalty
