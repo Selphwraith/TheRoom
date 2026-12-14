@@ -1355,7 +1355,7 @@ function updateCamera(){
   const vw=viewW(),vh=viewH();
   const worldW=COLS*T,worldH=ROWS*T;
   // Follow the controlled actor: the player, or in Hunter Mode the human minotaur
-  const cam=(hunterMode&&enemies[0])?enemies[0]:P;
+  const cam=viewActor();
   let tx2=cam.rx-vw/2;
   let ty2=cam.ry-vh/2;
   // The view may run CAM_MARGIN_TILES past each edge of the maze (black there), so at an edge he is not
@@ -1538,7 +1538,7 @@ let _runFoes=[],_foeSampleAt=0;
 const REPLAY_FOE_CAP=1500, REPLAY_FOES_MAX=8, REPLAY_FOE_MS=150;
 function replayResetFoes(){ _runFoes=[]; _foeSampleAt=0; }
 function replayTrackFoes(){
-  if(phase!=='PLAY'||hunterMode) return;
+  if(phase!=='PLAY'||hunterMode||vsMode) return;
   const now=performance.now(); if(now-_foeSampleAt<REPLAY_FOE_MS) return; _foeSampleAt=now;
   const t=Math.round(now-_runStartTs);
   for(const E of enemies){
@@ -1668,7 +1668,7 @@ let activePressures=[];     // this run's: [{id,def,s,st}], oldest first
 var _pressureForced=null;   // ?pressures=fading2,twin in the address (or a test): exactly these, whatever the escape count
 function registerPressure(def){ if(def.max===undefined) def.max=3; PRESSURES[def.id]=def; return def; }
 function pressureList(){ return Object.keys(PRESSURES).map(k=>PRESSURES[k]).sort((x,y)=>x.order-y.order); }
-function pressuresAllowed(){ return !dailyMode&&!hunterMode&&!endlessMode&&!tutorialMode&&tier>=5&&totalRuns>=PRESSURE_FROM; }
+function pressuresAllowed(){ return !dailyMode&&!hunterMode&&!vsMode&&!endlessMode&&!tutorialMode&&tier>=5&&totalRuns>=PRESSURE_FROM; }
 // Depth: 0 before 25 escapes, 1 from 25, 2 from 30, and so on
 function pressureDepth(runs){ if(runs===undefined) runs=totalRuns; return runs>=PRESSURE_FROM?Math.floor((runs-PRESSURE_FROM)/PRESSURE_STEP)+1:0; }
 // The k-th switch-on of the ladder (k from 0): which pressure, at what strength
@@ -1697,7 +1697,7 @@ function pressuresAtDepth(depth){
 // Called by initGame before anything is placed
 function pressureSetup(){
   let want=[]; _gateCells=new Set();
-  if(_pressureForced&&!dailyMode&&!hunterMode&&!endlessMode&&!tutorialMode) want=_pressureForced;
+  if(_pressureForced&&!dailyMode&&!hunterMode&&!vsMode&&!endlessMode&&!tutorialMode) want=_pressureForced;
   else if(pressuresAllowed()) want=pressuresAtDepth(pressureDepth());
   activePressures=want.filter(w=>PRESSURES[w.id]).map(w=>{ const def=PRESSURES[w.id]; return {id:w.id,def,s:Math.max(1,Math.min(def.max,w.s||1)),st:{}}; });
   for(const p of activePressures){ try{ if(p.def.start) p.def.start(p); }catch(e){ try{ crashLog('pressure','start '+p.id+': '+(e&&e.message),e&&e.stack); }catch(e2){} } }
@@ -2234,7 +2234,7 @@ function warnStorageFail(){
   try{showToast('⚠ SAVE FAILED — STORAGE FULL OR BLOCKED. PROGRESS MAY BE LOST.',3200);}catch(e){}
 }
 function saveProfiles(){
-  if(ironmanMode||hunterMode||endlessMode||tutorialMode) return; // isolated modes never write profile progression
+  if(ironmanMode||hunterMode||vsMode||endlessMode||tutorialMode) return; // isolated modes never write profile progression
   try{ localStorage.setItem(PROFILES_KEY,JSON.stringify(profiles)); }catch(e){warnStorageFail();}
 }
 
@@ -2308,7 +2308,7 @@ function applyProfileToGame(){
 }
 
 function syncProfileFromGame(){
-  if(ironmanMode||hunterMode||endlessMode||tutorialMode) return; // isolated modes don't touch profile progression
+  if(ironmanMode||hunterMode||vsMode||endlessMode||tutorialMode) return; // isolated modes don't touch profile progression
   const p=getActiveProfile();
   p.score=score; p.totalRuns=totalRuns;
   p.tier=tier; p.highScore=highScore;
@@ -2567,6 +2567,7 @@ let _preyGear=[]; // powerups/perks the prey spawned with this round (shown in H
 // the classes): dim at the 5k entry, razor-sharp by the 25k full roster. A light warden term tints it so a more
 // active profile breeds slightly sharper prey ("you hunt a ghost of your own habits").
 function preySkill(){
+  if(vsMode) return VS_BOT_SKILL; // versus bots are all the same, whoever's profile this is
   let s=clamp((profileHighScore()-HUNTER_UNLOCK_MIN)/20000, 0.15, 1);
   try{ const w=getActiveProfile().warden; if(w&&w.n>0) s=clamp(s+(w.fast/w.n)*0.15, 0.15, 1); }catch(e){}
   s=clamp(s+hunterDepth*0.06, 0.15, 1); // prey sharpens 6% each depth in a multi-round hunt
@@ -2650,6 +2651,7 @@ function startHunterRun(classId){
 // function makes the prey (1) refuse to hug the hunter and (2) PREFER the 1-wide gaps
 // the 2×2 hunter cannot enter (Gotcha G6) — the signature hyper-human juke.
 function planPreyPath(E, skill, threatened){
+  if(vsMode) return vsBotPath(threatened);
   // Prey cannot sense secret passages — all secret door cells appear as solid wall
   let avoid=null;
   if(typeof secretDoors!=='undefined'&&secretDoors.length){
@@ -2691,16 +2693,25 @@ function huntPreyInput(){
   // It remembers the last seen position for 3 s (heard footsteps, inferred movement).
   const sightRange=8+Math.round(skill*4); // 8 tiles at min skill, 12 at max
   const directDist=(E&&E.alive)?(Math.abs(P.r-E.r)+Math.abs(P.c-E.c)):99;
-  const inLOS=E&&E.alive&&directDist<=sightRange&&hasLOS(P.r,P.c,E.r,E.c);
+  const inLOS=E&&E.alive&&directDist<=sightRange&&(hasLOS(P.r,P.c,E.r,E.c)||(vsMode&&directDist<=VS_BOT_HEAR)); // versus: a bot hears a near Minotaur through the wall, as a person hears the rumble
   if(inLOS){ _preyKnownER=E.r; _preyKnownEC=E.c; _preyLostSightAt=now; }
   const recentlySeen=(now-_preyLostSightAt)<3000&&_preyKnownER>=0;
   const knownDist=recentlySeen?(Math.abs(P.r-_preyKnownER)+Math.abs(P.c-_preyKnownEC)):99;
   const threatened=knownDist<=(5+Math.round(skill*4));
+  if(vsMode&&VS&&VS.exitFound&&!_preyFoundExit){ _preyFoundExit=true; _preyPath=[]; _preyPlanAt=0; } // the team shares the find
+  const _resc=(!threatened&&vsMode)?vsRescueGoal():null;
   if(threatened){
     // Flee — routes to exit preferring gaps the 2×2 hunter can't follow
     if(now-_preyPlanAt>400||!_preyPath.length||_preyThreatened!==true){
       _preyPath=planPreyPath(E,skill,true);
       _preyPlanAt=now; _preyPathIdx=0; _preyThreatened=true;
+    }
+  } else if(_resc){
+    // A teammate is held: go to the cell and stand there until he is free
+    if(Math.abs(P.r-_resc[0])+Math.abs(P.c-_resc[1])<=1) return {x:0,y:0};
+    if(now-_preyPlanAt>900||!_preyPath.length||_preyThreatened!=='r'){
+      _preyPath=astar(P.r,P.c,_resc[0],_resc[1],null,false,1)||[];
+      _preyPlanAt=now; _preyPathIdx=0; _preyThreatened='r';
     }
   } else if(_preyFoundExit){
     // Knows where exit is — route there with occasional pause
@@ -2721,7 +2732,7 @@ function huntPreyInput(){
       _preyExploreAt=now; _preyPath=[]; _preyPathIdx=0;
     }
     if(!_preyPath.length||_preyThreatened!==false){
-      if(_preyExploreGoal) _preyPath=astar(P.r,P.c,_preyExploreGoal[0],_preyExploreGoal[1],null,false,1)||[];
+      if(_preyExploreGoal) _preyPath=vsMode?vsBotPath(false):(astar(P.r,P.c,_preyExploreGoal[0],_preyExploreGoal[1],null,false,1)||[]);
       _preyPlanAt=now; _preyPathIdx=0; _preyThreatened=false;
     }
   }
@@ -2871,6 +2882,496 @@ function openHunterBoon(onPick){
   });
 }
 function abandonHunter(){ if(hunterMode){ _hmRestore(); _hunterResult=null; } }
+// ═══ VERSUS (docs/HORNFALL_MASTER.md (MULTIPLAYER_DESIGN), step 1b: against bots, on one device) ═══
+// Always four adventurers against four Minotaurs. This device's player has seat 0 of team 0; every
+// other seat is a bot. The teams swap sides every round. Nothing touches the profile: the match has
+// its own gold, and the profile's numbers are put back when it ends (_vsSnap).
+let vsMode=false, VS=null, _vsSnap=null;
+const VS_ROUNDS=4, VS_CLOCK_MS=360000, VS_GOLD_START=400, VS_GOLD_STOP=150, VS_GOLD_CATCHUP=100, VS_STOP_MS=30000;
+const VS_PTS={escape:100,first:20,close:60,capture:15,rescue:15,minoCapture:20};
+const VS_RESCUE_MS=3000, VS_LOST_MS=90000, VS_CRY_MS=6000;
+const VS_WEARY_MS=25000, VS_WEARY_R=6, VS_WEARY_RATE=0.7;
+const VS_DISC_FRAC=0.25, VS_DISC_SHRINK=0.65, VS_GUESS_MS=30000;
+const VS_RUSH_MS=3000, VS_RUSH_CD=20000, VS_RUSH_RATE=1.5, VS_STONE_MS=10000, VS_PING_MS=3000;
+const VS_BOT_HEAR=9, VS_BOT_SKILL=0.8, VS_HEAD_MS=10000; // how sharp a bot adventurer is; how long the Minotaurs wait at the start
+const VS_TIER=3, VS_RUNS=10; // the maze every round is built for: Tier III pace, the 71 by 55 maze
+const VS_KIND_ROUND={classic:1,tactician:2,bruiser:3,scout:4,blind:4}; // the round a Minotaur kind opens in
+const VS_ABIL=[
+  {id:'horn', name:'LISTENING HORN', cost:200,desc:'Adventurer steps show as dots on the edge of the screen, out to 30 tiles',bot:false},
+  {id:'scent',name:'SCENT SIGHT',    cost:120,desc:'A noticed adventurer\'s trail stays in sight three times as long',bot:false},
+  {id:'far',  name:'FAR SIGHT',      cost:150,desc:'Notice adventurers 3 tiles farther off',bot:true},
+  {id:'rush', name:'BULL RUSH',      cost:150,desc:'FIRE: a 3 second burst of speed, then 20 seconds to recover',bot:true},
+  {id:'stone',name:'TRACKER\'S STONE',cost:180,desc:'INTERACT: once a round, see every adventurer through the walls for 10 seconds',bot:false},
+];
+const VS_ADV_SHOP=['extraHP','startSpeed','longStun','extraWeapon','compass','wideFog','mineDetect','xray','horn','quickDefuse','pickaxe','stunbow'];
+function vsMinoSide(){ return !!(vsMode&&VS&&VS.myMino); } // this device is steering a Minotaur this round
+function vsWatching(){ return !!(vsMode&&VS&&!VS.myMino&&ME&&!playerIn(ME)&&phase==='PLAY'); } // my adventurer is out: I watch a teammate
+// Who the camera, the light and the ears follow
+function viewActor(){
+  if(hunterMode&&enemies[0]) return enemies[0];
+  if(vsMode&&VS){
+    if(VS.myMino) return VS.myMino;
+    if(ME&&!playerIn(ME)&&VS.watch&&playerIn(VS.watch)) return VS.watch;
+  }
+  return P;
+}
+function vsMember(name,bot){ return {name:name,bot:bot,gold:VS_GOLD_START,perks:{},kind:'classic',abil:{},caps:0,escapes:0,rescues:0}; }
+function vsStart(opts){
+  if(vsMode||hunterMode) return false;
+  _vsSnap={score,tier,totalRuns,runs,gold,highScore};
+  vsMode=true;
+  VS={round:0,rounds:VS_ROUNDS,total:[0,0],history:[],auto:!!(opts&&opts.auto), // auto: a bot plays my seat too (to watch, to test, to tune)
+    teams:[{name:'YOUR TEAM',m:[vsMember('YOU',false),vsMember('ASH',true),vsMember('BRIAR',true),vsMember('CORIN',true)]},
+           {name:'THE RIVALS',m:[vsMember('DRAVEN',true),vsMember('ELKE',true),vsMember('FENN',true),vsMember('GARR',true)]}]};
+  try{ if(typeof afId==='undefined'||!afId){ lastT=performance.now(); afId=requestAnimationFrame(loop); } }catch(e){}
+  phase='VS'; vsBotsShop(); vsStop(); // the merchant first: everyone spends from the same allowance
+  return true;
+}
+function vsRestore(){
+  if(_vsSnap){ score=_vsSnap.score;tier=_vsSnap.tier;totalRuns=_vsSnap.totalRuns;runs=_vsSnap.runs;gold=_vsSnap.gold;highScore=_vsSnap.highScore; _vsSnap=null; }
+  vsMode=false; VS=null; mpHooks={down:null,escape:null};
+  if(players.length>1||players.indexOf(P)<0){ const keep=players[0]||P; players=[keep]; ME=keep; P=keep; }
+  clearTimeout(vsStop._t);
+  try{ clearRunSave(); }catch(e){}
+}
+function abandonVersus(){ if(vsMode) vsRestore(); }
+// Walking distance from (r0,c0) to every floor tile an adventurer can reach (-1 where he cannot)
+function vsDistMap(r0,c0){
+  const D=Array.from({length:ROWS},()=>new Int16Array(COLS).fill(-1));
+  if(!inB(r0,c0)) return D;
+  D[r0][c0]=0; const q=[[r0,c0]];
+  for(let i=0;i<q.length;i++){ const r=q[i][0],c=q[i][1],dd=D[r][c];
+    for(const v of [[0,1],[0,-1],[1,0],[-1,0]]){ const nr=r+v[0],nc=c+v[1]; if(inB(nr,nc)&&D[nr][nc]<0&&pwk(nr,nc)){ D[nr][nc]=dd+1; q.push([nr,nc]); } } }
+  return D;
+}
+function vsStartRound(){
+  VS.round++;
+  VS.advTeam=(VS.round%2===1)?0:1; // my team are the adventurers in rounds 1 and 3
+  const me=VS.teams[0].m[0], advT=VS.teams[VS.advTeam], minoT=VS.teams[1-VS.advTeam], iAmAdv=VS.advTeam===0;
+  score=0;tier=VS_TIER;totalRuns=VS_RUNS;runs=0;gold=me.gold;
+  pendingPerks=iAmAdv?Object.assign({},me.perks):Object.assign({},advT.m[0].perks);
+  pendingLoadout=[];pendingContracts=[];runContracts=[];
+  try{document.getElementById('ov').style.display='none';}catch(e){}
+  initGame();
+  exitLocked=false; items=items.filter(it=>it.type!=='exitkey');
+  const spawn=[P.r,P.c];
+  // ── the four adventurers ──
+  P.vs=advT.m[0]; P.name=advT.m[0].name; P.seat=0; P.bot=!iAmAdv||VS.auto;
+  const near=[]; { const D=vsDistMap(spawn[0],spawn[1]);
+    for(let r=0;r<ROWS;r++) for(let c=0;c<COLS;c++){ const dd=D[r][c]; if(dd>=1&&dd<=4&&!(r===EXIT.r&&c===EXIT.c)) near.push([dd,r,c]); }
+    near.sort((a,b)=>a[0]-b[0]); }
+  for(let i=1;i<4;i++){
+    const s=near[(i-1)%Math.max(1,near.length)]||[0,spawn[0],spawn[1]], mem=advT.m[i];
+    const pl=addPlayer(s[1],s[2],{bot:true,name:mem.name,hp:1+(mem.perks.extraHP?1:0),perks:Object.assign({},mem.perks)});
+    pl.vs=mem;
+  }
+  if(!iAmAdv&&!VS.auto){ // I steer a Minotaur: the adventurer on "this screen" is a stand-in that is not in the maze
+    const g=newPlayer(spawn[0],spawn[1],1,{}); g.ghost=true; g.name='';
+    ME=g; usePlayer(g);
+  }
+  VS.exitDist=vsDistMap(EXIT.r,EXIT.c);
+  for(const pl of players){ const dd=VS.exitDist[pl.r][pl.c]; pl.startD=dd>0?dd:1; pl.minD=pl.startD; pl.pts=0; pl.trail=[]; }
+  // ── the four Minotaurs, spread about the middle of the maze ──
+  enemies=[]; VS.myMino=null;
+  const dom=dominantComp2x2(), mid=[ROWS/2,COLS/2];
+  let cand=floorTiles2x2().filter(t=>(dom<0||comp2x2(t[0],t[1])===dom)&&md(t[0],t[1],spawn[0],spawn[1])>=16&&md(t[0],t[1],EXIT.r,EXIT.c)>=6);
+  if(cand.length<4) cand=floorTiles2x2().filter(t=>md(t[0],t[1],spawn[0],spawn[1])>=8);
+  cand.sort((a,b)=>md(a[0],a[1],mid[0],mid[1])-md(b[0],b[1],mid[0],mid[1]));
+  for(let i=0;i<4;i++){
+    const mem=minoT.m[i];
+    let pick=null; const pool=cand.slice(0,Math.max(4,Math.floor(cand.length*0.4)));
+    for(let a=0;a<60&&!pick;a++){ const t=pool[ri(0,pool.length-1)]; if(t&&!enemies.some(e=>md(e.r,e.c,t[0],t[1])<8)) pick=t; }
+    if(!pick) pick=cand.find(t=>!enemies.some(e=>e.r===t[0]&&e.c===t[1]))||cand[0];
+    if(!pick) break;
+    const E=makeEnemy(pick[0],pick[1],VS_KIND_ROUND[mem.kind]<=VS.round?mem.kind:'classic');
+    E.vs=mem; E.seat=i; E.abil=Object.assign({},mem.abil);
+    if(E.abil.far) E.vDef=Object.assign({},E.vDef,{visionRadius:E.vDef.visionRadius+3});
+    enemies.push(E);
+  }
+  if(!iAmAdv&&enemies[0]&&!VS.auto){ enemies[0]._human=true; VS.myMino=enemies[0]; }
+  // ── the round ──
+  VS.t=0; VS.over=false; VS.firstOut=false; VS.caps=0; VS.rescues=0; VS.exitFound=false; VS.minoKnows=false;
+  VS.watch=null; VS.shrinks=0; VS.stoneUsed=false; VS.stoneUntil=0; VS.pings=[]; VS.cryAt=0; VS.dots=[];
+  VS.cells=vsCells(spawn);
+  VS.disc=vsDiscAround(EXIT.r,EXIT.c,Math.max(6,Math.round(Math.min(ROWS,COLS)*VS_DISC_FRAC)),null);
+  mpHooks={down:vsCapture,escape:vsEscaped};
+  try{ updateRosterDisplay(); updateHUD(); updateCamera(); camX=camTX; camY=camTY; }catch(e){}
+  try{ showToast('ROUND '+VS.round+' OF '+VS.rounds+': '+(iAmAdv?'YOU ARE THE ADVENTURERS. FIND THE EXIT':'YOU ARE THE MINOTAURS. CATCH THEM'),3200); }catch(e){}
+}
+// Where a captive is held: the treasure room, and out-of-the-way nooks of the maze (the most closed-in
+// floor an adventurer can walk to), spread apart, none near the exit or the start
+function vsCells(spawn){
+  const D=vsDistMap(spawn[0],spawn[1]), out=[], cand=[];
+  if(vaultRect){ const r=Math.round((vaultRect.r0+vaultRect.r1)/2), c=Math.round((vaultRect.c0+vaultRect.c1)/2); if(inB(r,c)&&D[r][c]>0) out.push({r:r,c:c,vault:true}); }
+  for(let r=2;r<ROWS-2;r++) for(let c=2;c<COLS-2;c++){
+    if(D[r][c]<=0||md(r,c,EXIT.r,EXIT.c)<12||md(r,c,spawn[0],spawn[1])<8) continue;
+    let open=0; for(let a=-2;a<=2;a++) for(let b=-2;b<=2;b++) if(pwk(r+a,c+b)) open++;
+    cand.push([open,r,c]);
+  }
+  cand.sort((x,y)=>x[0]-y[0]||x[1]-y[1]||x[2]-y[2]);
+  for(const k of cand){ if(out.length>=10) break; if(!out.some(o=>md(o.r,o.c,k[1],k[2])<12)) out.push({r:k[1],c:k[2]}); }
+  if(!out.length) out.push({r:spawn[0],c:spawn[1]});
+  return out;
+}
+// A disc of radius rad that holds (er,ec), lies inside the maze and (when given) inside the old disc.
+// The centre is drawn so that the exit is equally likely to be anywhere in the disc, not at its middle.
+function vsDiscAround(er,ec,rad,old){
+  for(let a=0;a<300;a++){
+    const ang=_rand()*Math.PI*2, rr=Math.sqrt(_rand())*rad;
+    const r=er+Math.sin(ang)*rr, c=ec+Math.cos(ang)*rr;
+    if(r<rad*0.5||c<rad*0.5||r>ROWS-1-rad*0.5||c>COLS-1-rad*0.5) continue; // at least half of it over the maze
+    if(old&&Math.hypot(r-old.r,c-old.c)>old.rad-rad) continue;
+    return {r:r,c:c,rad:rad};
+  }
+  if(old){ const dx=er-old.r,dy=ec-old.c,L=Math.hypot(dx,dy)||1,k=Math.min(1,(old.rad-rad)/L); return {r:old.r+dx*k,c:old.c+dy*k,rad:rad}; }
+  return {r:clamp(er,rad*0.5,ROWS-1-rad*0.5),c:clamp(ec,rad*0.5,COLS-1-rad*0.5),rad:rad};
+}
+function vsShadowed(pl){ const ap=(pl===P)?activePowerups:(pl._ctx&&pl._ctx[0]); return !!(ap&&ap.some(a=>a.type==='shadow')); }
+// A Minotaur notices an adventurer by distance alone, as the NPC does (no line of sight needed), unless he is in shadow
+function vsNotices(E,pl){
+  if(!playerIn(pl)) return false;
+  if(E.vDef&&E.vDef.soundHunter) return VS.t-(pl._movedAt===undefined?-1e9:pl._movedAt)<1200&&Math.hypot(E.r-pl.r,E.c-pl.c)<=14; // the Blind One: only what moves, only by ear
+  return !vsShadowed(pl)&&md(E.r,E.c,pl.r,pl.c)<=((E.vDef&&E.vDef.visionRadius)||12);
+}
+// Does the person steering a Minotaur see this adventurer?
+function vsMinoSees(pl){
+  const E=VS.myMino; if(!E||!playerIn(pl)) return false;
+  if(VS.stoneUntil>VS.t) return true;
+  return vsNotices(E,pl);
+}
+function vsMinoRate(E){ return (E._weary?VS_WEARY_RATE:1)*((E._rushUntil||0)>VS.t?VS_RUSH_RATE:1); }
+// What a bot Minotaur believes the exit to be: a floor tile somewhere in the hint disc, drawn again now and then
+function vsGuess(E){
+  const d=VS.disc;
+  if(!E._guess||E._guessAt+VS_GUESS_MS<VS.t||E._guessDisc!==d||md(E.r,E.c,E._guess.r,E._guess.c)<=3){
+    let g=null;
+    for(let a=0;a<80&&!g;a++){ const ang=_rand()*Math.PI*2, rr=Math.sqrt(_rand())*d.rad, r=Math.round(d.r+Math.sin(ang)*rr), c=Math.round(d.c+Math.cos(ang)*rr); if(inB(r,c)&&wk(r,c)) g={r:r,c:c}; }
+    E._guess=g||{r:Math.round(d.r),c:Math.round(d.c)}; E._guessAt=VS.t; E._guessDisc=d; E.pathStale=true;
+  }
+  return E._guess;
+}
+// The NPC's own thinking, without the one thing it must not know: where the exit really is
+function vsAI(E,dt){
+  if(!vsMode||!VS||VS.minoKnows) return minotaurAI(E,dt);
+  const real=EXIT;
+  EXIT=vsGuess(E); _exitPathGen++;
+  try{ minotaurAI(E,dt); } finally { EXIT=real; _exitPathGen++; }
+}
+function vsCapture(pl,reason){
+  if(!vsMode||!VS||VS.over||pl.ghost) return;
+  VS.caps++;
+  let by=null,bd=Infinity; for(const e of enemies){ if(!e.alive) continue; const dd=md(e.r,e.c,pl.r,pl.c); if(dd<bd){bd=dd;by=e;} }
+  if(by){ by.caps=(by.caps||0)+1; if(by.vs) by.vs.caps++; }
+  const used=players.filter(q=>q.captive).map(q=>q.cell);
+  let pool=VS.cells.filter(k=>used.indexOf(k)<0&&md(k.r,k.c,pl.r,pl.c)>=8);
+  if(!pool.length) pool=VS.cells.filter(k=>used.indexOf(k)<0);
+  if(!pool.length) pool=VS.cells;
+  const cell=pool[ri(0,pool.length-1)];
+  pl.captive=true; pl.cell=cell; pl.capT=0; pl.resT=0; pl.outWhy='captive';
+  pl.r=cell.r; pl.c=cell.c; pl.rx=tx(cell.c); pl.ry=ty(cell.r);
+  try{ showToast((pl===ME?'YOU WERE':pl.name+' WAS')+' TAKEN'+(VS.myMino?'':'. A TEAMMATE CAN FREE '+(pl===ME?'YOU':'THEM')),2600); }catch(e){}
+}
+function vsFree(pl,by){
+  pl.captive=false; pl.cell=null; pl.out=false; pl.alive=true; pl.hp=1; pl.outWhy=null;
+  pl.invincible=true; setTimeout(()=>{ pl.invincible=false; },2500);
+  VS.rescues++; if(by){ by.rescued=(by.rescued||0)+1; if(by.vs) by.vs.rescues++; }
+  try{ showToast((pl===ME?'YOU ARE':pl.name+' IS')+' FREE',1800); playSoundAt('door_open',0.6,0,pl.r,pl.c); }catch(e){}
+}
+function vsEscaped(pl){
+  if(!vsMode||!VS||VS.over) return;
+  pl.pts=VS_PTS.escape+(VS.firstOut?0:VS_PTS.first); pl.first=!VS.firstOut; VS.firstOut=true;
+  if(pl.vs) pl.vs.escapes++;
+  try{ showToast((pl===ME?'YOU ARE':pl.name+' IS')+' OUT'+(pl.first?' FIRST':''),2000); if(pl===ME) playSound('escape_win',0.7); }catch(e){}
+}
+function vsTeamFoundExit(pl){
+  if(VS.exitFound) return; VS.exitFound=true;
+  if(!VS.myMino&&pl!==ME){
+    const ang=Math.atan2(EXIT.r-ME.r,EXIT.c-ME.c), side=['EAST','SOUTH EAST','SOUTH','SOUTH WEST','WEST','NORTH WEST','NORTH','NORTH EAST'][((Math.round(ang/(Math.PI/4))%8)+8)%8];
+    try{ showToast(pl.name+' FOUND THE EXIT: IT LIES TO THE '+side,3200); }catch(e){}
+    VS.exitMarkUntil=VS.t+10000;
+  }
+}
+// A bot adventurer's route in versus. It minds every Minotaur it can hear, not one, and it runs for the
+// exit only once the team has found it: before that it runs for floor far from what is chasing it.
+function vsBotPath(threatened){
+  const near=enemies.filter(e=>e.alive&&md(e.r,e.c,P.r,P.c)<=14);
+  const cost=near.length?((nr,nc)=>{ let c=0; for(const e of near){ const dd=Math.abs(nr-e.r)+Math.abs(nc-e.c); if(dd<7) c+=(7-dd)*9; }
+    if(threatened&&_minoAccess&&_minoAccess[nr]&&_minoAccess[nr][nc]) c+=3; return c; }):null;
+  let goal=null;
+  if(_preyFoundExit) goal=[EXIT.r,EXIT.c];
+  else if(threatened&&near.length){
+    const now=performance.now(), fg=P._fleeGoal;
+    if(fg&&now<P._fleeUntil&&md(P.r,P.c,fg[0],fg[1])>3&&!near.some(e=>md(e.r,e.c,fg[0],fg[1])<8)) goal=fg; // keep running the same way: no dithering between two hunters
+    else {
+      const all=enemies.filter(e=>e.alive); let bs=-Infinity;
+      for(let i=0;i<80;i++){ const r=1+Math.floor(Math.random()*(ROWS-2)), c=1+Math.floor(Math.random()*(COLS-2));
+        if(!(VS.exitDist[r][c]>=0)) continue;
+        let m=Infinity; for(const e of all) m=Math.min(m,md(r,c,e.r,e.c));
+        const s=Math.min(m,40)-0.25*md(r,c,P.r,P.c); if(s>bs){ bs=s; goal=[r,c]; } }
+      P._fleeGoal=goal; P._fleeUntil=now+3500;
+    }
+    if(goal) _preyExploreGoal=goal;
+  } else goal=_preyExploreGoal;
+  if(!goal) return [];
+  let pth=cost?astar(P.r,P.c,goal[0],goal[1],null,false,1,cost):null;
+  if(!pth||pth.length<2) pth=astar(P.r,P.c,goal[0],goal[1],null,false,1);
+  return pth||[];
+}
+// A bot adventurer goes to free a captive when it is the nearest free teammate
+function vsRescueGoal(){
+  if(!vsMode||!VS) return null;
+  let best=null,bd=Infinity;
+  for(const q of players){ if(!q.captive||q.capT>VS_LOST_MS-8000) continue;
+    const mine=md(P.r,P.c,q.cell.r,q.cell.c);
+    if(players.some(o=>o!==P&&playerIn(o)&&md(o.r,o.c,q.cell.r,q.cell.c)<mine)) continue;
+    if(mine<bd){bd=mine;best=q.cell;} }
+  return best?[best.r,best.c]:null;
+}
+function vsTick(dt){
+  if(!vsMode||!VS||VS.over) return;
+  VS.t+=dt;
+  const myE=VS.myMino;
+  if(myE&&ME&&ME.ghost){ ME.r=myE.r; ME.c=myE.c; ME.rx=myE.rx; ME.ry=myE.ry; }
+  // ── adventurers: how near each has come, who has found the exit, who is seen ──
+  const sightT=fogInnerTiles()+fogBonus();
+  for(const pl of players){
+    if(!playerIn(pl)) continue;
+    const dd=VS.exitDist[pl.r]?VS.exitDist[pl.r][pl.c]:-1;
+    if(dd>=0&&dd<pl.minD) pl.minD=dd;
+    if(!VS.exitFound&&!pl.bot&&md(pl.r,pl.c,EXIT.r,EXIT.c)<=sightT&&hasLOS(pl.r,pl.c,EXIT.r,EXIT.c)) vsTeamFoundExit(pl);
+    let seen=false; for(const e of enemies){ if(e.alive&&vsNotices(e,pl)){ seen=true; if(!pl._noticed&&e!==myE&&myE) VS.pings.push({r:pl.r,c:pl.c,until:VS.t+VS_PING_MS}); } }
+    pl._noticed=seen;
+    const tr=pl.trail, last=tr[tr.length-1];
+    if(!last||last.r!==pl.r||last.c!==pl.c){ pl._movedAt=VS.t; tr.push({r:pl.r,c:pl.c,t:VS.t,n:!!(myE&&vsMinoSees(pl))}); if(tr.length>60) tr.shift(); }
+  }
+  VS.pings=VS.pings.filter(k=>k.until>VS.t);
+  // ── captives: rescue, or lost ──
+  let cry=false;
+  for(const pl of players){
+    if(!pl.captive) continue;
+    pl.capT+=dt;
+    const by=players.find(q=>playerIn(q)&&Math.hypot(q.rx-pl.rx,q.ry-pl.ry)<T*1.6);
+    if(by){ pl.resT+=dt; if(pl.resT>=VS_RESCUE_MS){ vsFree(pl,by); continue; } }
+    else pl.resT=Math.max(0,pl.resT-dt*2);
+    if(pl.capT>=VS_LOST_MS){ pl.captive=false; pl.lost=true; pl.outWhy='lost'; try{ showToast((pl===ME?'YOU ARE':pl.name+' IS')+' LOST FOR THIS ROUND',2000); }catch(e){} continue; }
+    cry=true;
+  }
+  if(cry&&VS.t>=VS.cryAt){ VS.cryAt=VS.t+VS_CRY_MS;
+    for(const pl of players) if(pl.captive){ try{ playSoundAt('hit_player',0.45,0.1,pl.r,pl.c,40,1.5); }catch(e){} } }
+  // ── Minotaurs: the weary rule, the rush, finding the exit by standing next to it ──
+  for(const E of enemies){
+    if(!E.alive) continue;
+    if(!E._wA||md(E.r,E.c,E._wA.r,E._wA.c)>VS_WEARY_R){ E._wA={r:E.r,c:E.c}; E._wT=0; E._weary=false; }
+    else if(!E.stunned){ E._wT+=dt; if(E._wT>=VS_WEARY_MS&&!E._weary){ E._weary=true; try{ minoVoice(E,'growl'); }catch(e){} if(E===myE) try{ showToast('WEARY: MOVE ON OR STAY SLOW',2000); }catch(e){} } }
+    if(md(E.r,E.c,EXIT.r,EXIT.c)<=3&&!VS.minoKnows){ VS.minoKnows=true; _exitPathGen++; if(myE) try{ showToast('THE EXIT IS FOUND. GUARD IT IF YOU DARE',2600); }catch(e){} }
+    if(!E._human&&E.abil&&E.abil.rush&&E.scentR>=0&&(E._rushReady||0)<=VS.t){ const q=E._prey; if(q&&playerIn(q)&&md(E.r,E.c,q.r,q.c)<=8) vsRush(E); }
+  }
+  // ── the hint disc closes in at a third and two thirds of the clock ──
+  if(VS.shrinks<2&&VS.t>=VS_CLOCK_MS*(VS.shrinks+1)/3){
+    VS.shrinks++; VS.disc=vsDiscAround(EXIT.r,EXIT.c,VS.disc.rad*VS_DISC_SHRINK,VS.disc);
+    if(myE) try{ showToast('THE SCENT OF THE GATE NARROWS',2200); }catch(e){}
+  }
+  // ── who I watch when my adventurer is out ──
+  if(!myE&&ME&&!playerIn(ME)&&!(VS.watch&&playerIn(VS.watch))) VS.watch=players.find(q=>q!==ME&&playerIn(q))||null;
+  // ── the end of the round ──
+  const inMaze=players.filter(playerIn).length;
+  if(VS.t>=VS_CLOCK_MS||inMaze===0) vsEndRound(VS.t>=VS_CLOCK_MS?'TIME':'ALL OUT');
+}
+function vsRush(E){
+  if(!E||!E.abil||!E.abil.rush||(E._rushReady||0)>VS.t) return false;
+  E._rushUntil=VS.t+VS_RUSH_MS; E._rushReady=VS.t+VS_RUSH_CD;
+  try{ minoVoice(E,'snort'); }catch(e){}
+  return true;
+}
+// The fire and interact buttons while steering a Minotaur
+function vsMinoAct(what){
+  const E=VS&&VS.myMino; if(!E||phase!=='PLAY') return;
+  if(what==='rush'){
+    if(!E.abil.rush){ showToast('NO BULL RUSH: BUY IT AT THE MERCHANT',1200); return; }
+    if(!vsRush(E)) showToast('RUSH READY IN '+Math.ceil(((E._rushReady||0)-VS.t)/1000)+'s',900);
+  } else if(what==='stone'){
+    if(E.vDef&&E.vDef.mineLayer&&(E._mineReady||0)<=VS.t){ // a Tactician's own trick: a mine where it stands, one every 10 seconds
+      if(!traps.some(t=>t.r===E.r&&t.c===E.c)){ traps.push({r:E.r,c:E.c,owner:'enemy',def:WEAPONS.mine}); E._mineReady=VS.t+10000;
+        try{ playSoundAt('mine_place',0.6,0,E.r,E.c); }catch(e){} showToast('MINE LAID',900); }
+      return;
+    }
+    if(!E.abil.stone){ showToast('NO TRACKER\'S STONE: BUY IT AT THE MERCHANT',1200); return; }
+    if(VS.stoneUsed){ showToast('THE STONE IS SPENT',900); return; }
+    VS.stoneUsed=true; VS.stoneUntil=VS.t+VS_STONE_MS; showToast('THE STONE SHOWS THEM ALL',1600);
+  }
+}
+// An adventurer's footstep, as a Minotaur with the Listening Horn hears it: a dot on the edge of the screen
+function vsStepHeard(pl){
+  const E=VS&&VS.myMino; if(!E||!E.abil||!E.abil.horn) return;
+  const dd=Math.hypot(pl.r-E.r,pl.c-E.c); if(dd>30||dd<6) return;
+  VS.dots.push({r:pl.r,c:pl.c,t:performance.now()}); if(VS.dots.length>24) VS.dots.shift();
+}
+function vsDrawDots(){
+  if(!vsMode||!VS||!VS.dots||!VS.dots.length) return;
+  const now=performance.now(); VS.dots=VS.dots.filter(o=>now-o.t<HORN_DOT_MS*2);
+  const bleed=4/viewZ, vw=viewW(), vh=viewH();
+  for(const o of VS.dots){
+    const q=hornDotPos(o,vw,vh), a=1-(now-o.t)/(HORN_DOT_MS*2);
+    fogCtx.save(); fogCtx.globalCompositeOperation='source-over'; fogCtx.globalAlpha=0.85*a;
+    fogCtx.fillStyle='rgba(255,170,60,1)';
+    fogCtx.beginPath(); fogCtx.arc(q.x+bleed,q.y+bleed,Math.max(3,T*0.13),0,Math.PI*2); fogCtx.fill();
+    fogCtx.restore();
+  }
+}
+function vsStatus(){
+  const left=Math.max(0,VS_CLOCK_MS-VS.t), m=Math.floor(left/60000), s=Math.floor(left%60000/1000);
+  const inMaze=players.filter(playerIn).length, held=players.filter(q=>q.captive).length, out=players.filter(q=>q.escaped).length;
+  return 'R'+VS.round+' '+m+':'+(s<10?'0':'')+s+' · '+inMaze+' IN'+(held?' · '+held+' HELD':'')+(out?' · '+out+' OUT':'')+(vsWatching()?' · WATCHING':'');
+}
+function vsScoreRound(){
+  const advT=VS.advTeam, minoT=1-advT; let adv=0, mino=0; const rows=[];
+  for(const pl of players){
+    if(!pl.escaped){ pl.pts=Math.round(VS_PTS.close*clamp(1-pl.minD/Math.max(1,pl.startD),0,1)); }
+    const base=pl.escaped?VS_PTS.escape:pl.pts;
+    adv+=pl.pts; mino+=VS_PTS.escape-base; // denial: what he fell short of an escape
+    rows.push({name:pl.name,how:pl.escaped?(pl.first?'OUT FIRST':'OUT'):pl.lost?'LOST':pl.captive?'HELD':'IN THE MAZE',pts:pl.pts});
+  }
+  adv+=VS.rescues*VS_PTS.rescue-VS.caps*VS_PTS.capture;
+  mino+=VS.caps*VS_PTS.minoCapture;
+  const r=[0,0]; r[advT]=adv; r[minoT]=mino;
+  return {round:VS.round,advTeam:advT,pts:r,rows:rows,caps:VS.caps,rescues:VS.rescues,minos:enemies.map(e=>({name:e.vs?e.vs.name:'',kind:e.variant,caps:e.caps||0}))};
+}
+function vsEndRound(why){
+  if(!VS||VS.over) return;
+  VS.over=true;
+  const res=vsScoreRound(); res.why=why;
+  VS.total[0]+=res.pts[0]; VS.total[1]+=res.pts[1]; VS.history.push(res);
+  const me=VS.teams[0].m[0];
+  me.gold=gold; // what I found in the maze is mine
+  me.perks={}; for(const t of VS.teams) for(const m of t.m){ if(m!==me) m.perks={}; m.abil={}; } // what was bought was for that round
+  phase='VS'; silenceRunSounds(true); try{ startMusicTrack('menu'); }catch(e){}
+  if(VS.round>=VS.rounds){ vsFinal(); return; }
+  // the stop: a flat payment, and something for the side that is behind
+  const behind=VS.total[0]===VS.total[1]?-1:(VS.total[0]<VS.total[1]?0:1);
+  VS.teams.forEach((t,ti)=>t.m.forEach(m=>{ m.gold+=VS_GOLD_STOP+(ti===behind?VS_GOLD_CATCHUP:0); }));
+  gold=me.gold;
+  vsBotsShop();
+  vsStop();
+}
+function vsNextSide(teamIdx){ return (((VS.round+1)%2===1)?0:1)===teamIdx?'adv':'mino'; } // which side a team plays next round
+function vsKindsOpen(round){ return Object.keys(VS_KIND_ROUND).filter(k=>VS_KIND_ROUND[k]<=round); }
+function vsBuy(id){
+  const me=VS.teams[0].m[0], side=vsNextSide(0);
+  if(side==='adv'){
+    const it=SHOP_ITEMS.find(i=>i.id===id); if(!it||VS_ADV_SHOP.indexOf(id)<0||me.perks[id]||me.gold<it.cost) return false;
+    me.gold-=it.cost; me.perks[id]=true;
+  } else {
+    const a=VS_ABIL.find(x=>x.id===id); if(!a||me.abil[id]||me.gold<a.cost) return false;
+    me.gold-=a.cost; me.abil[id]=true;
+  }
+  gold=me.gold; try{ playSound('cha_ching',0.7); }catch(e){}
+  return true;
+}
+function vsPickKind(kind){
+  const me=VS.teams[0].m[0];
+  if(vsKindsOpen(VS.round+1).indexOf(kind)<0) return false;
+  me.kind=kind; return true;
+}
+function vsBotsShop(){
+  VS.teams.forEach((t,ti)=>{ const side=vsNextSide(ti);
+    for(const m of t.m){ if(!m.bot) continue;
+      if(side==='mino'){ const open=vsKindsOpen(VS.round+1); m.kind=open[ri(0,open.length-1)];
+        for(const a of VS_ABIL){ if(a.bot&&m.gold>=a.cost&&_rand()<0.5){ m.gold-=a.cost; m.abil[a.id]=true; } } }
+      else { const picks=['extraHP','startSpeed'].filter(()=>_rand()<0.6);
+        for(const id of picks){ const it=SHOP_ITEMS.find(i=>i.id===id); if(it&&m.gold>=it.cost){ m.gold-=it.cost; m.perks[id]=true; } } }
+    } });
+}
+function vsEsc(s){ return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function vsResultHTML(res){
+  const mine=res.advTeam===0;
+  let h='<div style="font-size:10px;letter-spacing:2px;color:var(--gold);margin:4px 0 6px;">ROUND '+res.round+': '+(res.why==='TIME'?'TIME RAN OUT':'ALL ACCOUNTED FOR')+'</div>';
+  h+='<div style="font-size:9px;letter-spacing:1px;line-height:1.8;color:#e8dcc0;">';
+  for(const r of res.rows) h+=vsEsc(r.name)+': '+r.how+' <span style="color:var(--gold)">'+r.pts+'</span><br>';
+  h+='CAPTURES '+res.caps+' · RESCUES '+res.rescues+'</div>';
+  h+='<div style="font-size:10px;letter-spacing:2px;margin:6px 0;">'+(mine?'YOUR ADVENTURERS':'YOUR MINOTAURS')+' <span style="color:var(--gold)">'+res.pts[0]+'</span> · '+(mine?'THEIR MINOTAURS':'THEIR ADVENTURERS')+' <span style="color:var(--gold)">'+res.pts[1]+'</span></div>';
+  h+='<div style="font-size:11px;letter-spacing:3px;margin-bottom:6px;">MATCH: YOU <span style="color:var(--gold)">'+VS.total[0]+'</span> · THEM <span style="color:var(--gold)">'+VS.total[1]+'</span></div>';
+  return h;
+}
+const VS_BTN='display:block;width:270px;max-width:86vw;margin:4px auto;padding:7px 10px;background:rgba(201,168,76,.08);border:1px solid rgba(201,168,76,.5);color:#e8dcc0;font-family:\'Cinzel\',serif;font-size:9px;letter-spacing:1px;cursor:pointer;border-radius:3px;text-align:left;';
+function vsWire(id,fn){ const b=document.getElementById(id); if(!b) return; const go=e=>{ if(e&&e.preventDefault) e.preventDefault(); fn(); }; b.addEventListener('click',go); b.addEventListener('touchend',go,{passive:false}); }
+// The merchant stop between rounds: the last round's result, and what I spawn with next
+function vsStop(){
+  const ov=document.getElementById('ov'); if(!ov) return;
+  const me=VS.teams[0].m[0], side=vsNextSide(0), res=VS.history[VS.history.length-1];
+  let h='<h2 style="margin-bottom:2px;">VERSUS</h2>'+(res?vsResultHTML(res):'<p style="font-size:9px;letter-spacing:1px;line-height:1.8;max-width:290px;">Four adventurers against four Minotaurs, bots in every other seat. '+VS.rounds+' rounds, sides swap each round. Escape, or get close, to score. A caught adventurer is held in a cell until a teammate frees him.</p>');
+  h+='<div style="font-size:10px;letter-spacing:2px;color:var(--gold);margin:8px 0 2px;">THE MERCHANT · ROUND '+(VS.round+1)+': YOU PLAY '+(side==='adv'?'AN ADVENTURER':'A MINOTAUR')+'</div>';
+  h+='<div id="vsGold" style="font-size:10px;letter-spacing:2px;margin-bottom:4px;">GOLD '+me.gold+'</div><div style="max-height:38vh;overflow-y:auto;">';
+  if(side==='adv'){
+    for(const id of VS_ADV_SHOP){ const it=SHOP_ITEMS.find(i=>i.id===id); if(!it) continue; const own=!!me.perks[id];
+      h+='<button id="vsBuy_'+id+'" style="'+VS_BTN+(own?'border-color:#80e860;':me.gold<it.cost?'opacity:.45;':'')+'">'+it.icon+' '+vsEsc(it.name)+' <span style="color:var(--gold)">'+(own?'BOUGHT':it.cost)+'</span><br><span style="font-size:8px;color:#9d9070;">'+vsEsc(it.desc)+'</span></button>'; }
+  } else {
+    h+='<div style="font-size:9px;letter-spacing:2px;color:#cdb978;margin:4px 0;">YOUR KIND (FREE)</div>';
+    for(const k of Object.keys(VS_KIND_ROUND)){ const open=VS_KIND_ROUND[k]<=VS.round+1, v=VARIANTS[k], sel=me.kind===k;
+      h+='<button id="vsKind_'+k+'" style="'+VS_BTN+(sel?'border-color:#80e860;':open?'':'opacity:.4;')+'">'+vsEsc(v.name)+(sel?' <span style="color:#80e860">CHOSEN</span>':open?'':' <span style="color:#9d9070">OPENS IN ROUND '+VS_KIND_ROUND[k]+'</span>')+'<br><span style="font-size:8px;color:#9d9070;">'+vsEsc(v.desc)+'</span></button>'; }
+    h+='<div style="font-size:9px;letter-spacing:2px;color:#cdb978;margin:6px 0 4px;">ABILITIES</div>';
+    for(const a of VS_ABIL){ const own=!!me.abil[a.id];
+      h+='<button id="vsBuy_'+a.id+'" style="'+VS_BTN+(own?'border-color:#80e860;':me.gold<a.cost?'opacity:.45;':'')+'">'+vsEsc(a.name)+' <span style="color:var(--gold)">'+(own?'BOUGHT':a.cost)+'</span><br><span style="font-size:8px;color:#9d9070;">'+vsEsc(a.desc)+'</span></button>'; }
+  }
+  h+='</div><button id="vsNext" style="margin-top:8px;">START ROUND '+(VS.round+1)+'</button>'+
+     '<button id="vsQuit" style="margin-top:4px;padding:6px 16px;background:transparent;border:1px solid var(--dim);color:var(--dim);font-family:\'Cinzel\',serif;font-size:9px;letter-spacing:2px;cursor:pointer;border-radius:3px;">LEAVE THE MATCH</button>';
+  ov.innerHTML=h; ov.style.display='flex';
+  if(side==='adv') for(const id of VS_ADV_SHOP) vsWire('vsBuy_'+id,()=>{ if(vsBuy(id)) vsStop(); });
+  else { for(const k of Object.keys(VS_KIND_ROUND)) vsWire('vsKind_'+k,()=>{ if(vsPickKind(k)) vsStop(); });
+         for(const a of VS_ABIL) vsWire('vsBuy_'+a.id,()=>{ if(vsBuy(a.id)) vsStop(); }); }
+  vsWire('vsNext',vsNextRound); vsWire('vsQuit',vsLeave);
+  if(!vsStop._armed){ vsStop._armed=true; clearTimeout(vsStop._t); const rd=VS.round; vsStop._t=setTimeout(()=>{ if(vsMode&&VS&&VS.round===rd&&phase==='VS') vsNextRound(); },VS_STOP_MS); }
+}
+function vsNextRound(){
+  if(!vsMode||!VS||phase!=='VS'||VS.round>=VS.rounds) return;
+  vsStop._armed=false; clearTimeout(vsStop._t);
+  vsStartRound();
+}
+function vsFinal(){
+  const ov=document.getElementById('ov'); if(!ov) return;
+  const res=VS.history[VS.history.length-1], a=VS.total[0], b=VS.total[1];
+  let h='<h2 style="margin-bottom:2px;">'+(a>b?'YOUR TEAM WINS':a<b?'THE RIVALS WIN':'A DRAW')+'</h2>'+vsResultHTML(res);
+  h+='<div style="font-size:9px;letter-spacing:1px;line-height:1.8;color:#cdb978;">';
+  for(const r of VS.history) h+='ROUND '+r.round+' ('+(r.advTeam===0?'YOU ESCAPING':'YOU HUNTING')+'): '+r.pts[0]+' to '+r.pts[1]+'<br>';
+  h+='</div><button id="vsAgain" style="margin-top:8px;">PLAY AGAIN</button>'+
+     '<button id="vsQuit" style="margin-top:4px;padding:6px 16px;background:transparent;border:1px solid var(--dim);color:var(--dim);font-family:\'Cinzel\',serif;font-size:9px;letter-spacing:2px;cursor:pointer;border-radius:3px;">MAIN MENU</button>';
+  ov.innerHTML=h; ov.style.display='flex';
+  vsWire('vsAgain',()=>{ vsRestore(); vsStart(); }); vsWire('vsQuit',vsLeave);
+}
+function vsLeave(){
+  vsRestore(); phase='MENU';
+  try{ updateHighScoreDisplay(); addGold(0); buildTitleScreen(); document.getElementById('ov').style.display='flex'; }catch(e){}
+}
+function versusBtnHTML(){
+  return `<button id="btnVersus" style="margin-top:4px;padding:7px 20px;background:transparent;border:1px solid rgba(120,170,230,.6);color:#a8c8f0;font-family:'Cinzel',serif;font-size:10px;letter-spacing:3px;cursor:pointer;border-radius:3px;">⚔ VERSUS (4 v 4, BOTS)</button>`;
+}
+// What only the versus mode draws in the maze: the captives' cells, and for a Minotaur the hint disc,
+// the noticed trails, the pack's pings and where the exit was called
+function vsDrawWorld(){
+  if(!vsMode||!VS) return;
+  const myE=VS.myMino, now=VS.t;
+  ctx.save();
+  if(myE&&!VS.minoKnows){ const d=VS.disc;
+    ctx.beginPath(); ctx.arc(tx(d.c),ty(d.r),d.rad*T,0,Math.PI*2);
+    ctx.fillStyle='rgba(100,255,80,0.05)'; ctx.fill();
+    ctx.setLineDash([T*0.5,T*0.5]); ctx.lineWidth=2; ctx.strokeStyle='rgba(100,255,80,0.45)'; ctx.stroke(); ctx.setLineDash([]); }
+  if(myE){
+    const keep=myE.abil&&myE.abil.scent?12000:4000;
+    for(const pl of players){ for(const k of pl.trail){ if(!k.n||now-k.t>keep) continue;
+      ctx.fillStyle='rgba(255,170,60,'+(0.5*(1-(now-k.t)/keep)).toFixed(3)+')'; ctx.beginPath(); ctx.arc(tx(k.c),ty(k.r),T*0.16,0,Math.PI*2); ctx.fill(); } }
+    for(const k of VS.pings){ const f=(k.until-now)/VS_PING_MS;
+      ctx.strokeStyle='rgba(255,90,70,'+(0.8*f).toFixed(3)+')'; ctx.lineWidth=3; ctx.beginPath(); ctx.arc(tx(k.c),ty(k.r),T*(1.6-f),0,Math.PI*2); ctx.stroke(); }
+    for(const E of enemies){ if(E.alive&&E._weary){ ctx.fillStyle='rgba(190,190,210,0.85)'; ctx.font='bold '+Math.round(T*0.5)+'px sans-serif'; ctx.textAlign='center'; ctx.fillText('WEARY',E.rx-T/2,E.ry-T*1.9); } }
+  }
+  for(const pl of players){ if(!pl.captive) continue;
+    if(!myE&&!losSeesBody(pl.rx,pl.ry,T*0.4)&&pl!==ME) continue; // an adventurer sees a cell only when it is in his sight
+    const x=pl.rx,y=pl.ry;
+    ctx.strokeStyle='rgba(230,200,120,0.9)'; ctx.lineWidth=2; ctx.strokeRect(x-T*0.42,y-T*0.42,T*0.84,T*0.84);
+    for(let i=-1;i<=1;i++){ ctx.beginPath(); ctx.moveTo(x+i*T*0.21,y-T*0.42); ctx.lineTo(x+i*T*0.21,y+T*0.42); ctx.stroke(); }
+    if(pl.resT>0){ ctx.strokeStyle='#80e860'; ctx.lineWidth=3; ctx.beginPath(); ctx.arc(x,y,T*0.7,-Math.PI/2,-Math.PI/2+Math.PI*2*Math.min(1,pl.resT/VS_RESCUE_MS)); ctx.stroke(); }
+    const f=1-pl.capT/VS_LOST_MS; ctx.fillStyle='rgba(0,0,0,0.6)'; ctx.fillRect(x-T*0.42,y+T*0.5,T*0.84,3); ctx.fillStyle='#e0a030'; ctx.fillRect(x-T*0.42,y+T*0.5,T*0.84*Math.max(0,f),3);
+  }
+  ctx.restore();
+}
 function hunterBtnHTML(){
   if(!hunterUnlocked()) return '';
   const best=hunterBestAll();
@@ -3241,7 +3742,7 @@ function hasSave(){
 }
 
 function saveProgress(){
-  if(ironmanMode||hunterMode) return; // isolated modes never persist to the meta save
+  if(ironmanMode||hunterMode||vsMode) return; // isolated modes never persist to the meta save
   try{
     syncProfileFromGame();
     saveProfiles();
@@ -3305,7 +3806,7 @@ function hasRunSave(){try{return !!localStorage.getItem(runSaveKey());}catch(e){
 function clearRunSave(){try{localStorage.removeItem(runSaveKey());}catch(e){}}
 var _lastRunSave=0;
 function saveRunState(force){
-  if(dailyMode||ironmanMode||hunterMode||endlessMode||tutorialMode) return; // isolated modes can't be suspended — no resume
+  if(dailyMode||ironmanMode||hunterMode||vsMode||endlessMode||tutorialMode) return; // isolated modes can't be suspended: no resume
   if(phase!=='PLAY'||!P||!P.hotbar) return;
   const now=performance.now();
   if(!force&&now-_lastRunSave<2500) return;
@@ -3492,7 +3993,7 @@ function clearProgress(){
 // stillness-countered Blind One.
 // ═══════════════════════════════════════
 function foldWardenStats(won){
-  if(dailyMode||ironmanMode||hunterMode||endlessMode||tutorialMode) return; // isolated modes never touch the profile fingerprint
+  if(dailyMode||ironmanMode||hunterMode||vsMode||endlessMode||tutorialMode) return; // isolated modes never touch the profile fingerprint
   try{
     const p=getActiveProfile(); if(!p) return;
     if(!p.warden||typeof p.warden!=='object') p.warden={mines:0,stuns:0,defuses:0,still:0,move:0,fast:0,n:0};
@@ -3554,7 +4055,7 @@ function wardenWeightsRaw(){
 // The first time a kind turns up for a profile, say so (once, stored on the profile)
 function variantFirstMeet(ids){
   try{
-    if(dailyMode||endlessMode||hunterMode||tutorialMode||ironmanMode) return;
+    if(dailyMode||endlessMode||hunterMode||vsMode||tutorialMode||ironmanMode) return;
     const p=getActiveProfile(); if(!p) return;
     p.metVariants=p.metVariants||{};
     const fresh=ids.filter(v=>v!=='classic'&&!p.metVariants[v]);
@@ -3594,7 +4095,7 @@ function pickWardenVariants(count){
 // The next run's lineup is rolled ONCE when the Mirror is bought, stored on the profile, and used by initGame.
 // It is never read from the random numbers a second time, so what the Mirror shows is what turns up.
 const MIRROR_FROM=5; // escapes: before a second kind can turn up there is nothing to learn
-function mirrorAllowed(){ return !dailyMode&&!endlessMode&&!hunterMode&&!tutorialMode&&totalRuns>=MIRROR_FROM; }
+function mirrorAllowed(){ return !dailyMode&&!endlessMode&&!hunterMode&&!vsMode&&!tutorialMode&&totalRuns>=MIRROR_FROM; }
 // The pressures of the run to come are worked out from the escape count, so the Twin's extra and the Hound are known
 function nextRunPressure(id){
   try{
@@ -4327,6 +4828,7 @@ function playSound(name,volume=1,pitchVariance=0){
 // In Hunter Mode the human IS the minotaur, not P.
 function getListenerPos(){
   if(hunterMode&&enemies.length&&enemies[0]._human) return enemies[0];
+  if(vsMode) return viewActor()||{r:0,c:0};
   return P||{r:0,c:0};
 }
 
@@ -4998,7 +5500,7 @@ function reachTilesCached(E){
 }
 function updateMinotaurProximityAudio(){
   if(!audioCtx||!minoGain) return;
-  if(hunterMode){ minoGain.gain.setTargetAtTime(0,audioCtx.currentTime,0.3); return; } // no AI minotaur in Hunter Mode
+  if(hunterMode||vsMinoSide()){ minoGain.gain.setTargetAtTime(0,audioCtx.currentTime,0.3); return; } // no AI minotaur in Hunter Mode
   const s=minoSoundTarget();
   minoGain.gain.setTargetAtTime(s.vol,audioCtx.currentTime,0.3);
   if(minoFilter) minoFilter.frequency.setTargetAtTime(s.muffled?700:20000,audioCtx.currentTime,0.25);
@@ -5127,7 +5629,7 @@ function musicDangerReset(){ _dgr.on=false; _dgr.wasOn=false; _dgr.lastTrue=0; _
 function musicDangerTrap(){ _dgr.trapUntil=performance.now()+DANGER_MUSIC_TRAP_MS; } // a trap went off
 function minoHasFix(E){ return E.scentR>=0||!!(E.vDef&&E.vDef.soundHunter&&E.soundR>=0&&E.cachedPath&&E.cachedPath.length); }
 function dangerWantedNow(now){
-  if(!P||!P.alive||hunterMode||tutorialMode) return false;
+  if(!P||!P.alive||hunterMode||tutorialMode||vsMinoSide()||(vsMode&&P.out)) return false;
   if(now<_dgr.trapUntil) return true;
   if(DANGER_MUSIC_SEALED&&trapRooms.some(t=>t.sealed&&!t.cleared)) return true;
   const lim=_dgr.on?DANGER_MUSIC_OFF:DANGER_MUSIC_ON;
@@ -6867,7 +7369,7 @@ function registerTrapKind(def){
 // (no exit to route around), Hunter Mode or the tutorial.
 function trapKindsOpen(){
   const o={};
-  if(endlessMode||hunterMode||tutorialMode) return o;
+  if(endlessMode||hunterMode||vsMode||tutorialMode) return o;
   const t=dailyMode?3:Math.min(tier,5);
   for(const k of Object.keys(TRAP_KINDS)){
     const d=TRAP_KINDS[k];
@@ -7144,6 +7646,7 @@ function stampVaultGuard(open,pSpawn,exitR,exitC){
 // draw at all, so a maze without trap rooms is exactly the maze it was before this framework.
 function stampTrapRooms(pSpawn,exitR,exitC){
   trapRooms=[]; _trapCell=null; _trapPlayerRoom=null;_trapLockMs=0;
+  if(vsMode) return false; // the rooms are built around one adventurer: not in versus yet
   const open=trapKindsOpen();
   let ids=Object.keys(open).sort();
   if(!ids.length) return false;
@@ -9908,6 +10411,7 @@ function togglePause(force){
     // The autosave promise only holds for normal runs — isolated modes can't resume
     try{
       document.getElementById('pauseNote').textContent=
+        vsMode?'QUITTING LEAVES THE MATCH':
         hunterMode?'QUITTING ABANDONS THE HUNT':
         ironmanMode?'ONE LIFE — QUITTING ABANDONS IT':
         dailyMode?'ONE ATTEMPT — QUITTING FORFEITS IT':
@@ -10789,6 +11293,7 @@ var _pIntX=0,_pIntY=0; // which way the player is pressing this frame (unit vect
 function movePlayer(dt){
   _pIntX=0;_pIntY=0;
   if(!P.alive||phase!=='PLAY') return;
+  if(P.ghost||(vsMode&&P.out)) return; // steering a Minotaur, or out of the round
   if(_trapLockMs>0) return; // climbing out of a pit
 
   // ── Build input vector ──
@@ -10808,7 +11313,7 @@ function movePlayer(dt){
   // (human input drives the minotaur instead, in the enemy loop).
   if(hunterMode){ const pv=huntPreyInput(); ix=pv.x; iy=pv.y; }
   // Another adventurer: a bot thinks for itself, anyone else is steered by pl.input (never this device's keys)
-  else if(!isMe()){ const pv=P.bot?huntPreyInput():(P.input||{x:0,y:0}); ix=pv.x; iy=pv.y; }
+  else if(!isMe()||P.bot){ const pv=P.bot?huntPreyInput():(P.input||{x:0,y:0}); ix=pv.x; iy=pv.y; }
   if(ix===0&&iy===0) return;
 
   // Speed boost from powerup or perk
@@ -10886,11 +11391,12 @@ function movePlayer(dt){
     if(doorOpening) cancelDoorOpen();
     }
     const _stepNow=performance.now();
-    if(hunterMode||(!isMe()&&P.bot)){
+    if(vsMode&&!isMe()) vsStepHeard(P);
+    if(hunterMode||P.bot){
       _preyTrail.push({r:P.r,c:P.c,t:_stepNow}); if(_preyTrail.length>10) _preyTrail.shift();
       _preyVisited.push([P.r,P.c]); if(_preyVisited.length>50) _preyVisited.shift();
       // Prey discovers the exit when it wanders within sight range (skill-scaled)
-      if(!_preyFoundExit){ const _sr=4+Math.round(preySkill()*8); if(Math.abs(P.r-EXIT.r)+Math.abs(P.c-EXIT.c)<=_sr){ _preyFoundExit=true; _preyPath=[]; _preyPlanAt=0; } }
+      if(!_preyFoundExit){ const _sr=4+Math.round(preySkill()*8); if(Math.abs(P.r-EXIT.r)+Math.abs(P.c-EXIT.c)<=_sr){ _preyFoundExit=true; _preyPath=[]; _preyPlanAt=0; if(vsMode&&VS) vsTeamFoundExit(P); } }
     }
     if(isMe()){
     if(phase==='PLAY'&&_runPath.length<REPLAY_PATH_CAP)
@@ -10912,6 +11418,7 @@ function movePlayer(dt){
     if(!endlessMode&&P.r===EXIT.r&&P.c===EXIT.c){
       if(hunterMode){ phase='MENU'; endHunter(false,'THE PREY SLIPPED AWAY'); return; } // prey escaped → you lose
       if(!isMe()){ if(!exitLocked||P.hasExitKey||players.some(q=>q.hasExitKey)) playerEscaped(); return; } // another adventurer walks out: the run goes on
+      if(vsMode){ playerEscaped(); return; } // out of the round, and safe
       if(exitLocked&&!P.hasExitKey){
         showToast('🚪 THIS DOOR IS SEALED AND REQUIRES A KEY',2000);
       } else {
@@ -11189,6 +11696,7 @@ function drawAimLine(){
   ctx.restore();
 }
 function playerFire(aimAng){
+  if(vsMinoSide()){ vsMinoAct('rush'); return; }
   if(!P.alive||phase!=='PLAY') return;
   if(!P.activeWeapon) return;
   const w=P.activeWeapon.def;
@@ -11282,6 +11790,7 @@ function blinkBarred(r,c){
 // Interact = defuse enemy mines or start hide mode for player mines
 // Triggered by E key or the dedicated interact button — never fires weapons
 function playerInteract(){
+  if(vsMinoSide()){ vsMinoAct('stone'); return; }
   if(!P.alive||phase!=='PLAY') return;
   // Don't start a new action if one is already running — keyup/release cancels
   if(defusing||hidingMine||digging||doorOpening) return;
@@ -11526,6 +12035,7 @@ function otherStepBeat(dist){
 }
 function killPlayer(reason,dmg=1){
   if(!P.alive) return;
+  if(P.ghost) return; // the stand-in while this device steers a Minotaur
   if(!isMe()){ // another adventurer: the same HP rules, none of this screen's flashes, toasts or death screen
     const pl=P;
     if(pl.invincible) return;
@@ -11566,6 +12076,7 @@ function killPlayer(reason,dmg=1){
     { const _p=P; setTimeout(()=>{_p.invincible=false; if(players.length<=1&&P&&P!==_p) P.invincible=false;},1200); }
     return;
   }
+  if(vsMode){ flashHit(); cancelDefuse();cancelHide(); shk=18; playerDown(reason); return; } // versus: taken to a cell, the round goes on
   flashHit();
   playSoundAt('hit_player',1.0,0,P.r,P.c);
   cancelDefuse();cancelHide(); // hide any active progress bars before death overlay
@@ -11797,7 +12308,7 @@ function setupReplayUI(){
   const stage=document.getElementById('replayStage');
   const lbl=document.getElementById('replayLabelText');
   if(!sec||!chk||!stage) return;
-  if(dailyMode||ironmanMode||hunterMode){ sec.style.display='none'; stopReplay(); return; } // not in isolated modes
+  if(dailyMode||ironmanMode||hunterMode||vsMode){ sec.style.display='none'; stopReplay(); return; } // not in isolated modes
   sec.style.display='block'; // always visible & near the top so it's never a mystery
   _replayBlob=loadReplay();
   const have=!!(_replayBlob&&Array.isArray(_replayBlob.path)&&_replayBlob.path.length>=2);
@@ -12359,7 +12870,7 @@ function loop(ts){
   const dt=Math.min(ts-lastT,80);lastT=ts;
   // A thrown frame must NOT kill the rAF chain — that reads as a total freeze.
   try{
-    if(phase==='PLAY'){update(dt);drawAll();hbTick(ts,true);}
+    if(phase==='PLAY'){update(dt); if(vsWatching()){ update(dt); if(phase==='PLAY'&&vsWatching()) update(dt); } if(phase==='PLAY') drawAll(); hbTick(ts,true);}
     else if(phase==='DEAD'&&P&&(P.pxOver||enemies.some(e=>e.pxOver))){ pxTick(anim.player,false,dt); for(const e of enemies) if(e.pxOver&&e.anim&&e.anim.px) e.anim.px.t+=dt/1000*(e.anim.px.rate||1); // his killer finishes the swing
       if(shk>0) shk=Math.max(0,shk-dt*0.12); drawAll(); hbTick(ts,false); } // the world is frozen; only his death plays
     else { if(!_runSilenced){ _runSilenced=true; silenceRunSounds(false); } hbTick(ts,false); }
@@ -12391,6 +12902,7 @@ function update(dt){
   pressureTick(dt);
   seeingTick(dt);
   playersSync();
+  if(vsMode){ vsTick(dt); if(phase!=='PLAY') return; }
   P.movedThisFrame=false;
   // Continuous player movement (keyboard + joystick) — sets P.movedThisFrame
   movePlayer(dt); // continuous movement reads JOY directly — no legacy step-tick (A2 removed)
@@ -12414,13 +12926,14 @@ function update(dt){
   for(const E of enemies){
     if(!E.alive) continue;
     if(multiOn()) usePlayer(preyOf(E)); // this Minotaur's quarry is `P` for the whole of its turn
+    if(vsMode&&VS&&VS.t<VS_HEAD_MS) continue; // versus: the adventurers get a head start
 
     // Animation — LINEAR constant-speed gait (no per-tile ease lurch),
     // with seamless chaining: when a step completes mid-frame, the AI
     // issues the next one immediately and the leftover time pre-advances
     // it, so corridors read as continuous walking, like the player.
     if(E.moving){
-      E.moveT+=_trapCell?dt*trapMinoSpeed(E):dt;
+      E.moveT+=(_trapCell?dt*trapMinoSpeed(E):dt)*(vsMode&&VS?vsMinoRate(E):1);
       if(E.moveT>=E.moveDur){
         const leftover=E.moveT-E.moveDur;
         E.rx=E.tx;E.ry=E.ty;E.moving=false;
@@ -12433,9 +12946,9 @@ function update(dt){
           if(i>=0){ traps.splice(i,1); try{playSoundAt('mine_place',0.4,0,m.r,m.c);}catch(e){} }
           for(const e of enemies) e.pathStale=true;
         }
-        if(!E.stunned&&P.alive){
-          if(hunterMode&&E._human){ playMinoStep(E.r,E.c); humanMinotaurStep(E); } // heavy thud + human input
-          else { playMinoStep(E.r,E.c); _enemyPathing=true; try{ minotaurAI(E,0); } finally { _enemyPathing=false; } }
+        if(!E.stunned&&(P.alive||(vsMode&&E._human))){
+          if((hunterMode||vsMode)&&E._human){ playMinoStep(E.r,E.c); humanMinotaurStep(E); } // heavy thud + human input
+          else { playMinoStep(E.r,E.c); _enemyPathing=true; try{ vsAI(E,0); } finally { _enemyPathing=false; } }
           if(E.moving) E.moveT=Math.min(leftover,E.moveDur);
         }
       }
@@ -12444,7 +12957,7 @@ function update(dt){
         E.rx=E.sx+(E.tx-E.sx)*t;
         E.ry=E.sy+(E.ty-E.sy)*t;
       }
-    } else if(hunterMode&&E._human&&!E.stunned&&P.alive&&phase==='PLAY'){
+    } else if((hunterMode||vsMode)&&E._human&&!E.stunned&&phase==='PLAY'){
       humanMinotaurStep(E); // idle human minotaur waiting on input (idle enemies never re-tick otherwise)
     }
 
@@ -12462,7 +12975,7 @@ function update(dt){
 
     // ── Ranged shoot — blocked during shadow powerup ──
     const shadowActive=activePowerups.some(a=>a.type==='shadow');
-    if(!E._human&&!E.stunned&&!shadowActive&&E.weapon&&E.weapon.def.proj&&E.shootCooldown<=0){
+    if((!E._human||vsMode)&&(!vsMode||playerIn(P))&&!E.stunned&&!shadowActive&&E.weapon&&E.weapon.def.proj&&E.shootCooldown<=0){
       const dToP=md(E.r,E.c,P.r,P.c);
       if(dToP<=E.weapon.def.range&&hasLOS(E.r,E.c,P.r,P.c)){
         playSoundAt('bow_fire',0.7,0.08,E.r,E.c);
@@ -12488,7 +13001,7 @@ function update(dt){
     if(E._pauseMs>0&&!E.moving) E._pauseMs-=dt; // a brief pause for an action (pxEnemyPause): no new step yet
     if(!E._human&&!E.moving&&!E.stunned&&!(E._pauseMs>0)){
       _enemyPathing=true;
-      try{ minotaurAI(E,dt); } finally { _enemyPathing=false; }
+      try{ vsAI(E,dt); } finally { _enemyPathing=false; }
     }
 
     // Catch check — blocked during shadow (Minotaur can't see you)
@@ -12732,7 +13245,7 @@ function update(dt){
 
   // Proximity rumble/glitch — driven by nearest enemy
   const ne=nearestEnemy();
-  if(P.alive&&ne){
+  if(P.alive&&ne&&!vsMinoSide()&&!(vsMode&&P.out)){
     const dist=md(P.r,P.c,ne.r,ne.c);
     const allStunned=enemies.every(e=>!e.alive||e.stunned);
     if(!allStunned){
@@ -12770,7 +13283,7 @@ function update(dt){
 
   // Fog — track the controlled actor in VIEWPORT space (the minotaur in Hunter Mode)
   const fogSpeed=1-Math.pow(0.004,dt/1000);
-  const _fa=(hunterMode&&enemies[0])?enemies[0]:P;
+  const _fa=viewActor();
   fogX=lr(fogX,_fa.rx-camX,fogSpeed);
   fogY=lr(fogY,_fa.ry-camY,fogSpeed);
   updateMinotaurProximityAudio();
@@ -12793,6 +13306,7 @@ function update(dt){
     (exitLocked&&!P.hasExitKey)?'FIND THE KEY 🗝️':
     endlessMode?('⏳ SURVIVE — '+Math.max(0,Math.round((performance.now()-_runStartTs)/1000))+'s'):
     'FIND THE EXIT';
+  if(vsMode&&VS) document.getElementById('sStatus').textContent=vsStatus();
   const _statItem=document.getElementById('sbStatusItem');
   if(_statItem) _statItem.classList.toggle('danger',_danger); // red-tint the pill when the hunter is close
 
@@ -12847,15 +13361,15 @@ function drawAll(){
     if(camX+vw>W) ctx.fillRect(W,camY-T,camX+vw-W+T,vh+2*T);
     if(camY+vh>H) ctx.fillRect(camX-T,H,vw+2*T,camY+vh-H+T);
   }
-  drawMaze();drawTrapRooms();pressureDrawWorld();drawTraps();drawItems();drawProjectiles();drawExit();
+  drawMaze();drawTrapRooms();pressureDrawWorld();drawTraps();drawItems();drawProjectiles();drawExit();vsDrawWorld();
   if(tutorialMode) drawTutorial();
   // A Minotaur is drawn only while part of the floor it stands on is in sight (never in Hunter Mode: he IS one)
-  const _seeE=E=>hunterMode||losSeesBody(E.rx,E.ry,T*0.85);
+  const _seeE=E=>hunterMode||vsMinoSide()||losSeesBody(E.rx,E.ry,T*0.85);
   for(const E of enemies) if(E.alive===false&&onScreen(E.rx,E.ry,T*4)&&_seeE(E)) drawMinotaur(E); // bodies first, under the living
   for(const E of enemies) if(E.alive&&onScreen(E.rx,E.ry,T*4)&&_seeE(E)) drawMinotaur(E);
   drawAimLine();
   if(multiOn()) drawOthers();
-  if(P.alive||P.pxOver) drawPlayer(); // dead with a death animation: he is drawn falling, then lying there
+  if((P.alive||P.pxOver)&&!P.ghost&&!(vsMode&&P.out)) drawPlayer(); // dead with a death animation: he is drawn falling, then lying there
   ctx.restore();
   drawFog();
   try{ drawTrapHud(); }catch(e){}
@@ -12918,6 +13432,7 @@ function drawMaze(){
 }
 
 function drawExit(){
+  if(vsMinoSide()&&!VS.minoKnows) return; // a Minotaur is not shown the exit: it has the hint disc
   if(endlessMode) return; // the siege has no exit — don't dangle a lie
   const x=tx(EXIT.c),y=ty(EXIT.r);
   const p=0.7+0.3*Math.sin(Date.now()/380);
@@ -13086,7 +13601,7 @@ function drawOthers(){
   const back=P;
   for(const pl of players){
     if(pl===back||!playerIn(pl)) continue;
-    if(!losSeesBody(pl.rx,pl.ry,T*0.4)) continue;
+    if(vsMinoSide()?!vsMinoSees(pl):!losSeesBody(pl.rx,pl.ry,T*0.4)) continue;
     usePlayer(pl);
     try{ drawPlayer(); }catch(e){}
   }
@@ -13555,8 +14070,8 @@ function losCast(src,ox,oy,dx,dy,R,mark){
 function losUpdate(){
   _los.ok=false;
   if(!losOn()||!P||!grid||!grid.length) return;
-  _losThrough=seeingThrough()&&!hunterMode;
-  const A=(hunterMode&&enemies[0])?enemies[0]:P;
+  _losThrough=seeingThrough()&&!hunterMode&&!vsMinoSide();
+  const A=viewActor();
   const R=(FOG_OUTER_TILES+fogBonus())*T;
   if(!(R>=1)||!isFinite(A.rx)||!isFinite(A.ry)) return;
   if(_seen.length!==ROWS*COLS||_seenCols!==COLS) losReset();
@@ -13579,7 +14094,7 @@ function losUpdate(){
 }
 // Is this world pixel in sight right now? (With the old round light: always.)
 function losSees(wx,wy){
-  if(!losOn()||hunterMode) return true;
+  if(!losOn()||hunterMode||vsMinoSide()) return true;
   if(!_los.ok) return false;
   const s=_los.src[0], dx=wx-s.ox, dy=wy-s.oy, dist=Math.sqrt(dx*dx+dy*dy);
   if(dist>_los.R) return false;
@@ -13833,6 +14348,7 @@ function drawFog(){
   fogCtx.clearRect(0,0,w,h);
 
   if(hunterMode) return; // the Minotaur is the hunter: no fog, the whole maze and the prey are in sight
+  if(vsMinoSide()){ vsDrawDots(); return; } // a Minotaur knows its labyrinth: no fog, only what it hears
   const innerR=(FOG_INNER_TILES+fogBonus())*T;
   const outerR=(FOG_OUTER_TILES+fogBonus())*T;
   if(outerR<1) return;
@@ -13913,7 +14429,7 @@ function drawFog(){
   drawXray(); // grey shapes through walls, and the stone's clock
 
   // Draw player on top of fog so they're always visible
-  if((P.alive||P.pxOver)&&!hunterMode) drawPlayerOnFog(); // Hunter Mode: no fog, so the prey is drawn by drawPlayer() with everything else
+  if((P.alive||P.pxOver)&&!hunterMode&&!vsMinoSide()&&!(vsMode&&P.out)) drawPlayerOnFog(); // Hunter Mode: no fog, so the prey is drawn by drawPlayer() with everything else
 
   // Pressure MOVING EXIT: for a while after the exit moves, an amber arrow by him points to where it went
   { const mx=pressureGet('movexit');
@@ -14048,7 +14564,7 @@ function buildTitleScreen(){
       `<button id="btnStart">${hasRunSave()?'▶ CONTINUE RUN':'CONTINUE'}</button>`+
       `<button id="btnNewGame">NEW GAME</button>`+
       `<button id="btnHowTo" style="margin-top:6px;padding:7px 20px;background:transparent;border:1px solid rgba(201,168,76,.5);color:#c9a84c;font-family:'Cinzel',serif;font-size:10px;letter-spacing:3px;cursor:pointer;border-radius:3px;">HOW TO PLAY</button>`+
-      tutorialBtnHTML()+dailyBtnHTML()+ironmanBtnHTML()+endlessBtnHTML()+hunterBtnHTML()+diagBtnHTML()+settingsBtnHTML()+
+      tutorialBtnHTML()+dailyBtnHTML()+ironmanBtnHTML()+endlessBtnHTML()+hunterBtnHTML()+versusBtnHTML()+diagBtnHTML()+settingsBtnHTML()+
       `<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;justify-content:center;">`+
       `<button id="btnMenuProfile" style="padding:6px 14px;background:transparent;border:1px solid rgba(255,255,255,.2);color:var(--dim);font-family:'Cinzel',serif;font-size:8px;letter-spacing:2px;cursor:pointer;border-radius:3px;">👤 PROFILES</button>`+
       `<button id="btnMenuAch" style="padding:6px 14px;background:transparent;border:1px solid rgba(255,255,255,.2);color:var(--dim);font-family:'Cinzel',serif;font-size:8px;letter-spacing:2px;cursor:pointer;border-radius:3px;">🏆 ACHIEVEMENTS</button>`+
@@ -14062,7 +14578,7 @@ function buildTitleScreen(){
       `<p style="font-size:9px;letter-spacing:2px;color:var(--dim);text-align:center;max-width:260px;line-height:1.9">You are hunted by something ancient.<br>Find the exit before it finds you.</p>`+
       `<button id="btnStart">ENTER HORNFALL</button>`+
       `<button id="btnHowTo" style="margin-top:4px;padding:7px 20px;background:transparent;border:1px solid rgba(201,168,76,.5);color:#c9a84c;font-family:'Cinzel',serif;font-size:10px;letter-spacing:3px;cursor:pointer;border-radius:3px;">HOW TO PLAY</button>`+
-      tutorialBtnHTML()+dailyBtnHTML()+ironmanBtnHTML()+endlessBtnHTML()+hunterBtnHTML()+diagBtnHTML()+settingsBtnHTML();
+      tutorialBtnHTML()+dailyBtnHTML()+ironmanBtnHTML()+endlessBtnHTML()+hunterBtnHTML()+versusBtnHTML()+diagBtnHTML()+settingsBtnHTML();
   }
   wireOvButtons();
 }
@@ -14375,6 +14891,7 @@ function wireOvButtons(){
     if(id==='btnTutNo'){tutorialMarkSeen();newOv.style.display='none';enterFromTitle();return;}
     if(id==='btnTutDone'){buildTitleScreen();document.getElementById('ov').style.display='flex';return;}
     if(id==='btnHunter'){openHunterSelect();return;}
+    if(id==='btnVersus'){vsStart();return;}
     if(id==='btnDailyBack'){buildTitleScreen();document.getElementById('ov').style.display='flex';return;}
 
     if(id==='btnStart'){
@@ -14845,8 +15362,9 @@ function gpStart(){ if(GP._raf||typeof requestAnimationFrame!=='function') retur
     // Capture BEFORE the abandon calls clear the flags: once they're down,
     // saveRunState()'s isolation gate no longer knows this world was a
     // hunter/ironman run and would happily persist it as a NORMAL run save.
-    const wasIsolated=hunterMode||ironmanMode||dailyMode||endlessMode||tutorialMode;
+    const wasIsolated=hunterMode||vsMode||ironmanMode||dailyMode||endlessMode||tutorialMode;
     abandonIronman(); // quitting an Ironman life abandons it (no board post) + restores progression
+    abandonVersus();  // a versus match is left: the profile's numbers go back
     abandonHunter();  // same for a Hunter run — _hmRestore() already clears the save
     abandonEndless(); // same for an Endless siege
     abandonTutorial(); // and the tutorial: nothing to keep

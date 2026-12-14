@@ -1,0 +1,187 @@
+'use strict';
+// versus.test.js: four adventurers against four Minotaurs, bots in every other seat (MULTIPLAYER_DESIGN step 1b)
+const { createGame } = require('./env');
+const { test, assert, assertEq } = require('./t');
+const run = (g, ms) => { for (let t = 0; t < ms && g.eval('phase') === 'PLAY'; t += 16) g.tick(16); };
+const TEXT = '(function w(el){ let s=String(el.textContent||"")+" "+String(el._innerHTML||el.innerHTML||""); for(const c of (el.children||[])) s+=" "+w(c); return s; })';
+function match(seed, opts) { const g = createGame({ seed }); g.eval('gold=77; totalRuns=3; tier=1; score=5;'); g.eval('vsStart(' + JSON.stringify(opts || {}) + ')'); return g; }
+
+test('versus: it opens on the merchant, with the same allowance for everyone and nothing from the profile', () => {
+  const g = match(600);
+  assertEq(g.eval('phase'), 'VS'); assertEq(g.eval('VS.round'), 0);
+  assert(g.eval('VS.teams.every(t=>t.m.length===4)'), 'four seats a side');
+  assertEq(g.eval('VS.teams[0].m[0].gold'), g.eval('VS_GOLD_START'));
+  assert(g.eval('VS.teams[0].m.filter(m=>!m.bot).length===1&&VS.teams[1].m.every(m=>m.bot)'), 'one person, seven bots');
+  const t = g.eval(TEXT + '(document.getElementById("ov"))');
+  assert(/THE MERCHANT/.test(t) && /YOU PLAY AN ADVENTURER/.test(t), 'the stop names my side');
+});
+
+test('versus: round 1 is four adventurers (me and three bots) against four red Minotaurs; no key, no trap rooms', () => {
+  const g = match(601); g.eval('vsNextRound()');
+  assertEq(g.eval('phase'), 'PLAY'); assertEq(g.eval('VS.round'), 1);
+  assertEq(g.eval('players.length'), 4); assertEq(g.eval('enemies.length'), 4);
+  assert(g.eval('ME===players[0]&&!ME.bot&&players.slice(1).every(p=>p.bot)'), 'I am seat 0');
+  assert(g.eval('enemies.every(e=>e.variant==="classic"&&!e._human)'), 'everyone starts as the Classic');
+  assert(g.eval('!exitLocked&&!items.some(i=>i.type==="exitkey")&&trapRooms.length===0'), 'open exit, no rooms');
+  assert(g.eval('enemies.every(e=>md(e.r,e.c,ME.r,ME.c)>=8)'), 'no Minotaur starts on top of us');
+});
+
+test('versus: the Minotaurs wait out the head start', () => {
+  const g = match(602, { auto: true }); g.eval('vsNextRound()');
+  const e0 = g.eval('JSON.stringify(enemies.map(e=>[e.r,e.c]))');
+  run(g, 5000);
+  assertEq(g.eval('JSON.stringify(enemies.map(e=>[e.r,e.c]))'), e0, 'still standing at 5 s');
+  run(g, 9000);
+  assert(g.eval('JSON.stringify(enemies.map(e=>[e.r,e.c]))') !== e0, 'moving after the head start');
+});
+
+test('versus: the hint disc always holds the exit, and each shrink sits inside the last', () => {
+  for (const seed of [603, 604, 605, 606]) {
+    const g = match(seed, { auto: true }); g.eval('vsNextRound()');
+    const ok = g.eval(`(function(){ let d=VS.disc; const inD=x=>Math.hypot(EXIT.r-x.r,EXIT.c-x.c)<=x.rad+1e-6;
+      if(!inD(d)) return 'exit not in first disc';
+      for(let i=0;i<2;i++){ const n=vsDiscAround(EXIT.r,EXIT.c,d.rad*VS_DISC_SHRINK,d);
+        if(!inD(n)) return 'exit not in shrink '+i; if(Math.hypot(n.r-d.r,n.c-d.c)>d.rad-n.rad+1e-6) return 'shrink '+i+' pokes out'; d=n; }
+      return 'ok'; })()`);
+    assertEq(ok, 'ok', 'seed ' + seed);
+  }
+  // the exit is not parked at the middle: over many draws its offset from the centre varies widely
+  const g = match(607, { auto: true }); g.eval('vsNextRound()');
+  const far = g.eval('(function(){ let n=0; for(let i=0;i<200;i++){ const d=vsDiscAround(30,35,10,null); if(Math.hypot(30-d.r,35-d.c)>5) n++; } return n; })()');
+  assert(far > 100, 'more than half the draws put the exit in the outer part of the disc: ' + far);
+});
+
+test('versus: a bot Minotaur thinks the exit is somewhere in the disc, not where it is; the real one is put back', () => {
+  const g = match(608, { auto: true }); g.eval('vsNextRound()');
+  g.eval('var _gx=[]; var _real=[EXIT.r,EXIT.c]; var _m=minotaurAI; minotaurAI=function(E,dt){ _gx.push([EXIT.r,EXIT.c]); return _m(E,dt); };');
+  run(g, 14000);
+  assert(g.eval('_gx.length>10'), 'the AI ran');
+  assert(g.eval('_gx.every(s=>Math.hypot(s[0]-VS.disc.r,s[1]-VS.disc.c)<=VS.disc.rad+1.5)'), 'every believed exit is in the disc');
+  assert(g.eval('VS.minoKnows||_gx.some(s=>s[0]!==_real[0]||s[1]!==_real[1])'), 'and it is not simply the real one');
+  assertEq(g.eval('JSON.stringify([EXIT.r,EXIT.c])'), g.eval('JSON.stringify(_real)'), 'the real exit is untouched');
+});
+
+test('versus: caught means a cell, not the end; a teammate who stands by for 3 s frees him; the capture still costs', () => {
+  const g = match(609); g.eval('vsNextRound()'); g.clearEnemies(); g.eval('enemies.forEach(e=>{e.alive=true;e.stunned=true;e.stunTimer=1e9;})');
+  g.eval('var B=players[1]; B.bot=false; B.hp=1; usePlayer(B); killPlayer("CAUGHT BY THE MINOTAUR"); usePlayer(ME);');
+  assert(g.eval('B.captive&&B.out&&!B.alive&&!!B.cell'), 'held in a cell');
+  assertEq(g.eval('phase'), 'PLAY'); assertEq(g.eval('VS.caps'), 1);
+  assert(g.eval('md(B.cell.r,B.cell.c,EXIT.r,EXIT.c)>=10||B.cell.vault'), 'the cell is away from the exit');
+  g.eval('players.slice(2).forEach(p=>{p.bot=false;}); ME.r=B.cell.r; ME.c=B.cell.c; ME.rx=B.rx; ME.ry=B.ry;');
+  run(g, 2000); assert(g.eval('B.captive&&B.resT>1500'), 'not yet');
+  run(g, 1500);
+  assert(g.eval('!B.captive&&B.alive&&!B.out&&B.hp===1'), 'free again');
+  assertEq(g.eval('VS.rescues'), 1);
+  const s = g.eval('JSON.stringify(vsScoreRound().pts)');
+  g.eval('VS.caps=0; VS.rescues=0'); const s0 = g.eval('JSON.stringify(vsScoreRound().pts)');
+  assertEq(JSON.parse(s)[0], JSON.parse(s0)[0], 'a capture (minus 15) and its rescue (plus 15) cancel for the adventurers');
+  assertEq(JSON.parse(s)[1], JSON.parse(s0)[1] + 20, 'and the Minotaurs keep 20 for the capture');
+});
+
+test('versus: a captive nobody frees is lost after 90 s, and when I am taken the round goes on', () => {
+  const g = match(610); g.eval('vsNextRound()'); g.clearEnemies(); g.eval('enemies.forEach(e=>{e.alive=true;e.stunned=true;e.stunTimer=1e9;})');
+  g.eval('players.slice(1).forEach(p=>{p.bot=false;}); killPlayer("CAUGHT BY THE MINOTAUR");');
+  assert(g.eval('ME.captive&&phase==="PLAY"'), 'I am held and it is still the round');
+  g.tick(16);
+  assert(g.eval('vsWatching()&&viewActor()!==ME&&playerIn(viewActor())'), 'I watch a teammate');
+  g.eval('ME.capT=VS_LOST_MS-100'); run(g, 400);
+  assert(g.eval('!ME.captive&&ME.lost'), 'lost for the round');
+});
+
+test('versus: points are for escaping and for how close the rest came; the Minotaurs get what was denied', () => {
+  const g = match(611); g.eval('vsNextRound()');
+  g.eval(`players[0].startD=100; players[0].minD=25;  // came three quarters of the way
+          players[1].escaped=true; players[1].pts=120; players[1].first=true;
+          players[2].escaped=true; players[2].pts=100;
+          players[3].startD=80; players[3].minD=80; VS.caps=2; VS.rescues=1;`);
+  const r = g.eval('vsScoreRound()');
+  assertEq(r.rows[0].pts, 45); assertEq(r.rows[3].pts, 0);
+  assertEq(r.pts[0], 45 + 120 + 100 + 0 + 15 - 30, 'adventurers');
+  assertEq(r.pts[1], (100 - 45) + 0 + 0 + 100 + 40, 'Minotaurs: denial and captures');
+});
+
+test('versus: a round ends when everyone is accounted for, pays everyone, and gives the side behind a little more', () => {
+  const g = match(612); g.eval('vsNextRound()');
+  g.eval('players.forEach(p=>{ p.alive=false; p.out=true; p.lost=true; }); gold=430;');
+  g.tick(16);
+  assertEq(g.eval('phase'), 'VS'); assertEq(g.eval('VS.history.length'), 1);
+  assert(g.eval('VS.total[0]<VS.total[1]'), 'we are behind');
+  assertEq(g.eval('VS.teams[0].m[0].gold'), 430 + g.eval('VS_GOLD_STOP') + g.eval('VS_GOLD_CATCHUP'));
+  assert(/YOU PLAY A MINOTAUR/.test(g.eval(TEXT + '(document.getElementById("ov"))')), 'next round I am a Minotaur');
+});
+
+test('versus: the merchant sells perks to an adventurer and abilities to a Minotaur; kinds open by round and are free', () => {
+  const g = match(613);
+  assert(g.eval('vsBuy("startSpeed")'), 'a perk for round 1'); assert(!g.eval('vsBuy("startSpeed")'), 'not twice');
+  assert(!g.eval('vsBuy("rush")'), 'no Minotaur ability while my next side is adventurer');
+  const left = g.eval('VS.teams[0].m[0].gold'); assertEq(left, 400 - 100);
+  g.eval('vsNextRound()'); assert(g.eval('ME.perks.startSpeed===true'), 'I spawn with it');
+  g.eval('players.forEach(p=>{ p.alive=false; p.out=true; p.lost=true; });'); g.tick(16);
+  assert(g.eval('!vsPickKind("bruiser")&&!vsPickKind("scout")'), 'not open yet for round 2');
+  assert(g.eval('vsPickKind("tactician")'), 'the Tactician opens in round 2');
+  const g0 = g.eval('VS.teams[0].m[0].gold');
+  assert(g.eval('vsBuy("far")'), 'an ability'); assertEq(g.eval('VS.teams[0].m[0].gold'), g0 - 150);
+  assert(!g.eval('vsBuy("xray")'), 'no adventurer perk now');
+  g.eval('vsNextRound()');
+  assert(g.eval('VS.myMino&&VS.myMino._human&&VS.myMino.variant==="tactician"'), 'I steer a Tactician');
+  assertEq(g.eval('VS.myMino.vDef.visionRadius'), g.eval('VARIANTS.tactician.visionRadius') + 3, 'Far Sight: 3 tiles more');
+  assert(g.eval('ME.ghost&&players.length===4&&players.every(p=>p.bot)&&players.indexOf(ME)<0'), 'all four adventurers are bots; I am not one of them');
+});
+
+test('versus: steering a Minotaur, I see an adventurer only inside the notice distance, and never the exit', () => {
+  const g = match(614); g.eval('vsNextRound()'); g.eval('players.forEach(p=>{ p.alive=false; p.out=true; p.lost=true; });'); g.tick(16); g.eval('vsNextRound()');
+  g.eval('var E=VS.myMino, A=players[0]; A.r=E.r; A.c=E.c+5;');
+  assert(g.eval('vsMinoSees(A)'), '5 tiles: noticed, wall or no wall');
+  g.eval('A.c=E.c+30'); assert(!g.eval('vsMinoSees(A)'), '30 tiles: not seen');
+  g.eval('VS.stoneUntil=VS.t+5000'); assert(g.eval('vsMinoSees(A)'), 'the Tracker\\u0027s Stone shows him'); g.eval('VS.stoneUntil=0');
+  g.eval('A.c=E.c+5; usePlayer(A); activePowerups.push({type:"shadow",timeLeft:9000,totalTime:9000}); usePlayer(ME);');
+  assert(!g.eval('vsMinoSees(A)'), 'the Shadow powerup hides him, as from the NPC');
+  assert(g.eval('!losOn()||losSees(0,0)===true'), 'no fog for a Minotaur');
+  g.eval('var _fills=0; var _cg=ctx.createRadialGradient; ctx.createRadialGradient=function(){ _fills++; return _cg.apply(ctx,arguments); }; drawExit();');
+  assertEq(g.eval('_fills'), 0, 'the exit is not drawn for a Minotaur who has not found it');
+  g.eval('VS.minoKnows=true; drawExit();'); assert(g.eval('_fills>0'), 'drawn once the pack has found it');
+});
+
+test('versus: a Minotaur that stays in one place for 25 s turns weary and slow, and recovers by moving on', () => {
+  const g = match(615, { auto: true }); g.eval('vsNextRound()');
+  g.eval('var E=enemies[0]; VS.t=VS_HEAD_MS+1; E._wA={r:E.r,c:E.c}; E._wT=VS_WEARY_MS-50; E.stunned=true; E.stunTimer=1e9;');
+  g.tick(16); assert(!g.eval('E._weary'), 'a stunned Minotaur is not counted');
+  g.eval('E.stunned=false; var _r=E.r,_c=E.c;'); 
+  for (let i = 0; i < 10 && !g.eval('E._weary'); i++) { g.eval('E.r=_r;E.c=_c;'); g.tick(16); }
+  assert(g.eval('E._weary'), 'weary'); assertEq(g.eval('vsMinoRate(E)'), g.eval('VS_WEARY_RATE'));
+  g.eval('E.r=E._wA.r+8; vsTick(16)');
+  assert(!g.eval('E._weary'), 'fresh again 8 tiles on'); assertEq(g.eval('vsMinoRate(E)'), 1);
+});
+
+test('versus: the sides swap every round and the match ends after the last with a winner', () => {
+  const g = match(616, { auto: true });
+  const sides = [];
+  for (let r = 1; r <= 4; r++) {
+    g.eval('vsNextRound()'); sides.push(g.eval('VS.advTeam'));
+    g.eval('players.forEach((p,i)=>{ p.alive=false; p.out=true; p.lost=true; p.minD=p.startD*(i/4); });'); g.tick(16);
+    assertEq(g.eval('phase'), 'VS');
+  }
+  assertEq(sides.join(''), '0101');
+  assertEq(g.eval('VS.history.length'), 4);
+  assert(/WINS|A DRAW/.test(g.eval(TEXT + '(document.getElementById("ov"))')), 'the last screen names the result');
+  g.eval('vsNextRound()'); assertEq(g.eval('VS.round'), 4, 'no fifth round');
+});
+
+test('versus: leaving the match puts the profile back exactly', () => {
+  const g = match(617); g.eval('vsNextRound()'); g.eval('addGold(55)');
+  g.eval('vsLeave()');
+  assertEq(g.eval('JSON.stringify([gold,totalRuns,tier,score,vsMode,VS,players.length])'), JSON.stringify([77, 3, 1, 5, false, null, 1]));
+  assert(g.eval('ME===P&&players[0]===P&&!P.ghost'), 'one player again');
+});
+
+test('versus: whole rounds of bots against bots finish without an error, on both sides', () => {
+  const g = match(618, { auto: true });
+  g.eval('var _errs=0; var _cl=crashLog; crashLog=function(){ _errs++; return _cl.apply(null,arguments); };');
+  for (let r = 0; r < 2; r++) {
+    g.eval('vsNextRound()');
+    for (let i = 0; i < 24000 && g.eval('phase') === 'PLAY'; i++) g.tick(16);
+    assertEq(g.eval('phase'), 'VS', 'round ' + (r + 1) + ' ended');
+  }
+  assertEq(g.eval('_errs'), 0, 'no caught errors');
+  assert(g.eval('VS.history.every(h=>h.rows.length===4&&h.pts[0]+h.pts[1]>0)'), 'both rounds scored');
+});
