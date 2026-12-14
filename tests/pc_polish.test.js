@@ -61,11 +61,11 @@ test('settings: effects go to the effects bus, or straight out when a test has n
   assert(/masterGain\.connect\(audioCtx\.destination\)/.test(direct[0]));
 });
 
-test('settings: the title menu has the button, and no quit button outside the PC app', () => {
+test('settings: the title menu has the settings button and a QUIT GAME button everywhere', () => {
   const g = createGame({ seed: 7 });
   const h = g.eval('settingsBtnHTML()');
   assert(/id="btnSettings"/.test(h));
-  assert(!/btnQuitDesktop/.test(h), 'a browser or a phone has nowhere to quit to');
+  assert(/id="btnQuitDesktop"[^>]*>QUIT GAME</.test(h), 'a phone and a browser get QUIT GAME too');
   for (const id of ['settingsOv', 'setMaster', 'setMusic', 'setSfx', 'setFs', 'setTips', 'setControls', 'setDone', 'pbSettings', 'gpRing'])
     assert(SRC.includes(`id="${id}"`), 'markup has ' + id);
 });
@@ -270,7 +270,13 @@ test('settings: four tabs, and the pause menu keeps only what belongs to the run
   assertEq(g.eval('GAME_VERSION'), pkg.version, 'the version shown matches the PC build');
 });
 
-test('title menu: the PC app has a plain QUIT GAME button, gated on the desktop bridge', () => {
-  assert(/DESKTOP\?`<button id="btnQuitDesktop"[^`]*>QUIT GAME<\/button>`:''/.test(SRC), 'QUIT GAME, only when the PC bridge is there');
-  assert(/else if\(DESKTOP\) DESKTOP\.quit\(\)/.test(SRC), 'it closes the app');
+test('title menu: QUIT GAME closes the PC app, exits the phone app, and shows a goodbye in a browser', () => {
+  assert(/if\(DESKTOP\)\{ DESKTOP\.quit\(\); return; \}/.test(SRC), 'it closes the app');
+  assert(/cap\.exitApp\(\)/.test(SRC), 'the phone app exits when it can');
+  const g = createGame({ seed: 9 });
+  g.eval(`window.__q=0; window.close=function(){ window.__q++; }; const o=document.getElementById('quitOv'); o.style.display='none';`);
+  g.eval('quitGame()'); g.tick(300);
+  assertEq(g.eval('window.__q'), 1, 'it tries to close the tab');
+  assertEq(g.eval("document.getElementById('quitOv').style.display"), 'flex', 'then the goodbye screen shows');
+  assert(SRC.includes('id="quitBack"') && /BACK TO THE GAME/.test(SRC), 'with a way back');
 });
