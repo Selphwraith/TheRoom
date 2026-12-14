@@ -1,6 +1,6 @@
 # HORNFALL: Magic Mirror
 
-Status: design only, 14 Dec 2026. No code changes until Alex says "go". Alex's idea: a gold purchase that shows which Minotaurs will be in the next map, so he can plan. Name: MAGIC MIRROR. Its info button says that buying it lets him see his next lineup of enemies.
+Status: **built 14 Dec 2026** (branch horn-mirror, `tests/horn_mirror.test.js`). See As built below; where it differs from the design the As built section wins. Alex's idea: a gold purchase that shows which Minotaurs will be in the next map, so he can plan. Name: MAGIC MIRROR. Its info button says that buying it lets him see his next lineup of enemies.
 
 ## What it is and why
 Today the Minotaurs of the next maze are a surprise until he is in it, so the merchant's choices (a pickaxe, Soft Shoes, mines, a noisemaker) are guesses. The Mirror turns the merchant visit into planning: it shows the kinds and the number that will hunt him next run.
@@ -28,7 +28,18 @@ Today the Minotaurs of the next maze are a surprise until he is in it, so the me
 - A new Minotaur kind needs its portrait and card line for the Mirror (the same ones its first-meet card uses).
 - The stored lineup goes in the profile, so it survives a reload at the merchant.
 
+## As built (14 Dec 2026)
+- Shop item `mirror`, MAGIC MIRROR, 60 gold. Card text: "See which Minotaurs will hunt you next run, so you can plan what to buy". There is no separate info button on shop cards; the card's own line is the info.
+- **Rolled when bought, not at the win.** `mirrorRoll()` picks the lineup once, stores `nextLineup={runs,tier,ids}` on the profile and saves. `initGame` asks `lineupTake(count)` first and falls back to the usual pick. The player sees the same thing either way, and a run with no Mirror is untouched.
+- The lineup is used once. After the run starts it is gone, so a retry after a death rolls afresh. One stored for another escape count or tier is ignored.
+- The Twin's extra and the Hound rule are worked out ahead from the escape count (`nextRunPressure`), so the count and kinds match. If the count still differs, extra kinds are rolled at the start.
+- It is not a carried perk (nothing in `P.perks`), so LEAVE WITHOUT BUYING keeps the lineup he paid to see.
+- The row (`#shopMirror`, under the pressure lines): "NEXT RUN: 3 MINOTAURS", then each kind once with a count, a dot in the kind's colour and its card line. **No portraits yet**, a coloured dot stands in.
+- Sold from **5 escapes** (`MIRROR_FROM`): before the Tactician can turn up every lineup is Classic and there is nothing to learn. Not in the Daily, Hunter Mode, Endless or the tutorial.
+- Pressures are not shown by the Mirror; the merchant already lists them above it.
+
 ## Not built or open
+- Portraits in the Mirror row.
 - Whether the Mirror should also show on the pause screen during the run (a reminder). Left out.
 - A bigger Mirror (a second, dearer rank) that also shows start positions. Not now.
 - Fable or Sonnet: Sonnet. It reads and stores a value and draws a row; the AI is not touched.

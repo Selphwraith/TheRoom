@@ -114,3 +114,5 @@ A decoded track is about 75 MB, so the game keeps **at most two decoded** (`MUSI
 A music download that fails (a weak signal) is written to the Crash Log (kind `music`, "load failed ...") and asked for again after 3 s, up to 6 times (`soundLoadFailed`). Before this a failed download was never retried, so one bad fetch meant no music until the page was reloaded. `musicWatch` runs every 2 s: it wakes a suspended audio context (also woken on any touch), asks again for a track the scene wants that is not playing, and fetches the danger track if the run music is in and it is not. Room is made before a track is decoded (`musicEvict(MUSIC_MAX_DECODED-1)`), so a phone never holds three at once.
 
 Tests: `tests/music_pools.test.js` (fake audio context).
+
+Listening Horn (14 Dec 2026): no file of its own. A Minotaur step heard past about 14 tiles with the Horn is the same `step_stone` recordings, pitched down as ever, played quietly through a low pass filter (`playMinoStepFar`).
