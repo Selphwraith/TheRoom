@@ -270,13 +270,19 @@ test('settings: four tabs, and the pause menu keeps only what belongs to the run
   assertEq(g.eval('GAME_VERSION'), pkg.version, 'the version shown matches the PC build');
 });
 
-test('title menu: QUIT GAME closes the PC app, exits the phone app, and shows a goodbye in a browser', () => {
+test('title menu: QUIT GAME closes the PC app and shows a goodbye in a browser, and is not in the phone apps', () => {
   assert(/if\(DESKTOP\)\{ DESKTOP\.quit\(\); return; \}/.test(SRC), 'it closes the app');
-  assert(/cap\.exitApp\(\)/.test(SRC), 'the phone app exits when it can');
+  assert(!/exitApp/.test(SRC), 'nothing exits a phone app');
   const g = createGame({ seed: 9 });
   g.eval(`window.__q=0; window.close=function(){ window.__q++; }; const o=document.getElementById('quitOv'); o.style.display='none';`);
   g.eval('quitGame()'); g.tick(300);
   assertEq(g.eval('window.__q'), 1, 'it tries to close the tab');
   assertEq(g.eval("document.getElementById('quitOv').style.display"), 'flex', 'then the goodbye screen shows');
   assert(SRC.includes('id="quitBack"') && /BACK TO THE GAME/.test(SRC), 'with a way back');
+  assertEq(g.eval('inPhoneApp()'), false, 'a browser is not a phone app');
+  assert(/id="btnQuitDesktop"/.test(g.eval('settingsBtnHTML()')), 'so a browser has the button');
+  g.eval('window.Capacitor={isNativePlatform:()=>true};');
+  assertEq(g.eval('inPhoneApp()'), true);
+  assert(!/btnQuitDesktop/.test(g.eval('settingsBtnHTML()')), 'the phone apps do not');
+  assert(/id="btnSettings"/.test(g.eval('settingsBtnHTML()')), 'but keep SETTINGS');
 });

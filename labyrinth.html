@@ -13915,20 +13915,18 @@ function wireOvButtons(){
 // ═══════════════════════════════════════
 var settingsOpen=false, _settingsReturn=null, _fsOn=false;
 const DESKTOP=(typeof window!=='undefined'&&window.hornfallDesktop)?window.hornfallDesktop:null; // the PC app's bridge (desktop/preload.js); null in a browser and on a phone
-// QUIT GAME: the PC app closes; the phone app (if it carries the Capacitor App plugin) exits;
-// in a browser a page cannot close itself, so it tries and then shows a goodbye screen (docs/PC_POLISH.md)
+// QUIT GAME: the PC app closes. In a browser a page cannot close itself, so it tries and then shows a goodbye screen.
+// There is no button in the phone apps (App Store and Google Play): a phone app is left with the home gesture,
+// and Apple's guidelines say an app must not quit itself (docs/PC_POLISH.md).
+function inPhoneApp(){ try{ return !!(window.Capacitor&&typeof window.Capacitor.isNativePlatform==='function'&&window.Capacitor.isNativePlatform()); }catch(e){ return false; } }
 function quitGame(){
-  try{
-    if(DESKTOP){ DESKTOP.quit(); return; }
-    const cap=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.App;
-    if(cap&&typeof cap.exitApp==='function'){ cap.exitApp(); return; }
-  }catch(e){}
+  try{ if(DESKTOP){ DESKTOP.quit(); return; } }catch(e){}
   try{ window.close(); }catch(e){}
   setTimeout(()=>{ const o=document.getElementById('quitOv'); if(o) o.style.display='flex'; },250); // still here: the tab did not close
 }
 function settingsBtnHTML(){
   const st="margin-top:4px;padding:7px 20px;background:transparent;border:1px solid rgba(201,168,76,.5);color:#c9a84c;font-family:'Cinzel',serif;font-size:10px;letter-spacing:3px;cursor:pointer;border-radius:3px;";
-  return `<button id="btnSettings" style="${st}">⚙ SETTINGS</button>`+`<button id="btnQuitDesktop" style="${st}border-color:rgba(255,255,255,.35);color:#ddd;">QUIT GAME</button>`;
+  return `<button id="btnSettings" style="${st}">⚙ SETTINGS</button>`+(inPhoneApp()?'':`<button id="btnQuitDesktop" style="${st}border-color:rgba(255,255,255,.35);color:#ddd;">QUIT GAME</button>`);
 }
 function fsLabel(){ try{ const b=document.getElementById('setFs'); if(b){ b.textContent='FULLSCREEN: '+(_fsOn?'ON':'OFF'); b.style.display=(isTouchDevice&&!DESKTOP)?'none':''; } }catch(e){} }
 function fsSet(on){
