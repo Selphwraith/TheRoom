@@ -602,6 +602,11 @@ html.uiS #hideWrap,html.uiS #defuseWrap,html.uiS #digWrap{bottom:calc((var(--hbB
   <div style="font-size:clamp(10px,2.6vw,13px);letter-spacing:3px;color:var(--dim);">YOUR GAME IS SAVED. YOU CAN CLOSE THIS TAB OR SWIPE THE APP AWAY.</div>
   <button id="quitBack" style="margin-top:10px;padding:9px 28px;background:transparent;border:1px solid var(--gold);color:var(--gold);font-family:Cinzel,serif;font-size:11px;letter-spacing:4px;cursor:pointer;border-radius:3px;">BACK TO THE GAME</button>
 </div>
+<div id="creditsOv" style="display:none;position:fixed;inset:0;z-index:2900;background:#0a0806;flex-direction:column;align-items:center;overflow-y:auto;padding:22px 18px 30px;box-sizing:border-box;">
+  <div style="font-family:'Cinzel Decorative',serif;font-size:clamp(18px,5vw,30px);letter-spacing:6px;color:var(--gold);margin-top:8px;">CREDITS</div>
+  <div id="creditsBody" style="width:100%;max-width:420px;margin-top:16px;font-size:10px;letter-spacing:1px;line-height:1.7;color:#cdb978;"></div>
+  <button id="creditsClose" style="margin-top:20px;padding:9px 28px;background:transparent;border:1px solid var(--gold);color:var(--gold);font-family:Cinzel,serif;font-size:11px;letter-spacing:4px;cursor:pointer;border-radius:3px;">BACK</button>
+</div>
 <div id="introOv"><video id="introVid" playsinline webkit-playsinline preload="none"></video><div id="introLoad">LOADING</div><div id="introSkip">SKIP</div></div>
 <div id="hitFlash"></div>
 <div id="achPopup">
@@ -985,6 +990,7 @@ html.uiS #hideWrap,html.uiS #defuseWrap,html.uiS #digWrap{bottom:calc((var(--hbB
       <div class="setInfo"><b>HORNFALL</b><br>A Natural 20 game<br><span id="setVersion"></span></div>
       <div class="setNote">Your run is saved by itself as you play. Profiles, gold and unlocks are kept on this device. These settings are kept on this device too, for every profile.</div>
       <button class="pauseBtn" id="setHowTo">HOW TO PLAY</button>
+      <button class="pauseBtn" id="setCredits">CREDITS</button>
       <button class="pauseBtn" id="pbDiag" style="font-size:9px;opacity:.75">🐞 DIAGNOSTICS</button>
     </div>
     <button class="pauseBtn" id="setDone">DONE</button>
@@ -14204,9 +14210,36 @@ function quitGame(){
   try{ window.close(); }catch(e){}
   setTimeout(()=>{ const o=document.getElementById('quitOv'); if(o) o.style.display='flex'; },250); // still here: the tab did not close
 }
+// ─── CREDITS (docs/CREDITS_ATTRIBUTIONS.md is the one list: a third party asset goes in both the same day) ───
+// Each entry: what it is, who made it, where it is from, its licence, what it is used for, and whether it was changed.
+const CREDITS=[
+  {title:'Monster Growls and Grunt',by:'LaurenPonder',url:'https://freesound.org/s/638897/',license:'Attribution 4.0',licenseUrl:'https://creativecommons.org/licenses/by/4.0/',
+   used:'The Minotaur snorts, growls, notice growls and roars.',changed:'Cut into ten short sounds, faded and made the same loudness.'},
+];
+function creditsHTML(){
+  const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const a=(u,t)=>'<a href="'+esc(u)+'" target="_blank" rel="noopener noreferrer" style="color:#e8c84a;word-break:break-all;">'+esc(t||u)+'</a>';
+  let h='<div style="text-align:center;margin-bottom:14px;color:var(--gold);letter-spacing:3px;">HORNFALL<br><span style="font-size:9px;color:#cdb978;">A NATURAL 20 GAME</span></div>';
+  h+='<div style="text-align:center;letter-spacing:3px;color:var(--gold);margin:6px 0 8px;">SOUND</div>';
+  for(const c of CREDITS){
+    h+='<div class="creditItem" style="border:1px solid rgba(201,168,76,.3);border-radius:3px;padding:9px 11px;margin-bottom:9px;">'
+      +'<div style="color:#e6d9a8;">&ldquo;'+esc(c.title)+'&rdquo; by '+esc(c.by)+'</div>'
+      +'<div>'+a(c.url)+'</div>'
+      +'<div>License: '+a(c.licenseUrl,c.license)+'</div>'
+      +'<div style="color:#9d9070;">Used for: '+esc(c.used)+'</div>'
+      +(c.changed?'<div style="color:#9d9070;">Changes made: '+esc(c.changed)+'</div>':'')
+      +'</div>';
+  }
+  return h;
+}
+function openCredits(){
+  const o=document.getElementById('creditsOv'), b=document.getElementById('creditsBody'); if(!o||!b) return;
+  b.innerHTML=creditsHTML(); o.scrollTop=0; o.style.display='flex';
+}
+function closeCredits(){ const o=document.getElementById('creditsOv'); if(o) o.style.display='none'; }
 function settingsBtnHTML(){
   const st="margin-top:4px;padding:7px 20px;background:transparent;border:1px solid rgba(201,168,76,.5);color:#c9a84c;font-family:'Cinzel',serif;font-size:10px;letter-spacing:3px;cursor:pointer;border-radius:3px;";
-  return `<button id="btnSettings" style="${st}">⚙ SETTINGS</button>`+(inPhoneApp()?'':`<button id="btnQuitDesktop" style="${st}border-color:rgba(255,255,255,.35);color:#ddd;">QUIT GAME</button>`);
+  return `<button id="btnSettings" style="${st}">⚙ SETTINGS</button><button id="btnCredits" style="${st}">CREDITS</button>`+(inPhoneApp()?'':`<button id="btnQuitDesktop" style="${st}border-color:rgba(255,255,255,.35);color:#ddd;">QUIT GAME</button>`);
 }
 function fsLabel(){ try{ const b=document.getElementById('setFs'); if(b){ b.textContent='FULLSCREEN: '+(_fsOn?'ON':'OFF'); b.style.display=(isTouchDevice&&!DESKTOP)?'none':''; } }catch(e){} }
 function fsSet(on){
@@ -14261,6 +14294,8 @@ function closeSettings(){
     el.addEventListener('change',()=>{ try{ if(k==='steps') playSound('step_stone',0.8*SETTINGS.steps); else if(k!=='music') playSound('equip_click',0.8); }catch(e){} });
   }
   on('setFs',fsToggle);
+  on('creditsClose',closeCredits);
+  on('setCredits',openCredits);
   on('quitBack',()=>{ document.getElementById('quitOv').style.display='none'; });
   on('setIntro',introCycle);
   on('setHornDots',hornDotsToggle);
@@ -14274,16 +14309,17 @@ function closeSettings(){
   // The title menu is rebuilt and its listeners are dropped each time, so these two are caught here, before the menu's own handler
   let _last=0;
   const menuTap=e=>{
-    const id=e.target&&e.target.id; if(id!=='btnSettings'&&id!=='btnQuitDesktop') return;
+    const id=e.target&&e.target.id; if(id!=='btnSettings'&&id!=='btnQuitDesktop'&&id!=='btnCredits') return;
     e.preventDefault(); e.stopPropagation();
     const now=Date.now(); if(now-_last<350) return; _last=now;
-    if(id==='btnSettings') openSettings(); else quitGame();
+    if(id==='btnSettings') openSettings(); else if(id==='btnCredits') openCredits(); else quitGame();
   };
   document.addEventListener('click',menuTap,true);
   document.addEventListener('touchend',menuTap,{capture:true,passive:false});
   document.addEventListener('keydown',e=>{
     if(e.key==='Enter'&&e.altKey){ e.preventDefault(); fsToggle(); return; }
     if(DESKTOP&&e.key==='F11'){ e.preventDefault(); fsToggle(); return; } // the PC app takes F11 itself first; this is the spare
+    if(e.key==='Escape'&&document.getElementById('creditsOv').style.display==='flex'){ e.preventDefault(); e.stopPropagation(); closeCredits(); return; }
     if(settingsOpen&&e.key==='Escape'){ e.preventDefault(); e.stopPropagation(); closeSettings(); }
   },true);
   document.addEventListener('fullscreenchange',()=>{ if(!DESKTOP){ _fsOn=!!document.fullscreenElement; fsLabel(); } });
