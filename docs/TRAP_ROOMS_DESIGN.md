@@ -649,12 +649,13 @@ Nothing counts in the tutorial or the look-at modes (`?trapdemo=...`).
 
 ### 28.2 Contracts
 
+**Light Foot was retired on 14 Dec 2026** (Alex): with Untouched paying for every kind of room, "done unhurt" was the same contract made easier. Its id is gone from `CONTRACTS`; an old saved run that names it simply drops it. `_runTrapLight` is still counted so saved runs keep their shape.
+
 | Contract | Pays | Needs |
 |---|---|---|
-| **Light Foot** 🪶 | +60 | A room done without being hurt in it (`room.hurt` is 0) |
 | **Untouched** 🕊️ | +90 | An arrow wall, pitfall or puzzle room done **without one mistake** (`trapRoomClean`) |
 
-- A mistake: an arrow plate set off, a pitfall tile broken, a wrong lever, pad or glyph, a reset of the blocks, or any hit. The statue and rune rooms have no wrong move, so unhurt is clean. Timing rooms (blades, hinge door, vents, the stone) have no mistake to make short of a hit, so they never pay Untouched: it would only be Light Foot again.
+- A mistake: an arrow plate set off, a pitfall tile broken, a wrong lever, pad or glyph, a reset of the blocks, or any hit. The statue and rune rooms have no wrong move, so unhurt is clean. **The timing rooms (blades, hinge door, vents, the stone) have no mistake short of a hit, so unhurt is clean there too: every kind can pay Untouched (Alex, 14 Dec 2026; it used to exclude them, which read as walking through a trap untouched and getting nothing).** In those rooms Untouched and Light Foot now pay on the same condition.
 - **Offered only when a trap room can appear** next run (`needs: 'traps'`, read from `trapKindsOpen()`): never on Tier I or before 8 escapes. Like Tomb Raider, the maze may still not hold the right room.
 - The run's counts (`_runTrapClears`, `_runTrapLight`, `_runTrapClean`) are in the run save (`ctrap`).
 
@@ -664,6 +665,11 @@ One for each kind (type `trap_<kind id>`): ARROW DODGER, BETWEEN THE BLADES, SUR
 
 - The How To Play screen has a TRAP ROOMS section (Modes tab) and the two contracts in its list.
 - Tests: `tests/trap_contracts.test.js` (14).
+
+### 28.4 Why a contract failed, and the Loud clock (14 Dec 2026)
+
+- The win screen now says why a contract paid nothing, in small text under the red cross (`contractWhy`): LOUD says a noisemaker was carried or how long he stood still; UNTOUCHED says no trap room was cleared, which room had a mistake or a hit, or that he was hurt in a room; LIGHT FOOT says where he was hurt. `_runTrapLog` (saved in the run as `ctl`) holds each room done: name, kind, clean, hurt.
+- **Loud used a wall clock.** It measured time since the last tile change, so a pause, the pack open, a tutorial freeze or the phone app sent to the background counted as standing still, and any of them over 3 s failed the contract. It now counts game time with no ground covered (`_loudAcc`, reset by real movement). The Minotaur's own "how long has he been still" clock (`playerStillMs`) is unchanged.
 
 ## 29. The whole-game check (12 Dec 2026)
 

@@ -1,5 +1,5 @@
 'use strict';
-// trap_contracts.test.js: Light Foot, Untouched and the trap room achievements (docs/TRAP_ROOMS_DESIGN.md section 28).
+// trap_contracts.test.js: Untouched (Light Foot was retired 14 Dec 2026) and the trap room achievements (docs/TRAP_ROOMS_DESIGN.md section 28).
 const { createGame } = require('./env');
 const { test, assert, assertEq } = require('./t');
 
@@ -24,12 +24,12 @@ const runs = g => g.eval('JSON.stringify([_runTrapClears,_runTrapLight,_runTrapC
 
 test('trap contracts: taking the prize of an arrow wall room cleanly pays both contracts and unlocks its achievement', () => {
   const g = real('arrow_wall', 6100);
-  assertEq(runs(g), '[0,0,0]'); assertEq(g.eval('cc("lightfoot")'), false); assertEq(g.eval('cc("untouched")'), false);
+  assertEq(runs(g), '[0,0,0]'); assertEq(g.eval('cc("untouched")'), false);
   g.eval('enter(); tick(3);'); assertEq(runs(g), '[0,0,0]', 'walking in is not clearing');
   g.eval('take();');
   assertEq(g.eval('t.cleared'), true); assertEq(g.eval('t.done'), true);
   assertEq(runs(g), '[1,1,1]');
-  assertEq(g.eval('cc("lightfoot")'), true); assertEq(g.eval('cc("untouched")'), true);
+  assertEq(g.eval('cc("untouched")'), true);
   assert(g.eval('!!achUnlocked.trap_arrow_wall'), 'ARROW DODGER');
   assertEq(g.eval('achCounters.trapClears'), 1);
   g.eval('tick(20);'); assertEq(runs(g), '[1,1,1]', 'a room counts once');
@@ -40,10 +40,10 @@ test('trap contracts: a plate set off loses Untouched, a hit loses both; the roo
   g.eval('enter(); const p=st.plates[0]; at(p.r,p.c); tick(60); at(inner(0)[0],inner(0)[1]); tick(1);');
   assert(g.eval('t.sprung') >= 1, 'the plate fired');
   g.eval('take();');
-  assertEq(runs(g), '[1,1,0]'); assertEq(g.eval('cc("lightfoot")'), true); assertEq(g.eval('cc("untouched")'), false);
+  assertEq(runs(g), '[1,1,0]'); assertEq(g.eval('cc("untouched")'), false);
   g = real('arrow_wall', 6120);
   g.eval('enter(); t.hurt=1; take();');
-  assertEq(runs(g), '[1,0,0]'); assertEq(g.eval('cc("lightfoot")'), false);
+  assertEq(runs(g), '[1,0,0]'); assertEq(g.eval('cc("untouched")'), false);
   assert(g.eval('!!achUnlocked.trap_arrow_wall'));
 });
 
@@ -56,7 +56,7 @@ test('trap contracts: the pitfall is clean only with no tile broken; a prize tha
   g.eval('enter(); const p=st.prize[0]; items=items.filter(i=>!st.prize.some(q=>q[0]===i.r&&q[1]===i.c)); powerupItems=powerupItems.filter(i=>!st.prize.some(q=>q[0]===i.r&&q[1]===i.c)); powerupItems.push({r:p[0],c:p[1],type:"aegis",def:RARE_POWERUP}); tick(2);');
   assertEq(g.eval('!!t.cleared'), false, 'the Aegis still lies there');
   g.eval('powerupItems.pop(); tick(1);'); assertEq(g.eval('t.cleared'), true);
-  assertEq(runs(g), '[1,1,0]', 'a timing room is never Untouched');
+  assertEq(runs(g), '[1,1,1]', 'a timing room done unhurt is Untouched too (14 Dec 2026)');
 });
 
 test('trap contracts: a shortcut counts when he leaves by the other door, not the same one, and not when he dies in it', () => {
@@ -67,10 +67,10 @@ test('trap contracts: a shortcut counts when he leaves by the other door, not th
     g.eval('enter(0); enter(1); tick(1); P.alive=false; tick(2); P.alive=true;');
     assertEq(runs(g), '[0,0,0]', kind + ': dying inside is not a crossing');
     g.eval('enter(0); enter(1); at(t.doors[1].out[0],t.doors[1].out[1]); tick(2);');
-    assertEq(g.eval('t.crossed'), true, kind); assertEq(runs(g), '[1,1,0]', kind);
+    assertEq(g.eval('t.crossed'), true, kind); assertEq(runs(g), '[1,1,1]', kind + ' crossed unhurt is Untouched');
     assert(g.eval(`!!achUnlocked['trap_${kind}']`), kind + ' achievement');
     g.eval('enter(1); enter(0); at(t.doors[0].out[0],t.doors[0].out[1]); tick(2);');
-    assertEq(runs(g), '[1,1,0]', kind + ': once a room');
+    assertEq(runs(g), '[1,1,1]', kind + ': once a room');
   }
 });
 
@@ -146,16 +146,16 @@ test('trap contracts: a suspended run keeps the counts and does not count a room
   assertEq(runs(g), '[1,1,1]', 'the run save brings the counts back');
 });
 
-test('trap contracts: only offered once a trap room can appear; they pay 60 and 90', () => {
+test('trap contracts: only offered once a trap room can appear; it pays 90, and Light Foot is gone', () => {
   const g = createGame({ seed: 6900 });
-  assertEq(g.eval('contractById("lightfoot").flat'), 60); assertEq(g.eval('contractById("untouched").flat'), 90);
+  assertEq(g.eval('contractById("lightfoot")'), null, 'retired'); assertEq(g.eval('contractById("untouched").flat'), 90);
   g.eval('globalThis.seen={}; globalThis.roll=function(n){ seen={}; for(let k=0;k<n;k++){ _offeredContracts=[]; setupContractsUI(false); for(const id of _offeredContracts) seen[id]=1; } };');
   g.eval('tier=1; totalRuns=3; roll(60);');
-  assertEq(g.eval('!!(seen.lightfoot||seen.untouched)'), false, 'Tier I: never');
+  assertEq(g.eval('!!seen.untouched'), false, 'Tier I: never');
   g.eval('tier=3; totalRuns=4; roll(60);');
-  assertEq(g.eval('!!(seen.lightfoot||seen.untouched)'), false, 'before the first kind unlocks: never');
+  assertEq(g.eval('!!seen.untouched'), false, 'before the first kind unlocks: never');
   g.eval('tier=3; totalRuns=40; roll(80);');
-  assertEq(g.eval('!!seen.lightfoot&&!!seen.untouched'), true, 'offered once rooms can appear');
+  assertEq(g.eval('!!seen.untouched'), true, 'offered once rooms can appear');
   assertEq(g.eval('!!seen.pacifist'), true, 'beside the old ones');
 });
 
