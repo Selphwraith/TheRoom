@@ -10336,6 +10336,20 @@ function hasLOS(r1,c1,r2,c2){
 // used for pickups, exit detection, AI targeting, and mine triggers.
 const PSPEED = 4.2; // tiles per second
 
+// Footsteps by distance. A stride is one tile, but never so short that steps come faster than STEP_MIN_GAP_MS
+// (a speed boost lengthens the stride instead of firing taps on top of each other).
+const STEP_MIN_GAP_MS=140;
+let _stepDist=0, _stepLastMove=-1e9;
+function walkBeat(movedPx,tilesPerSec){
+  if(movedPx<=0.001) return; // pushing on a wall: no step
+  const now=performance.now();
+  const stride=T*Math.max(1,tilesPerSec*STEP_MIN_GAP_MS/1000);
+  if(now-_stepLastMove>200) _stepDist=stride*0.6; // setting off: first step comes soon
+  _stepLastMove=now;
+  _stepDist+=movedPx;
+  if(_stepDist>=stride){ _stepDist-=stride; if(_stepDist>stride) _stepDist=0; playStep(P.r,P.c); }
+}
+
 var _pIntX=0,_pIntY=0; // which way the player is pressing this frame (unit vector, 0 when he is not): a block room reads it to know he is pushing
 function movePlayer(dt){
   _pIntX=0;_pIntY=0;
@@ -10379,6 +10393,7 @@ function movePlayer(dt){
   P.movedThisFrame=true;
   _runMoveTime+=dt/1000; // real elapsed time — survival ach + warden fingerprint (was fixed 0.016/frame, wrong off 60fps)
 
+  const _ox=P.rx,_oy=P.ry; // for the walking beat below
   // Move X
   const newRx=P.rx+nx*step;
   const col=Math.floor((newRx+(nx>0?hw:-hw))/T);
@@ -10396,6 +10411,10 @@ function movePlayer(dt){
   if(pwk(row,colLeft)&&pwk(row,colRight)){
     P.ry=newRy;
   }
+
+  // ── Walking beat: one footstep per STRIDE of ground really covered, not per tile edge crossed ──
+  // (crossing a tile edge made diagonal and wobbling walks tap twice close together and straight walks uneven)
+  walkBeat(Math.hypot(P.rx-_ox,P.ry-_oy), PSPEED*(hunterMode?_preySpeedMult:1)*speedMult);
 
   // ── Update facing direction ──
   if(Math.abs(ix)>=Math.abs(iy)) P.dir=ix>0?'right':'left';
@@ -10427,7 +10446,6 @@ function movePlayer(dt){
     if(digging){cancelDig();showToast('DIG CANCELLED — MOVED',700);}
     if(doorOpening) cancelDoorOpen();
     const _stepNow=performance.now();
-    if(_stepNow-_lastPreyStepAt>140||!hunterMode){ playStep(P.r,P.c); _lastPreyStepAt=_stepNow; }
     if(hunterMode){
       _preyTrail.push({r:P.r,c:P.c,t:_stepNow}); if(_preyTrail.length>10) _preyTrail.shift();
       _preyVisited.push([P.r,P.c]); if(_preyVisited.length>50) _preyVisited.shift();
