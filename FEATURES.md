@@ -163,3 +163,6 @@ The machinery for dungeon trap rooms is in (`registerTrapKind`, `stampTrapRooms`
 
 ## Opening video (built, docs/OPENING_VIDEO.md)
 - A 90 second cinematic plays after the first tap on the splash. Skip by tap, click, any key, a controller button or the SKIP box. SETTINGS, GAME tab: OPENING VIDEO is ALWAYS, FIRST TIME ONLY or OFF. The file is only fetched when it plays.
+
+## Pickaxe sound
+- Digging with the pickaxe rings a tink about every 0.4 s (every second one higher). A stand-in plays until a recording named `sounds/pickaxe_tink.mp3` is dropped in (row in docs/SOUNDS.md).

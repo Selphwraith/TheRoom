@@ -1424,6 +1424,8 @@ const HIDE_TIME=2000;
 let digging=false,digTimer=0;
 // A shut heavy door being opened by a hold of the interact button: {room,d,t,need}, or null (docs/TRAP_ROOMS_DESIGN.md section 26)
 let doorOpening=null;
+const DIG_TINK_MS=380; // one swing of the pickaxe (a tink) this often while he digs
+let _digTinkT=0, _digTinkAlt=false;
 const DIG_TIME=2500; // slightly longer than defuse — it's a wall after all
 // Dynamite fuses — active dynamite traps counting down
 let dynamiteFuses=[]; // [{trap, fuseTimer, fuseNeeded}]
@@ -3628,6 +3630,7 @@ const SOUND_FILES={
   mine_explode:    'sounds/mine_explode.mp3',
   noisemaker_ring: 'sounds/noisemaker_ring.mp3', // 5s lure sound placed with noisemaker trap
   stone_break:     'sounds/stone_break.mp3',     // pickaxe digs through wall (softer)
+  pickaxe_tink:    'sounds/pickaxe_tink.mp3',    // each swing of the pickaxe while digging: steel on stone, tink tink
   wall_smash:      'sounds/wall_smash.mp3',      // Bruiser punches through wall (heavy impact)
   // Weapon fire — both player and Minotaur
   bow_fire:        'sounds/bow_fire.mp3',    // bow/crossbow firing (whoosh/twang)
@@ -3936,6 +3939,8 @@ SOUND_STANDIN.hound_howl=()=>synthBuf(1.5,t=>{
 });
 SOUND_STANDIN.xray_on=()=>synthBuf(0.7,t=>{ const f=420+900*t*t, e=Math.min(1,t/0.04)*Math.min(1,(0.7-t)/0.3); return (Math.sin(_TAU*f*t)*0.22+Math.sin(_TAU*f*2.01*t)*0.1+Math.sin(_TAU*f*3.02*t)*0.05)*e; });
 SOUND_STANDIN.xray_off=()=>synthBuf(0.6,t=>{ const f=1100-800*t, e=Math.min(1,t/0.03)*Math.min(1,(0.6-t)/0.35); return (Math.sin(_TAU*f*t)*0.2+Math.sin(_TAU*f*2.01*t)*0.08)*e; });
+// steel on stone: a bright inharmonic ping over a tiny click, gone in about 0.18 s
+SOUND_STANDIN.pickaxe_tink=()=>synthBuf(0.2,t=>_noise(t,0,260,0.35)+_bell(t,0,2900,26,0.55)+_note(t,0,4350,40,0.12));
 SOUND_STANDIN.block_push=()=>synthBuf(0.32,t=>_noise(t,0,9,0.5)*Math.min(1,t/0.03)*(0.6+0.4*Math.sin(_TAU*38*t))+_note(t,0,70,10,0.35)+_note(t,0.24,95,30,0.3));
 function useStandIn(name){
   try{
@@ -10859,7 +10864,7 @@ function playerInteract(){
     const wr=P.r+dr, wc=P.c+dc;
     if(inB(wr,wc)&&grid[wr][wc]===WALL&&trapWallLocked(wr,wc)){ showToast('THIS STONE WILL NOT BREAK',1200); return; }
     if(inB(wr,wc)&&grid[wr][wc]===WALL&&wr>0&&wr<ROWS-1&&wc>0&&wc<COLS-1){
-      digging=true;digTimer=0;
+      digging=true;digTimer=0;_digTinkT=DIG_TINK_MS; // the first swing rings at once
       document.getElementById('digWrap').style.display='block';
       document.getElementById('digFill').style.width='0%';
       document.getElementById('digCountdown').textContent=(DIG_TIME/1000).toFixed(1);
@@ -12116,6 +12121,11 @@ function update(dt){
     } else {
       const digNeeded=(P.perks&&P.perks.quickDefuse?DIG_TIME*0.5:DIG_TIME)*permSteadyMult();
       digTimer+=dt;
+      _digTinkT+=dt;
+      if(_digTinkT>=DIG_TINK_MS&&digTimer<digNeeded){ // tink, then a higher tink
+        _digTinkT-=DIG_TINK_MS; _digTinkAlt=!_digTinkAlt;
+        try{ playSoundAt('pickaxe_tink',0.75,0.04,wr,wc,18,_digTinkAlt?1.0:1.12); }catch(e){}
+      }
       const pct=Math.min(digTimer/digNeeded,1);
       document.getElementById('digFill').style.width=(pct*100)+'%';
       document.getElementById('digCountdown').textContent=Math.max(0,(digNeeded-digTimer)/1000).toFixed(1);
