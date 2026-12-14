@@ -2176,7 +2176,7 @@ Alex said "a couple" of choices, so three of each ambient sound and two of each 
 
 *HORNFALL: Versus, four adventurers against four Minotaurs*
 
-Status: design only, first written 14 Dec 2026 and **revised the same day with Alex's answers** (listed below). No code changed. Alex's brief: a versus mode, four people on each team (adventurers and Minotaurs), and a way to stop the Minotaurs simply guarding the exit. His idea: the Minotaurs are not told exactly where the exit is, only a region that contains it, and the exit may sit anywhere in that region.
+Status: design only, first written 14 Dec 2026 and **revised twice the same day with Alex's answers** (listed below). No code changed. Alex's brief: a versus mode, four people on each team (adventurers and Minotaurs), and a way to stop the Minotaurs simply guarding the exit. His idea: the Minotaurs are not told exactly where the exit is, only a region that contains it, and the exit may sit anywhere in that region.
 
 #### Alex's answers (14 Dec 2026)
 
@@ -2186,6 +2186,8 @@ Status: design only, first written 14 Dec 2026 and **revised the same day with A
 4. **The merchant carries over** between rounds, and the **Minotaurs get a similar allowance** to buy special abilities.
 5. The relay on a free cloud tier is accepted. 6. **Bots-only version first.**
 He asked whether the Minotaurs score points as well. The answer is in "Points" below.
+
+**Second round of answers (14 Dec 2026):** the rescue feel is kept; the points are kept (minus 15 a capture, Minotaur denial and captures); a catch-up payment for the losing team is yes. **Everyone starts as the red Minotaur (the Classic) and other kinds open as the rounds go**, and **the basic NPC abilities work for a person** (the notice distance and the rest). He asked whether the sides should swap every round, or stay for a number of rounds and then be chosen by the players or at random; the answer is in "A match" below.
 
 #### What it is and why
 
@@ -2199,13 +2201,25 @@ Why it is worth building: the game's whole idea is a Minotaur that out-thinks a 
 |---|---|
 | Teams | **Always 4 adventurers against 4 Minotaurs.** A seat with no human is a bot (the AI Minotaur, or Hunter Mode's AI adventurer). A human can take over a bot at any merchant stop. |
 | A round | Adventurers start together; Minotaurs start spread near the middle. It ends when every adventurer has escaped or been lost, or the clock runs out. |
-| A match | An even number of rounds (the host picks 2, 4 or 6; 4 by default), the sides swapping each round. The team with more points at the end wins. |
+| A match | An even number of rounds (the host picks 2, 4 or 6; 4 by default). **The sides swap every round** (see below). The team with more points at the end wins. |
 | Round clock | About 6 minutes (to tune). Without a clock a team that hides can stall forever. |
 | Finding the exit | The exit is a floor tile like today. An adventurer who sees it has found it, and **the team shares what any member has found** (one map memory, the exit included). |
 
+##### Swapping the sides
+
+Three ways were weighed:
+
+| Way | For | Against |
+|---|---|---|
+| **Swap every round** (recommended) | Both teams play both roles equally at every point, so the score is fair after any pair of rounds and even after round 2; nobody is stuck as the Minotaurs; a bad draw lasts one round; a bored team is only a round from a change. | A team's build is not kept within a role (but gold carries over, and the Minotaur kinds open by round number for everyone, so nothing is lost). |
+| **Blocks of a few rounds, then swap** | Players learn a role and a merchant build pays off over several rounds. | A block is long if the role is not liked, and the score is only fair at the end of a pair of blocks. Offered as a host setting: 1 round a side (default) or 2. |
+| **Chosen by the players, or at random, after a block** | Feels free. | **Choice**: both teams want the same role, and it cannot be settled fairly. **Random**: one team may draw the Minotaurs three times and the other once, so the match is decided by the draw. The only fair random is a shuffled order in which each team has the same number of rounds on each side, which is a swap with a surprise and no better than a swap. |
+
+So the rule is: swap every round, and the host may set blocks of 2. A player's gold goes with the person, not the role.
+
 ##### Caught and rescued
 
-- **Caught.** A Minotaur that holds an adventurer for 2 seconds takes him: he is put in a **cell** (a treasure room or a trap room of the maze, the ones that already exist, see TRAP_ROOMS_DESIGN) and cannot move or fight. **The capture costs the team points at once**, rescued or not.
+- **Caught.** When a Minotaur's blow leaves an adventurer with no HP (the existing HP rules, so HP perks and the Scout's half damage count as they do in single player), the Minotaur takes him: he is put in a **cell** (a treasure room or a trap room of the maze, the ones that already exist, see TRAP_ROOMS_DESIGN) and cannot move or fight. **The capture costs the team points at once**, rescued or not.
 - **Rescue.** His teammates are told he was taken, and hear his calls (a faint cry that carries its direction, now and then) but **do not know which room.** A teammate who reaches the cell and holds the spot for 3 seconds frees him. A trap room is a risky place to do that, and a treasure room is a Minotaur's natural post: that is the point of using them.
 - **Lost.** A captive not freed within 90 seconds (to tune) is lost for the round. If every adventurer is a captive or lost, the round ends early.
 - **A Minotaur may wait at the cell** for a rescuer. That is allowed: the cell is a bait and a gate-keeping post that does not give the exit away.
@@ -2230,15 +2244,26 @@ So **yes, the Minotaurs score too.** Denial is the same sum seen from the other 
 
 - Every player (bots included, who buy by a simple rule) has **gold**. A player starts the match with the same allowance (for example 400), is paid a flat amount at each stop, and keeps **what he found** in the maze and **what he did not spend** (it **carries over inside the match**). Nothing comes from the single-player profile: no perks, no gold, no levels. A cheated profile cannot matter, and a new player is on equal terms with a veteran.
 - **Adventurers buy** the existing shop: weapons, mines, perks (Soft Shoes, X-ray, the Hunter's Eye arrow that points to the exit, and so on) and powerups. What an adventurer buys is for the next round.
-- **Minotaurs buy a kind and abilities.** The kind: Classic, Scout, Bruiser (breaks walls), Tactician (lays mines), Blind One (hearing only), priced by how strong each is. Abilities (a first list, each tied to something already built): **Listening Horn** (hear far), **Scent Sight** (see fading scent marks for longer), **Bull Rush** (a short burst of speed, with a cooldown), **Wall Charge** (the Bruiser's breach as an item), **Mine Pouch** (the Tactician's mines as an item), **Tracker's Stone** (see through the walls for 10 s, once, the Seeing Stone's twin).
+- **Minotaurs: everyone starts as the red Minotaur (the Classic), and the other kinds open as the rounds go**, in the single-player order (`VARIANT_UNLOCKS`): round 1 Classic; round 2 adds the **Tactician**; round 3 adds the **Bruiser**; round 4 adds the **Scout** and the **Blind One**. Once a kind is open a player may pick it at any later stop. The pick is **free** (each kind's own good and bad points are the price: the Bruiser is slow, the Scout is fragile); a team may hold any mix, duplicates included.
+- **Minotaurs buy abilities with gold** (a first list, each tied to something already built): **Listening Horn** (hear far), **Scent Sight** (see fading scent marks for longer), **Far Sight** (the notice distance 3 tiles wider), **Bull Rush** (a short burst of speed, with a cooldown), **Tracker's Stone** (see through the walls for 10 s, once, the Seeing Stone's twin). The Bruiser's wall charge and the Tactician's mines come with their kinds, so they are not sold.
 - **A catch-up payment** goes to the team that is behind, so a lead does not snowball. The size is to be tuned.
 - The stop is a short timer (30 s); a player who has not chosen gets the last round's choice.
 
 ##### What each side sees
 
 - **Adventurers:** as in single player. Line of sight, the fog, what they remember. The team shares its map.
-- **Minotaurs:** they know the maze's layout (it is their labyrinth) but **not where the adventurers are**. They see an adventurer only in line of sight and within their own sight range (about 12 to 14 tiles, set per kind). Past that they have **hearing**: the Listening Horn's edge dots, as built, show where steps are, and quiet play (Soft Shoes, Stealthy, standing still, see STEALTH_DESIGN) hides from it. Scent trails can be shown as short fading marks. The Blind One keeps its identity: hearing only. Hunter Mode has no fog for the Minotaur, so this is new work.
+- **Minotaurs:** they know the maze's layout (it is their labyrinth) but **not where the adventurers are**, until the same senses the NPC Minotaur has pick them up (next section). The Blind One keeps its identity: hearing only. Hunter Mode has no fog for the Minotaur, so a limited view is new work.
 - **The roar** is the team call: it carries across the whole map with no direction (as built). Adventurers hear that someone was spotted but not where. The Minotaur's teammates also get a map ping at the spotted place for 3 s, so a pack can close in. That ping is the Minotaur team's only voice in version 1; no voice or text chat.
+
+##### The NPC's abilities work for a person (Alex, 14 Dec 2026)
+
+A person steering a Minotaur has the senses and numbers the NPC has, so the single-player learning carries over and the AI bots (the same rules) are fair company:
+
+- **Notice distance.** The NPC notices the player when he is within `visionRadius` tiles by **walking-grid distance with no line of sight needed** (Classic 12, Bruiser 14, Scout 14, Tactician as its own, Blind One by hearing). For a person: an adventurer inside that distance is **shown on his screen** (a marker through the walls) until he leaves it, and the notice triggers the same things as for the NPC: the notice growl, the roar 0.8 s later if the Minotaur is still after him, and the team's map ping. An adventurer with the **Shadow** powerup is not noticed (as with the NPC).
+- **Scent.** What the NPC follows by scent is shown to the person as short fading marks along the noticed adventurer's route, and the place where he was last noticed.
+- **Hearing and the Horn.** The Blind One's hearing (pinpoint 14 tiles, 7 against Soft Shoes, a blurred spot to 20, see STEALTH_DESIGN) and the Listening Horn's edge dots work as built.
+- **Voices and the rumble.** The snorts and growls (heard to 16 tiles, farther with the Horn), the notice growl and the global roar are the NPC's; an adventurer's danger warning and rumble work by walking distance as now.
+- **Numbers per kind.** `moveDurMult` (Classic 1.1, Bruiser 1.35, Scout 0.72, Blind One 1.25 times the base step), damage (Scout 0.5), the Scout's own crossbow, the Bruiser's wall charge, the Tactician's mines, mine defusing time per kind. The base step is one fixed value for the match (to tune); there is no quickening clock for a person.
 
 #### The exit: nobody guards what nobody knows
 
@@ -2308,11 +2333,10 @@ All of these are guesses until a simulation of many generated mazes, with bots o
 
 #### Alex decides (what is left)
 
-1. **How many rounds** by default (recommended 4, host can pick 2 or 6), and **do the sides swap every round** (recommended yes)?
-2. **The cell and the rescue:** a rescuer holds the spot 3 s, the captive is lost after 90 s, the cries carry direction but not the room. Right feel?
-3. **The points** as in the table, in particular **minus 15 per capture** and Minotaurs earning **denial** as well as captures. Keep, or simpler?
-4. **The Minotaur abilities** to buy: the six listed (Horn, Scent Sight, Bull Rush, Wall Charge, Mine Pouch, Tracker's Stone). Add, drop or rename?
-5. **A catch-up payment for the losing team** at each stop: yes or no?
+1. **Is the Minotaur kind schedule right?** Round 1 Classic, round 2 Tactician, round 3 Bruiser, round 4 Scout and Blind One, each free once open.
+2. **Are the five Minotaur abilities right** (Horn, Scent Sight, Far Sight, Bull Rush, Tracker's Stone)? Add, drop or rename?
+3. **Swap every round**, with blocks of 2 as a host setting: confirm.
+4. **The number of rounds:** 4 by default (about 30 minutes with the stops), 6 as a longer option.
 
 ---
 
