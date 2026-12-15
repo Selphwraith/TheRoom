@@ -555,6 +555,11 @@ canvas{display:block}
    the art never scale. Without the class everything is exactly as before. */
 :root{--chipH:calc(clamp(9px,2.4vw,11px)*1.2 + 6px);--ui:1;--uiz:1;--hbS:38px;--hbB:140px;--hbR:96px;--ctl:0px;--mbT:64px;--mapT:74px;}
 /* the title, status bar and map centre in the space ABOVE the thumb controls */
+html.pc #hdr,html.pc #statusbar,html.pc #rmRow,html.pc #weaponHUD,html.pc #powerupBar,html.pc #menuBtn,
+html.pc #tutBar,html.pc #toast,html.pc #stunWrap,html.pc #hideWrap,html.pc #defuseWrap,html.pc #digWrap,html.pc #achPopup,
+html.pc #ov,html.pc #shopOv,html.pc #achOv,html.pc #profileOv,html.pc #lbOv,html.pc #levelUpOv,html.pc #pausePanel,html.pc #settingsPanel,html.pc #diagPanel{zoom:var(--pcz);}
+html.pc #settingsPanel{max-height:calc(94vh/var(--pcz));}
+html.pc #ov{justify-content:safe center;overflow-y:auto;}
 html.uiS body{padding-bottom:var(--ctl);}
 html.uiS #menuBtn{top:var(--mbT);right:6px;}
 html.uiS h1{letter-spacing:5px;}
@@ -1325,13 +1330,15 @@ function phoneChrome(){
   try{ const t=wrap.getBoundingClientRect().top; if(t>40&&t<window.innerHeight*0.6) return t; }catch(e){}
   return 165;
 }
+// PC: the words, bars and menus grow with the window (made for 720 tall: 1.5 times at 1080, at most 2). The map fills what is left.
+function pcZoom(){ if(isTouchDevice) return 1; return Math.max(1,Math.min(2,Math.round(window.innerHeight/720*20)/20)); }
 function calcTile(){
   if(isTouchDevice){
     const mw=window.innerWidth-24, mh=window.innerHeight-phoneChrome()-4-PH_CTL-PH_STRIP;
     return Math.max(10,Math.min(Math.floor(Math.min(mw,mh)/VIEW_TILES),96));
   }
-  const rm=document.getElementById('rmRow'), rmH=(rm&&rm.offsetHeight)||0;
-  const mw=window.innerWidth-24, mh=window.innerHeight-130-rmH;
+  const rm=document.getElementById('rmRow'), z=pcZoom(), rmH=((rm&&rm.offsetHeight)||0)*z;
+  const mw=window.innerWidth-24, mh=window.innerHeight-130*z-rmH;
   return Math.max(18,Math.min(Math.floor(Math.min(mw,mh)/VIEW_TILES),96));
 }
 function resizeCanvas(){
@@ -3073,6 +3080,7 @@ function humanMinotaurStep(E){
     }
   }
   if(wk2x2(nr,nc)) startEnemyMove(E,nr,nc);
+  else faceEnemy(E,nr,nc); // it cannot go that way: it still turns to face it (to swing into a gap, or just to look)
 }
 function endHunter(win,reason){
   if(!hunterMode) return;
@@ -3270,7 +3278,7 @@ function vsStartRound(){
   if(!iAmAdv&&enemies[0]&&!VS.auto){ enemies[0]._human=true; VS.myMino=enemies[0]; }
   // ── the round ──
   VS.t=0; VS.over=false; VS.firstOut=false; VS.caps=0; VS.rescues=0; VS.exitFound=false; VS.minoKnows=false;
-  VS.watch=null; VS.shrinks=0; VS.stoneUsed=false; VS.stoneUntil=0; VS.pings=[]; VS.cryAt=0; VS.dots=[];
+  VS.watch=null; VS._headSaid=-1; VS.mineAim=false; VS.shrinks=0; VS.stoneUsed=false; VS.stoneUntil=0; VS.pings=[]; VS.cryAt=0; VS.dots=[];
   for(const pl of players) vsUnstick(pl);
   VS.cells=vsCells(spawn);
   VS.disc=vsDiscAround(EXIT.r,EXIT.c,Math.max(6,Math.round(Math.min(ROWS,COLS)*VS_DISC_FRAC)),null);
@@ -3444,6 +3452,9 @@ function vsTick(dt){
   VS.t+=dt;
   for(const pl of players) vsUnstick(pl);
   const myE=VS.myMino;
+  // the head start: the Minotaurs stand for VS_HEAD_MS. Whoever steers one is told why, with the seconds left
+  if(VS.t<VS_HEAD_MS){ const left=Math.ceil((VS_HEAD_MS-VS.t)/1000); if(VS._headSaid!==left){ VS._headSaid=left; if(myE) try{ showToast('THE ADVENTURERS HAVE A HEAD START. YOU MOVE IN '+left,1300); }catch(e){} } }
+  else if(VS._headSaid){ VS._headSaid=0; try{ showToast(myE?'GO. HUNT THEM':'THE MINOTAURS ARE LOOSE',1600); }catch(e){} }
   if(myE&&ME&&ME.ghost){ ME.r=myE.r; ME.c=myE.c; ME.rx=myE.rx; ME.ry=myE.ry; }
   // ── adventurers: how near each has come, who has found the exit, who is seen ──
   const sightT=fogInnerTiles()+fogBonus();
@@ -3562,7 +3573,7 @@ function vsSlotReady(E,id){
   return false;
 }
 function vsSlotLabel(E,s){
-  if(s.id==='mine') return vsSlotReady(E,'mine')?'MINE':Math.ceil((E._mineReady-VS.t)/1000)+'s';
+  if(s.id==='mine') return VS.mineAim?'WHERE?':vsSlotReady(E,'mine')?'MINE':Math.ceil((E._mineReady-VS.t)/1000)+'s';
   if(s.id==='charge') return E.state==='CHARGING'?'CHARGING':minoChargeReady(E)?'CHARGE':Math.ceil((E._chargeReady-performance.now())/1000)+'s';
   if(s.id==='rush') return (E._rushUntil||0)>VS.t?'RUSHING':vsSlotReady(E,'rush')?'RUSH':Math.ceil((E._rushReady-VS.t)/1000)+'s';
   if(s.id==='stone') return VS.stoneUntil>VS.t?'LIT':VS.stoneUsed?'SPENT':'STONE';
@@ -3588,6 +3599,42 @@ function vsSlotsTick(){
   for(const s of vsSlots(E)){ const el=document.getElementById('vsSlot_'+s.id); if(el){ const t=vsSlotLabel(E,s); if(el.textContent!==t) el.textContent=t; if(el.parentNode&&el.parentNode.style) el.parentNode.style.opacity=vsSlotReady(E,s.id)?'1':'0.5'; } }
 }
 // A slot, a number key or INTERACT while steering a Minotaur. Each press speaks only of the thing it used.
+// The Tactician's mine by hand: where it can reach (its own four squares and the ring of floor around them, no mine there yet)
+function vsMineSpots(E){
+  const out=[]; if(!E) return out;
+  for(let r=E.r-2;r<=E.r+1;r++) for(let c=E.c-2;c<=E.c+1;c++){ if(inB(r,c)&&wk(r,c)&&!traps.some(t=>t.r===r&&t.c===c)) out.push([r,c]); }
+  return out;
+}
+// The square in front of it (the way it faces), else the nearest free one
+function vsMineFront(E){
+  const spots=vsMineSpots(E); if(!spots.length) return null;
+  let i=DIR8_NAMES.indexOf(getDir8Enemy(E)); if(i<0) i=({right:0,down:2,left:4,up:6})[E.dir]||0;
+  const a=i*Math.PI/4, fr=E.r-0.5+Math.sin(a)*1.5, fc=E.c-0.5+Math.cos(a)*1.5;
+  spots.sort((p,q)=>Math.hypot(p[0]-fr,p[1]-fc)-Math.hypot(q[0]-fr,q[1]-fc));
+  return spots[0];
+}
+function vsLayMine(E,r,c){
+  if(!vsMineSpots(E).some(k=>k[0]===r&&k[1]===c)) return false;
+  traps.push({r:r,c:c,owner:'enemy',def:WEAPONS.mine}); E._mineReady=VS.t+10000; VS.mineAim=false;
+  try{ playSoundAt('mine_place',0.6,0,r,c); }catch(e){} showToast('💣 MINE LAID',900);
+  VS._slotAt=0; vsSlotsTick(); return true;
+}
+// A tap or click on the map while choosing: true when it was used
+function vsMineTap(clientX,clientY){
+  const E=VS&&VS.myMino; if(!vsMode||!E||!VS.mineAim||phase!=='PLAY') return false;
+  const rect=cv.getBoundingClientRect();
+  const mx=(clientX-rect.left)*(cv.width/(rect.width||cv.width))/viewZ+camX,my=(clientY-rect.top)*(cv.height/(rect.height||cv.height))/viewZ+camY;
+  const r=Math.floor(my/T), c=Math.floor(mx/T);
+  if(!vsLayMine(E,r,c)) showToast('💣 TOO FAR. PICK A LIT SQUARE',900);
+  return true;
+}
+function vsDrawMineAim(){
+  const E=VS&&VS.myMino; if(!vsMode||!E||!VS.mineAim) return;
+  if(E.stunned||!vsSlotReady(E,'mine')){ VS.mineAim=false; return; }
+  ctx.save(); const pulse=0.22+0.1*Math.sin(performance.now()/160);
+  for(const k of vsMineSpots(E)){ ctx.fillStyle='rgba(255,170,60,'+pulse+')'; ctx.fillRect(k[1]*T+2,k[0]*T+2,T-4,T-4); ctx.strokeStyle='rgba(255,190,90,.8)'; ctx.lineWidth=Math.max(1,T*0.05); ctx.strokeRect(k[1]*T+2,k[0]*T+2,T-4,T-4); }
+  ctx.restore();
+}
 function vsMinoAct(what){
   const E=VS&&VS.myMino; if(!E||phase!=='PLAY') return;
   if(what==='use'){ // INTERACT: the first thing on the bar that is ready
@@ -3598,9 +3645,12 @@ function vsMinoAct(what){
   if(what==='mine'){
     if(!(E.vDef&&E.vDef.mineLayer)) return;
     if(!vsSlotReady(E,'mine')){ showToast('💣 NEXT MINE IN '+Math.ceil((E._mineReady-VS.t)/1000)+'s',900); return; }
-    if(traps.some(t=>t.r===E.r&&t.c===E.c)){ showToast('💣 A MINE LIES HERE ALREADY',900); return; }
-    traps.push({r:E.r,c:E.c,owner:'enemy',def:WEAPONS.mine}); E._mineReady=VS.t+10000;
-    try{ playSoundAt('mine_place',0.6,0,E.r,E.c); }catch(e){} showToast('💣 MINE LAID',900);
+    if(!VS.mineAim){ // first press: choose the square. Tap or click one that is lit; MINE again lays it in front
+      if(!vsMineSpots(E).length){ showToast('💣 NO ROOM FOR A MINE HERE',900); return; }
+      VS.mineAim=true; showToast(isTouchDevice?'💣 TAP A LIT SQUARE. MINE AGAIN: IN FRONT':'💣 CLICK A LIT SQUARE. MINE AGAIN: IN FRONT',1800); VS._slotAt=0; vsSlotsTick(); return;
+    }
+    const f=vsMineFront(E); if(!f){ VS.mineAim=false; showToast('💣 NO ROOM IN FRONT',900); return; }
+    vsLayMine(E,f[0],f[1]);
   } else if(what==='charge'){
     minoCharge(E);
   } else if(what==='rush'){
@@ -3635,7 +3685,8 @@ function vsDrawDots(){
 function vsStatus(){
   const left=Math.max(0,VS_CLOCK_MS-VS.t), m=Math.floor(left/60000), s=Math.floor(left%60000/1000);
   const inMaze=players.filter(playerIn).length, held=players.filter(q=>q.captive).length, out=players.filter(q=>q.escaped).length;
-  return 'R'+VS.round+' '+m+':'+(s<10?'0':'')+s+' · '+inMaze+' IN'+(held?' · '+held+' HELD':'')+(out?' · '+out+' OUT':'')+(vsWatching()?' · WATCHING':'');
+  const head=VS.t<VS_HEAD_MS?' · '+(VS.myMino?'YOU MOVE IN ':'HEAD START ')+Math.ceil((VS_HEAD_MS-VS.t)/1000)+'s':'';
+  return 'R'+VS.round+' '+m+':'+(s<10?'0':'')+s+head+' · '+inMaze+' IN'+(held?' · '+held+' HELD':'')+(out?' · '+out+' OUT':'')+(vsWatching()?' · WATCHING':'');
 }
 function vsScoreRound(){
   const advT=VS.advTeam, minoT=1-advT; let adv=0, mino=0; const rows=[];
@@ -3724,7 +3775,7 @@ function vsStop(){
   const me=VS.teams[0].m[0], side=vsNextSide(0), res=VS.history[VS.history.length-1];
   let h='<h2 style="margin-bottom:2px;">VERSUS</h2>'+(res?vsResultHTML(res):'<p style="font-size:9px;letter-spacing:1px;line-height:1.8;max-width:290px;">Four adventurers against four Minotaurs, bots in every other seat. '+VS.rounds+' rounds, sides swap each round. Escape, or get close, to score. A caught adventurer is held in a cell until a teammate frees him.</p>');
   h+='<div style="font-size:10px;letter-spacing:2px;color:var(--gold);margin:8px 0 2px;">THE MERCHANT · ROUND '+(VS.round+1)+': YOU PLAY '+(side==='adv'?'AN ADVENTURER':'A MINOTAUR')+'</div>';
-  h+='<div id="vsGold" style="font-size:10px;letter-spacing:2px;margin-bottom:4px;">GOLD '+me.gold+'</div><div id="vsList" style="max-height:38vh;overflow-y:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;border-top:1px solid rgba(201,168,76,.25);border-bottom:1px solid rgba(201,168,76,.25);padding:2px 0;">';
+  h+='<div id="vsGold" style="font-size:10px;letter-spacing:2px;margin-bottom:4px;">GOLD '+me.gold+'</div><div id="vsList" style="max-height:38vh;overflow-y:auto;overflow-x:hidden;touch-action:pan-y;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;border-top:1px solid rgba(201,168,76,.25);border-bottom:1px solid rgba(201,168,76,.25);padding:2px 0;">';
   if(side==='adv'){
     for(const id of VS_ADV_SHOP){ const it=SHOP_ITEMS.find(i=>i.id===id); if(!it) continue; const own=!!me.perks[id];
       h+='<button id="vsBuy_'+id+'" style="'+VS_BTN+(own?'border-color:#80e860;':me.gold<it.cost?'opacity:.45;':'')+'">'+it.icon+' '+vsEsc(it.name)+' <span style="color:var(--gold)">'+(own?'BOUGHT':it.cost)+'</span><br><span style="font-size:8px;color:#9d9070;">'+vsEsc(it.desc)+'</span></button>'; }
@@ -13125,6 +13176,7 @@ function aimAngleAt(clientX,clientY){
 }
 cv.addEventListener('click',e=>{
   AIM.ptr=null;
+  if(vsMineTap(e.clientX,e.clientY)) return;
   if(phase!=='PLAY'||!aimRanged()) return;
   playerFire(aimAngleAt(e.clientX,e.clientY));
 });
@@ -13262,6 +13314,7 @@ function applyUiScale(){
     const root=document.documentElement;
     const pref=isTouchDevice?uiSizePref():'normal';
     const z=UI_SCALES[pref]||1;
+    const pz=pcZoom(); root.classList.toggle('pc',!isTouchDevice&&pz>1); root.style.setProperty('--pcz',String(pz));
     const b=document.getElementById('pbUiSize');
     if(b){ b.style.display=isTouchDevice?'':'none'; b.textContent='UI SIZE: '+UI_SIZE_NAMES[pref]; }
     const ph=!!isTouchDevice;
@@ -14082,7 +14135,7 @@ function drawTraps(){
 }
 
 function drawProjectiles(){
-  try{ Wits.drawAims(); }catch(e){}
+  try{ Wits.drawAims(); vsDrawMineAim(); }catch(e){}
   for(const pr of projectiles){
     ctx.save();ctx.translate(pr.x,pr.y);ctx.rotate(pr.angle);
     ctx.fillStyle=pr.owner==='player'?'#aaff60':'#ff6020';
