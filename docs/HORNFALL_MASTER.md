@@ -24,6 +24,7 @@ The whole design, in one file. Every system has one chapter. To work on a system
   - [ENDLESS_CLIMB_DESIGN](#endless_climb_design)
   - [XRAY_DESIGN](#xray_design)
   - [STEALTH_DESIGN](#stealth_design)
+  - [BLIND_SIGHT_DESIGN](#blind_sight_design)
   - [MAGIC_MIRROR_DESIGN](#magic_mirror_design)
   - [MINOTAUR_VOICES_DESIGN](#minotaur_voices_design)
   - [MULTIPLAYER_DESIGN](#multiplayer_design)
@@ -473,6 +474,7 @@ enemies) · Aegis rare (30%/run): +1 HP + haste ✅.
 | Run stats + share | win/death overlays show ⏱ time, ⭐ stuns, 🗺 tiles-from-exit (death); `_shareText` + 📋 COPY RUN via clipboard with graceful fallback | ✅ |
 | Daily Gauntlet | date-seeded generation (identical maze for everyone), tier locked III, perm/shop perks neutralized, loaner bow, gold stays in the gauntlet, one attempt burned at start, no suspends, zero progression impact, result + share on finish | ✅ |
 | Pace ghost | per-bracket best clear time on profile (`ghosts`), 👻 ±s split in status bar, NEW BEST PACE toast, neutral on restore and in dailies | ✅ |
+| Blind One sonar screen, noisemaker calls every Minotaur | `drawBlindSight`, `blindHear(E,pl)`, `E._deafUntil`, `NOISE_MAX_ACTIVE`, `NOISE_COOLDOWN_MS`, `NOISE_DEAF_MS`, chapter `BLIND_SIGHT_DESIGN` | design only, nothing built |
 | Bots dig, blast and ring (step C, the rest) | `Wits.cut` / `cutPlan` / `keepWall` / `exitMap` (a one or two square wall, a tunnel walked into), `Wits.lure` (a bell for a Blind One), `Wits.canTool`; `Wits.busy` may return a walk direction | ✅ tests/bot_tools.test.js; sim: bots dig on the long walk after the exit is found; not yet watched by a person |
 | Shopping brains (step D) | `vsBotPlanAdv` / `vsBotPlanMino` (`VS_BOT_ADV`, `VS_BOT_ABIL`), `vsKit` (the Armorer and Stun Bow reach the other adventurers), `PreyShop` / `PREY_SHOP` (purse, Fleet Foot, weapon, mines between depths) | ✅ tests/shop_ai.test.js; sim before and after in this chapter; not yet watched by a person |
 | Run and charge | `RUN`, `stamTick`, `runWanted`, perk `endurance`; `laneCharge` / `laneStep` / `laneCrash`; `vsLaneTo`; fog layer set over the map by the border width | ✅ tests/run_charge.test.js + browser run on a PC size; not yet played by a person |
@@ -2092,6 +2094,82 @@ chapter `MAGIC_MIRROR_DESIGN` shows the next run's lineup at the merchant. Seein
 - LISTENING HORN: Minotaur steps at 16 tiles or closer are exactly as before; between 16 and 30 a faint muffled tail, panned; none past 30; none for a still Minotaur; edge dots only for far steps and off with SOUND DOTS.
 - `_runNoticed` set by sight, by the Hound, by the Blind One; kept in the save; UNSEEN pays only when it is false at the win, and is offered only with STEALTHY.
 - Controls list, How To Play rows, and the stand-in sounds (noticed cue, shoe press) in chapter `SOUNDS`.
+
+### BLIND_SIGHT_DESIGN
+
+*HORNFALL: the Blind One sees by sound, and the noisemaker calls every Minotaur*
+
+Status: **design only, 15 Dec 2026** (Alex's two ideas the same afternoon). No code changes until Alex says "go". A Sonnet chat wrote this; the build is split in two (see the end), the second part is a **Fable** job.
+
+#### What it is and why
+Two linked ideas from Alex.
+
+- **The noisemaker becomes a lure for every Minotaur,** not only the Blind One. It makes noise, so it should draw Minotaurs, and while it rings it covers the adventurer's own sound.
+- **A person who steers a Blind One plays it blind.** In Hunter Mode and in versus the screen is all black. The Blind One "sees" the way Daredevil does: pulses of sound that outline the walls near him, and heart shaped dots that beat where an adventurer is moving. A noisemaker blinds it even more: black, with one pointer to the noise, and then 10 more seconds of black once the noise stops.
+
+Why: the Blind One's whole identity is that it only hears. Today a person steering one sees a normal screen with the adventurer drawn only while he moves (`vsNotices`), so he does not feel blind. The noisemaker today pulls only the Blind One (`soundHunter`), which makes it nearly useless against the other four kinds and in the main game.
+
+#### As the game works now (checked in the code)
+- The noisemaker is a 5 s lure (`noiseDuration:5000`, `isNoisemaker`). While one is active a Blind One walks to it (`activeNoise`, `E.soundR/C`); the "has him" test for a Blind One counts a lure as not having him (`soundR` set while a bell is active). Every other kind ignores it.
+- A person steering a Minotaur (`Wits.mine(E)`, `vsMinoSide()`) sees an adventurer only inside the notice distance, or while the Tracker's Stone is lit. The Blind One's notice is "moved within the last 1.2 s and within 14 tiles" (`vsNotices`). Hunter Mode shows the prey everywhere to every kind.
+- Hunter Mode paints no fog (`drawFog` paints nothing while `hunterMode` is on). There is no minimap. The Listening Horn already puts a small red dot on the screen edge for each far step (`_hornDots`).
+- The blurred whole map hearing in chapter `STEALTH_DESIGN` (pinpoint 14, a blurred target up to 20 tiles off beyond that) is **not built yet**.
+
+#### Part A: the noisemaker calls every Minotaur
+- **Who answers.** While a bell rings (5 s) every NPC or bot Minotaur drops what it is doing and walks to it by its own path (the Blind One's existing `soundR/soundC` walk, now for every kind). The Blind One hears it from anywhere; the others within 30 tiles (the Horn's far edge). Once the 5 s are over it stands at the spot for 2 s, then goes back to its work.
+- **A Minotaur that has an adventurer in sight ignores it** (a scent, a notice within its notice distance, the Tactician's chase window). The bell pulls Minotaurs that are searching, not ones that are chasing. This is also why a bot lays one only when it is being chased from out of sight (see below).
+- **A person's Minotaur cannot be made to walk.** He gets the bell pointed out instead, the same way the Blind One's person does in Part B but lighter: a pulsing ring on the bell and an arrow at the screen edge for 5 s, and the bell's sound from its direction at full volume. His Listening Horn shows no dots while the bell rings.
+- **Limits.** One bell on the map at a time. 20 s before the same adventurer can ring again. Both are single numbers (`NOISE_MAX_ACTIVE`, `NOISE_COOLDOWN_MS`) so they can be tuned.
+- **It covers the adventurer's own noise.** While a bell rings a Blind One hears nothing else (no heart dots, nothing to follow).
+- **After the bell: the Blind One is deafened for 10 s** (`NOISE_DEAF_MS`). An NPC or bot Blind One stands still or wanders, hears no footstep, notices no one by ear (it can still catch what it bumps into). A person's Blind One gets the black screen of Part B.
+- **Every mode.** The change applies in the main game, Hunter Mode and versus. In the main game it makes the noisemaker worth its price against all five kinds, so the build checks its price and how often the shop offers it.
+- **Bots.** `Wits.lure` today lays a bell when a known Blind One is 4 to 14 squares off. It becomes: lay a bell when a known Minotaur of any kind is within 14 squares and has not got him in sight, and stand away from the bell. A bot never lays one while another is ringing or in its 20 s.
+- **Not changed:** what a Minotaur does when it reaches the bell (chapter `AUDIT`, B6), the 5 s length, the price, the sound.
+
+#### Part B: the Blind One's screen (a person steering one, Hunter Mode and versus)
+One layer, drawn on top of the normal picture, only while the person's own Minotaur is a Blind One (`blindSightOn()`: `Wits.mine(E)` or `vsMinoSide()`, and `E.variant==='blind'`). An NPC or bot Blind One is not affected by any of it. Nothing else changes: the controls, the slots, the toasts, the HUD text and the danger shake stay.
+
+- **All black.** The floor, the walls, the exit, the fog, the mines and every picture under the world are hidden. What is lit is below.
+- **Sonar pulses (the Daredevil look).** A ring spreads from him up to 7 tiles in 0.9 s. Walls it passes show as thin pale blue white outlines (the wall edges only, not filled), brightest as the ring crosses them and gone 1.5 s later. A new pulse leaves every 1.0 s while he walks and every 2.5 s while he stands, so he is never in the dark for long, but a wall 8 tiles away is not seen. Doors and the treasure room show as walls. Mines, the exit and the Tracker's Stone do not show.
+- **Beating hearts for movement.** An adventurer who moved in the last 1.2 s is a **heart shaped red dot** that swells on each beat (a beat is 0.8 s, faster while he runs, `HEART_BEAT_MS`) and sends out one small ring. Within 14 tiles it is exact. Farther away, anywhere on the map, it is the **blurred** one: a dimmer, larger heart at a spot shifted by up to 20 tiles, re-rolled every 3 s (the same rule as the NPC Blind One's general zone in chapter `STEALTH_DESIGN`, written once as `blindHear(E,pl)` so the two stay in step). A heart that is off the screen is a small heart on the screen edge pointing to it, the way the Horn's dots are. An adventurer who stands still fades out after 1.2 s; the Shadow powerup hides him as it does now; a teammate's notice ping is a heart too.
+- **Hunter Mode.** The prey is a heart only while it moves. A prey that stands still is not seen by a person's Blind One (every other kind still sees it everywhere).
+- **His own body** is drawn faintly (about 15 percent) so he knows where he stands.
+- **A noisemaker rings (5 s):** the pulses stop and every heart goes out. The screen is black except **one amber pointer to the bell**: a pulsing ring on it if it is on the screen, always an arrow on the screen edge toward it. The bell's sound is loud and from its side.
+- **The 10 s after:** nothing at all but black (no pulses, no hearts, no pointer). He can still walk, feel walls by bumping and catch what he touches. A thin grey countdown line along the bottom edge shows how long is left, so a person knows it is the game and not a fault (Alex can say no to it).
+- **Colours and shapes.** Red hearts, pale blue white wall lines, amber for the bell. The three are also different shapes (heart, line, ring and arrow), so nobody depends on colour.
+- **Cost.** The walls are drawn from the grid, not by masking the normal picture: only the wall edges within 7 tiles of a live pulse (at most three pulses, a few hundred short lines a frame). This keeps a phone fast. The heart dots are a handful of small shapes.
+- **Sounds.** Each exact heart gets a soft low thump on its beat, from its direction and quiet with distance (one new sound, `blind_heartbeat`, with a stand-in made in code; it goes in chapter `SOUNDS`). Nothing else is new.
+
+#### Rules to remember (for the build)
+- One function, `blindHear(E,pl)`, decides what a Blind One hears: exact within 14 (7 with the shoes, once STEALTH is built), blurred beyond, nothing for a still adventurer, nothing while a bell rings or for `NOISE_DEAF_MS` after. The NPC Blind One's AI, the bot's, the person's screen and `vsNotices` all ask it.
+- The drawing layer reads state only; it never changes a Minotaur or an adventurer.
+- A new place that makes a lure must go through the same one `activeNoise` helper, so the one bell at a time and the 20 s hold in every mode.
+- The bell's 10 s deafness is a timer on the Minotaur (`E._deafUntil`), kept in the run save with the other timers.
+- No em or en dashes in the toasts: the bell's toasts are "THE BELL RINGS" and "YOU CANNOT HEAR".
+
+#### Decisions (Alex, 15 Dec 2026)
+- The noisemaker draws Minotaurs to it, as well as the Blind One.
+- A Blind One's person plays on a black screen with pulses for sight and heart shaped dots for movement across the map.
+- A bell makes the screen all black with only a pointer to the bell, then 10 s of black after it ends.
+
+#### Not built or open (Alex to answer)
+1. Every mode, or only Hunter Mode and versus? Recommended: every mode.
+2. Cooldown 20 s per adventurer, one bell at a time, and a Minotaur that has him in sight ignores it. Recommended as written.
+3. The thin countdown line in the 10 s of black. Recommended: yes.
+4. Whether his own body is faintly drawn. Recommended: yes.
+5. A "dim" setting for people who cannot play a black screen (the black at 85 percent instead of 100). Not decided.
+6. How strong this makes a bell in versus (all four Minotaurs pulled to one spot) is only known by playing it: the build keeps the numbers in constants and the hand test is Alex's.
+
+#### Tests planned
+- `blindHear`: exact within 14, blurred beyond, none for a still adventurer, none while a bell rings, none for 10 s after, the shift stays on floor and in the map.
+- The bell: every kind of NPC Minotaur walks to it, one that has the adventurer in sight does not, one bell at a time, 20 s hold, a person's Minotaur gets the pointer and is not moved.
+- The drawing: black with nothing lit when a bell rings and for the 10 s, a heart appears for a mover and not for a still adventurer, the pulse draws only walls within 7 tiles, none of it for an NPC Blind One or for any other kind.
+- A bot lays a bell for a hunting Minotaur of any kind and not while one rings.
+- Hunter Mode: a standing prey is not drawn for a person's Blind One and is for a person's Classic.
+
+#### Build order and size
+1. **B, the screen (Sonnet):** `drawBlindSight`, the pulses, the hearts, the edge hearts, the bell and deaf states as drawn from a flag, the heartbeat sound. Own branch.
+2. **A, the lure for every kind (Fable):** it changes the Minotaur AI's target choice in every mode, the bots, and versus balance. Own branch after B, since the deaf state of B is set here.
 
 ### MAGIC_MIRROR_DESIGN
 
@@ -3808,6 +3886,9 @@ The machinery for dungeon trap rooms is in (`registerTrapKind`, `stampTrapRooms`
 
 #### Stealth (design only, chapter STEALTH_DESIGN)
 - Planned: STEALTHY (level-up, notice range 1 tile shorter per stack), SOFT SHOES (bought each run, sneak for 8 s, halves the notice range, shows a ring), UNSEEN (contract: escape without any Minotaur noticing). Nothing built yet.
+
+#### The Blind One's sonar screen and the noisemaker for every Minotaur (design only, 15 Dec 2026)
+- Planned: a person steering a Blind One (Hunter Mode, versus) plays on a black screen, sees walls by sonar pulses and adventurers as beating heart shaped dots; a ringing noisemaker blacks it out except a pointer to the bell, then 10 s of black. The noisemaker also calls every kind of Minotaur (one at a time, 20 s hold). chapter BLIND_SIGHT_DESIGN. Nothing built yet.
 
 #### Stealth and the Blind One, Magic Mirror (design only)
 - Decided: the Blind One hears within 14 tiles (7 while sneaking) instead of across the whole map. chapter STEALTH_DESIGN.
