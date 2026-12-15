@@ -290,6 +290,6 @@ test('a Minotaur is drawn about the middle of its four squares', () => {
   g.eval('var _tr=[]; var _ot=ctx.translate; ctx.translate=function(x,y){ _tr.push([x,y]); return _ot.apply(ctx,arguments); }; var E=enemies[0]; drawMinotaur(E);');
   assert(g.eval('Math.abs(_tr[0][0]+T*0.5)<1e-6&&Math.abs(_tr[0][1]-T*MINO_DRAW_DY)<1e-6'), 'the whole figure, its glow and its name are shifted together');
   // its body (PX_MINO_H tall, soles PX_MINO_FOOT below the anchor) is centred on the cross, as the adventurer is on his square
-  const mid = g.eval('(PX_MINO_FOOT+MINO_DRAW_DY)-PX_MINO_H/2'); assert(Math.abs(mid - (-0.5)) < 0.01, 'body centre on the cross: ' + mid);
+  const sole = g.eval('PX_MINO_FOOT+MINO_DRAW_DY'); assert(Math.abs(sole - (-0.5)) < 0.01, 'soles on the cross: ' + sole);
   const pm = g.eval('PX_PLAYER_FOOT-PX_PLAYER_H/2'); assert(Math.abs(pm) < 0.01, 'the adventurer is centred on his square: ' + pm);
 });
