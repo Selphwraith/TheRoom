@@ -14,21 +14,12 @@ function walked(pace) {
   return Math.abs(g.eval('P.rx') - x0) + Math.abs(g.eval('P.ry') - y0);
 }
 
-test('game pace: starts at full, and is kept on this machine', () => {
+test('game pace: fixed at 75 percent, and a saved value cannot change it', () => {
   const g = createGame({ seed: 521 });
-  assertEq(g.eval('SETTINGS.pace'), 1);
-  g.eval('paceSet(75)');
   assertEq(g.eval('SETTINGS.pace'), 0.75);
-  assert(/"pace":0.75/.test(g.storage.getItem('labyrinth_settings')), 'saved');
-});
-
-test('game pace: a bad or extreme value is held to 50 to 100', () => {
-  const g = createGame({ seed: 522 });
-  g.eval('paceSet(10)'); assertEq(g.eval('SETTINGS.pace'), 0.5);
-  g.eval('paceSet(400)'); assertEq(g.eval('SETTINGS.pace'), 1);
-  g.storage.setItem('labyrinth_settings', '{"pace":"fast"}');
-  const h = createGame({ seed: 523, storage: g.storage });
-  assertEq(h.eval('SETTINGS.pace'), 1);
+  g.storage.setItem('labyrinth_settings', '{"pace":0.5}');
+  const h = createGame({ seed: 522, storage: g.storage });
+  assertEq(h.eval('SETTINGS.pace'), 0.75);
 });
 
 test('game pace: the same frames cover less ground at 50 percent', () => {
@@ -77,9 +68,7 @@ test('game pace: the swing and charge waits stretch the same way', () => {
   assert(/MINO_SWING_MS\/SETTINGS\.pace/.test(src) && /MINO_CHARGE_CD\/SETTINGS\.pace/.test(src), 'both waits divide by the pace');
 });
 
-test('game pace: the slider is in the GAME tab and drives paceSet', () => {
+test('game pace: the slider is gone', () => {
   const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'labyrinth.html'), 'utf8');
-  const sec = src.slice(src.indexOf('id="setSec-game"'), src.indexOf('id="setSec-info"'));
-  assert(/id="setPace"[^>]*min="50"[^>]*max="100"[^>]*step="5"/.test(sec), 'range input 50 to 100 in the game tab');
-  assert(/addEventListener\('input',\(\)=>paceSet\(pe\.value\)\)/.test(src), 'wired');
+  assert(!/id="setPace"/.test(src) && !/function paceSet/.test(src), 'no slider and no setter');
 });
