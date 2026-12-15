@@ -1502,7 +1502,7 @@ function addPlayer(r,c,opts){
 // unless another is clearly nearer (4 tiles), so two adventurers side by side do not make it dither.
 function preyOf(E){
   let best=null,bd=Infinity;
-  for(const pl of players){ if(!playerIn(pl)) continue; const dd=Math.abs(pl.r-E.r)+Math.abs(pl.c-E.c); if(dd<bd){bd=dd;best=pl;} }
+  for(const pl of players){ if(!playerIn(pl)) continue; if(vsGaveUp(E,pl)&&players.some(o=>o!==pl&&playerIn(o))) continue; const dd=Math.abs(pl.r-E.r)+Math.abs(pl.c-E.c); if(dd<bd){bd=dd;best=pl;} } // not the one it has just given up on, while another is in the maze
   const cur=E._prey;
   if(cur&&playerIn(cur)&&players.indexOf(cur)>=0&&best&&best!==cur){
     if(Math.abs(cur.r-E.r)+Math.abs(cur.c-E.c)-bd<4) best=cur;
@@ -2730,7 +2730,7 @@ const Wits={
       const v=Wits.value(pl,e); if(v<=0||!safe(e)) continue;
       const far=Math.abs(e.r-pl.r)+Math.abs(e.c-pl.c); if(far>maxSteps||far>v*WITS.STEPS_PER_VALUE) continue;
       if(players.some(q=>q!==pl&&q.wits&&q.wits.loot&&q.wits.loot.ref===e.ref&&playerIn(q))) continue; // a teammate is already going for it
-      const pth=astar(pl.r,pl.c,e.r,e.c,null,false,1); if(!pth||!pth.length) continue;
+      const pth=astar(pl.r,pl.c,e.r,e.c,null,false,1); if(!pth||pth.length<2) continue;
       const steps=pth.length; if(steps>maxSteps||steps>v*WITS.STEPS_PER_VALUE) continue;
       const sc=v-steps*0.5; if(sc>bs){ bs=sc; best=e; }
     }
@@ -2915,6 +2915,7 @@ function huntPreyInput(){
   // What he knows of the Minotaurs: versus, those near enough to see or hear; the hunt, where he last saw it
   const _known=vsMode?enemies.filter(e=>e.alive&&Math.abs(e.r-P.r)+Math.abs(e.c-P.c)<=14).map(e=>[e.r,e.c]):(recentlySeen?[[_preyKnownER,_preyKnownEC]]:[]);
   if(!Wits.of(P).map[P.r*COLS+P.c]) Wits.look(P); // his first look about
+  Wits.pickup(P); // whatever lies under his feet is his (a bot can start on a prize, and pickup only runs when he steps)
   const _loot=(!threatened&&!_resc)?Wits.loot(P,_preyFoundExit,_known):null;
   if(threatened){
     // Flee — routes to exit preferring gaps the 2×2 hunter can't follow
@@ -2934,6 +2935,7 @@ function huntPreyInput(){
     if(now-_preyPlanAt>900||!_preyPath.length||_preyThreatened!=='l'||P._lootRef!==_loot.ref){
       _preyPath=astar(P.r,P.c,_loot.r,_loot.c,null,false,1)||[];
       _preyPlanAt=now; _preyPathIdx=0; _preyThreatened='l'; P._lootRef=_loot.ref;
+      if(_preyPath.length<2){ const _w=Wits.of(P); _w.seen.delete(_loot.ref); _w.loot=null; P._lootRef=null; _preyPath=[]; _preyThreatened=null; } // no way to it (or it is under his feet): forget it and go on, never stand still on it
     }
   } else if(_preyFoundExit){
     // Knows where exit is — route there with occasional pause
@@ -3275,7 +3277,22 @@ function vsGuess(E){
   return E._guess;
 }
 // The NPC's own thinking, without the one thing it must not know: where the exit really is
+// A Minotaur that has stood on one tile for VS_CAMP_MS (it chases someone it cannot reach, a gap too narrow for its four squares)
+// lets him be for VS_GIVEUP_MS: it turns to another adventurer, or wanders, and may come back. It never stands there for good.
+const VS_CAMP_MS=6000, VS_GIVEUP_MS=12000;
+function vsCampCheck(E){
+  const t=VS.t, k=E.r*1000+E.c;
+  if(t<VS_HEAD_MS||E._campK!==k||t-(E._campSeen||0)>600){ E._campK=k; E._campAt=t; E._campSeen=t; return; } // moved, or was not asked for a while (stunned, paused)
+  E._campSeen=t;
+  if(t-E._campAt<VS_CAMP_MS) return;
+  E._campAt=t;
+  const q=E._prey; if(!q) return;
+  E._giveUp={who:q,until:t+VS_GIVEUP_MS};
+  E._prey=null; E.scentR=-1; E.scentC=-1; E.lastKnownR=-1; E.lastKnownC=-1; E._wanderTarget=null; E.cachedPath=[]; E._holdUntil=0; E.pathStale=true;
+}
+function vsGaveUp(E,pl){ return !!(vsMode&&VS&&E._giveUp&&E._giveUp.who===pl&&E._giveUp.until>VS.t); }
 function vsAI(E,dt){
+  if(vsMode&&VS&&!VS.over&&phase==='PLAY') vsCampCheck(E);
   if(!vsMode||!VS||VS.minoKnows) return minotaurAI(E,dt);
   const real=EXIT;
   EXIT=vsGuess(E); _exitPathGen++;
@@ -11278,7 +11295,7 @@ function minotaurAI(E,dt){
 
   const dToPlayer=md(E.r,E.c,P.r,P.c);
   const vr=E.vDef?E.vDef.visionRadius:12;
-  const canSeePlayer=dToPlayer<=vr;
+  const canSeePlayer=dToPlayer<=vr&&!vsGaveUp(E,P);
   const hasShadow=activePowerups.some(a=>a.type==='shadow');
 
   // Pressure THE HOUND: it finds the trail he walked, howls, then comes
@@ -13292,7 +13309,7 @@ function loop(ts){
   const sdt=dt*SETTINGS.pace; // GAME PACE: the world runs at this share of real time, for everyone in it alike
   // A thrown frame must NOT kill the rAF chain — that reads as a total freeze.
   try{
-    if(phase==='PLAY'){update(sdt); if(vsWatching()){ update(sdt); if(phase==='PLAY'&&vsWatching()) update(sdt); } if(phase==='PLAY') drawAll(); hbTick(ts,true);}
+    if(phase==='PLAY'){update(sdt); if(phase==='PLAY') drawAll(); hbTick(ts,true);}
     else if(phase==='DEAD'&&P&&(P.pxOver||enemies.some(e=>e.pxOver))){ pxTick(anim.player,false,dt); for(const e of enemies) if(e.pxOver&&e.anim&&e.anim.px) e.anim.px.t+=dt/1000*(e.anim.px.rate||1); // his killer finishes the swing
       if(shk>0) shk=Math.max(0,shk-dt*0.12); drawAll(); hbTick(ts,false); } // the world is frozen; only his death plays
     else { if(!_runSilenced){ _runSilenced=true; silenceRunSounds(false); } hbTick(ts,false); }
