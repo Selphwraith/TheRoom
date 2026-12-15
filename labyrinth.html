@@ -13839,8 +13839,8 @@ function drawPlayer(){
 
 // A Minotaur fills four squares and its place (E.rx,E.ry) is the middle of the bottom right one. It is drawn
 // about the point where the four meet, the way the adventurer is drawn about the middle of his one square
-// (a large figure on a 2 by 2 base beside a medium one): half a tile left, and its body centred on that cross.
-const MINO_DRAW_DX=-0.5, MINO_DRAW_DY=0.35;
+// (a large figure on a 2 by 2 base beside a medium one): half a tile left, and its FEET on that cross.
+const MINO_DRAW_DX=-0.5, MINO_DRAW_DY=-1.0; // the soles are at ry+PX_MINO_FOOT*T, so this lands them on ry-0.5T, the cross
 function drawMinotaur(E){
   ctx.save(); ctx.translate(T*MINO_DRAW_DX,T*MINO_DRAW_DY);
   try{ drawMinotaurBody(E); } finally { ctx.restore(); }
