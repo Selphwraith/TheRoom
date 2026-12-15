@@ -2723,6 +2723,7 @@ function startHunterRun(classId){
 // Every number is here, so a balance pass changes numbers, not code.
 const WITS={
   TRAP_SKILL:0.3, MINE_MIN:3, MINE_MAX:12, MINE_GAP:4, MINE_MARGIN_MS:600, MINE_ABORT:3, // a mine: laid when a Minotaur he knows of is 3 to 12 squares off and no mine of his side lies within 4; hidden if it will take the hide time plus 0.6 s to arrive, else left in plain sight to stall it; he gives up hiding when it is within 3
+  CUT_SKILL:0.5, CUT_SAVE:6, DYN_SAVE:8, DIG_TILES:8, DYN_TILES:6, CUT_QUIET:10, DYN_QUIET:12, CUT_ABORT:4, CUT_MAX:3, CUT_GAP_MS:1500, LURE_MIN:4, LURE_MAX:14, // step C, the rest: a pickaxe or dynamite is used when the way through saves 6 (8) squares of the walk to the exit after what the work costs (8 squares of walking for each square dug, 6 for a fuse) and no Minotaur he knows of is within 10 (12); he stops if one comes within 4; three digs a maze; a noisemaker when a Blind One he knows of is 4 to 14 squares off
   FLEE_STICK:4, GOAL_DANGER:6, // once fleeing he keeps fleeing until it is 4 squares past the distance that started it; a rescue is left alone while a Minotaur he knows of is within 6 of the cell
 
   HEAR_ERR_MIN:2, HEAR_ERR:0.35, HEAR_EVERY_MS:1200, MINO_KEEP_MS:3000, // a Minotaur only heard is placed within 2 tiles plus 0.35 a tile of distance, guessed anew every 1.2 s; any Minotaur is remembered 3 s
@@ -2828,7 +2829,7 @@ const Wits={
     if(e.type==='pickaxe') return (pl.perks&&pl.perks.pickaxe)?0:WITS.VAL_PICKAXE;
     if(e.type==='exitkey') return (!hunterMode&&exitLocked&&!players.some(q=>q.hasExitKey))?WITS.VAL_KEY:0;
     if(!WEAPONS[e.type]||pl.weapons.length>=WITS.MAX_WEAPONS) return 0;
-    const v=(Wits.canUse(WEAPONS[e.type])||Wits.canTrap(WEAPONS[e.type]))?WITS.VAL_WEAPON:WITS.VAL_WEAPON_IDLE;
+    const v=(Wits.canUse(WEAPONS[e.type])||Wits.canTrap(WEAPONS[e.type])||Wits.canTool(WEAPONS[e.type]))?WITS.VAL_WEAPON:WITS.VAL_WEAPON_IDLE;
     return pl.weapons.some(x=>x.type===e.type)?v/2:v;
   },
   // The prize worth walking to now, if any. `known` is the Minotaurs he knows of ([r,c] each). A prize once chosen is kept
@@ -2885,9 +2886,14 @@ const Wits={
       if(E&&E.alive&&!E.stunned){ const d=Math.abs(E.r-pl.r)+Math.abs(E.c-pl.c);
         if(d<=R&&hasLOS(pl.r,pl.c,E.r,E.c)) known.push({e:E,r:E.r,c:E.c,seen:true});
         else if(performance.now()-_preyLostSightAt<3000&&_preyKnownER>=0) known.push({e:E,r:_preyKnownER,c:_preyKnownEC,seen:false}); } }
-    return Wits.trap(pl,known);
+    const w=Wits.of(pl);
+    if(w.cutJob) return Wits.cut(pl,known); // a dig or a fuse in hand comes first
+    Wits.lure(pl,known);
+    return Wits.trap(pl,known)||Wits.cut(pl,known);
   },
   canTrap(d){ return !!(WITS.CAN_FIGHT&&d&&d.mine&&!d.isNoisemaker&&!d.isDynamite&&preySkill()>=WITS.TRAP_SKILL); },
+  // The noisemaker and the dynamite: tools of step C, the rest. A bot too green for them takes one only when it is on his way.
+  canTool(d){ return !!(WITS.CAN_FIGHT&&d&&((d.isNoisemaker&&preySkill()>=WITS.TRAP_SKILL)||(d.isDynamite&&preySkill()>=WITS.CUT_SKILL))); },
   // ── MINES ── Called every frame for a bot and the prey. True while he stands still to hide one (the caller holds him there).
   // He works out the time he has: how far the Minotaur he knows of is, times how long it takes a square. Enough to hide it
   // (the same hide time a person needs): he hides it, an ambush. Not enough: he leaves it in plain sight, which stops a
@@ -2916,6 +2922,116 @@ const Wits={
     const hideMs=(pl.perks&&pl.perks.quickDefuse?HIDE_TIME*0.5:HIDE_TIME);
     if(eta>=hideMs+WITS.MINE_MARGIN_MS) w.mineJob={trap:placed,hideAt:now+hideMs};
     return !!w.mineJob;
+  },
+  // ── NOISEMAKER ── Only a Blind One hunts by the noise (the NPC rule, `soundHunter`), so he lays one only when he knows of a
+  // Blind One 4 to 14 squares off. He lays it where he stands, as a person does, and goes on: the Blind One goes to the bell, not to him.
+  // One bell at a time, and never in the first seconds. A Minotaur a person steers is not lured, so the prey of a hunt never lays one.
+  lure(pl,known){
+    if(!WITS.CAN_FIGHT||hunterMode||preySkill()<WITS.TRAP_SKILL||phase!=='PLAY'||!pl.alive) return false;
+    const wp=pl.weapons.find(x=>x.def&&x.def.isNoisemaker); if(!wp) return false;
+    const w=Wits.of(pl), now=performance.now();
+    if(now-w.bornAt<WITS.GRACE_MS||(vsMode&&VS&&VS.t<VS_HEAD_MS)) return false;
+    if(traps.some(t=>t.def&&t.def.isNoisemaker&&t.active)) return false;
+    let nd=1e9; for(const m of known){ if(!m.e||!m.e.vDef||!m.e.vDef.soundHunter||m.e.stunned) continue; nd=Math.min(nd,Math.abs(m.r-pl.r)+Math.abs(m.c-pl.c)); }
+    if(nd<WITS.LURE_MIN||nd>WITS.LURE_MAX) return false;
+    const placed={r:pl.r,c:pl.c,owner:'player',def:wp.def,hidden:false,noiseTimeLeft:wp.def.noiseDuration,active:true,by:pl};
+    traps.push(placed); Wits.drop(pl,wp); w.taken.push('laid a noisemaker');
+    try{ playNoisemakerLoop(placed.r,placed.c); }catch(e){}
+    for(const e of enemies) e.pathStale=true;
+    return true;
+  },
+  // ── SHORTCUTS ── The walk to the exit, square by square, from the exit (rebuilt every 3 s and when he breaks a wall)
+  exitMap(){
+    const c=Wits._xd, now=performance.now();
+    if(c&&c.grid===grid&&c.ex===EXIT.r*COLS+EXIT.c&&c.ver===Wits._ver&&now-c.t<3000) return c.D;
+    const D=vsDistMap(EXIT.r,EXIT.c); Wits._xd={grid:grid,ex:EXIT.r*COLS+EXIT.c,ver:Wits._ver,t:now,D:D}; return D;
+  },
+  _ver:0,
+  // A wall he must leave alone: a locked trap room, the vault, a secret door, the edge of the maze
+  keepWall(r,c){
+    if(!(r>0&&r<ROWS-1&&c>0&&c<COLS-1)||trapWallLocked(r,c)) return true;
+    if(vaultRect&&r>=vaultRect.r0-2&&r<=vaultRect.r1+2&&c>=vaultRect.c0-2&&c<=vaultRect.c1+2) return true;
+    for(const t of trapRooms){ if(r>=t.r0-2&&r<=t.r1+2&&c>=t.c0-2&&c<=t.c1+2) return true; }
+    for(const d of secretDoors) for(const q of d.cells){ if(Math.abs(q[0]-r)+Math.abs(q[1]-c)<=2) return true; }
+    return false;
+  },
+  // The best way through the wall right beside him: one or two squares thick (nearly every wall of the maze is two), floor on the
+  // far side. The saving is the walk to the exit it spares him, less what the work costs in squares of walking: `tiles` for each
+  // square a pickaxe digs (a dig is 2.5 s), one lump for dynamite (a fuse is 2 s). The wall must be worth `need` after that.
+  cutPlan(pl,need,tiles,maxK){
+    const D=Wits.exitMap(), d0=D[pl.r]&&D[pl.r][pl.c]; if(!(d0>0)) return null;
+    let best=null;
+    for(const v of [[0,1,'right'],[0,-1,'left'],[1,0,'down'],[-1,0,'up']]){
+      const cells=[];
+      for(let k=1;k<=maxK;k++){
+        const wr=pl.r+v[0]*k, wc=pl.c+v[1]*k;
+        if(!inB(wr,wc)||grid[wr][wc]!==WALL||Wits.keepWall(wr,wc)) break;
+        cells.push([wr,wc]);
+        const br=wr+v[0], bc=wc+v[1]; if(!inB(br,bc)) break;
+        const db=D[br][bc]; if(db<0) continue; // wall beyond: a thicker wall, or a pocket
+        const gross=d0-(k+1+db), net=gross-(tiles>=0?tiles*k:0);
+        if(net>=need&&(!best||net>best.net)) best={cells:cells.slice(),dir:v[2],k:k,net:net,save:gross};
+        break;
+      }
+    }
+    return best;
+  },
+  // True while he stands to dig (the pickaxe), or to wait out a fuse (dynamite). With the pickaxe through a two square wall he digs
+  // the first square, steps into it and digs the second: then `cut` returns a way to walk, an object {x,y}, not just true.
+  // He starts only when he knows the exit, is not fleeing, no Minotaur he knows of is within CUT_QUIET (a dig can be heard), and the
+  // way through is worth it; he stops if one comes within CUT_ABORT.
+  cut(pl,known){
+    const w=Wits.of(pl), now=performance.now(), j=w.cutJob;
+    if(phase!=='PLAY'||!pl.alive){ w.cutJob=null; return false; }
+    let nd=1e9; for(const m of known) nd=Math.min(nd,Math.abs(m.r-pl.r)+Math.abs(m.c-pl.c));
+    if(j){
+      if(j.kind==='dynamite'){
+        if(pl.r!==j.r||pl.c!==j.c){ w.cutJob=null; return false; }
+        if(traps.indexOf(j.trap)<0){ w.cutJob=null; Wits._ver++; _preyPath=[]; _preyPlanAt=0; return false; } // the fuse burns on whether he stays or not
+        return nd>WITS.CUT_ABORT;
+      }
+      if(nd<=WITS.CUT_ABORT){ w.cutJob=null; return false; }
+      if(j.walking){ // into the square he has just dug (the one before the next to dig)
+        const dug=j.cells[j.i-1];
+        if(pl.r===dug[0]&&pl.c===dug[1]){ j.walking=false; j.r=pl.r; j.c=pl.c; j.until=now+j.ms; j.tink=now; }
+        else if(now-j.walkAt>1600){ w.cutJob=null; return false; }
+        else return {x:Math.sign(dug[1]-pl.c),y:Math.sign(dug[0]-pl.r)};
+      }
+      const cell=j.cells[j.i];
+      if(pl.r!==j.r||pl.c!==j.c||grid[cell[0]][cell[1]]!==WALL){ w.cutJob=null; return false; }
+      if(now>=j.until){
+        grid[cell[0]][cell[1]]=FLOOR; invalidateFloorCache(); Wits._ver++;
+        try{ playSoundAt('stone_break',0.8,0.05,cell[0],cell[1]); }catch(e){}
+        loudNoise(cell[0],cell[1],NOISE_RANGE.dig);
+        for(const e of enemies) e.pathStale=true;
+        j.i++;
+        if(j.i>=j.cells.length){ w.cutJob=null; w.digs=(w.digs||0)+1; w.lastCut=now; w.taken.push('dug a wall'); _preyPath=[]; _preyPlanAt=0; return false; }
+        j.walking=true; j.walkAt=now; { const dug=j.cells[j.i-1]; return {x:Math.sign(dug[1]-pl.c),y:Math.sign(dug[0]-pl.r)}; }
+      }
+      if(now-j.tink>=600){ j.tink=now; try{ playSoundAt('pickaxe_tink',0.75,0.04,cell[0],cell[1],18); }catch(e){} }
+      return true;
+    }
+    if(!WITS.CAN_FIGHT||preySkill()<WITS.CUT_SKILL||!_preyFoundExit||pl._fleeing||pl.captive) return false;
+    if(now-w.bornAt<WITS.GRACE_MS||(vsMode&&VS&&VS.t<VS_HEAD_MS)||now-(w.lastCut||-1e9)<WITS.CUT_GAP_MS) return false;
+    const pick=!!(pl.perks&&pl.perks.pickaxe)&&(w.digs||0)<WITS.CUT_MAX;
+    const dyn=pl.weapons.find(x=>x.def&&x.def.isDynamite);
+    if(!pick&&!dyn) return false;
+    if(nd<=(pick?WITS.CUT_QUIET:WITS.DYN_QUIET)) return false;
+    let plan=pick?Wits.cutPlan(pl,WITS.CUT_SAVE,WITS.DIG_TILES,2):null, useDyn=false;
+    if(!plan&&dyn){ plan=Wits.cutPlan(pl,WITS.DYN_SAVE,WITS.DYN_TILES,2); useDyn=!!plan; }
+    if(!plan) return false;
+    pl.dir=plan.dir;
+    if(!useDyn){
+      const ms=(pl.perks.quickDefuse?DIG_TIME*0.5:DIG_TIME);
+      w.cutJob={kind:'dig',r:pl.r,c:pl.c,cells:plan.cells,i:0,ms:ms,until:now+ms,tink:now,walking:false}; return true;
+    }
+    // dynamite, laid as a person lays it: at his feet, blast the way he faces (three wide, two deep)
+    const fuse=(pl.perks&&pl.perks.quickDefuse?dyn.def.fuseMs*0.5:dyn.def.fuseMs);
+    const placed={r:pl.r,c:pl.c,owner:'player',def:dyn.def,hidden:false,blastDir:plan.dir,by:pl};
+    traps.push(placed); dynamiteFuses.push({trap:placed,fuseTimer:0,fuseNeeded:fuse}); Wits.drop(pl,dyn); w.taken.push('laid dynamite');
+    try{ playSoundAt('mine_place',0.9,0,pl.r,pl.c,12); }catch(e){}
+    w.cutJob={kind:'dynamite',r:pl.r,c:pl.c,trap:placed};
+    return true;
   },
   mine(E){ return !!E&&((hunterMode&&E._human)||(vsMode&&VS&&VS.myMino===E&&vsMinoSide())); }, // the Minotaur the person on this screen steers
   // Would a shot from him reach this Minotaur? The same walls and corners that stop a person's shot.
@@ -3877,14 +3993,14 @@ function vsPickKind(kind){
 }
 // What a bot buys at the merchant (docs/HORNFALL_MASTER.md, PREY_AI_DESIGN, step D). Only what a bot can use: Lantern,
 // Hunter's Eye, X-ray, Listening Horn and Sixth Sense change what a person's screen shows, Iron Grip changes a person's
-// blow, and the Pickaxe is not used by a bot yet (step C, the rest). A bot pays for none of those.
+// blow. A bot pays for none of those. (The Pickaxe was left out until a bot could dig, step C, the rest: now it is bought, seat 4 first.)
 // 'weapon' is the Stun Bow when the purse covers it, else the Armorer's random weapon. The four lists are the four seats'
 // habits, so a team is not four copies of one bot: the order is what a short purse buys first.
 const VS_BOT_ADV=[
-  ['extraHP','startSpeed','weapon','quickDefuse'],
-  ['startSpeed','weapon','extraHP','quickDefuse'],
-  ['weapon','extraHP','startSpeed','quickDefuse'],
-  ['extraHP','weapon','startSpeed','quickDefuse'],
+  ['extraHP','startSpeed','weapon','quickDefuse','pickaxe'],
+  ['startSpeed','weapon','extraHP','pickaxe','quickDefuse'],
+  ['weapon','extraHP','startSpeed','quickDefuse','pickaxe'],
+  ['extraHP','pickaxe','weapon','startSpeed','quickDefuse'],
 ];
 // A Minotaur bot buys the abilities a bot can use, in the order its kind wants them (the Blind One hunts by ear: Far Sight is no use to it)
 const VS_BOT_ABIL={classic:['far','rush'],tactician:['far','rush'],bruiser:['rush','far'],scout:['far','rush'],blind:['rush']};
@@ -12119,9 +12235,9 @@ function movePlayer(dt){
   if(GP.moving){ ix=GP.mx; iy=GP.my; } // a controller's left stick or d-pad
   // Hunter Mode: P is the AI PREY — the prey AI drives it, human input is ignored here
   // (human input drives the minotaur instead, in the enemy loop).
-  if(hunterMode){ Wits.fight(P); const pv=Wits.busy(P)?{x:0,y:0}:huntPreyInput(); ix=pv.x; iy=pv.y; }
+  if(hunterMode){ Wits.fight(P); const bz=Wits.busy(P), pv=bz?(bz===true?{x:0,y:0}:bz):huntPreyInput(); ix=pv.x; iy=pv.y; }
   // Another adventurer: a bot thinks for itself, anyone else is steered by pl.input (never this device's keys)
-  else if(!isMe()||P.bot){ if(P.bot) Wits.fight(P); const pv=P.bot?(Wits.busy(P)?{x:0,y:0}:huntPreyInput()):(P.input||{x:0,y:0}); ix=pv.x; iy=pv.y; }
+  else if(!isMe()||P.bot){ if(P.bot) Wits.fight(P); const bz=P.bot?Wits.busy(P):false, pv=P.bot?(bz?(bz===true?{x:0,y:0}:bz):huntPreyInput()):(P.input||{x:0,y:0}); ix=pv.x; iy=pv.y; }
   if(ix===0&&iy===0) return;
 
   // Speed boost from powerup or perk

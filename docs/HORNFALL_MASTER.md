@@ -473,6 +473,7 @@ enemies) · Aegis rare (30%/run): +1 HP + haste ✅.
 | Run stats + share | win/death overlays show ⏱ time, ⭐ stuns, 🗺 tiles-from-exit (death); `_shareText` + 📋 COPY RUN via clipboard with graceful fallback | ✅ |
 | Daily Gauntlet | date-seeded generation (identical maze for everyone), tier locked III, perm/shop perks neutralized, loaner bow, gold stays in the gauntlet, one attempt burned at start, no suspends, zero progression impact, result + share on finish | ✅ |
 | Pace ghost | per-bracket best clear time on profile (`ghosts`), 👻 ±s split in status bar, NEW BEST PACE toast, neutral on restore and in dailies | ✅ |
+| Bots dig, blast and ring (step C, the rest) | `Wits.cut` / `cutPlan` / `keepWall` / `exitMap` (a one or two square wall, a tunnel walked into), `Wits.lure` (a bell for a Blind One), `Wits.canTool`; `Wits.busy` may return a walk direction | ✅ tests/bot_tools.test.js; sim: bots dig on the long walk after the exit is found; not yet watched by a person |
 | Shopping brains (step D) | `vsBotPlanAdv` / `vsBotPlanMino` (`VS_BOT_ADV`, `VS_BOT_ABIL`), `vsKit` (the Armorer and Stun Bow reach the other adventurers), `PreyShop` / `PREY_SHOP` (purse, Fleet Foot, weapon, mines between depths) | ✅ tests/shop_ai.test.js; sim before and after in this chapter; not yet watched by a person |
 | Run and charge | `RUN`, `stamTick`, `runWanted`, perk `endurance`; `laneCharge` / `laneStep` / `laneCrash`; `vsLaneTo`; fog layer set over the map by the border width | ✅ tests/run_charge.test.js + browser run on a PC size; not yet played by a person |
 | Bots' mines and priorities | `Wits.trap` / `Wits.busy` / `Wits.canTrap` (hide if there is time, else leave it to stall), fleeing sticks, goals go around Minotaurs | ✅ tests/prey_ai.test.js; sim: 18 mines laid in 14 rounds; not yet watched by a person |
@@ -2578,14 +2579,14 @@ Alex watched a bot carry a mine until it died, and another flip between a rescue
   - **Fleeing sticks** (`FLEE_STICK` 4): once he flees, he keeps fleeing until the Minotaur is 4 squares past the distance that started it.
   - **Goals go around Minotaurs**: the walk to a cell or a prize avoids the Minotaurs he knows of, and a rescue is left alone while one is within 6 of the cell (`GOAL_DANGER`).
 - Measured, bots only, 14 rounds, before and after: escapes 19 and 19, captures 50 and 48, rescues 13 and 11; 18 mines laid. No frozen bots in 10 rounds with a person.
-- Still to do from step C: noisemakers as lures, dynamite, the pickaxe.
+- The rest of step C (noisemaker, dynamite, pickaxe) is built: see "Step C, the rest, as built" below.
 
 #### Step D, as built: shopping brains (16 Dec 2026)
 
 Alex: "Go" on step D. Nothing here changes what a person can buy.
 
 **Versus, adventurer bots** (`vsBotsShop`, `vsBotPlanAdv`, table `VS_BOT_ADV`)
-- A bot buys **only what a bot can use**: Iron Skin, Fleet Foot, the Armorer, the Stun Bow, Steady Hands. It never pays for Lantern, Hunter's Eye, X-ray, Listening Horn or Sixth Sense (they change a person's screen), Iron Grip (it changes a person's blow, a bot's blow ignores it), or the Pickaxe (a bot does not dig yet: step C, the rest).
+- A bot buys **only what a bot can use**: Iron Skin, Fleet Foot, the Armorer, the Stun Bow, Steady Hands. It never pays for Lantern, Hunter's Eye, X-ray, Listening Horn or Sixth Sense (they change a person's screen), Iron Grip (it changes a person's blow, a bot's blow ignores it), or, until step C (the rest) taught it to dig, the Pickaxe (now bought: seat 4 second, seats 2 and 3 last).
 - Four lists, one for each seat, so a team is not four copies: the order is what a short purse buys first (seat 1 Iron Skin first, seat 2 Fleet Foot first, seat 3 the weapon first, seat 4 Iron Skin then the weapon). With 400 gold in round 1 all of them afford most of the list; at 150 to 250 a stop the order decides.
 - "The weapon" is the **Stun Bow when the purse holds 250, otherwise the Armorer**. A bot never holds both. A bot that cannot pay for an item skips it and tries the next.
 - **Gold means something**: what a bot picked up in the maze (`pl.vs.gold`) is in his purse at the next stop; he keeps what he does not spend.
@@ -2603,7 +2604,34 @@ Alex: "Go" on step D. Nothing here changes what a person can buy.
 - **Measured** (bots only, 6 whole matches of 4 rounds, before and after): escapes 39 and 37 of 96 adventurers, captures 75 and 86, rescues 18 and 27. Match points, my side to the other: 4585 to 5980 before, 5126 to 5629 after, so the Minotaur side is still a little ahead and a little less so. Step F will measure with many more matches.
 - About 100 gold is gathered in a maze (0 to 235 in five sample mazes, prey left alone), so the first depths buy Fleet Foot or a mine and the weapon comes around depth 3 or 4.
 
-**Not built:** a mine or noisemaker item for sale in the versus merchant (a bot gets mines only from the floor, as a person does), team splitting (step E), and bots using the Pickaxe, the noisemaker and dynamite (step C, the rest). **Open question for Alex:** should the versus merchant sell mines (a person's side too)?
+**Not built:** a mine or noisemaker item for sale in the versus merchant (Alex, 15 Dec 2026: the floor is fine, mines stay found on the floor) and team splitting (step E).
+
+#### Step C, the rest, as built: noisemaker, dynamite, pickaxe (16 Dec 2026)
+
+Alex: "Go" after step D. Everything is in `Wits` (`lure`, `cut`, `cutPlan`, `keepWall`, `exitMap`, `canTool`), run from `Wits.busy` every frame for a bot and for the prey, with its numbers in `WITS` (`CUT_*`, `DYN_*`, `DIG_TILES`, `LURE_*`).
+
+**What the maze taught first.** Nearly every wall in the maze is **two squares thick** (about 550 places a maze), because the corridors are wide enough for a 2 by 2 Minotaur; a wall of one square is rare (6 to 15 a maze). The design said "one wall", so a bot that only looked for a one square wall would almost never dig. So `cutPlan` looks one and two squares through.
+
+**The pickaxe** (a bot holds one by buying it, seat 4 first, or by finding the item)
+- When the exit is known, he is not fleeing, no Minotaur he knows of is within 10 (a dig can be heard: `loudNoise`, range 10), and the way through a wall right beside him is worth it, he stands, faces the wall and digs. **Worth it** means the walk to the exit it spares him, less 8 squares of walking for each square dug (a dig is 2.5 s), is at least 6. So a two square wall pays only when it spares about 22 squares.
+- Through a two square wall he digs the first, **walks into the hole** (`Wits.busy` then returns a direction to walk, `{x,y}`, in place of `true`; both callers accept it), and digs the second. One tunnel counts as one dig; at most 3 a maze, 1.5 s between.
+- If a Minotaur he knows of comes within 4 squares he stops and runs; what he dug stays. The hole is one square wide, so a Minotaur two squares wide cannot use it.
+- He never digs the wall of a locked trap room, within 2 of the vault or a trap room or a secret door, or the edge of the maze (`Wits.keepWall`). The walk to the exit is made from the exit (`vsDistMap`) and rebuilt every 3 s and after each wall that falls.
+- The tink of the pickaxe plays every 0.6 s, the stone break at the end, as for a person.
+
+**Dynamite** (picked up from the floor)
+- Laid at his feet facing the wall, like a person's: the blast opens **three wide and two deep** after a 2 s fuse (1 s with Steady Hands), so one blast takes a whole two square wall. Worth it when the walk it spares, less 6 squares for the fuse, is at least 8; no Minotaur he knows of within 12 (the blast is loud, range 20). He waits out the fuse, then goes on. Checked in the code: the blast stuns a Minotaur within one square of the blast for 3 s; it does not hurt an adventurer.
+- Not built: laying it behind him as an ambush (the blast goes the way he faces, which is away from the Minotaur he is running from).
+
+**The noisemaker** (picked up from the floor)
+- Only a Blind One hunts by the noise (the NPC rule), so a bot lays one **only when it knows of a Blind One 4 to 14 squares off**, where he stands, and goes on: the Blind One goes to the bell for 5 s, not to him. One bell at a time, never in the first 8 s. The prey of a hunt never lays one (a person steers its Minotaur).
+- Not built: ringing it to buy time for a teammate who is being freed.
+
+**Skill.** A bot or prey needs skill 0.5 for the pickaxe and dynamite, `WITS.TRAP_SKILL` (0.3) for a noisemaker; below that it picks them up only when they are on its way (`Wits.canTool`). The versus bots are 0.8.
+
+**Measured** (bots only, 8 rounds, exit known from the start): 3 digs when the bots only found a pickaxe on the floor, 5 with a pickaxe in every bot's pack; escapes 22 and 20, captures 10 and 13: no change that is not noise. With the exit unknown at the start a round has about none, because a bot finds the exit late and is near it by then: the pickaxe matters on the long walk after the find.
+
+**Not built:** dynamite as an ambush, a bell to cover a rescue, the prey buying a pickaxe (it would make a hunt much harder to win), Minotaur bots going round a dug hole, and tuning the numbers on many rounds (step F).
 
 #### Build order (each its own branch off `origin/main`)
 
@@ -2611,7 +2639,7 @@ Alex: "Go" on step D. Nothing here changes what a person can buy.
 |---|---|---|
 | A (built) | Per-player items; the brain's goals ESCAPE, EXPLORE, LOOT, FLEE rewritten into `Wits` with a seen list; bots pick up coin, weapons, powerups, pickaxe, key; Hunter Mode prey picks up too. No fighting yet | Fable |
 | B (built) | FIGHT: melee and ranged; powerups used; skill gates and reaction time; warnings for the person's Minotaur | Fable |
-| C | TRAP and the pickaxe shortcut: mine, noisemaker, dynamite, dig; the caps and knobs table | Fable |
+| C (built) | TRAP and the pickaxe shortcut: mine (15 Dec), then noisemaker, dynamite and the pickaxe (16 Dec); the caps and knobs table | Fable |
 | D (built) | Shopping brains: versus merchant plans for both sides; the Hunter Mode prey's gold and between round buying | Sonnet |
 | E | Team play and the Minotaur bots' sweep and mine avoidance | Fable |
 | F | Measure with the simulation and tune (this is step 2 of `MULTIPLAYER_DESIGN` for the bots) | Sonnet |
@@ -3704,6 +3732,9 @@ Title screen, VERSUS. Four adventurers against four Minotaurs, bots in every oth
 
 #### Bots that gather (step A of the smarter human)
 The human you hunt in Hunter Mode and the bot adventurers in versus now explore ground they have not seen, and fetch and pick up coin, weapons, powerups and the pickaxe. In Hunter Mode a toast says what the prey took. They also fight: a blade or club when the Minotaur is in reach, a bow when it is near and in the open. If the Minotaur is yours you are warned first (a toast, and a red line for a bow) and held for a shorter time. They do not set traps yet. See chapter `PREY_AI_DESIGN`.
+
+#### Bots dig, blast and ring (step C, the rest)
+A bot that holds a pickaxe digs through a wall when it spares him a long walk to the exit and no Minotaur is near, through two square walls too, walking into the hole. One that holds dynamite blasts a wall open the same way. One that holds a noisemaker rings it when a Blind One is hunting him. A bot now buys the Pickaxe at the versus merchant. See chapter `PREY_AI_DESIGN`.
 
 #### Bots and the prey shop (step D of the smarter human)
 Versus bots now buy by a plan: what a bot can use, in the order each seat wants it, Minotaur bots the abilities of their kind. The Armorer and the Stun Bow now really arm the other adventurers. In Hunter Mode the prey keeps the gold it gathers and spends it between depths on speed, a weapon and mines, and a toast says what it bought. See chapter `PREY_AI_DESIGN`.
