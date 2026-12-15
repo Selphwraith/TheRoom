@@ -472,6 +472,7 @@ enemies) · Aegis rare (30%/run): +1 HP + haste ✅.
 | Run stats + share | win/death overlays show ⏱ time, ⭐ stuns, 🗺 tiles-from-exit (death); `_shareText` + 📋 COPY RUN via clipboard with graceful fallback | ✅ |
 | Daily Gauntlet | date-seeded generation (identical maze for everyone), tier locked III, perm/shop perks neutralized, loaner bow, gold stays in the gauntlet, one attempt burned at start, no suspends, zero progression impact, result + share on finish | ✅ |
 | Pace ghost | per-bracket best clear time on profile (`ghosts`), 👻 ±s split in status bar, NEW BEST PACE toast, neutral on restore and in dailies | ✅ |
+| Bots' senses | `Wits.minos` (seen, or heard as a rough place), `Wits.cry` / `Wits.cell` (a held teammate by his cry), the exit by sight only | ✅ tests/prey_ai.test.js; sim about even before and after |
 | Versus freezes fixed | `Wits.pickup` each frame for a bot, loot with no path forgotten, `vsCampCheck` / `vsGaveUp`, spectator fast-forward removed | ✅ tests/prey_ai.test.js, tests/versus.test.js; sim: 14 rounds with a person and seven bots: 0 frozen bots and 0 Minotaurs standing 8 s near an adventurer (before: 4 rounds with a frozen bot, 1 with a Minotaur standing) |
 | Attack only (a person's Minotaur) | `E._human` skips the touch catch in `startEnemyMove` and `update`; `minoStrike` reach takes the LONG REACH boon | ✅ tests/hunter_test.js, tests/versus.test.js |
 | Bots' brain, step B | `Wits.fight/canUse/clearShot/drop/drawAims`, `stunEnemy(..,by)`: bots and the prey strike and shoot, with a reaction time, a warning to a person's Minotaur and skill gates | ✅ tests/prey_ai.test.js; not yet played by a person |
@@ -2550,6 +2551,15 @@ So the prey finds the exit about twice as fast: **Hunter Mode is harder than it 
 
 #### Fix after step A, 15 Dec 2026 (branch `bot-freeze`)
 - **A bot froze for good when it stood on a prize it had not picked up** (a bot can start on one, and `Wits.pickup` only ran when it stepped onto a square). `Wits.loot` chose the prize under its own feet, the path to it was one square long, and the bot stood there for the rest of the round. Now `huntPreyInput` calls `Wits.pickup(P)` each frame (what lies under his feet is his), `Wits.loot` never chooses a prize it has no path of two squares to, and a prize with no way to it is struck from what he remembers so he explores on. Simulation, a person and seven bots, 14 rounds: a bot stood still more than 6 s alone in 4 rounds before, in none after.
+
+#### Senses: nothing is known by magic (branch `bot-senses`, 15 Dec 2026, Alex)
+The bots had three kinds of knowledge no person has. All three now go through sight or sound.
+- **The exit** is found when he sees it: within his exit range (4 plus 8 by skill) with a clear line, or within 2 squares. It used to be found by distance alone, through walls. This holds for the Hunter Mode prey too. The team still shares a find.
+- **Minotaurs** (`Wits.minos(pl)`, versus): one in sight (8 plus 4 by skill, a clear line) is known where it is. One only heard (`VS_BOT_HEAR` 9 tiles, not while it is stunned) is **a rough place in its direction**: the true square moved by up to 2 tiles plus 0.35 a tile of distance each way (`HEAR_ERR_MIN`, `HEAR_ERR`), guessed anew every 1.2 s. Each is remembered 3 s. Fleeing, route costs, the prize safety check and the explore bias all read this list; a Minotaur he neither sees nor hears does not exist for him. (It used to be every Minotaur within 14 tiles, exactly, through walls.)
+- **A held teammate** (`Wits.cry`, `Wits.cell`): each cry (every 6 s) gives every bot within 40 tiles a rough place for the cell, off by up to 0.3 a tile of distance (8 at most), so the guess sharpens as he closes in. Seeing the cell, or standing beside it, makes him sure. He walks to the guess; a wrong guess reached is dropped and he waits for the next cry. Before a cry he does not know where anyone is held. (It used to be every cell, exactly, at once.)
+- Things on the floor and the map itself were already by sight and memory (step A): he explores the nearest floor he has not seen, so a dead end seen to its end is never a goal again.
+- Measured, bots only, 14 rounds, before and after: escapes 20 and 19, captures 47 and 50, rescues 11 and 13, rounds where the exit was found 9 and 7. About even: fair senses cost the bots little.
+- Not done: a bot cannot tell a passage is a dead end before he sees its end; a Minotaur standing still is still heard (it snorts).
 
 #### Build order (each its own branch off `origin/main`)
 

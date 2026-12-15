@@ -2657,6 +2657,9 @@ function startHunterRun(classId){
 // seen (w.map), the things it has seen lying there (w.seen, forgotten after a while), the Minotaur it sees or hears.
 // Every number is here, so a balance pass changes numbers, not code.
 const WITS={
+  HEAR_ERR_MIN:2, HEAR_ERR:0.35, HEAR_EVERY_MS:1200, MINO_KEEP_MS:3000, // a Minotaur only heard is placed within 2 tiles plus 0.35 a tile of distance, guessed anew every 1.2 s; any Minotaur is remembered 3 s
+  CRY_HEAR:40, CRY_ERR:0.3, CRY_ERR_MAX:8, // a held teammate's cry: heard to 40 tiles, placed within 0.3 a tile of distance (8 at most)
+
   SEE:6, SEE_SKILL:4,            // tiles it sees, with line of sight: 6 at no skill, 10 at full
   MEMORY_MS:30000, MEMORY_SKILL_MS:90000, // how long a thing seen is remembered
   LOOT_STEPS:8, LOOT_STEPS_SKILL:8, // the longest walk it will make for a prize
@@ -2687,6 +2690,50 @@ const Wits={
     return pl.wits;
   },
   sight(){ return WITS.SEE+Math.round(preySkill()*WITS.SEE_SKILL); },
+  // ── SENSES (versus) ── nothing is known by magic: a thing is seen (in range, a clear line) or heard (a rough place only)
+  // The Minotaurs he knows of: [{e,r,c,seen}]. In sight: where it is. Only heard (VS_BOT_HEAR, not while it is stunned):
+  // a guess in its direction, wider the farther it is, made anew every HEAR_EVERY_MS. Each is kept MINO_KEEP_MS.
+  minos(pl){
+    const w=Wits.of(pl), now=performance.now(), R=8+Math.round(preySkill()*4), out=[];
+    if(!w.minos) w.minos=new Map();
+    for(const e of enemies){
+      if(!e.alive){ w.minos.delete(e); continue; }
+      const d=Math.abs(e.r-pl.r)+Math.abs(e.c-pl.c); let m=w.minos.get(e);
+      if(d<=R&&hasLOS(pl.r,pl.c,e.r,e.c)){ m={e:e,r:e.r,c:e.c,t:now,seen:true}; w.minos.set(e,m); }
+      else if(d<=VS_BOT_HEAR&&!e.stunned&&(!m||now-m.t>=WITS.HEAR_EVERY_MS)){
+        const err=WITS.HEAR_ERR_MIN+d*WITS.HEAR_ERR, j=()=>Math.round((Math.random()*2-1)*err);
+        m={e:e,r:clamp(e.r+j(),1,ROWS-2),c:clamp(e.c+j(),1,COLS-2),t:now,seen:false}; w.minos.set(e,m);
+      }
+      if(m){ if(now-m.t<=WITS.MINO_KEEP_MS) out.push(m); else w.minos.delete(e); }
+    }
+    return out;
+  },
+  // A held teammate cries out: every bot in earshot gets a rough place for the cell, better the nearer it stands
+  cry(q){
+    if(!q||!q.cell) return;
+    for(const pl of players){
+      if(pl===q||!pl.bot||!playerIn(pl)) continue;
+      const w=Wits.of(pl); if(!w.cells) w.cells=new Map();
+      const old=w.cells.get(q); if(old&&old.exact) continue;
+      const d=Math.abs(pl.r-q.cell.r)+Math.abs(pl.c-q.cell.c); if(d>WITS.CRY_HEAR) continue;
+      const err=Math.min(WITS.CRY_ERR_MAX,Math.round(d*WITS.CRY_ERR)); let g=null;
+      for(let a=0;a<12&&!g;a++){ const r=q.cell.r+Math.round((Math.random()*2-1)*err), c=q.cell.c+Math.round((Math.random()*2-1)*err); if(inB(r,c)&&pwk(r,c)) g=[r,c]; }
+      if(!g) g=[q.cell.r,q.cell.c];
+      w.cells.set(q,{r:g[0],c:g[1],exact:err===0});
+    }
+  },
+  // Where this bot thinks a held teammate is: {r,c,exact} or null. Seeing the cell makes it sure; reaching a wrong guess drops it (he waits for the next cry).
+  cell(pl,q){
+    const w=Wits.of(pl); if(!w.cells) w.cells=new Map();
+    if(!q.captive||!q.cell){ w.cells.delete(q); return null; }
+    let k=w.cells.get(q);
+    if(!(k&&k.exact)){
+      const d=Math.abs(pl.r-q.cell.r)+Math.abs(pl.c-q.cell.c);
+      if(d<=1||(d<=Wits.sight()&&hasLOS(pl.r,pl.c,q.cell.r,q.cell.c))){ k={r:q.cell.r,c:q.cell.c,exact:true}; w.cells.set(q,k); }
+      else if(k&&Math.abs(pl.r-k.r)+Math.abs(pl.c-k.c)<=2){ w.cells.delete(q); k=null; }
+    }
+    return k||null;
+  },
   knows(pl,r,c){ const w=Wits.of(pl); return !!w.map[r*COLS+c]; },
   // Look about from where he stands: mark the floor he can see, note what lies on it, drop what he sees is gone
   look(pl){
@@ -2891,10 +2938,17 @@ function planPreyPath(E, skill, threatened){
 // there with occasional hesitation pauses; (3) lost → wander/explore until exit comes into view.
 function huntPreyInput(){
   if(!(hunterMode||(P&&P.bot))||!P) return {x:0,y:0};
-  let E=enemies[0];
+  let E=enemies[0], _kn=null, _km=null;
   if(!hunterMode){ // a bot adventurer among several Minotaurs minds the nearest one
-    E=null; let bd=Infinity; for(const e of enemies){ if(!e.alive||(e.stunned&&e.stunTimer>1200)) continue; const dd=Math.abs(e.r-P.r)+Math.abs(e.c-P.c); if(dd<bd){bd=dd;E=e;} } // one that is down for a while yet is no danger
+    E=null; let bd=Infinity;
+    if(vsMode){ // only the Minotaurs he sees or hears (Wits.minos), each where he thinks it is
+      _kn=Wits.minos(P);
+      for(const m of _kn){ if(m.e.stunned&&m.e.stunTimer>1200) continue; const dd=Math.abs(m.r-P.r)+Math.abs(m.c-P.c); if(dd<bd){bd=dd;E=m.e;_km=m;} } // one that is down for a while yet is no danger
+      if(!E){ for(const m of _kn){ const dd=Math.abs(m.r-P.r)+Math.abs(m.c-P.c); if(dd<bd){bd=dd;E=m.e;_km=m;} } }
+    } else {
+    for(const e of enemies){ if(!e.alive||(e.stunned&&e.stunTimer>1200)) continue; const dd=Math.abs(e.r-P.r)+Math.abs(e.c-P.c); if(dd<bd){bd=dd;E=e;} }
     if(!E){ for(const e of enemies){ if(!e.alive) continue; const dd=Math.abs(e.r-P.r)+Math.abs(e.c-P.c); if(dd<bd){bd=dd;E=e;} } }
+    }
     if(!_minoAccess||_minoAccess.length!==ROWS) computeMinoAccess();
   }
   const now=performance.now();
@@ -2905,15 +2959,15 @@ function huntPreyInput(){
   // It remembers the last seen position for 3 s (heard footsteps, inferred movement).
   const sightRange=8+Math.round(skill*4); // 8 tiles at min skill, 12 at max
   const directDist=(E&&E.alive)?(Math.abs(P.r-E.r)+Math.abs(P.c-E.c)):99;
-  const inLOS=E&&E.alive&&directDist<=sightRange&&(hasLOS(P.r,P.c,E.r,E.c)||(vsMode&&directDist<=VS_BOT_HEAR)); // versus: a bot hears a near Minotaur through the wall, as a person hears the rumble
-  if(inLOS){ _preyKnownER=E.r; _preyKnownEC=E.c; _preyLostSightAt=now; }
+  const inLOS=vsMode?!!_km:(E&&E.alive&&directDist<=sightRange&&hasLOS(P.r,P.c,E.r,E.c)); // versus: seen, or heard through the wall as a rough place (Wits.minos)
+  if(inLOS){ _preyKnownER=_km?_km.r:E.r; _preyKnownEC=_km?_km.c:E.c; _preyLostSightAt=now; }
   const recentlySeen=(now-_preyLostSightAt)<3000&&_preyKnownER>=0;
   const knownDist=recentlySeen?(Math.abs(P.r-_preyKnownER)+Math.abs(P.c-_preyKnownEC)):99;
   const threatened=knownDist<=(5+Math.round(skill*4))&&!(E&&E.stunned&&E.stunTimer>1200); // he has put it down: he walks, he does not flee
   if(vsMode&&VS&&VS.exitFound&&!_preyFoundExit){ _preyFoundExit=true; _preyPath=[]; _preyPlanAt=0; } // the team shares the find
   const _resc=(!threatened&&vsMode)?vsRescueGoal():null;
   // What he knows of the Minotaurs: versus, those near enough to see or hear; the hunt, where he last saw it
-  const _known=vsMode?enemies.filter(e=>e.alive&&Math.abs(e.r-P.r)+Math.abs(e.c-P.c)<=14).map(e=>[e.r,e.c]):(recentlySeen?[[_preyKnownER,_preyKnownEC]]:[]);
+  const _known=vsMode?(_kn||[]).map(m=>[m.r,m.c]):(recentlySeen?[[_preyKnownER,_preyKnownEC]]:[]);
   if(!Wits.of(P).map[P.r*COLS+P.c]) Wits.look(P); // his first look about
   Wits.pickup(P); // whatever lies under his feet is his (a bot can start on a prize, and pickup only runs when he steps)
   const _loot=(!threatened&&!_resc)?Wits.loot(P,_preyFoundExit,_known):null;
@@ -2925,7 +2979,7 @@ function huntPreyInput(){
     }
   } else if(_resc){
     // A teammate is held: go to the cell and stand there until he is free
-    if(Math.abs(P.r-_resc[0])+Math.abs(P.c-_resc[1])<=1) return {x:0,y:0};
+    if(_resc[2]&&Math.abs(P.r-_resc[0])+Math.abs(P.c-_resc[1])<=1) return {x:0,y:0};
     if(now-_preyPlanAt>900||!_preyPath.length||_preyThreatened!=='r'){
       _preyPath=astar(P.r,P.c,_resc[0],_resc[1],null,false,1)||[];
       _preyPlanAt=now; _preyPathIdx=0; _preyThreatened='r';
@@ -2970,7 +3024,7 @@ function huntPreyInput(){
       for(const[dr,dc] of [[0,1],[0,-1],[1,0],[-1,0]]){
         const nr=P.r+dr,nc=P.c+dc;
         if(!wk(nr,nc)) continue;
-        const d=Math.abs(nr-E.r)+Math.abs(nc-E.c);
+        const d=Math.abs(nr-(_km?_km.r:E.r))+Math.abs(nc-(_km?_km.c:E.c));
         if(d>bd){bd=d;best=[dr,dc];}
       }
       if(best) return {x:best[1],y:best[0]};
@@ -3335,7 +3389,7 @@ function vsTeamFoundExit(pl){
 // A bot adventurer's route in versus. It minds every Minotaur it can hear, not one, and it runs for the
 // exit only once the team has found it: before that it runs for floor far from what is chasing it.
 function vsBotPath(threatened){
-  const near=enemies.filter(e=>e.alive&&md(e.r,e.c,P.r,P.c)<=14);
+  const near=Wits.minos(P); // the Minotaurs he sees or hears, each where he thinks it is
   const cost=near.length?((nr,nc)=>{ let c=0; for(const e of near){ const dd=Math.abs(nr-e.r)+Math.abs(nc-e.c); if(dd<7) c+=(7-dd)*9; }
     if(threatened&&_minoAccess&&_minoAccess[nr]&&_minoAccess[nr][nc]) c+=3; return c; }):null;
   let goal=null;
@@ -3344,7 +3398,7 @@ function vsBotPath(threatened){
     const now=performance.now(), fg=P._fleeGoal;
     if(fg&&now<P._fleeUntil&&md(P.r,P.c,fg[0],fg[1])>3&&!near.some(e=>md(e.r,e.c,fg[0],fg[1])<8)) goal=fg; // keep running the same way: no dithering between two hunters
     else {
-      const all=enemies.filter(e=>e.alive); let bs=-Infinity;
+      const all=near; let bs=-Infinity;
       for(let i=0;i<80;i++){ const r=1+Math.floor(Math.random()*(ROWS-2)), c=1+Math.floor(Math.random()*(COLS-2));
         if(!(VS.exitDist[r][c]>=0)) continue;
         let m=Infinity; for(const e of all) m=Math.min(m,md(r,c,e.r,e.c));
@@ -3363,10 +3417,11 @@ function vsRescueGoal(){
   if(!vsMode||!VS) return null;
   let best=null,bd=Infinity;
   for(const q of players){ if(!q.captive||q.capT>VS_LOST_MS-8000) continue;
-    const mine=md(P.r,P.c,q.cell.r,q.cell.c);
-    if(players.some(o=>o!==P&&playerIn(o)&&md(o.r,o.c,q.cell.r,q.cell.c)<mine)) continue;
-    if(mine<bd){bd=mine;best=q.cell;} }
-  return best?[best.r,best.c]:null;
+    const k=Wits.cell(P,q); if(!k) continue; // he has not heard the cry or seen the cell: he does not know where
+    const mine=md(P.r,P.c,k.r,k.c);
+    if(players.some(o=>o!==P&&playerIn(o)&&(!o.bot||(o.wits&&o.wits.cells&&o.wits.cells.get(q)))&&md(o.r,o.c,q.cell.r,q.cell.c)<mine)) continue; // a nearer teammate who knows of it goes
+    if(mine<bd){bd=mine;best=k;} }
+  return best?[best.r,best.c,best.exact]:null;
 }
 // An adventurer is never left inside stone: if his square is not floor (or a fallen gate), he is set on the
 // nearest floor square. A guard, run at the start of a round and every frame of it (Alex saw one spawn in a wall).
@@ -3416,7 +3471,7 @@ function vsTick(dt){
     cry=true;
   }
   if(cry&&VS.t>=VS.cryAt){ VS.cryAt=VS.t+VS_CRY_MS;
-    for(const pl of players) if(pl.captive){ try{ playSoundAt('hit_player',0.45,0.1,pl.r,pl.c,40,1.5); }catch(e){} } }
+    for(const pl of players) if(pl.captive){ try{ playSoundAt('hit_player',0.45,0.1,pl.r,pl.c,40,1.5); }catch(e){} Wits.cry(pl); } }
   // ── Minotaurs: the weary rule, the rush, finding the exit by standing next to it ──
   for(const E of enemies){
     if(!E.alive) continue;
@@ -11830,8 +11885,8 @@ function movePlayer(dt){
       _preyTrail.push({r:P.r,c:P.c,t:_stepNow}); if(_preyTrail.length>10) _preyTrail.shift();
       _preyVisited.push([P.r,P.c]); if(_preyVisited.length>50) _preyVisited.shift();
       Wits.look(P);
-      // Prey discovers the exit when it wanders within sight range (skill-scaled)
-      if(!_preyFoundExit){ const _sr=4+Math.round(preySkill()*8); if(Math.abs(P.r-EXIT.r)+Math.abs(P.c-EXIT.c)<=_sr){ _preyFoundExit=true; _preyPath=[]; _preyPlanAt=0; if(vsMode&&VS) vsTeamFoundExit(P); } }
+      // He finds the exit when he SEES it: in range with a clear line (or right beside it). Never through a wall.
+      if(!_preyFoundExit){ const _sr=4+Math.round(preySkill()*8); const _xd=Math.abs(P.r-EXIT.r)+Math.abs(P.c-EXIT.c); if(_xd<=2||(_xd<=_sr&&hasLOS(P.r,P.c,EXIT.r,EXIT.c))){ _preyFoundExit=true; _preyPath=[]; _preyPlanAt=0; if(vsMode&&VS) vsTeamFoundExit(P); } }
     }
     if(isMe()){
     if(phase==='PLAY'&&_runPath.length<REPLAY_PATH_CAP)
