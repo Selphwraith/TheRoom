@@ -92,3 +92,16 @@ test('charge: every kind has a CHARGE slot; a blow stops a charge', () => {
   g.eval('minoCharge(E)'); step(g, 900); g.eval('stunEnemy(E,1000,"TEST",{bot:true})');
   assert(g.eval('E.state!=="LANE"&&E._lane===null'), 'ended by the stun');
 });
+
+test('run: on a phone the RUN button is a toggle (not the edge of the stick), and running out of breath turns it off', () => {
+  const g = run(804);
+  g.eval('JOY.active=true; JOY.dx=1; JOY.dy=0;'); step(g, 400);
+  assertEq(g.eval('P.stam'), g.eval('stamMax(P)'), 'the stick pushed all the way is still a walk');
+  g.eval('runBtnSet(true)'); step(g, 400);
+  assert(g.eval('RUNBTN.on&&P.stam<stamMax(P)-200'), 'the button on: he runs');
+  step(g, g.eval('RUN.SECS*1000'));
+  assert(g.eval('P._winded&&!RUNBTN.on'), 'out of breath: the button is off again');
+  g.eval('JOY.active=false; JOY.dx=0; runBtnSet(false);');
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'labyrinth.html'), 'utf8');
+  assert(/<button id="runBtn"/.test(src) && /#runBtn\{display:flex\}/.test(src), 'the button is in the page, shown on touch screens');
+});

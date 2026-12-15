@@ -317,7 +317,18 @@ canvas{display:block}
   transition:background .15s,transform .1s;
 }
 #interactBtn:active{background:rgba(40,160,80,.5);transform:scale(0.93);}
-@media(pointer:coarse){#joystickWrap{display:block}#fireBtn{display:flex}#interactBtn{display:flex}#menuBtn{display:flex}}
+/* Run button: tap to run, tap again to walk. It lights while on. */
+#runBtn{
+  display:none;position:fixed;bottom:34px;right:112px;
+  width:56px;height:56px;border-radius:50%;
+  background:rgba(120,100,30,.25);border:2px solid rgba(200,170,80,.5);
+  color:#e8d090;font-size:20px;cursor:pointer;z-index:40;
+  align-items:center;justify-content:center;
+  -webkit-tap-highlight-color:transparent;
+  transition:background .15s,transform .1s,box-shadow .15s;
+}
+#runBtn.on{background:rgba(240,208,96,.45);border-color:rgba(255,226,130,.95);box-shadow:0 0 16px rgba(240,208,96,.6);}
+@media(pointer:coarse){#joystickWrap{display:block}#fireBtn{display:flex}#interactBtn{display:flex}#runBtn{display:flex}#menuBtn{display:flex}}
 /* Messages show low on the board, just above the hotbar, so they do not cover the way ahead. Under the hold boxes (dig, hide, defuse), which sit in the same place. */
 #toast{display:none;position:fixed;bottom:226px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.88);border:1px solid rgba(201,168,76,.5);padding:8px 20px;font-size:11px;letter-spacing:3px;color:var(--fg);pointer-events:none;z-index:599;opacity:0;transition:opacity .25s;border-radius:3px;white-space:normal;width:max-content;max-width:92vw;box-sizing:border-box;line-height:1.5;text-align:center;}
 /* Achievement popup — slides up from bottom, never covers canvas centre */
@@ -586,6 +597,7 @@ html.uiS #joystickBase{width:calc(110px*var(--ui));height:calc(110px*var(--ui));
 html.uiS #joystickNub{width:calc(44px*var(--ui));height:calc(44px*var(--ui));}
 html.uiS #fireBtn{width:calc(80px*var(--ui));height:calc(80px*var(--ui));font-size:calc(30px*var(--ui));}
 html.uiS #interactBtn{width:calc(64px*var(--ui));height:calc(64px*var(--ui));font-size:calc(22px*var(--ui));bottom:calc(34px + 80px*var(--ui));}
+html.uiS #runBtn{width:calc(56px*var(--ui));height:calc(56px*var(--ui));font-size:calc(22px*var(--ui));bottom:calc(22px + 12px*var(--ui));right:calc(30px + 80px*var(--ui));}
 html.uiS #weaponHUD{bottom:var(--hbB);left:8px;right:var(--hbR);gap:4px;}
 html.uiS #weaponHUD .wslot{width:var(--hbS);height:var(--hbS);font-size:calc(var(--hbS)*.4);}
 html.uiS #weaponHUD .wslot .wkey{font-size:calc(var(--hbS)*.2);}
@@ -716,7 +728,7 @@ html.ph #defuseLabel,html.ph #hideLabel,html.ph #digLabel,html.ph #defuseCountdo
       <div class="htSection">
         <h3>MOVEMENT</h3>
         <div class="htRow"><div class="htKey">WASD / ↑↓←→</div><div class="htDesc">Move in any cardinal direction. Hold two keys at once for diagonal movement.</div></div>
-        <div class="htRow"><div class="htKey">SHIFT / STICK EDGE</div><div class="htDesc">Run while your stamina lasts (the bar under your feet). Out of breath, you walk until it is back to a quarter.</div></div>
+        <div class="htRow"><div class="htKey">SHIFT / 🏃</div><div class="htDesc">Run while your stamina lasts (the bar under your feet). Out of breath, you walk until it is back to a quarter.</div></div>
         <div class="htRow"><div class="htKey">🕹️ Joystick</div><div class="htDesc">Full analog stick on mobile. Push any direction including diagonals. Speed scales with how far you push the stick.</div></div>
         <div class="htRow"><div class="htKey">👁️ Sight</div><div class="htDesc"><b>Walls block your sight.</b> You see well for 4 tiles, then it gets darker out to 8. Anything behind a wall is hidden, Minotaurs too, so listen. Places you have been stay on screen as a dark grey plan, but not what is in them. Ironman has no such memory. The pause menu can switch back to the old round light.</div></div>
       </div>
@@ -982,7 +994,7 @@ html.ph #defuseLabel,html.ph #hideLabel,html.ph #digLabel,html.ph #defuseCountdo
       <table class="setTable" id="setTouch">
         <tr><th></th><th>TOUCH</th></tr>
         <tr><td>WALK</td><td>The stick, bottom left</td></tr>
-        <tr><td>RUN</td><td>Push the stick to its edge</td></tr>
+        <tr><td>RUN</td><td>Tap the 🏃 button. Tap again to walk.</td></tr>
         <tr><td>INTERACT (HOLD)</td><td>The 🔧 button</td></tr>
         <tr><td>USE WEAPON</td><td>The 🔥 button. Drag from it to aim.</td></tr>
         <tr><td>HOTBAR</td><td>Tap a slot</td></tr>
@@ -1049,6 +1061,7 @@ html.ph #defuseLabel,html.ph #hideLabel,html.ph #digLabel,html.ph #defuseCountdo
 </div>
 <button id="fireBtn">🔥</button>
 <button id="interactBtn" title="Defuse / Hide Mine (E)">🔧</button>
+<button id="runBtn" title="Run (SHIFT)">🏃</button>
 
 <script src="sprites/px/sheets.js"></script>
 <script>
@@ -5564,7 +5577,7 @@ function renderLeaderboard(){
 }
 
 function setGameControlsActive(on){
-  const ids=['joystickWrap','fireBtn','interactBtn','weaponHUD','menuBtn'];
+  const ids=['joystickWrap','fireBtn','interactBtn','runBtn','weaponHUD','menuBtn'];
   ids.forEach(id=>{
     const el=document.getElementById(id);
     if(el) el.style.pointerEvents=on?'':'none';
@@ -11987,14 +12000,17 @@ function stamMax(pl){ return (RUN.SECS+((pl===ME&&!dailyMode&&!vsMode&&!hunterMo
 function runWanted(){
   if(hunterMode||P.bot||!isMe()) return !!P._wantRun;
   if(KEYS['shift']||GP.run) return true;
-  return !!(JOY.active&&Math.hypot(JOY.dx,JOY.dy)>=RUN.STICK);
+  return RUNBTN.on; // the phone's RUN button (the stick's edge was too fine a movement: Alex, 15 Dec 2026)
 }
+// The RUN button on a touch screen: a tap turns running on, another turns it off. Out of breath turns it off by itself.
+const RUNBTN={on:false};
+function runBtnSet(on){ RUNBTN.on=!!on; const b=document.getElementById('runBtn'); if(b) b.classList.toggle('on',RUNBTN.on); }
 // Once a frame for each adventurer, before he moves: pay for the running he really did, refill when rested. dt is game time.
 function stamTick(pl,dt){
   const max=stamMax(pl); if(pl.stam===undefined||pl.stam>max) pl.stam=max;
   const moved=pl._sx!==undefined&&(Math.abs(pl.rx-pl._sx)+Math.abs(pl.ry-pl._sy))>0.01;
   pl._sx=pl.rx; pl._sy=pl.ry;
-  if(pl._running&&moved){ pl.stam=Math.max(0,pl.stam-dt); pl._restMs=0; if(pl.stam<=0) pl._winded=true; }
+  if(pl._running&&moved){ pl.stam=Math.max(0,pl.stam-dt); pl._restMs=0; if(pl.stam<=0){ pl._winded=true; if(pl===ME&&RUNBTN.on) runBtnSet(false); } }
   else { pl._restMs=(pl._restMs||0)+dt; if(pl._restMs>=RUN.WAIT_MS&&pl.stam<max) pl.stam=Math.min(max,pl.stam+dt*max/(RUN.REFILL_S*1000)); }
   if(pl._winded&&pl.stam>=max*RUN.BACK) pl._winded=false;
   pl._running=false;
@@ -13408,7 +13424,6 @@ const DEAD=0.22; let JMAX=38; // JMAX: how far the nub travels (grows with the U
     JOY.dx=clamp(rawX/JMAX,-1,1);
     JOY.dy=clamp(rawY/JMAX,-1,1);
     setNub(rawX*scale/JMAX, rawY*scale/JMAX);
-    nub.style.boxShadow=(Math.hypot(JOY.dx,JOY.dy)>=RUN.STICK)?'0 0 0 3px rgba(240,208,96,.9)':''; // at the edge: running
   },{passive:false});
 
   function onEnd(e){
@@ -13563,6 +13578,9 @@ fireBtn.addEventListener('touchcancel',e=>{ if(_fireTouch(e)) fireTouchEnd(true)
 fireBtn.addEventListener('click',()=>{if(fireTouched){fireTouched=false;return;}playerFire();});
 
 // Interact button — defuse / hide mines only
+{ const rb=document.getElementById('runBtn'); let touched=false;
+  rb.addEventListener('touchstart',e=>{ e.preventDefault(); touched=true; runBtnSet(!RUNBTN.on); },{passive:false});
+  rb.addEventListener('click',()=>{ if(touched){ touched=false; return; } runBtnSet(!RUNBTN.on); }); }
 const interactBtn=document.getElementById('interactBtn');
 let interactButtonHeld=false;
 let interactTouched=false;
@@ -13623,6 +13641,7 @@ function update(dt){
   trapRoomsTick(dt);
   pressureTick(dt);
   seeingTick(dt);
+  { const hide=!!(hunterMode||(vsMode&&VS&&VS.myMino)); if(RUNBTN.hid!==hide){ RUNBTN.hid=hide; const b=document.getElementById('runBtn'); if(b) b.style.visibility=hide?'hidden':''; if(hide) runBtnSet(false); } } // no RUN button while I steer a Minotaur
   playersSync();
   if(vsMode){ vsTick(dt); if(phase!=='PLAY') return; }
   P.movedThisFrame=false;
