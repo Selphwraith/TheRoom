@@ -317,8 +317,8 @@ test('versus: a Minotaur\'s bar holds one slot for each thing it can use, each w
   const g = match(624); g.eval('vsNextRound()'); g.eval('players.forEach(p=>{ p.alive=false; p.out=true; p.lost=true; });'); g.tick(16);
   g.eval('VS.teams[0].m[0].gold=2000; vsPickKind("tactician"); vsBuy("rush"); vsBuy("stone"); vsBuy("far"); vsNextRound()');
   g.eval('var E=VS.myMino; VS.t=VS_HEAD_MS+1; var _t=[]; var _st=showToast; showToast=function(m){ _t.push(String(m)); return _st.apply(null,arguments); };');
-  assertEq(g.eval('vsSlots(E).map(s=>s.id).join()'), 'mine,rush,stone', 'its own trick first, then what was bought; Far Sight takes no slot');
-  assertEq(g.eval('new Set(vsSlots(E).map(s=>s.icon)).size'), 3, 'three different pictures');
+  assertEq(g.eval('vsSlots(E).map(s=>s.id).join()'), 'mine,rush,stone,charge', 'its own trick first, then what was bought; Far Sight takes no slot');
+  assertEq(g.eval('new Set(vsSlots(E).map(s=>s.icon)).size'), 4, 'four different pictures');
   assertEq(g.eval('new Set(VS_ABIL.map(a=>a.icon)).size'), g.eval('VS_ABIL.length'), 'every ability has its own picture');
   assert(g.eval('!!document.getElementById("vsSlot_mine")&&!!document.getElementById("vsSlot_rush")&&!!document.getElementById("vsSlot_stone")'), 'the bar shows them');
   g.eval('var _n0=traps.length; vsMinoAct("mine")'); assert(g.eval('VS.mineAim===true&&traps.length===_n0'), 'the first press asks where');
@@ -334,9 +334,9 @@ test('versus: a Minotaur\'s bar holds one slot for each thing it can use, each w
   g.eval('_t.length=0; playerInteract()'); assert(/BULL RUSH/.test(g.eval('_t.join("|")')), 'INTERACT takes the first one that is ready: the rush');
   g.eval('_t.length=0; playerInteract()'); assert(/STONE SHOWS/.test(g.eval('_t.join("|")')), 'then the stone');
   assert(g.eval('VS.stoneUntil>VS.t'), 'lit'); assertEq(g.eval('document.getElementById("vsSlot_stone").textContent'), 'LIT');
-  // a kind with nothing to use
-  g.eval('E.vDef=VARIANTS.classic; E.abil={}; _t.length=0; playerInteract()');
-  assert(/NOTHING TO USE/.test(g.eval('_t.join("|")')) && !/STONE|MERCHANT/.test(g.eval('_t.join("|")')), 'no talk of things it does not have');
+  // a kind with nothing bought still has its charge
+  g.eval('E.vDef=VARIANTS.classic; E.abil={}; E._chargeReady=0; E.state="HUNT"; _t.length=0; playerInteract()');
+  assert(g.eval('E.state==="LANE"') && /CHARGE/.test(g.eval('_t.join("|")')) && !/STONE|MERCHANT/.test(g.eval('_t.join("|")')), 'INTERACT is its charge, and no talk of things it does not have');
 });
 
 test('a Minotaur is drawn about the middle of its four squares', () => {

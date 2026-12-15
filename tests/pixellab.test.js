@@ -787,6 +787,7 @@ test('pixellab: the club facing west is drawn as its east facing turned about', 
 
 test('the adventurer over the fog is drawn in the same space as under it, so the two never sit a pixel apart', () => {
   const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'labyrinth.html'), 'utf8');
-  assert(/fogCtx\.translate\(-camX\+bleed,-camY\+bleed\);\s*try\{ drawPlayerOnFogAt\(P\.rx,P\.ry\); \}/.test(src), 'world space, as drawPlayer');
+  assert(/fogCtx\.translate\(-camX\+bleed,-camY\+bleed\);\s*try\{ drawPlayerOnFogAt\(P\.rx,P\.ry\);/.test(src), 'world space, as drawPlayer');
+  assert(/fogCv\.style\.left=\(bw-4\)\+'px'; fogCv\.style\.top=\(bh-4\)\+'px';/.test(src), 'and the fog picture sits over the map picture: its bleed less the map border');
   assert(!/const x=P\.rx-camX\+bleed, y=P\.ry-camY\+bleed;/.test(src), 'not screen space any more');
 });

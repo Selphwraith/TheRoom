@@ -301,3 +301,25 @@ test('priorities: once fleeing he keeps fleeing a little past the distance that 
   assert(/if\(_resc&&_kn&&_kn\.some\(m=>Math\.abs\(m\.r-_resc\[0\]\)\+Math\.abs\(m\.c-_resc\[1\]\)<=WITS\.GOAL_DANGER\)\) _resc=null;/.test(src), 'no rescue with a Minotaur by the cell');
   g.eval('usePlayer(ME);');
 });
+
+test('stuck: a bot that pushes at a square for over a second without moving marks it shut and takes another way', () => {
+  const g = versus(770);
+  g.eval('var B=players[1]; ' + PLACE + '(B,6)');
+  g.eval('usePlayer(B); B.wits=null; _preyThreatened=false; _preyExploreGoal=[B.r,B.c+5]; _preyExploreAt=performance.now()+1e6; _preyPath=[[B.r,B.c],[B.r,B.c+1],[B.r,B.c+2]]; _preyPathIdx=0; var _v=huntPreyInput();');
+  assert(g.eval('_v.x>0.9'), 'he heads for the next square');
+  for (let i = 0; i < 90; i++) { g.clock.advance(16); g.eval('_preyExploreAt=performance.now()+1e6; if(!_preyPath.length){ } else _v=huntPreyInput();'); } // he never moves: something bars the way
+  assert(g.eval('!!Wits.of(B).blocked&&Wits.of(B).blocked.has(B.r*COLS+B.c+1)'), 'the square is marked shut');
+  assert(g.eval('_preyPath.length===0&&_preyExploreGoal===null'), 'and the route is dropped');
+  g.eval('usePlayer(ME);');
+});
+
+test('priorities: a rescue once begun is kept for a while, so he never shakes between the cell and his exploring', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'labyrinth.html'), 'utf8');
+  assert(/if\(_resc\) P\._rescHold=\{q:_resc\[3\],until:now\+4000\};/.test(src), 'the hold is set');
+  const g = versus(771);
+  g.eval('var B=players[1], Q=players[2]; usePlayer(B); B.wits=null; Q.captive=true; Q.capT=0; Q.cell={r:B.r,c:B.c}; (function(){ for(let r=2;r<ROWS-2;r++) for(let c=2;c<COLS-2;c++){ if(pwk(r,c)&&Math.abs(r-B.r)+Math.abs(c-B.c)===12){ const p=astar(B.r,B.c,r,c,null,false,1); if(p&&p.length>3){ Q.cell={r:r,c:c}; return; } } } })(); Q.r=Q.cell.r; Q.c=Q.cell.c;');
+  g.eval('Wits.of(B).cells=new Map([[Q,{r:Q.cell.r,c:Q.cell.c,exact:true}]]); huntPreyInput(); var _a=_preyThreatened;');
+  assertEq(g.eval('_a'), 'r', 'he sets off for the cell');
+  g.eval('var _vr=vsRescueGoal; vsRescueGoal=function(){ return null; }; huntPreyInput(); var _b=_preyThreatened; vsRescueGoal=_vr; usePlayer(ME);');
+  assertEq(g.eval('_b'), 'r', 'a frame where a teammate seems nearer does not turn him round');
+});

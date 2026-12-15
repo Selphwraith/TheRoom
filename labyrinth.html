@@ -716,6 +716,7 @@ html.ph #defuseLabel,html.ph #hideLabel,html.ph #digLabel,html.ph #defuseCountdo
       <div class="htSection">
         <h3>MOVEMENT</h3>
         <div class="htRow"><div class="htKey">WASD / ↑↓←→</div><div class="htDesc">Move in any cardinal direction. Hold two keys at once for diagonal movement.</div></div>
+        <div class="htRow"><div class="htKey">SHIFT / STICK EDGE</div><div class="htDesc">Run while your stamina lasts (the bar under your feet). Out of breath, you walk until it is back to a quarter.</div></div>
         <div class="htRow"><div class="htKey">🕹️ Joystick</div><div class="htDesc">Full analog stick on mobile. Push any direction including diagonals. Speed scales with how far you push the stick.</div></div>
         <div class="htRow"><div class="htKey">👁️ Sight</div><div class="htDesc"><b>Walls block your sight.</b> You see well for 4 tiles, then it gets darker out to 8. Anything behind a wall is hidden, Minotaurs too, so listen. Places you have been stay on screen as a dark grey plan, but not what is in them. Ironman has no such memory. The pause menu can switch back to the old round light.</div></div>
       </div>
@@ -981,6 +982,7 @@ html.ph #defuseLabel,html.ph #hideLabel,html.ph #digLabel,html.ph #defuseCountdo
       <table class="setTable" id="setTouch">
         <tr><th></th><th>TOUCH</th></tr>
         <tr><td>WALK</td><td>The stick, bottom left</td></tr>
+        <tr><td>RUN</td><td>Push the stick to its edge</td></tr>
         <tr><td>INTERACT (HOLD)</td><td>The 🔧 button</td></tr>
         <tr><td>USE WEAPON</td><td>The 🔥 button. Drag from it to aim.</td></tr>
         <tr><td>HOTBAR</td><td>Tap a slot</td></tr>
@@ -990,6 +992,7 @@ html.ph #defuseLabel,html.ph #hideLabel,html.ph #digLabel,html.ph #defuseCountdo
       <table class="setTable" id="setControls">
         <tr><th></th><th>KEYS</th><th>CONTROLLER</th></tr>
         <tr><td>WALK</td><td>W A S D or arrows</td><td>Left stick or d-pad</td></tr>
+        <tr><td>RUN</td><td>Hold SHIFT</td><td>Left trigger</td></tr>
         <tr><td>INTERACT (HOLD)</td><td>E</td><td>A</td></tr>
         <tr><td>USE WEAPON</td><td>F, Space or click</td><td>X or right trigger</td></tr>
         <tr><td>AIM</td><td>Mouse</td><td>Right stick</td></tr>
@@ -1350,7 +1353,9 @@ function resizeCanvas(){
   cv.width=vw;cv.height=vh;
   // Fog canvas is 8px larger (4px bleed each side) to prevent edge slivers
   fogCv.width=vw+8;fogCv.height=vh+8;
-  fogCv.style.left='-4px';fogCv.style.top='-4px';
+  // The fog's 4px bleed, less the map's own border (2px): the fog picture must sit exactly over the map picture, or the
+  // adventurer drawn on both shows twice, 2px apart (Alex saw it on a PC, 15 Dec 2026).
+  { const bw=(cv.clientLeft||0), bh=(cv.clientTop||0); fogCv.style.left=(bw-4)+'px'; fogCv.style.top=(bh-4)+'px'; }
   wrap.style.width=vw+'px';
   try{ if(typeof applyUiScale==='function') applyUiScale(); }catch(e){}
   if(phase==='PLAY') drawAll();
@@ -2802,7 +2807,7 @@ const Wits={
     for(let i=0;i<q.length&&cand.length<WITS.FRONTIER_N;i++){
       const k=q[i], r=(k/COLS)|0, c=k%COLS;
       if(!w.map[k]&&D[k]>0) cand.push(k);
-      for(const v of [[0,1],[0,-1],[1,0],[-1,0]]){ const nr=r+v[0],nc=c+v[1]; if(!inB(nr,nc)||!pwk(nr,nc)) continue; const nk=nr*COLS+nc; if(D[nk]<0){ D[nk]=D[k]+1; q.push(nk); } }
+      for(const v of [[0,1],[0,-1],[1,0],[-1,0]]){ const nr=r+v[0],nc=c+v[1]; if(!inB(nr,nc)||!pwk(nr,nc)) continue; const nk=nr*COLS+nc; if(w.blocked&&w.blocked.has(nk)) continue; if(D[nk]<0){ D[nk]=D[k]+1; q.push(nk); } }
     }
     if(!cand.length) return null;
     const mates=players.filter(o=>o!==pl&&o.bot&&playerIn(o)&&o.wits&&o.wits.explore).map(o=>o.wits.explore);
@@ -3018,10 +3023,16 @@ function huntPreyInput(){
   const _thr=5+Math.round(skill*4);
   const threatened=(knownDist<=_thr||(P._fleeing&&knownDist<=_thr+WITS.FLEE_STICK))&&!(E&&E.stunned&&E.stunTimer>1200); // he has put it down: he walks, he does not flee
   P._fleeing=threatened;
+  P._wantRun=threatened||(_preyFoundExit&&Math.abs(P.r-EXIT.r)+Math.abs(P.c-EXIT.c)<=RUN.BOT_EXIT); // he runs for his life, and for the last squares to the exit
   // every walk that is not a flight still goes around the Minotaurs he knows of (versus)
   const _avoid=(vsMode&&_kn&&_kn.length)?((nr,nc)=>{ let c=0; for(const m of _kn){ const dd=Math.abs(nr-m.r)+Math.abs(nc-m.c); if(dd<7) c+=(7-dd)*9; } return c; }):null;
   if(vsMode&&VS&&VS.exitFound&&!_preyFoundExit){ _preyFoundExit=true; _preyPath=[]; _preyPlanAt=0; } // the team shares the find
+  const _shut=Wits.of(P).blocked||null;
   let _resc=(!threatened&&vsMode)?vsRescueGoal():null;
+  // A rescue once begun is kept for 4 s even if a teammate becomes a step nearer: on the line between two squares the
+  // "who is nearest" answer flipped every frame, and he stood shaking between the cell and his exploring (found in a simulation)
+  if(_resc) P._rescHold={q:_resc[3],until:now+4000};
+  else if(!threatened&&vsMode&&P._rescHold&&now<P._rescHold.until){ const k=Wits.cell(P,P._rescHold.q); if(k) _resc=[k.r,k.c,k.exact,P._rescHold.q]; }
   if(_resc&&_kn&&_kn.some(m=>Math.abs(m.r-_resc[0])+Math.abs(m.c-_resc[1])<=WITS.GOAL_DANGER)) _resc=null; // a Minotaur he knows of is by the cell: not now
   // What he knows of the Minotaurs: versus, those near enough to see or hear; the hunt, where he last saw it
   const _known=vsMode?(_kn||[]).map(m=>[m.r,m.c]):(recentlySeen?[[_preyKnownER,_preyKnownEC]]:[]);
@@ -3038,13 +3049,14 @@ function huntPreyInput(){
     // A teammate is held: go to the cell and stand there until he is free
     if(_resc[2]&&Math.abs(P.r-_resc[0])+Math.abs(P.c-_resc[1])<=1) return {x:0,y:0};
     if(now-_preyPlanAt>900||!_preyPath.length||_preyThreatened!=='r'){
-      _preyPath=(_avoid&&astar(P.r,P.c,_resc[0],_resc[1],null,false,1,_avoid))||astar(P.r,P.c,_resc[0],_resc[1],null,false,1)||[];
+      _preyPath=(_avoid&&astar(P.r,P.c,_resc[0],_resc[1],_shut,false,1,_avoid))||astar(P.r,P.c,_resc[0],_resc[1],_shut,false,1)||[];
       _preyPlanAt=now; _preyPathIdx=0; _preyThreatened='r';
+      if(_preyPath.length<2&&!_resc[2]){ const _w=Wits.of(P); if(_w.cells&&_resc[3]) _w.cells.delete(_resc[3]); _preyPath=[]; _preyThreatened=null; } // no way to where he guessed: the guess is dropped, he waits for another cry and goes on meanwhile
     }
   } else if(_loot){
     // A prize he has seen and thinks worth the walk
     if(now-_preyPlanAt>900||!_preyPath.length||_preyThreatened!=='l'||P._lootRef!==_loot.ref){
-      _preyPath=(_avoid&&astar(P.r,P.c,_loot.r,_loot.c,null,false,1,_avoid))||astar(P.r,P.c,_loot.r,_loot.c,null,false,1)||[];
+      _preyPath=(_avoid&&astar(P.r,P.c,_loot.r,_loot.c,_shut,false,1,_avoid))||astar(P.r,P.c,_loot.r,_loot.c,_shut,false,1)||[];
       _preyPlanAt=now; _preyPathIdx=0; _preyThreatened='l'; P._lootRef=_loot.ref;
       if(_preyPath.length<2){ const _w=Wits.of(P); _w.seen.delete(_loot.ref); _w.loot=null; P._lootRef=null; _preyPath=[]; _preyThreatened=null; } // no way to it (or it is under his feet): forget it and go on, never stand still on it
     }
@@ -3088,6 +3100,13 @@ function huntPreyInput(){
     }
     return {x:0,y:0};
   }
+  // STUCK: he has pushed toward the next square for over a second and has not moved (something bars the way that the
+  // map does not show him). He marks that square as shut, drops the route and the goal, and finds another way.
+  { const w=Wits.of(P), k=w._sk;
+    if(k&&now-k.seen<300&&Math.abs(k.x-P.rx)+Math.abs(k.y-P.ry)<1){ k.seen=now;
+      if(now-k.t>1200){ if(!w.blocked) w.blocked=new Set(); const nx=_preyPath[_preyPathIdx]; w.blocked.add(nx[0]*COLS+nx[1]);
+        _preyPath=[]; _preyPathIdx=0; _preyExploreGoal=null; _preyPlanAt=0; w.loot=null; w._sk=null; return {x:0,y:0}; } }
+    else w._sk={x:P.rx,y:P.ry,t:now,seen:now}; }
   const dx=(_preyPath[_preyPathIdx][1]*T+T/2)-P.rx, dy=(_preyPath[_preyPathIdx][0]*T+T/2)-P.ry;
   const L=Math.hypot(dx,dy)||1;
   return {x:dx/L, y:dy/L};
@@ -3109,6 +3128,7 @@ function planPreyExplore(){
 // Step the human-controlled minotaur one tile in the input direction (when idle).
 function humanMinotaurStep(E){
   if(E.state==='CHARGING'){ chargeStep(E); return; } // mid-charge: it runs its line, the stick does nothing
+  if(E.state==='LANE'){ laneStep(E); return; }
   let ix=0,iy=0;
   if(KEYS['arrowleft']||KEYS['a']) ix-=1;
   if(KEYS['arrowright']||KEYS['d']) ix+=1;
@@ -3404,6 +3424,7 @@ function vsCampCheck(E){
 }
 function vsGaveUp(E,pl){ return !!(vsMode&&VS&&E._giveUp&&E._giveUp.who===pl&&E._giveUp.until>VS.t); }
 function vsAI(E,dt){
+  if(E.state==='LANE'){ if(!E.moving&&!E.stunned) laneStep(E); return; }
   if(vsMode&&VS&&!VS.over&&phase==='PLAY') vsCampCheck(E);
   if(!vsMode||!VS||VS.minoKnows) return minotaurAI(E,dt);
   const real=EXIT;
@@ -3466,20 +3487,21 @@ function vsBotPath(threatened){
     if(goal) _preyExploreGoal=goal;
   } else goal=_preyExploreGoal;
   if(!goal) return [];
-  let pth=cost?astar(P.r,P.c,goal[0],goal[1],null,false,1,cost):null;
-  if(!pth||pth.length<2) pth=astar(P.r,P.c,goal[0],goal[1],null,false,1);
+  const shut=Wits.of(P).blocked||null; // squares he found he cannot pass
+  let pth=cost?astar(P.r,P.c,goal[0],goal[1],shut,false,1,cost):null;
+  if(!pth||pth.length<2) pth=astar(P.r,P.c,goal[0],goal[1],shut,false,1);
   return pth||[];
 }
 // A bot adventurer goes to free a captive when it is the nearest free teammate
 function vsRescueGoal(){
   if(!vsMode||!VS) return null;
-  let best=null,bd=Infinity;
+  let best=null,bd=Infinity,bq=null;
   for(const q of players){ if(!q.captive||q.capT>VS_LOST_MS-8000) continue;
     const k=Wits.cell(P,q); if(!k) continue; // he has not heard the cry or seen the cell: he does not know where
     const mine=md(P.r,P.c,k.r,k.c);
     if(players.some(o=>o!==P&&playerIn(o)&&(!o.bot||(o.wits&&o.wits.cells&&o.wits.cells.get(q)))&&md(o.r,o.c,q.cell.r,q.cell.c)<mine)) continue; // a nearer teammate who knows of it goes
-    if(mine<bd){bd=mine;best=k;} }
-  return best?[best.r,best.c,best.exact]:null;
+    if(mine<bd){bd=mine;best=k;bq=q;} }
+  return best?[best.r,best.c,best.exact,bq]:null;
 }
 // An adventurer is never left inside stone: if his square is not floor (or a fallen gate), he is set on the
 // nearest floor square. A guard, run at the start of a round and every frame of it (Alex saw one spawn in a wall).
@@ -3539,6 +3561,7 @@ function vsTick(dt){
     if(!E._wA||md(E.r,E.c,E._wA.r,E._wA.c)>VS_WEARY_R){ E._wA={r:E.r,c:E.c}; E._wT=0; E._weary=false; }
     else if(!E.stunned){ E._wT+=dt; if(E._wT>=VS_WEARY_MS&&!E._weary){ E._weary=true; try{ minoVoice(E,'growl'); }catch(e){} if(E===myE) try{ showToast('WEARY: MOVE ON OR STAY SLOW',2000); }catch(e){} } }
     if(md(E.r,E.c,EXIT.r,EXIT.c)<=3&&!VS.minoKnows){ VS.minoKnows=true; _exitPathGen++; if(myE) try{ showToast('THE EXIT IS FOUND. GUARD IT IF YOU DARE',2600); }catch(e){} }
+    if(!E._human&&!E.stunned&&!E.moving&&E.state!=='LANE'&&E.vDef&&!E.vDef.wallBreaker&&VS.t>=VS_HEAD_MS&&minoChargeReady(E)){ const q=E._prey, lv=q&&playerIn(q)?vsLaneTo(E,q):null; if(lv){ faceEnemy(E,E.r+lv[0],E.c+lv[1]); laneCharge(E); } }
     if(!E._human&&E.abil&&E.abil.rush&&E.scentR>=0&&(E._rushReady||0)<=VS.t){ const q=E._prey; if(q&&playerIn(q)&&md(E.r,E.c,q.r,q.c)<=8) vsRush(E); }
   }
   // ── the hint disc closes in at a third and two thirds of the clock ──
@@ -3551,6 +3574,14 @@ function vsTick(dt){
   // ── the end of the round ──
   const inMaze=players.filter(playerIn).length;
   if(VS.t>=VS_CLOCK_MS||inMaze===0) vsEndRound(VS.t>=VS_CLOCK_MS?'TIME':'ALL OUT');
+}
+// Is this adventurer straight ahead down an open lane, 2 to CHARGE_TILES off? The way to charge ([dr,dc]) or null.
+function vsLaneTo(E,q){
+  for(const v of [[0,1],[0,-1],[1,0],[-1,0]]){
+    for(let k=1;k<=RUN.CHARGE_TILES;k++){ const r=E.r+v[0]*k, c=E.c+v[1]*k; if(!wk2x2(r,c)) break;
+      if(k>=2&&q.r>=r-1&&q.r<=r&&q.c>=c-1&&q.c<=c) return v; }
+  }
+  return null;
 }
 function vsRush(E){
   if(!E||!E.abil||!E.abil.rush||(E._rushReady||0)>VS.t) return false;
@@ -3613,18 +3644,19 @@ function vsSlots(E){
   if(E.vDef&&E.vDef.wallBreaker) out.push({id:'charge',icon:'💥',name:'CHARGE'});
   if(E.abil&&E.abil.rush) out.push({id:'rush',icon:'💨',name:'RUSH'});
   if(E.abil&&E.abil.stone) out.push({id:'stone',icon:'🔮',name:'STONE'});
+  if(E.vDef&&!E.vDef.wallBreaker) out.push({id:'charge',icon:'💥',name:'CHARGE'}); // the lane charge of the other kinds: last on the bar
   return out;
 }
 function vsSlotReady(E,id){
   if(id==='mine') return (E._mineReady||0)<=VS.t;
-  if(id==='charge') return minoChargeReady(E)&&E.state!=='CHARGING';
+  if(id==='charge') return minoChargeReady(E)&&E.state!=='CHARGING'&&E.state!=='LANE';
   if(id==='rush') return (E._rushReady||0)<=VS.t;
   if(id==='stone') return !VS.stoneUsed;
   return false;
 }
 function vsSlotLabel(E,s){
   if(s.id==='mine') return VS.mineAim?'WHERE?':vsSlotReady(E,'mine')?'MINE':Math.ceil((E._mineReady-VS.t)/1000)+'s';
-  if(s.id==='charge') return E.state==='CHARGING'?'CHARGING':minoChargeReady(E)?'CHARGE':Math.ceil((E._chargeReady-performance.now())/1000)+'s';
+  if(s.id==='charge') return (E.state==='CHARGING'||E.state==='LANE')?'CHARGING':minoChargeReady(E)?'CHARGE':Math.ceil((E._chargeReady-performance.now())/1000)+'s';
   if(s.id==='rush') return (E._rushUntil||0)>VS.t?'RUSHING':vsSlotReady(E,'rush')?'RUSH':Math.ceil((E._rushReady-VS.t)/1000)+'s';
   if(s.id==='stone') return VS.stoneUntil>VS.t?'LIT':VS.stoneUsed?'SPENT':'STONE';
   return s.name;
@@ -3717,7 +3749,7 @@ function vsMinoAct(what){
 // An adventurer's footstep, as a Minotaur with the Listening Horn hears it: a dot on the edge of the screen
 function vsStepHeard(pl){
   const E=VS&&VS.myMino; if(!E||!E.abil||!E.abil.horn) return;
-  const dd=Math.hypot(pl.r-E.r,pl.c-E.c); if(dd>30||dd<6) return;
+  const dd=Math.hypot(pl.r-E.r,pl.c-E.c); if(dd>30*(pl._running?RUN.NOISE:1)||dd<6) return; // a running step carries half again as far
   VS.dots.push({r:pl.r,c:pl.c,t:performance.now()}); if(VS.dots.length>24) VS.dots.shift();
 }
 function vsDrawDots(){
@@ -4738,6 +4770,7 @@ const PERM_PERKS=[
   {id:'precision', icon:'🎯', name:'PRECISION',      effect:'+15% projectile range',       maxStacks:2, color:'#80d060'},
   {id:'nimble',    icon:'🤲', name:'NIMBLE FINGERS', effect:'-15% defuse & hide time',     maxStacks:3, color:'#40d0a0'},
   {id:'goldMagnet',icon:'🧲', name:'GOLD MAGNET',    effect:'+10% gold from piles',        maxStacks:3, color:'#e8c84a'},
+  {id:'endurance', icon:'🫁', name:'ENDURANCE',      effect:'Run 1 second longer',          maxStacks:3, color:'#70c8a0'},
 ];
 
 // Persistent — survives across runs, only resets on full page reload
@@ -7589,7 +7622,67 @@ function minoFacing(E){ // the way it faces as one of four: [dr,dc]
   return [[0,1],[1,0],[1,0],[1,0],[0,-1],[-1,0],[-1,0],[-1,0]][i]; // east, (se), south, (sw), west, (nw), north, (ne)
 }
 function minoChargeReady(E){ return !!E&&(E._chargeReady||0)<=performance.now(); }
+// ── The lane charge: every kind but the Bruiser. It runs the way it faces, up to CHARGE_TILES, fast, and cannot turn.
+// An adventurer it reaches is struck (the HP rules; in Hunter Mode the hunt is won). Open floor to the end: it just stops.
+// A wall: a crash. The screen shakes for it and for those near, it is stunned CHARGE_STUN, and a wall one tile thick
+// (floor for its four squares right behind it, not a fortress wall, not the edge of the maze) is broken through.
+function laneCharge(E){
+  if(!E||!E.alive||E.stunned||phase!=='PLAY'||E.state==='LANE') return false;
+  if(!minoChargeReady(E)){ if(Wits.mine(E)) showToast('💥 CHARGE READY IN '+Math.ceil((E._chargeReady-performance.now())/1000)+'s',900); return false; }
+  const v=minoFacing(E);
+  E._lane={v:v,left:RUN.CHARGE_TILES,go:performance.now()+RUN.CHARGE_WIND/SETTINGS.pace,dur:E.moveDur};
+  E.state='LANE'; E.cachedPath=[]; faceEnemy(E,E.r+v[0],E.c+v[1]);
+  E._chargeReady=performance.now()+(RUN.CHARGE_CD+RUN.CHARGE_WIND)/SETTINGS.pace;
+  try{ minoVoice(E,'snort'); }catch(e){}
+  if(Wits.mine(E)) showToast('💥 CHARGE',700);
+  else if(hunterMode||vsMode){ const q=ME; if(q&&playerIn(q)&&md(E.r,E.c,q.r,q.c)<=RUN.CHARGE_TILES+3) try{ showToast('💥 IT LOWERS ITS HEAD',900); }catch(e){} }
+  return true;
+}
+function laneEnd(E){ const L=E._lane; if(L){ E.moveDur=L.dur; } E._lane=null; E.state='HUNT'; E.pathStale=true; E.cachedPath=[]; }
+// Who its body touches now: struck as by a swing
+function laneStrike(E){
+  const cx=E.rx-T*0.5, cy=E.ry-T*0.5, cands=hunterMode?[P]:(players.length>1?players.filter(playerIn):[P]);
+  for(const pl of cands){
+    if(!pl||!pl.alive||pl.invincible||pl.ghost) continue;
+    if(Math.hypot(pl.rx-cx,pl.ry-cy)>T*1.35) continue;
+    if(hunterMode){ laneEnd(E); endHunter(true,'YOU RAN IT DOWN'); return true; }
+    const back=P, name=(E.vDef&&E.vDef.id!=='classic')?E.vDef.name:'MINOTAUR';
+    usePlayer(pl); try{ killPlayer('RUN DOWN BY THE '+name,(E.vDef&&E.vDef.dmg)||1); } finally { usePlayer(back); }
+    return true;
+  }
+  return false;
+}
+function laneCrash(E,nr,nc){
+  const L=E._lane, v=L.v;
+  // the wall squares in its way, and whether its four squares fit right behind them
+  const hit=[]; for(let rr=nr-1;rr<=nr;rr++) for(let cc=nc-1;cc<=nc;cc++) if(inB(rr,cc)&&grid[rr][cc]===WALL) hit.push([rr,cc]);
+  const br=nr+v[0], bc=nc+v[1];
+  const thin=hit.length>0&&hit.every(k=>k[0]>0&&k[0]<ROWS-1&&k[1]>0&&k[1]<COLS-1&&!trapWallLocked(k[0],k[1]))
+    &&[[br-1,bc-1],[br-1,bc],[br,bc-1],[br,bc]].every(k=>hit.some(h=>h[0]===k[0]&&h[1]===k[1])||(inB(k[0],k[1])&&wk(k[0],k[1])));
+  if(thin){ for(const k of hit) grid[k[0]][k[1]]=FLOOR; invalidateFloorCache(); _exitPathGen++; for(const e of enemies) e.pathStale=true; try{ playWallSmash(E.r,E.c); }catch(e){} }
+  else { try{ playWallSmash(E.r,E.c); }catch(e){} }
+  laneEnd(E);
+  E.stunned=true; E.stunTimer=RUN.CHARGE_STUN; E.stunMax=RUN.CHARGE_STUN; // it recovers: not a stun anyone earned
+  try{ loudNoise(E.r,E.c,NOISE_RANGE.mine); }catch(e){}
+  const v0=viewActor?viewActor():ME;
+  if(Wits.mine(E)||(v0&&md(E.r,E.c,v0.r,v0.c)<=RUN.SHAKE_R)) shk=Math.max(shk,9);
+  if(Wits.mine(E)) try{ showToast(thin?'💥 THROUGH THE WALL. STUNNED 3s':'💥 CRASH. STUNNED 3s',1500); }catch(e){}
+  return thin;
+}
+// One step of it (asked whenever it stands idle, like chargeStep)
+function laneStep(E){
+  const L=E._lane; if(!L){ E.state='HUNT'; return false; }
+  if(performance.now()<L.go) return true; // the wind-up
+  if(laneStrike(E)){ if(E._lane) laneEnd(E); return false; }
+  if(L.left<=0){ laneEnd(E); return false; }
+  const nr=E.r+L.v[0], nc=E.c+L.v[1];
+  if(!wk2x2(nr,nc)){ laneCrash(E,nr,nc); return false; }
+  L.left--; E.moveDur=Math.max(40,L.dur/RUN.CHARGE_SPEED);
+  startEnemyMove(E,nr,nc);
+  return true;
+}
 function minoCharge(E){
+  if(E&&E.vDef&&!E.vDef.wallBreaker) return laneCharge(E);
   if(!E||!E.alive||E.stunned||phase!=='PLAY'||!(E.vDef&&E.vDef.wallBreaker)) return false;
   if(E.state==='CHARGING') return false;
   if(!minoChargeReady(E)){ showToast('💥 CHARGE READY IN '+Math.ceil((E._chargeReady-performance.now())/1000)+'s',900); return false; }
@@ -11884,11 +11977,34 @@ function walkBeat(movedPx,tilesPerSec){
   if(_stepDist>=stride){ _stepDist-=stride; if(_stepDist>stride) _stepDist=0; playStep(P.r,P.c); }
 }
 
+// ── RUN AND CHARGE (docs/HORNFALL_MASTER.md (RUN_AND_CHARGE_DESIGN)) ──
+// An adventurer runs (SHIFT, the left trigger, or the stick pushed to its edge) while his stamina lasts. A Minotaur
+// that is not a Bruiser charges down the lane it faces. Every number is here.
+const RUN={SPEED:1.45, SECS:3, UP_S:1, REFILL_S:5, WAIT_MS:1000, BACK:0.25, STICK:0.85, NOISE:1.5,
+  CHARGE_TILES:6, CHARGE_SPEED:2.5, CHARGE_STUN:3000, CHARGE_CD:10000, CHARGE_WIND:500, SHAKE_R:8, BOT_EXIT:8};
+function stamMax(pl){ return (RUN.SECS+((pl===ME&&!dailyMode&&!vsMode&&!hunterMode)?getPermStack('endurance'):0)*RUN.UP_S)*1000; }
+// Does the adventurer being moved want to run this frame? (ME: the key, the trigger, the stick's edge. A bot: its own mind.)
+function runWanted(){
+  if(hunterMode||P.bot||!isMe()) return !!P._wantRun;
+  if(KEYS['shift']||GP.run) return true;
+  return !!(JOY.active&&Math.hypot(JOY.dx,JOY.dy)>=RUN.STICK);
+}
+// Once a frame for each adventurer, before he moves: pay for the running he really did, refill when rested. dt is game time.
+function stamTick(pl,dt){
+  const max=stamMax(pl); if(pl.stam===undefined||pl.stam>max) pl.stam=max;
+  const moved=pl._sx!==undefined&&(Math.abs(pl.rx-pl._sx)+Math.abs(pl.ry-pl._sy))>0.01;
+  pl._sx=pl.rx; pl._sy=pl.ry;
+  if(pl._running&&moved){ pl.stam=Math.max(0,pl.stam-dt); pl._restMs=0; if(pl.stam<=0) pl._winded=true; }
+  else { pl._restMs=(pl._restMs||0)+dt; if(pl._restMs>=RUN.WAIT_MS&&pl.stam<max) pl.stam=Math.min(max,pl.stam+dt*max/(RUN.REFILL_S*1000)); }
+  if(pl._winded&&pl.stam>=max*RUN.BACK) pl._winded=false;
+  pl._running=false;
+}
 var _pIntX=0,_pIntY=0; // which way the player is pressing this frame (unit vector, 0 when he is not): a block room reads it to know he is pushing
 function movePlayer(dt){
   _pIntX=0;_pIntY=0;
   if(!P.alive||phase!=='PLAY') return;
   if(P.ghost||(vsMode&&P.out)) return; // steering a Minotaur, or out of the round
+  stamTick(P,dt);
   if(_trapLockMs>0) return; // climbing out of a pit
 
   // ── Build input vector ──
@@ -11914,7 +12030,8 @@ function movePlayer(dt){
   // Speed boost from powerup or perk
   const hasSpeed=activePowerups.some(a=>a.type==='speed');
   const fleetFoot=P.perks&&P.perks.startSpeed?1.3:1.0;
-  const speedMult=(hasSpeed?2.0:1.0)*fleetFoot*permSpeedMult();
+  const running=runWanted()&&!P._winded&&P.stam>0; P._running=running; // paid for next frame, and only if he really moved (stamTick)
+  const speedMult=(hasSpeed?2.0:1.0)*fleetFoot*permSpeedMult()*(running?RUN.SPEED:1);
 
   // Normalise so diagonal isn't faster
   const len=Math.sqrt(ix*ix+iy*iy);
@@ -12386,7 +12503,7 @@ function blinkBarred(r,c){
 // Triggered by E key or the dedicated interact button — never fires weapons
 function playerInteract(){
   if(vsMinoSide()){ vsMinoAct('use'); return; }
-  if(hunterMode){ const E=enemies[0]; if(E&&E._human&&E.vDef&&E.vDef.wallBreaker) minoCharge(E); return; } // a hunter has nothing else to interact with
+  if(hunterMode){ const E=enemies[0]; if(E&&E._human&&E.vDef) minoCharge(E); return; } // a hunter has nothing else to interact with
   if(!P.alive||phase!=='PLAY') return;
   // Don't start a new action if one is already running — keyup/release cancels
   if(defusing||hidingMine||digging||doorOpening) return;
@@ -12542,6 +12659,7 @@ function stunEnemy(E,ms,reason,by){
   E._defuseTarget=null;
   if(E._savedMoveDur!=null){ E.moveDur=E._savedMoveDur; E._savedMoveDur=null; }
   const stunMult=bot?((E._human?WITS.HUMAN_STUN:1)*(houndIs(E)?HOUND_STUN_MULT:1)):(P.perks&&P.perks.longStun?1.5:1.0)*permStunMult()*(houndIs(E)?HOUND_STUN_MULT:1); // pressure THE HOUND: held twice as long
+  if(E._lane) laneEnd(E); // a blow stops a charge
   E.stunned=true; E._pauseMs=0;
   // Use per-enemy stun timers stored on E itself
   E.stunTimer=ms*stunMult;E.stunMax=ms*stunMult;
@@ -13290,6 +13408,7 @@ const DEAD=0.22; let JMAX=38; // JMAX: how far the nub travels (grows with the U
     JOY.dx=clamp(rawX/JMAX,-1,1);
     JOY.dy=clamp(rawY/JMAX,-1,1);
     setNub(rawX*scale/JMAX, rawY*scale/JMAX);
+    nub.style.boxShadow=(Math.hypot(JOY.dx,JOY.dy)>=RUN.STICK)?'0 0 0 3px rgba(240,208,96,.9)':''; // at the edge: running
   },{passive:false});
 
   function onEnd(e){
@@ -15121,7 +15240,13 @@ function drawPlayerOnFog(){
   // Drawn in world space, as drawPlayer does, so both pictures round to the same pixel. (They used to round in
   // different spaces and sat up to a pixel apart: a faint second outline, plain on a big screen.)
   fogCtx.save(); fogCtx.translate(-camX+bleed,-camY+bleed);
-  try{ drawPlayerOnFogAt(P.rx,P.ry); } finally { fogCtx.restore(); }
+  try{ drawPlayerOnFogAt(P.rx,P.ry);
+    const mx=stamMax(P); if(P===ME&&P.stam!==undefined&&P.stam<mx-1){ // the stamina bar, under his feet, only while it is not full
+      const w=T*0.9,h=Math.max(2,T*0.09),x=P.rx-w/2,y=P.ry+T*0.62,k=Math.max(0,P.stam/mx);
+      fogCtx.fillStyle='rgba(0,0,0,.6)'; fogCtx.fillRect(x-1,y-1,w+2,h+2);
+      fogCtx.fillStyle=P._winded?'#c05040':(P._running?'#f0d060':'#70c8a0'); fogCtx.fillRect(x,y,w*k,h);
+    }
+  } finally { fogCtx.restore(); }
 }
 function drawPlayerOnFogAt(x,y){
   const drawSize=T*1.2;
@@ -15804,6 +15929,7 @@ function gpStep(pad,now){
     GP.focus=null;
     // walk
     if(lm>GP_DEAD){ GP.mx=lx; GP.my=ly; GP.moving=true; } else { GP.mx=0; GP.my=0; GP.moving=false; }
+    GP.run=B(6); // left trigger: run
     // aim a ranged weapon with the right stick
     if(rm>0.5&&aimRanged()){ AIM.ptr=Math.atan2(ry,rx); GP.aim=true; }
     else if(GP.aim){ GP.aim=false; AIM.ptr=null; }
