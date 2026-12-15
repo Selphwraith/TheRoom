@@ -78,7 +78,8 @@ test('wits: a weapon it cannot use yet is worth little, a ward nothing to the pr
   const g = versus(706);
   g.eval('var B=players[1];');
   assert(g.eval('Wits.value(B,{kind:"item",type:"bow"})') < g.eval('Wits.value(B,{kind:"pu",type:"speed"})'), 'a bow under a powerup');
-  assert(g.eval('Wits.value(B,{kind:"item",type:"noisemaker"})') < g.eval('Wits.value(B,{kind:"item",type:"bow"})'), 'a lure it cannot use yet under a bow it can shoot');
+  assertEq(g.eval('Wits.value(B,{kind:"item",type:"noisemaker"})'), g.eval('Wits.value(B,{kind:"item",type:"bow"})'), 'a sharp bot rings a bell as it shoots a bow (step C, the rest): the same worth');
+  assertEq(g.eval('Wits.value(B,{kind:"item",type:"dynamite"})'), g.eval('Wits.value(B,{kind:"item",type:"bow"})'), 'and blasts a wall');
   assertEq(g.eval('Wits.value(B,{kind:"item",type:"mine"})'), g.eval('Wits.value(B,{kind:"item",type:"bow"})'), 'a mine it can lay is worth a weapon');
   assert(g.eval('Wits.value(B,{kind:"pu",type:"shield"})') > 0, 'a ward is worth having in versus');
   const h = hunt(707);

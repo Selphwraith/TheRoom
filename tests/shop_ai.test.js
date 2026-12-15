@@ -4,7 +4,7 @@ const { createGame } = require('./env');
 const { test, assert, assertEq } = require('./t');
 
 // what a bot adventurer can make use of; nothing else may be in his bag
-const BOT_USES = ['extraHP', 'startSpeed', 'extraWeapon', 'stunbow', 'quickDefuse'];
+const BOT_USES = ['extraHP', 'startSpeed', 'extraWeapon', 'stunbow', 'quickDefuse', 'pickaxe'];
 
 function match(seed) { const g = createGame({ seed }); g.eval('vsStart({auto:false})'); return g; }
 function cost(g, id) { return g.eval('(SHOP_ITEMS.find(i=>i.id==="' + id + '")||{cost:0}).cost'); }
