@@ -998,8 +998,6 @@ html.ph #defuseLabel,html.ph #hideLabel,html.ph #digLabel,html.ph #defuseCountdo
     <div class="setSec" id="setSec-game" style="display:none">
       <button class="pauseBtn" id="pbUiSize" style="display:none">UI SIZE: LARGE</button>
       <div class="setNote" id="setDifficulty" style="text-align:center;letter-spacing:2px;color:#cdb978;">DIFFICULTY: NORMAL · CHOSEN AT NEW GAME</div>
-      <div class="setRow"><label for="setPace">GAME PACE</label><input type="range" id="setPace" min="50" max="100" step="5"><span id="setPaceV">100</span></div>
-      <div class="setNote">GAME PACE slows everything alike: you, every Minotaur, shots, stuns, powerups and the versus clock. It changes the feel, not the fairness. Scores set at other paces are not comparable.</div>
       <button class="pauseBtn" id="pbAim">AIM LINE: ON</button>
       <button class="pauseBtn" id="setFs">FULLSCREEN: OFF</button>
       <button class="pauseBtn" id="setIntro">OPENING VIDEO: ALWAYS</button>
@@ -1406,8 +1404,8 @@ const wk=(r,c)=>inB(r,c)&&(grid[r]?.[c]!==WALL||(_enemyPathing&&_secretDoorCells
 const SETTINGS_KEY='labyrinth_settings';
 const MUSIC_BASE_GAIN=0.35; // the music bus at full MUSIC volume
 const GAME_VERSION='1.1.0'; // shown in SETTINGS, INFO. Keep in step with desktop/package.json.
-const SETTINGS={master:1,music:1,sfx:1,steps:1,intro:'always',introSeen:false,hornDots:true,pace:1}; // pace: GAME PACE, 0.5 to 1, the speed of the whole world (docs/HORNFALL_MASTER.md (GAME_PACE)) // intro: the opening video (docs/HORNFALL_MASTER.md (OPENING_VIDEO))
-(function(){ try{ const o=JSON.parse(localStorage.getItem(SETTINGS_KEY)||'{}'); for(const k of ['master','music','sfx','steps']) if(typeof o[k]==='number'&&isFinite(o[k])) SETTINGS[k]=Math.max(0,Math.min(1,o[k])); if(o.intro==='first'||o.intro==='off') SETTINGS.intro=o.intro; if(o.introSeen===true) SETTINGS.introSeen=true; if(o.hornDots===false) SETTINGS.hornDots=false; if(typeof o.pace==='number'&&isFinite(o.pace)) SETTINGS.pace=Math.max(0.5,Math.min(1,o.pace)); }catch(e){} })();
+const SETTINGS={master:1,music:1,sfx:1,steps:1,intro:'always',introSeen:false,hornDots:true,pace:0.75}; // pace: GAME PACE, the speed of the whole world, fixed at 75 percent (docs/HORNFALL_MASTER.md (GAME_PACE)); not read from storage // intro: the opening video (docs/HORNFALL_MASTER.md (OPENING_VIDEO))
+(function(){ try{ const o=JSON.parse(localStorage.getItem(SETTINGS_KEY)||'{}'); for(const k of ['master','music','sfx','steps']) if(typeof o[k]==='number'&&isFinite(o[k])) SETTINGS[k]=Math.max(0,Math.min(1,o[k])); if(o.intro==='first'||o.intro==='off') SETTINGS.intro=o.intro; if(o.introSeen===true) SETTINGS.introSeen=true; if(o.hornDots===false) SETTINGS.hornDots=false; }catch(e){} })();
 function settingsSave(){ try{ localStorage.setItem(SETTINGS_KEY,JSON.stringify(SETTINGS)); }catch(e){} }
 function applyVolumes(){ try{ if(masterGain) masterGain.gain.value=SETTINGS.master; if(sfxGain) sfxGain.gain.value=SETTINGS.sfx; if(musicGain) musicGain.gain.value=MUSIC_BASE_GAIN*SETTINGS.music; }catch(e){} }
 // A controller (see the GAMEPAD block lower down). mx,my: the left stick this frame. moving: it is pushed.
@@ -15204,13 +15202,7 @@ function settingsFill(){
     if(el) el.value=Math.round(SETTINGS[k]*100);
     if(v) v.textContent=Math.round(SETTINGS[k]*100);
   }
-  try{ const pe=document.getElementById('setPace'), pv=document.getElementById('setPaceV'); if(pe) pe.value=Math.round(SETTINGS.pace*100); if(pv) pv.textContent=Math.round(SETTINGS.pace*100); }catch(e){}
   fsLabel();
-}
-function paceSet(pct){
-  SETTINGS.pace=Math.max(0.5,Math.min(1,Math.round((+pct||100)/5)*5/100));
-  settingsSave();
-  try{ const pv=document.getElementById('setPaceV'); if(pv) pv.textContent=Math.round(SETTINGS.pace*100); }catch(e){}
 }
 function settingsSet(k,pct){
   SETTINGS[k]=Math.max(0,Math.min(1,(+pct||0)/100));
@@ -15245,7 +15237,6 @@ function closeSettings(){
     // let him hear the level he chose
     el.addEventListener('change',()=>{ try{ if(k==='steps') playSound('step_stone',0.8*SETTINGS.steps); else if(k!=='music') playSound('equip_click',0.8); }catch(e){} });
   }
-  { const pe=document.getElementById('setPace'); if(pe) pe.addEventListener('input',()=>paceSet(pe.value)); }
   on('setFs',fsToggle);
   on('creditsClose',closeCredits);
   on('setCredits',openCredits);
