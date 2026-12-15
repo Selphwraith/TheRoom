@@ -5188,6 +5188,7 @@ const SOUND_FILES={
   player_death:    'sounds/player_death.mp3',    // caught
   achievement:     'sounds/achievement.mp3',     // achievement banner
   heartbeat_low:   'sounds/heartbeat_low.mp3',   // one lub-dub, repeated while one hit from death after being hurt
+  blind_heartbeat: 'sounds/blind_heartbeat.mp3', // a person's Blind One hears an adventurer's heart beat as he moves: one soft thump per beat (chapter BLIND_SIGHT_DESIGN)
   blink_whoosh:    'sounds/blink_whoosh.mp3',    // the blink powerup teleports you
   door_creak:      'sounds/door_creak.mp3',      // a heavy wooden door groans as it is forced: a low, rising creak (the start of a hold)
   door_open:       'sounds/door_open.mp3',       // a heavy stone door grinds open (secret doors, the exit when the key is taken)
@@ -5373,6 +5374,7 @@ SOUND_STANDIN.player_death=()=>synthBuf(1.3,t=>{
 SOUND_STANDIN.achievement=()=>synthBuf(1.0,t=>_bell(t,0,1318.5,5,0.4)+_bell(t,0.13,1568,5,0.4)+_bell(t,0.26,1975.5,3.5,0.45));
 // a low-passed noise source: 'a' near 0 is a dull rumble, near 1 is bright hiss (stateful, called once per sample, in order)
 function _lpNoise(){ let y=0; return a=>{ y+=((Math.random()*2-1)-y)*a; return y; }; }
+SOUND_STANDIN.blind_heartbeat=()=>synthBuf(0.3,t=>_note(t,0,78,22,0.7)+_note(t,0,156,30,0.35)+_note(t,0.11,66,26,0.4)+_note(t,0.11,132,34,0.2)); // a soft double thump, quieter than the player's own heartbeat
 SOUND_STANDIN.heartbeat_low=()=>synthBuf(0.55,t=>
   // lub ... dub: a thump with a little body so a phone speaker (which cannot play the lowest note) still carries it
   _note(t,0,62,26,0.8)+_note(t,0,124,34,0.45)+_note(t,0,180,60,0.2)
@@ -14154,6 +14156,9 @@ function update(dt){
     if(Math.sqrt((pr.x-pr.ox)*(pr.x-pr.ox)+(pr.y-pr.oy)*(pr.y-pr.oy))>pr.def.range*T*1.3*(pr.rangeMult||1)) projectiles.splice(i,1);
   }
 
+  // A Blind One cannot hear while a bell rings, nor for BLIND.DEAF_MS after it stops (chapter BLIND_SIGHT_DESIGN)
+  { const ringing=!!blindBell(); if(_bellGrid!==grid){ _bellGrid=grid; _bellWas=false; } if(_bellWas&&!ringing) for(const e of enemies) if(e.vDef&&e.vDef.soundHunter) e._deafLeft=BLIND.DEAF_MS; _bellWas=ringing;
+    for(const e of enemies) if(e._deafLeft>0) e._deafLeft=Math.max(0,e._deafLeft-dt); }
   // Tick noisemaker traps — lure sound-hunting enemies while active
   for(let i=traps.length-1;i>=0;i--){
     const tr=traps[i];
@@ -15289,6 +15294,126 @@ function difficultyPicked(d){
 // ═══════════════════════════════════════
 // FOG OF WAR
 // ═══════════════════════════════════════
+// ─── The Blind One's screen (docs/HORNFALL_MASTER.md (BLIND_SIGHT_DESIGN)) ───
+// A person who steers a Blind One (Hunter Mode, versus) plays on a black screen. The walls near him show as thin lines
+// while a sonar pulse crosses them, an adventurer who moves is a beating heart (exact within 14 tiles, a blurred one
+// farther off, anywhere on the map), a ringing noisemaker blacks all of it out except a pointer to the bell, and
+// BLIND.DEAF_MS of black follow it. blindPlan() works out what is lit (no drawing, so it can be tested);
+// drawBlindSight() paints it on the fog canvas, over the world.
+const BLIND={RANGE:7,TRAVEL_MS:900,FADE_MS:1500,WALK_MS:1000,STILL_MS:2500,MAX_PULSES:3,HEAR_MS:1200,PIN:14,SHIFT:20,REROLL_MS:3000,
+  BEAT_MS:800,BEAT_RUN_MS:550,DEAF_MS:10000,BODY_A:0.15,SOUNDS:3};
+let _bellWas=false, _bellGrid=null;
+const _bs={E:null,grid:null,pulses:[],lastAt:-1e9,lastR:-1,lastC:-1,lastMoveAt:-1e9,adv:new WeakMap(),bell:null};
+function blindMino(){ return enemies.find(e=>e&&e._human&&e.alive!==false)||null; }
+function blindSightOn(){ const E=blindMino(); return !!E&&!!E.vDef&&!!E.vDef.soundHunter&&!!Wits.mine(E); }
+function blindAdvs(){ return (vsMode&&VS)?players.filter(playerIn):((P&&playerIn(P))?[P]:[]); }
+function blindBell(){ return traps.find(t=>t.def&&t.def.isNoisemaker&&t.active)||null; }
+// Is this Blind One's hearing gone: a bell rings, or the 10 s after one
+function blindDeaf(E){ return !!blindBell()||((E&&E._deafLeft)||0)>0; }
+// What a Blind One hears of one adventurer: 'exact' (the heart is where he is), 'blur' (a dim one near him) or nothing.
+// Only what moved in the last HEAR_MS, never a shadowed adventurer, nothing while it is deaf.
+function blindHear(E,pl,movedAgo){
+  if(!E||!playerIn(pl)||blindDeaf(E)||vsShadowed(pl)||!(movedAgo<BLIND.HEAR_MS)) return null;
+  return Math.hypot(E.r-pl.r,E.c-pl.c)<=BLIND.PIN?'exact':'blur';
+}
+// The wall edges one pulse has crossed and not yet let fade, in six brightness steps (world pixels, one array of
+// x0,y0,x1,y1 per step). Only the sides of a wall that face a floor tile, within RANGE tiles of the pulse.
+function blindWallSegs(p,now){
+  const R=BLIND.RANGE, b=[[],[],[],[],[],[]], pr=Math.floor(p.y/T), pc=Math.floor(p.x/T);
+  const r0=Math.max(0,pr-R-1), r1=Math.min(ROWS-1,pr+R+1), c0=Math.max(0,pc-R-1), c1=Math.min(COLS-1,pc+R+1);
+  for(let r=r0;r<=r1;r++){ const row=grid[r]; if(!row) continue;
+    for(let c=c0;c<=c1;c++){
+      if(row[c]!==WALL) continue;
+      const x=c*T, y=r*T;
+      for(let s=0;s<4;s++){
+        const nr=r+(s===0?-1:s===1?1:0), nc=c+(s===2?-1:s===3?1:0);
+        if(!inB(nr,nc)||grid[nr][nc]===WALL) continue;
+        const ax=s>=2?x+(s===3?T:0):x, ay=s<2?y+(s===1?T:0):y, bx=s>=2?ax:x+T, by=s<2?ay:y+T;
+        const d=Math.hypot((ax+bx)/2-p.x,(ay+by)/2-p.y)/T; if(d>R) continue;
+        const age=now-(p.t+(d/R)*BLIND.TRAVEL_MS); if(age<0||age>=BLIND.FADE_MS) continue;
+        const a=(1-age/BLIND.FADE_MS)*(1-0.5*d/R);
+        b[Math.min(5,Math.floor(a*6))].push(ax,ay,bx,by);
+      }
+    }
+  }
+  return b;
+}
+// A blurred heart: the adventurer's tile moved up to SHIFT tiles, kept on floor and in the maze, drawn again every REROLL_MS
+function blindBlur(h,pl,now){
+  if(h.blurAt===undefined||now-h.blurAt>=BLIND.REROLL_MS||h.blurFor!==grid){
+    h.blurAt=now; h.blurFor=grid; let r=pl.r, c=pl.c;
+    for(let i=0;i<14;i++){ const a=Math.random()*Math.PI*2, d=Math.sqrt(Math.random())*BLIND.SHIFT, rr=Math.round(pl.r+Math.sin(a)*d), cc=Math.round(pl.c+Math.cos(a)*d); if(inB(rr,cc)&&grid[rr][cc]!==WALL){ r=rr; c=cc; break; } }
+    h.blurR=r; h.blurC=c;
+  }
+  return {r:h.blurR,c:h.blurC};
+}
+// What is lit this frame (null when the screen is not a blind one). `now` is performance.now().
+function blindPlan(now){
+  if(!blindSightOn()) return null;
+  const E=blindMino();
+  if(_bs.E!==E||_bs.grid!==grid){ _bs.E=E; _bs.grid=grid; _bs.pulses=[]; _bs.lastAt=-1e9; _bs.lastR=-1; _bs.lastC=-1; _bs.lastMoveAt=-1e9; }
+  const bell=blindBell(), deafLeft=E._deafLeft||0;
+  const out={quiet:!!bell||deafLeft>0, bell:bell?{r:bell.r,c:bell.c}:null, deafLeft:deafLeft, pulses:[], hearts:[], pings:[]};
+  if(out.quiet){ _bs.pulses=[]; return out; } // no pulses, no hearts: only the pointer to the bell, and then the black
+  if(E.r!==_bs.lastR||E.c!==_bs.lastC){ _bs.lastR=E.r; _bs.lastC=E.c; _bs.lastMoveAt=now; }
+  if(now-_bs.lastAt>=(now-_bs.lastMoveAt<600?BLIND.WALK_MS:BLIND.STILL_MS)){ _bs.pulses.push({x:E.rx,y:E.ry,t:now}); _bs.lastAt=now; if(_bs.pulses.length>BLIND.MAX_PULSES) _bs.pulses.shift(); }
+  _bs.pulses=_bs.pulses.filter(p=>now-p.t<BLIND.TRAVEL_MS+BLIND.FADE_MS);
+  out.pulses=_bs.pulses;
+  for(const pl of blindAdvs()){
+    let h=_bs.adv.get(pl); if(!h){ h={r:pl.r,c:pl.c,movedAt:-1e9}; _bs.adv.set(pl,h); }
+    if(h.r!==pl.r||h.c!==pl.c){ h.r=pl.r; h.c=pl.c; h.movedAt=now; }
+    const kind=blindHear(E,pl,now-h.movedAt); if(!kind) continue;
+    const at=kind==='exact'?{r:pl.r,c:pl.c}:blindBlur(h,pl,now);
+    out.hearts.push({pl:pl,kind:kind,h:h,r:at.r,c:at.c,x:kind==='exact'?pl.rx:tx(at.c),y:kind==='exact'?pl.ry:ty(at.r),run:!!pl._running});
+  }
+  if(vsMode&&VS&&VS.pings) for(const k of VS.pings){ const f=(k.until-VS.t)/VS_PING_MS; if(f>0) out.pings.push({x:tx(k.c),y:ty(k.r),f:Math.min(1,f)}); }
+  return out;
+}
+function blindHeartPath(c,x,y,s){
+  c.beginPath(); c.moveTo(x,y+s*0.9); c.bezierCurveTo(x-s*1.6,y-s*0.1,x-s*0.9,y-s*1.2,x,y-s*0.45); c.bezierCurveTo(x+s*0.9,y-s*1.2,x+s*1.6,y-s*0.1,x,y+s*0.9); c.closePath();
+}
+// A point on the screen's edge toward a world position, from the middle of the view
+function blindEdge(wx,wy,vw,vh){
+  const ang=Math.atan2(wy-(camY+vh/2),wx-(camX+vw/2)), m=Math.min(vw,vh)*0.05;
+  return {x:vw/2+Math.cos(ang)*(vw/2-m),y:vh/2+Math.sin(ang)*(vh/2-m),ang:ang};
+}
+function drawBlindSight(w,h){
+  const now=performance.now(), plan=blindPlan(now); if(!plan) return;
+  const c=fogCtx, bleed=4/viewZ, vw=viewW(), vh=viewH(), E=blindMino();
+  c.save(); c.globalCompositeOperation='source-over'; c.globalAlpha=1; c.fillStyle='#000'; c.fillRect(0,0,w,h);
+  const sx=x=>x-camX+bleed, sy=y=>y-camY+bleed, onS=(x,y,m)=>x>=camX-m&&x<=camX+vw+m&&y>=camY-m&&y<=camY+vh+m;
+  c.lineCap='round'; c.lineWidth=Math.max(1.5,T*0.07);
+  for(const p of plan.pulses){ // the walls a pulse has crossed
+    const b=blindWallSegs(p,now);
+    for(let i=0;i<6;i++){ const a=b[i]; if(!a.length) continue;
+      c.strokeStyle='rgba(170,215,255,'+(0.3+0.65*(i+1)/6).toFixed(2)+')'; c.beginPath();
+      for(let k=0;k<a.length;k+=4){ if(!onS(a[k],a[k+1],T)&&!onS(a[k+2],a[k+3],T)) continue; c.moveTo(sx(a[k]),sy(a[k+1])); c.lineTo(sx(a[k+2]),sy(a[k+3])); }
+      c.stroke(); }
+  }
+  if(E&&!plan.quiet){ c.fillStyle='rgba(200,215,230,'+BLIND.BODY_A+')'; c.beginPath(); c.arc(sx(E.rx),sy(E.ry),T*0.7,0,Math.PI*2); c.fill(); } // himself, faintly
+  let sounded=0;
+  for(const o of plan.hearts){ // a heart that beats where an adventurer moves
+    const per=o.run?BLIND.BEAT_RUN_MS:BLIND.BEAT_MS, ph=((now+(o.pl.name?o.pl.name.length*97:0))%per)/per, k=Math.max(0,1-ph*4);
+    const exact=o.kind==='exact', s=T*(exact?0.4:0.58)*(1+0.4*k), a=(exact?0.95:0.45)*(0.85+0.15*k);
+    let x=sx(o.x), y=sy(o.y), off=!onS(o.x,o.y,0), sz=s;
+    if(off){ const q=blindEdge(o.x,o.y,vw,vh); x=q.x+bleed; y=q.y+bleed; sz=s*0.7; }
+    c.fillStyle='rgba(235,45,60,'+a.toFixed(2)+')'; blindHeartPath(c,x,y,sz); c.fill();
+    if(!off&&exact&&ph<0.6){ c.strokeStyle='rgba(235,45,60,'+(0.5*(1-ph/0.6)).toFixed(2)+')'; c.lineWidth=2; c.beginPath(); c.arc(x,y,s*(1+ph*3),0,Math.PI*2); c.stroke(); c.lineWidth=Math.max(1.5,T*0.07); }
+    if(exact&&sounded<BLIND.SOUNDS&&(o.h.nextBeat||0)<=now){ o.h.nextBeat=now+per; sounded++; try{ playSoundAt('blind_heartbeat',0.45,0.05,o.pl.r,o.pl.c,16); }catch(e){} }
+  }
+  for(const g of plan.pings){ // a teammate's notice ping is a heart too
+    const x=sx(g.x), y=sy(g.y); c.fillStyle='rgba(235,45,60,'+(0.7*g.f).toFixed(2)+')'; blindHeartPath(c,x,y,T*0.3*(1+(1-g.f)*0.6)); c.fill(); }
+  if(plan.bell){ // the one thing lit while it rings: where the bell is
+    const wx=tx(plan.bell.c), wy=ty(plan.bell.r), pulse=0.6+0.4*Math.sin(now/120);
+    if(onS(wx,wy,0)){
+      for(let i=0;i<3;i++){ const ph=((now/400)+i/3)%1; c.strokeStyle='rgba(255,190,40,'+((1-ph)*0.8*pulse).toFixed(2)+')'; c.lineWidth=Math.max(2,T*0.1*(1-ph)); c.beginPath(); c.arc(sx(wx),sy(wy),T*(0.5+ph*2.2),0,Math.PI*2); c.stroke(); }
+      c.fillStyle='rgba(255,200,60,'+(0.9*pulse).toFixed(2)+')'; c.beginPath(); c.arc(sx(wx),sy(wy),T*0.18,0,Math.PI*2); c.fill();
+    } else { const q=blindEdge(wx,wy,vw,vh), hh=T*0.4; c.save(); c.translate(q.x+bleed,q.y+bleed); c.rotate(q.ang); c.globalAlpha=0.6+0.4*pulse; c.fillStyle='rgba(255,190,40,0.95)';
+      c.beginPath(); c.moveTo(hh*1.5,0); c.lineTo(-hh*0.7,-hh*0.7); c.lineTo(-hh*0.25,0); c.lineTo(-hh*0.7,hh*0.7); c.closePath(); c.fill(); c.restore(); }
+  }
+  if(plan.deafLeft>0&&!plan.bell){ c.fillStyle='rgba(150,150,150,0.5)'; c.fillRect(bleed,h-3-bleed,(w-2*bleed)*Math.min(1,plan.deafLeft/BLIND.DEAF_MS),3); } // how long the black lasts
+  c.restore();
+}
 function drawFog(){
   if(!fogCv.width||!fogCv.height) return;
   // Everything on the fog canvas is placed in world-sized units and scaled by the view zoom
@@ -15296,6 +15421,7 @@ function drawFog(){
   const w=fogCv.width/viewZ+1,h=fogCv.height/viewZ+1;
   fogCtx.clearRect(0,0,w,h);
 
+  if(blindSightOn()){ drawBlindSight(w,h); return; } // a person's Blind One plays on a black screen (chapter BLIND_SIGHT_DESIGN)
   if(hunterMode) return; // the Minotaur is the hunter: no fog, the whole maze and the prey are in sight
   if(vsMinoSide()){ vsDrawDots(); return; } // a Minotaur knows its labyrinth: no fog, only what it hears
   const innerR=(FOG_INNER_TILES+fogBonus())*T;
