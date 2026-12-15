@@ -2636,6 +2636,7 @@ Alex: at pace 75 the game feels slow to him. A burst of speed that costs somethi
 #### As built (branch `run-charge`, 15 Dec 2026)
 Alex's answers: a wall one tile thick breaks; AI Minotaurs do not charge in the normal game yet (later, as the tiers climb); the phone runs at the edge of the stick.
 - **Run** (`RUN`, `runWanted`, `stamTick`, `stamMax`): SHIFT, the left trigger, or the stick past 85 percent (the nub gets a gold ring). 1.45 times a walk; 3 s of stamina, paid only on frames he really moved; refills in 5 s after 1 s of not running; an empty bar means walking until it is back to a quarter.
+- **On a phone running is a RUN button (🏃), not the edge of the stick** (branch `run-button`, 15 Dec 2026). Alex: the edge was too small a movement, and it made not running hard. `#runBtn` sits to the left of the fire button, clear of the hotbar; a tap turns running on (it lights gold), another turns it off, and running out of breath turns it off by itself (`RUNBTN`, `runBtnSet`). The stick only walks. SHIFT and the left trigger are unchanged.
 - **The bar** is drawn **under his feet**, only while it is not full (green, gold while running, red while out of breath). The design said under the HP dots; under the feet needs no room in the status row and is where the eyes are.
 - **ENDURANCE** is a permanent perk (`endurance`, 3 stacks, 1 s each). It does not count in the daily, versus or Hunter Mode.
 - **Bots and the prey** run when fleeing and for the last 8 squares to the exit, on the same bar.
