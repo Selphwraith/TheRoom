@@ -27,6 +27,7 @@ The whole design, in one file. Every system has one chapter. To work on a system
   - [MAGIC_MIRROR_DESIGN](#magic_mirror_design)
   - [MINOTAUR_VOICES_DESIGN](#minotaur_voices_design)
   - [MULTIPLAYER_DESIGN](#multiplayer_design)
+  - [PREY_AI_DESIGN](#prey_ai_design)
   - [LAZY_LOADING](#lazy_loading)
 - [PART 4: SOUND, ART, VIDEO AND CREDITS](#part-4-sound-art-video-and-credits)
   - [SOUNDS](#sounds)
@@ -2418,9 +2419,109 @@ Tests: `tests/versus.test.js` (15). Title screen: **VERSUS (4 v 4, BOTS)**. Ever
 | Step | What | Model |
 |---|---|---|
 | 2 | Measure and tune with many mazes: bot skill, Minotaur pace, head start, disc size, clock, points, gold | Sonnet |
-| 2b | Bots that fight and pick up; items for the other adventurers | Fable |
+| 2b | Bots that fight and pick up; items for the other adventurers | Fable (designed in chapter `PREY_AI_DESIGN`) |
 | 3 | Over the net, one human a side (relay, host authority, `pl.input`) | Fable |
 | 4 | Four humans a side | Fable |
+
+---
+
+### PREY_AI_DESIGN
+
+*A smarter human for Hunter Mode and for the versus bots (design only, 14 Dec 2026, no code changed)*
+
+Alex: the human in Hunter Mode is "extremely dumb". He does not want a prey that only runs from the Minotaur. He wants the Hunter Mode human and the versus bot adventurers to **use items, set traps, gather coin, and buy things** (in versus, at the merchant between rounds). This chapter says what they do today, what the new brain is, how each item is used, and the order to build it. **Nothing here is built until Alex says "go".**
+
+#### What they do today
+
+- **One brain for both.** `huntPreyInput` drives the Hunter Mode prey and every versus bot. It has three moods: *threatened* (a Minotaur seen, or heard within 9 tiles in versus, in the last 3 s: run for the exit along a path that costs tiles near the Minotaur), *knows the exit* (walk there, now and then pause), and *lost* (explore a far tile it has not been near). Versus adds "go and free a captive" and a flee goal that is held for 3.5 s (`vsBotPath`).
+- **Skill is one number.** `preySkill()`: from the profile's high score in Hunter Mode (0.15 to 1, plus 0.06 per depth), a fixed 0.8 in versus. It sets how far the prey sees (8 to 12 tiles), how near a Minotaur makes it afraid, and how often it hesitates. Nothing else.
+- **No items at all.** The pickup code runs only for the person (`isMe()`); in Hunter Mode "items pass through" the prey. A bot never picks up a coin, weapon, powerup, pickaxe or key, never fires, never lays a mine, never reads a stone. The Hunter Mode prey gets free `speed` and `shadow` gear by depth (`_preyGear`) and nothing it chooses.
+- **Versus bots shop at random.** At the merchant a bot adventurer rolls 60 percent for Extra HP and for Fleet Foot only; a Minotaur bot rolls 50 percent for each ability it can afford and takes a random kind. Gold earned in a round is never gathered by bots, so nobody has any reason to spend carefully.
+- **Why it feels dumb:** it only ever has one idea (go to the exit, away from the horns), it has no memory of anything it passed, and it has no way to hurt, slow or trick the Minotaur, so a human Minotaur simply walks it down.
+
+#### The new brain: pick a goal, keep it, do it
+
+Replace the three moods with a small set of **goals** that a scorer picks between every half second or so (a goal is kept at least 2 s, so there is no dithering). All of it lives in one place, `Wits` (name to be settled), used by both the Hunter Mode prey and the bots. No second copy.
+
+| Goal | What it does | Picked when |
+|---|---|---|
+| ESCAPE | Go to the exit (shared find in versus) | The exit is known and the way is not blocked |
+| EXPLORE | Go to the nearest unseen part, away from known danger | The exit is not known |
+| LOOT | Fetch a coin pile, weapon, powerup, pickaxe or key it has **seen** | The prize is worth more than the detour, and no Minotaur is near it |
+| ARM | Use or swap an item (see the table below) | A tool is held and the moment is right |
+| TRAP | Lay a mine, noisemaker or dynamite where the Minotaur will pass | A Minotaur is chasing, a corridor is behind it, and it has the tool |
+| FIGHT | Stun the Minotaur and run | A stun weapon is ready and the Minotaur is in line and in range |
+| FLEE | Today's flee, now with the new tricks (pickaxe through a wall, lure with a noisemaker) | A Minotaur is close |
+| RESCUE | Free a captive teammate (versus) | Nearest free teammate, as today |
+
+**Honest knowledge.** The brain knows only what it has been near: items within the fog radius it would have as a person, the Minotaur it sees or hears, the exit when it comes into sight (or a teammate shares it). It remembers what it saw (a list of seen items and spots) for a while, longer at high skill. No wall hacks, no reading the Minotaur's path. A person who hunts it should be able to read what it is doing and beat it by cleverness, not by luck.
+
+**Skill gates the tricks, not just the eyes.** At the bottom of the ladder the prey picks things up and runs. Higher up it fights when cornered, then sets traps, then baits and pickaxes through walls. So a new Hunter Mode player meets a prey that is merely greedy, and a 25,000 point player meets one that mines the corridor behind it. The same number gives versus bots their level (0.8 today, a knob for the balance pass).
+
+#### How each item is used
+
+| Item | The bot's rule |
+|---|---|
+| Gold pile | Fetch when seen, the detour is short and no Minotaur is within the danger radius of it. In versus the gold is the bot's own for the next merchant. In Hunter Mode it feeds the prey's spending (below) |
+| Knife, club, torch (melee, stun 1.4 to 2.4 s) | Strike a Minotaur that is adjacent and facing it, only if the way out is clear, then run. Never swing first |
+| Bow, crossbow, stun bow (ranged, stun 3.2 to 6 s) | Shoot when the Minotaur is in one of the 8 firing lines, in range, with line of sight, and approaching. A Minotaur is two squares wide, so aim at its middle. Keep the stun bow for when it is close. Skill sets reaction time and a small aim error |
+| Mine (stun 6 s) | Lay it in a corridor 2 to 4 squares behind itself while fleeing, on the square the Minotaur's own path will use. Camouflage it (the 2 s hold) only when no Minotaur is near |
+| Noisemaker | Lay it far from the Minotaur and away from its own route to pull the Minotaur toward the noise; also to buy time for a teammate who is being freed |
+| Dynamite | Open a short cut through a wall when chased and the cut leads toward the exit; or lay it behind in a corridor. To be checked in the code before it is promised: what the blast does to a Minotaur |
+| Pickaxe | When the straight way through one wall saves more than about 6 squares over the walk, the Minotaur is not within 6 squares, and the wall is not locked. The hole is one square wide, so a two by two Minotaur cannot follow: a real escape |
+| Haste, shadow and other powerups | Take them when seen. Use haste when a Minotaur is within 6 squares, shadow when one is hunting it |
+| Seeing stone, x-ray | Use at the start of exploring |
+| Exit key | Pick up and carry to the door when the exit is sealed |
+
+Every action is a real action of the game (the same functions a person's button calls), so a trap, a shot or a pickaxe works for a bot exactly as for me: no special bot rules.
+
+#### Hunter Mode: what changes for the person
+
+- The prey gets **its own pickups on the map** (coin, tools), seen the same way and fetched by its brain, instead of free gear by depth. The free gear stays as a floor so deep hunts stay hard.
+- The prey **spends**. Between the rounds of a multi-round hunt it keeps the gold it gathered and spends it on a short list (a weapon, a mine, speed), the way a versus bot does at the merchant. That is the Hunter Mode form of "purchase things in between".
+- **The Minotaur the person steers needs counterplay and warnings.** A mine lands with an audible click and a glint if it is not camouflaged, a bolt shows its line, a noisemaker is heard from its place. The person's Minotaur can be stunned, so a human can lose a few seconds and learn to respect a mine. **To settle with Alex:** are the prey's mines visible to the human Minotaur (readable, fairer) or hidden when the prey hides them (as a person's own mines are)?
+- **Never unwinnable.** Caps per hunt so it cannot turn into a wall of traps: at most 2 mines laid at a time, one noisemaker, a rate limit on shots, and none of it before the first 8 seconds. All as knobs in one table.
+
+#### Versus: the merchant and the round
+
+- **Spend with a plan.** An adventurer bot buys by a list, in order: a weapon it can use (bow, or a stun bow if it can afford it), a mine or two, then Extra HP, Fleet Foot, Compass or Pickaxe as the gold allows. A Minotaur bot picks its kind by round (as the schedule allows) and buys the ability that goes with the kind (Scout: Far Sight; Bruiser: Bull Rush; Tactician: Tracker's Stone and Listening Horn), not at random.
+- **Gold means something.** Bots loot during the round, so a bot that gathered 150 gold spends it, and a bot that hid in a corner has nothing. Gold carries inside the match only (as the design already says).
+- **Team play, small.** Split up to explore different parts, so the team finds the exit sooner; one bot lays a noisemaker as a decoy while another slips by; a bot with a pickaxe or a bow stays near a teammate who is being freed. All small rules on top of the goals, each a knob.
+- **The Minotaur bots get smarter too, in a second pass:** they already guess the exit from the hint disc; the next step is to remember where a bot adventurer was last seen and sweep that region, and to go round a mine they have seen.
+
+#### What has to change in the code
+
+- **Per-player items.** The pickup, the stash, the hotbar and the fire functions assume one adventurer (`isMe()`, a single hotbar). Each adventurer needs his own weapons and slots, as `PLAYER_CTX` already holds his powerups. This is the biggest part of step A and the reason it is a Fable job.
+- **Bots press the same buttons.** `playerFire`, the mine placing, `playerInteract` (dig, camouflage) get a bot caller that passes the bot's own aim and facing.
+- **A seen list per player** for the memory above, kept in the player context.
+- **One test harness.** A bots against bots simulation that reports, per maze size and per skill: escapes per round, captures, items used, traps that stunned something. The balance numbers come from it, not from feel.
+
+#### Build order (each its own branch off `origin/main`)
+
+| Step | What | Model |
+|---|---|---|
+| A | Per-player items; the brain's goals ESCAPE, EXPLORE, LOOT, FLEE rewritten into `Wits` with a seen list; bots pick up coin, weapons, powerups, pickaxe, key; Hunter Mode prey picks up too. No fighting yet | Fable |
+| B | FIGHT: melee and ranged; powerups used; skill gates and reaction time; warnings for the person's Minotaur | Fable |
+| C | TRAP and the pickaxe shortcut: mine, noisemaker, dynamite, dig; the caps and knobs table | Fable |
+| D | Shopping brains: versus merchant plans for both sides; the Hunter Mode prey's gold and between round buying | Sonnet |
+| E | Team play and the Minotaur bots' sweep and mine avoidance | Fable |
+| F | Measure with the simulation and tune (this is step 2 of `MULTIPLAYER_DESIGN` for the bots) | Sonnet |
+
+Step A on its own already makes the prey look alive (it collects things and is no longer a ghost that ignores the map). Steps B and C are where it stops being easy to catch.
+
+#### Rules to remember (for whoever builds it)
+
+- One brain, one place. A trick is a goal with a score and a gate, not an `if` buried in the movement code.
+- The bot never knows more than its fog, ears and shared finds.
+- Every item action calls the function a person's button calls.
+- Every number (detour size, danger radius, trap caps, reaction time, aim error) is a named constant in one table, so the balance pass changes numbers, not code.
+- New dialogue, toasts and labels follow the usual rules: no em or en dashes.
+
+#### Not decided (needs Alex)
+
+1. Are the prey's laid mines visible to the human Minotaur, or hidden when the prey camouflages them?
+2. Is it right that the level of tricks follows the profile's skill ladder in Hunter Mode (greedy runner at the bottom, trap layer at the top)?
+3. Start with step A (items and coin), or with something the person will notice sooner, such as fighting (B)? A is the base the others need, so A first is the recommendation.
 
 ---
 
