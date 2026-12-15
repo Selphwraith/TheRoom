@@ -6244,6 +6244,8 @@ var PX=(function(){
   const CYCLE={walk:0.7,idle:1.6}, CYCLE_OTHER=0.8;
   const PREF={south:0,north:1,east:2,west:3};
   const reg={};
+  // A facing drawn as the mirror of another: the club's west rows carry it over the shoulder, which jumps against the idle (Alex, 15 Dec 2026)
+  const MIRROR={player_club:{left:'right',west:'east'}};
 
   // LAZY (docs/HORNFALL_MASTER.md (LAZY_LOADING)): registering a sheet only records its layout.
   // The picture is downloaded the first time something asks ready(id) or
@@ -6339,7 +6341,8 @@ var PX=(function(){
   // Pixellab canvas size comes out the same size in the maze.
   function draw(c,id,name,dir,t,footX,footY,figH,o){
     const e=reg[id]; if(!e||!e.ok) return false;
-    const r=rect(id,name,dir,t,o); if(!r) return false;
+    const mf=MIRROR[id]&&MIRROR[id][dir]; // this facing is drawn as another one turned about
+    const r=rect(id,name,mf||dir,t,o); if(!r) return false;
     o=o||{};
     const L=e.L;
     const sc=(figH/((L.fig&&L.fig[1])||L.char[1]))*(L.scale||1);
@@ -6347,12 +6350,14 @@ var PX=(function(){
     c.save();
     c.imageSmoothingEnabled=sc<1; // crisp pixels when enlarged; smooth when shrunk so rows don't drop out
     if(o.alpha!=null) c.globalAlpha=o.alpha;
+    const dx=Math.round(footX-L.cell[0]/2*sc);
+    if(mf){ c.translate(2*dx+L.cell[0]*sc,0); c.scale(-1,1); }
     c.drawImage(e.img,r.sx,r.sy,r.sw,r.sh,
-      Math.round(footX-L.cell[0]/2*sc),Math.round(footY-(foot-r.bob)*sc),L.cell[0]*sc,L.cell[1]*sc);
+      dx,Math.round(footY-(foot-r.bob)*sc),L.cell[0]*sc,L.cell[1]*sc);
     c.restore();
     return true;
   }
-  return {register,loadAll,want,failed,asked,has,ready,sector,nearest,frames,duration,rect,draw,DIRS8,_reg:reg};
+  return {register,loadAll,want,failed,asked,has,ready,sector,nearest,frames,duration,rect,draw,DIRS8,MIRROR,_reg:reg};
 })();
 
 // ── Which Pixellab sheet an actor draws from (null = use the old sheets) ──
@@ -13086,7 +13091,8 @@ function showOverlay(type,reason=''){
       +`</p>`+
       `<button id="btnStart">${offerLevelUp?'LEVEL UP &amp; SHOP':'VISIT MERCHANT'}</button>`+
       `<button id="btnSkipShop" style="margin-top:4px;padding:7px 20px;background:transparent;border:1px solid var(--dim);color:var(--dim);font-family:'Cinzel',serif;font-size:10px;letter-spacing:3px;cursor:pointer;">SKIP — NEXT RUN</button>`+
-      `<button id="btnShare" style="margin-top:4px;padding:5px 16px;background:transparent;border:1px solid rgba(255,255,255,.2);color:var(--dim);font-family:'Cinzel',serif;font-size:8px;letter-spacing:2px;cursor:pointer;border-radius:3px;">📋 COPY RUN</button>`;
+      `<button id="btnShare" style="margin-top:4px;padding:5px 16px;background:transparent;border:1px solid rgba(255,255,255,.2);color:var(--dim);font-family:'Cinzel',serif;font-size:8px;letter-spacing:2px;cursor:pointer;border-radius:3px;">📋 COPY RUN</button>`+
+      `<button id="btnEndTitle" style="margin-top:8px;padding:6px 18px;background:transparent;border:1px solid rgba(255,255,255,.2);color:var(--dim);font-family:'Cinzel',serif;font-size:9px;letter-spacing:3px;cursor:pointer;border-radius:3px;">QUIT TO TITLE</button>`;
     document.getElementById('btnSkipShop').addEventListener('click',()=>{ov.style.display='none';pendingPerks={};pendingContracts=[];initGame();});
     document.getElementById('btnSkipShop').addEventListener('touchend',e=>{e.preventDefault();ov.style.display='none';pendingPerks={};pendingContracts=[];initGame();});
   } else {
@@ -13119,7 +13125,7 @@ function showOverlay(type,reason=''){
       `<button id="btnDeathAch" style="padding:5px 12px;background:transparent;border:1px solid rgba(255,255,255,.2);color:var(--dim);font-family:'Cinzel',serif;font-size:8px;letter-spacing:2px;cursor:pointer;border-radius:3px;">🏆 ACHIEVEMENTS</button>`+
       `<button id="btnDeathLb" style="padding:5px 12px;background:transparent;border:1px solid rgba(255,255,255,.2);color:var(--dim);font-family:'Cinzel',serif;font-size:8px;letter-spacing:2px;cursor:pointer;border-radius:3px;">🏅 LEADERBOARD</button>`+
       `<button id="btnShare" style="padding:5px 12px;background:transparent;border:1px solid rgba(255,255,255,.2);color:var(--dim);font-family:'Cinzel',serif;font-size:8px;letter-spacing:2px;cursor:pointer;border-radius:3px;">📋 COPY RUN</button>`+
-      `</div>`;
+      `</div>`+`<button id="btnEndTitle" style="margin-top:8px;padding:6px 18px;background:transparent;border:1px solid rgba(255,255,255,.2);color:var(--dim);font-family:'Cinzel',serif;font-size:9px;letter-spacing:3px;cursor:pointer;border-radius:3px;">QUIT TO TITLE</button>`;
     const dAch=document.getElementById('btnDeathAch');
     const dLb=document.getElementById('btnDeathLb');
     if(dAch) dAch.addEventListener('click',()=>openAchievements());
@@ -15062,7 +15068,12 @@ function drawFog(){
 
 function drawPlayerOnFog(){
   const bleed=4/viewZ;
-  const x=P.rx-camX+bleed, y=P.ry-camY+bleed;
+  // Drawn in world space, as drawPlayer does, so both pictures round to the same pixel. (They used to round in
+  // different spaces and sat up to a pixel apart: a faint second outline, plain on a big screen.)
+  fogCtx.save(); fogCtx.translate(-camX+bleed,-camY+bleed);
+  try{ drawPlayerOnFogAt(P.rx,P.ry); } finally { fogCtx.restore(); }
+}
+function drawPlayerOnFogAt(x,y){
   const drawSize=T*1.2;
   const alpha=(P.invincible&&Math.floor(Date.now()/80)%2===0)?0.35:1;
   const pose=pxPlayerPose(), pxId=pose.id;
@@ -15096,6 +15107,15 @@ function drawPlayerOnFog(){
   fogCtx.fillStyle='#180e04';fogCtx.fillRect(hs*.05,-hs*.8,hs*.06,hs*.06);
   fogCtx.globalAlpha=1;
   fogCtx.restore();
+}
+// QUIT TO TITLE on the screen after a run (escaped or devoured). The run is already over and counted, so nothing is lost.
+function quitToTitleAfterRun(){
+  if(dailyMode){ dailyMode=false; _dailyDate=null; }
+  try{ setGameControlsActive(false); }catch(e){}
+  phase='MENU';
+  try{ startMusicTrack('menu'); }catch(e){}
+  buildTitleScreen();
+  document.getElementById('ov').style.display='flex';
 }
 function buildTitleScreen(){
   const ov=document.getElementById('ov');
@@ -15451,6 +15471,7 @@ function wireOvButtons(){
     if(id==='btnHunter'){openHunterSelect();return;}
     if(id==='btnVersus'){vsStart();return;}
     if(id==='btnDailyBack'){buildTitleScreen();document.getElementById('ov').style.display='flex';return;}
+    if(id==='btnEndTitle'){quitToTitleAfterRun();return;}
 
     if(id==='btnStart'){
       const isWin=newOv.querySelector('#btnSkipShop')!==null;

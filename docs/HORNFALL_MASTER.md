@@ -472,6 +472,7 @@ enemies) · Aegis rare (30%/run): +1 HP + haste ✅.
 | Run stats + share | win/death overlays show ⏱ time, ⭐ stuns, 🗺 tiles-from-exit (death); `_shareText` + 📋 COPY RUN via clipboard with graceful fallback | ✅ |
 | Daily Gauntlet | date-seeded generation (identical maze for everyone), tier locked III, perm/shop perks neutralized, loaner bow, gold stays in the gauntlet, one attempt burned at start, no suspends, zero progression impact, result + share on finish | ✅ |
 | Pace ghost | per-bracket best clear time on profile (`ghosts`), 👻 ±s split in status bar, NEW BEST PACE toast, neutral on restore and in dailies | ✅ |
+| Sprite outline, club west, quit after a run | `drawPlayerOnFogAt` in world space; `PX.MIRROR`; `btnEndTitle`, `quitToTitleAfterRun` | ✅ tests/pixellab.test.js, tests/roadmap.test.js + a browser look at the club both ways |
 | PC size, mine by hand, turn at a wall | `pcZoom`, `html.pc`; `vsMineSpots` / `vsMineTap` / `vsLayMine` / `vsMineFront`; `humanMinotaurStep` faces a wall | ✅ tests/versus.test.js + browser check at 720 and 1080, and a tap on a phone-size screen |
 | Bots' senses | `Wits.minos` (seen, or heard as a rough place), `Wits.cry` / `Wits.cell` (a held teammate by his cry), the exit by sight only | ✅ tests/prey_ai.test.js; sim about even before and after |
 | Versus freezes fixed | `Wits.pickup` each frame for a bot, loot with no path forgotten, `vsCampCheck` / `vsGaveUp`, spectator fast-forward removed | ✅ tests/prey_ai.test.js, tests/versus.test.js; sim: 14 rounds with a person and seven bots: 0 frozen bots and 0 Minotaurs standing 8 s near an adventurer (before: 4 rounds with a frozen bot, 1 with a Minotaur standing) |
@@ -3145,6 +3146,11 @@ Hornfall was made for a phone first. A Steam player expects a settings screen wi
 
 ##### Size on a big screen (15 Dec 2026, Alex: the UI on PC could be bigger)
 On a PC the words, bars and menus grow with the window: `pcZoom()` is the window height over 720, in steps of 0.05, from 1 to 2 (1.5 at 1080). `html.pc` sets `zoom:var(--pcz)` on the title, status bar, chips, hotbar, toasts and every menu; `calcTile` leaves that much more room above the map. The cost: the map is a little smaller on a big screen (55 pixel tiles at 1080, it was 59). A touch device is untouched (it has UI SIZE). The versus merchant list no longer shows a sideways scroll bar. Checked in Chromium at 1280x720 and 1920x1080; not yet seen on Alex's PC, and there is no setting to change it.
+
+##### Seen on the big screen, 15 Dec 2026 (branch `sprite-ghost-club`)
+- **A faint second outline of the adventurer.** He is drawn twice, under the fog and over it (`drawPlayer`, `drawPlayerOnFog`). `PX.draw` rounds to a whole pixel, and the two calls rounded in different spaces (world, and screen), so the pictures could sit a pixel apart. The fog copy is now drawn in world space too (`drawPlayerOnFogAt` under a translate), so both land on the same pixel. Minotaurs are drawn once and never had it. Not checked during a screen shake, which moves only the picture under the fog.
+- **The club facing west** is drawn as the east facing turned about (`PX.MIRROR`, read in `PX.draw`): the west rows of the sheet carry the club over the shoulder, which jumped against the idle. Only west; the two diagonal west facings are still their own rows. No art file changed.
+- **QUIT TO TITLE after a run**: the last button on the DEVOURED and ESCAPED screens (`btnEndTitle`, `quitToTitleAfterRun`). The run is already over and counted there, so nothing is lost.
 
 ##### Settings screen
 - Opened from the title menu (SETTINGS) and from the pause menu, which is Esc on a PC, the ☰ button on a phone and START on a controller. Esc, DONE, or B on a controller closes it. Opened from pause, it returns to pause.
