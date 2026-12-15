@@ -2664,6 +2664,9 @@ function startHunterRun(classId){
 // seen (w.map), the things it has seen lying there (w.seen, forgotten after a while), the Minotaur it sees or hears.
 // Every number is here, so a balance pass changes numbers, not code.
 const WITS={
+  TRAP_SKILL:0.3, MINE_MIN:3, MINE_MAX:12, MINE_GAP:4, MINE_MARGIN_MS:600, MINE_ABORT:3, // a mine: laid when a Minotaur he knows of is 3 to 12 squares off and no mine of his side lies within 4; hidden if it will take the hide time plus 0.6 s to arrive, else left in plain sight to stall it; he gives up hiding when it is within 3
+  FLEE_STICK:4, GOAL_DANGER:6, // once fleeing he keeps fleeing until it is 4 squares past the distance that started it; a rescue is left alone while a Minotaur he knows of is within 6 of the cell
+
   HEAR_ERR_MIN:2, HEAR_ERR:0.35, HEAR_EVERY_MS:1200, MINO_KEEP_MS:3000, // a Minotaur only heard is placed within 2 tiles plus 0.35 a tile of distance, guessed anew every 1.2 s; any Minotaur is remembered 3 s
   CRY_HEAR:40, CRY_ERR:0.3, CRY_ERR_MAX:8, // a held teammate's cry: heard to 40 tiles, placed within 0.3 a tile of distance (8 at most)
 
@@ -2767,7 +2770,7 @@ const Wits={
     if(e.type==='pickaxe') return (pl.perks&&pl.perks.pickaxe)?0:WITS.VAL_PICKAXE;
     if(e.type==='exitkey') return (!hunterMode&&exitLocked&&!players.some(q=>q.hasExitKey))?WITS.VAL_KEY:0;
     if(!WEAPONS[e.type]||pl.weapons.length>=WITS.MAX_WEAPONS) return 0;
-    const v=Wits.canUse(WEAPONS[e.type])?WITS.VAL_WEAPON:WITS.VAL_WEAPON_IDLE;
+    const v=(Wits.canUse(WEAPONS[e.type])||Wits.canTrap(WEAPONS[e.type]))?WITS.VAL_WEAPON:WITS.VAL_WEAPON_IDLE;
     return pl.weapons.some(x=>x.type===e.type)?v/2:v;
   },
   // The prize worth walking to now, if any. `known` is the Minotaurs he knows of ([r,c] each). A prize once chosen is kept
@@ -2816,6 +2819,46 @@ const Wits={
   // ── FIGHT (step B) ──
   // Can a bot of this skill use this weapon at all? Traps and the stone wait for step C.
   canUse(d){ if(!WITS.CAN_FIGHT||!d||d.mine||d.isSeeing||d.isSlayer) return false; return preySkill()>=(d.proj?WITS.FIGHT_RANGED_SKILL:WITS.FIGHT_MELEE_SKILL); },
+  // Is he standing still on purpose this frame (hiding a mine)? Looks at the Minotaurs he knows of first.
+  busy(pl){
+    let known;
+    if(vsMode) known=Wits.minos(pl);
+    else { const E=enemies[0], R=8+Math.round(preySkill()*4); known=[];
+      if(E&&E.alive&&!E.stunned){ const d=Math.abs(E.r-pl.r)+Math.abs(E.c-pl.c);
+        if(d<=R&&hasLOS(pl.r,pl.c,E.r,E.c)) known.push({e:E,r:E.r,c:E.c,seen:true});
+        else if(performance.now()-_preyLostSightAt<3000&&_preyKnownER>=0) known.push({e:E,r:_preyKnownER,c:_preyKnownEC,seen:false}); } }
+    return Wits.trap(pl,known);
+  },
+  canTrap(d){ return !!(WITS.CAN_FIGHT&&d&&d.mine&&!d.isNoisemaker&&!d.isDynamite&&preySkill()>=WITS.TRAP_SKILL); },
+  // ── MINES ── Called every frame for a bot and the prey. True while he stands still to hide one (the caller holds him there).
+  // He works out the time he has: how far the Minotaur he knows of is, times how long it takes a square. Enough to hide it
+  // (the same hide time a person needs): he hides it, an ambush. Not enough: he leaves it in plain sight, which stops a
+  // Minotaur to break it. His own life first: if it comes within MINE_ABORT while he hides, he leaves the mine and runs.
+  trap(pl,known){
+    const w=Wits.of(pl), now=performance.now();
+    if(phase!=='PLAY'||!pl.alive){ w.mineJob=null; return false; }
+    let near=null,nd=1e9; for(const m of known){ const d=Math.abs(m.r-pl.r)+Math.abs(m.c-pl.c); if(d<nd){ nd=d; near=m; } }
+    const j=w.mineJob;
+    if(j){
+      if(traps.indexOf(j.trap)<0||nd<=WITS.MINE_ABORT||Math.abs(j.trap.r-pl.r)+Math.abs(j.trap.c-pl.c)>1){ w.mineJob=null; return false; }
+      if(now>=j.hideAt){ j.trap.hidden=true; w.mineJob=null; for(const e of enemies) e.pathStale=true; return false; }
+      return true;
+    }
+    if(!near||nd<WITS.MINE_MIN||nd>WITS.MINE_MAX) return false;
+    if(now-w.bornAt<WITS.GRACE_MS||(vsMode&&VS&&VS.t<VS_HEAD_MS)) return false;
+    const wp=pl.weapons.find(x=>Wits.canTrap(x.def)); if(!wp) return false;
+    if(!_minoAccess||_minoAccess.length!==ROWS) computeMinoAccess();
+    if(!(_minoAccess[pl.r]&&_minoAccess[pl.r][pl.c])) return false; // a Minotaur never treads here: a mine would lie for nothing
+    if(traps.some(t=>(t.r===pl.r&&t.c===pl.c)||(t.owner==='player'&&Math.abs(t.r-pl.r)+Math.abs(t.c-pl.c)<=WITS.MINE_GAP))) return false;
+    const placed={r:pl.r,c:pl.c,owner:'player',def:wp.def,hidden:false,by:pl};
+    traps.push(placed); Wits.drop(pl,wp); w.taken.push('laid a mine');
+    try{ playSoundAt('mine_place',0.7,0,pl.r,pl.c,12); }catch(e){}
+    for(const e of enemies) e.pathStale=true;
+    const stepMs=(near.e&&near.e.moveDur)||300, eta=(nd-1)*stepMs/Math.max(0.2,SETTINGS.pace||1);
+    const hideMs=(pl.perks&&pl.perks.quickDefuse?HIDE_TIME*0.5:HIDE_TIME);
+    if(eta>=hideMs+WITS.MINE_MARGIN_MS) w.mineJob={trap:placed,hideAt:now+hideMs};
+    return !!w.mineJob;
+  },
   mine(E){ return !!E&&((hunterMode&&E._human)||(vsMode&&VS&&VS.myMino===E&&vsMinoSide())); }, // the Minotaur the person on this screen steers
   // Would a shot from him reach this Minotaur? The same walls and corners that stop a person's shot.
   clearShot(pl,E,x,y){
@@ -2970,9 +3013,16 @@ function huntPreyInput(){
   if(inLOS){ _preyKnownER=_km?_km.r:E.r; _preyKnownEC=_km?_km.c:E.c; _preyLostSightAt=now; }
   const recentlySeen=(now-_preyLostSightAt)<3000&&_preyKnownER>=0;
   const knownDist=recentlySeen?(Math.abs(P.r-_preyKnownER)+Math.abs(P.c-_preyKnownEC)):99;
-  const threatened=knownDist<=(5+Math.round(skill*4))&&!(E&&E.stunned&&E.stunTimer>1200); // he has put it down: he walks, he does not flee
+  // PRIORITIES, in this order: 1 his own life (flee), 2 a held teammate, 3 a prize, 4 the exit, 5 explore. Once he flees he
+  // keeps fleeing until it is FLEE_STICK squares past the distance that started it, so he never flips between running and a goal.
+  const _thr=5+Math.round(skill*4);
+  const threatened=(knownDist<=_thr||(P._fleeing&&knownDist<=_thr+WITS.FLEE_STICK))&&!(E&&E.stunned&&E.stunTimer>1200); // he has put it down: he walks, he does not flee
+  P._fleeing=threatened;
+  // every walk that is not a flight still goes around the Minotaurs he knows of (versus)
+  const _avoid=(vsMode&&_kn&&_kn.length)?((nr,nc)=>{ let c=0; for(const m of _kn){ const dd=Math.abs(nr-m.r)+Math.abs(nc-m.c); if(dd<7) c+=(7-dd)*9; } return c; }):null;
   if(vsMode&&VS&&VS.exitFound&&!_preyFoundExit){ _preyFoundExit=true; _preyPath=[]; _preyPlanAt=0; } // the team shares the find
-  const _resc=(!threatened&&vsMode)?vsRescueGoal():null;
+  let _resc=(!threatened&&vsMode)?vsRescueGoal():null;
+  if(_resc&&_kn&&_kn.some(m=>Math.abs(m.r-_resc[0])+Math.abs(m.c-_resc[1])<=WITS.GOAL_DANGER)) _resc=null; // a Minotaur he knows of is by the cell: not now
   // What he knows of the Minotaurs: versus, those near enough to see or hear; the hunt, where he last saw it
   const _known=vsMode?(_kn||[]).map(m=>[m.r,m.c]):(recentlySeen?[[_preyKnownER,_preyKnownEC]]:[]);
   if(!Wits.of(P).map[P.r*COLS+P.c]) Wits.look(P); // his first look about
@@ -2988,13 +3038,13 @@ function huntPreyInput(){
     // A teammate is held: go to the cell and stand there until he is free
     if(_resc[2]&&Math.abs(P.r-_resc[0])+Math.abs(P.c-_resc[1])<=1) return {x:0,y:0};
     if(now-_preyPlanAt>900||!_preyPath.length||_preyThreatened!=='r'){
-      _preyPath=astar(P.r,P.c,_resc[0],_resc[1],null,false,1)||[];
+      _preyPath=(_avoid&&astar(P.r,P.c,_resc[0],_resc[1],null,false,1,_avoid))||astar(P.r,P.c,_resc[0],_resc[1],null,false,1)||[];
       _preyPlanAt=now; _preyPathIdx=0; _preyThreatened='r';
     }
   } else if(_loot){
     // A prize he has seen and thinks worth the walk
     if(now-_preyPlanAt>900||!_preyPath.length||_preyThreatened!=='l'||P._lootRef!==_loot.ref){
-      _preyPath=astar(P.r,P.c,_loot.r,_loot.c,null,false,1)||[];
+      _preyPath=(_avoid&&astar(P.r,P.c,_loot.r,_loot.c,null,false,1,_avoid))||astar(P.r,P.c,_loot.r,_loot.c,null,false,1)||[];
       _preyPlanAt=now; _preyPathIdx=0; _preyThreatened='l'; P._lootRef=_loot.ref;
       if(_preyPath.length<2){ const _w=Wits.of(P); _w.seen.delete(_loot.ref); _w.loot=null; P._lootRef=null; _preyPath=[]; _preyThreatened=null; } // no way to it (or it is under his feet): forget it and go on, never stand still on it
     }
@@ -11856,9 +11906,9 @@ function movePlayer(dt){
   if(GP.moving){ ix=GP.mx; iy=GP.my; } // a controller's left stick or d-pad
   // Hunter Mode: P is the AI PREY — the prey AI drives it, human input is ignored here
   // (human input drives the minotaur instead, in the enemy loop).
-  if(hunterMode){ Wits.fight(P); const pv=huntPreyInput(); ix=pv.x; iy=pv.y; }
+  if(hunterMode){ Wits.fight(P); const pv=Wits.busy(P)?{x:0,y:0}:huntPreyInput(); ix=pv.x; iy=pv.y; }
   // Another adventurer: a bot thinks for itself, anyone else is steered by pl.input (never this device's keys)
-  else if(!isMe()||P.bot){ if(P.bot) Wits.fight(P); const pv=P.bot?huntPreyInput():(P.input||{x:0,y:0}); ix=pv.x; iy=pv.y; }
+  else if(!isMe()||P.bot){ if(P.bot) Wits.fight(P); const pv=P.bot?(Wits.busy(P)?{x:0,y:0}:huntPreyInput()):(P.input||{x:0,y:0}); ix=pv.x; iy=pv.y; }
   if(ix===0&&iy===0) return;
 
   // Speed boost from powerup or perk
@@ -12132,7 +12182,7 @@ function startEnemyMove(E,nr,nc){
   const footprint=[[nr-1,nc-1],[nr-1,nc],[nr,nc-1],[nr,nc]];
   for(const[fr,fc] of footprint){
     const pt=traps.find(t=>t.r===fr&&t.c===fc&&t.owner==='player'&&t.def===WEAPONS.mine);
-    if(pt){traps.splice(traps.indexOf(pt),1);playSoundAt('mine_explode',0.9,0,pt.r,pt.c);stunEnemy(E,pt.def.stunMs,'MINE TRAP');loudNoise(pt.r,pt.c,NOISE_RANGE.mine);break;}
+    if(pt){traps.splice(traps.indexOf(pt),1);playSoundAt('mine_explode',0.9,0,pt.r,pt.c);stunEnemy(E,pt.def.stunMs,'MINE TRAP',pt.by);loudNoise(pt.r,pt.c,NOISE_RANGE.mine);break;}
   }
   // Post-move catch check with 4-corner hitbox
   let caught2=false;

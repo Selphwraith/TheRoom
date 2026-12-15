@@ -472,6 +472,7 @@ enemies) · Aegis rare (30%/run): +1 HP + haste ✅.
 | Run stats + share | win/death overlays show ⏱ time, ⭐ stuns, 🗺 tiles-from-exit (death); `_shareText` + 📋 COPY RUN via clipboard with graceful fallback | ✅ |
 | Daily Gauntlet | date-seeded generation (identical maze for everyone), tier locked III, perm/shop perks neutralized, loaner bow, gold stays in the gauntlet, one attempt burned at start, no suspends, zero progression impact, result + share on finish | ✅ |
 | Pace ghost | per-bracket best clear time on profile (`ghosts`), 👻 ±s split in status bar, NEW BEST PACE toast, neutral on restore and in dailies | ✅ |
+| Bots' mines and priorities | `Wits.trap` / `Wits.busy` / `Wits.canTrap` (hide if there is time, else leave it to stall), fleeing sticks, goals go around Minotaurs | ✅ tests/prey_ai.test.js; sim: 18 mines laid in 14 rounds; not yet watched by a person |
 | Sprite outline, club west, quit after a run | `drawPlayerOnFogAt` in world space; `PX.MIRROR`; `btnEndTitle`, `quitToTitleAfterRun` | ✅ tests/pixellab.test.js, tests/roadmap.test.js + a browser look at the club both ways |
 | PC size, mine by hand, turn at a wall | `pcZoom`, `html.pc`; `vsMineSpots` / `vsMineTap` / `vsLayMine` / `vsMineFront`; `humanMinotaurStep` faces a wall | ✅ tests/versus.test.js + browser check at 720 and 1080, and a tap on a phone-size screen |
 | Bots' senses | `Wits.minos` (seen, or heard as a rough place), `Wits.cry` / `Wits.cell` (a held teammate by his cry), the exit by sight only | ✅ tests/prey_ai.test.js; sim about even before and after |
@@ -2562,6 +2563,19 @@ The bots had three kinds of knowledge no person has. All three now go through si
 - Things on the floor and the map itself were already by sight and memory (step A): he explores the nearest floor he has not seen, so a dead end seen to its end is never a goal again.
 - Measured, bots only, 14 rounds, before and after: escapes 20 and 19, captures 47 and 50, rescues 11 and 13, rounds where the exit was found 9 and 7. About even: fair senses cost the bots little.
 - Not done: a bot cannot tell a passage is a dead end before he sees its end; a Minotaur standing still is still heard (it snorts).
+
+#### Mines and priorities (branch `bot-mines-priorities`, 15 Dec 2026, Alex; the mine half of step C)
+Alex watched a bot carry a mine until it died, and another flip between a rescue, a flight and a blow until it walked into a Minotaur.
+- **A mine is used** (`Wits.trap`, `Wits.busy`, `Wits.canTrap`, skill 0.3 and up). He lays it where he stands when a Minotaur he knows of is 3 to 12 squares off, the square is one a Minotaur can tread (`_minoAccess`), and no mine of his side lies within 4. Then **he works out the time he has**: the squares between them times the time it takes that Minotaur to cross one.
+  - **Enough time** (the hide time, 2 s, plus 0.6 s): he stands on it and hides it, as a person does. A hidden mine is an ambush: 6 s of stun.
+  - **Not enough**: he leaves it in plain sight and runs on. A Minotaur stops 2.4 s to break a mine it can see, or goes around.
+  - **His own life first**: if a Minotaur comes within 3 squares while he hides, he leaves the mine as it is and runs.
+  - A stun from a bot's mine is the bot's (`trap.by`), not counted for the person on this screen.
+- **Priorities, in order**: 1 his own life (flee), 2 a held teammate, 3 a prize, 4 the exit, 5 explore. Two things stop the flipping:
+  - **Fleeing sticks** (`FLEE_STICK` 4): once he flees, he keeps fleeing until the Minotaur is 4 squares past the distance that started it.
+  - **Goals go around Minotaurs**: the walk to a cell or a prize avoids the Minotaurs he knows of, and a rescue is left alone while one is within 6 of the cell (`GOAL_DANGER`).
+- Measured, bots only, 14 rounds, before and after: escapes 19 and 19, captures 50 and 48, rescues 13 and 11; 18 mines laid. No frozen bots in 10 rounds with a person.
+- Still to do from step C: noisemakers as lures, dynamite, the pickaxe.
 
 #### Build order (each its own branch off `origin/main`)
 
