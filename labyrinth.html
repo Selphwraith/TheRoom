@@ -2650,6 +2650,140 @@ function startHunterRun(classId){
 // Plan the prey's route to the exit. When the hunter is close, a skill-scaled cost
 // function makes the prey (1) refuse to hug the hunter and (2) PREFER the 1-wide gaps
 // the 2×2 hunter cannot enter (Gotcha G6) — the signature hyper-human juke.
+// ═══════════════════════════════════════
+// WITS: what a bot adventurer knows and wants (docs/HORNFALL_MASTER.md (PREY_AI_DESIGN), step A)
+// ═══════════════════════════════════════
+// One brain for the Hunter Mode prey and every versus bot. It knows only what it has been near: the floor it has
+// seen (w.map), the things it has seen lying there (w.seen, forgotten after a while), the Minotaur it sees or hears.
+// Every number is here, so a balance pass changes numbers, not code.
+const WITS={
+  SEE:6, SEE_SKILL:4,            // tiles it sees, with line of sight: 6 at no skill, 10 at full
+  MEMORY_MS:30000, MEMORY_SKILL_MS:90000, // how long a thing seen is remembered
+  LOOT_STEPS:8, LOOT_STEPS_SKILL:8, // the longest walk it will make for a prize
+  LOOT_EXIT_FRAC:0.5,            // once the exit is known, only half as far
+  STEPS_PER_VALUE:1.2,           // and never further than this many steps for each point of worth
+  DANGER:6,                      // no prize this near a Minotaur it knows of
+  GOLD_PER:10, VAL_GOLD_BASE:4, VAL_GOLD_MAX:14,
+  VAL_POWERUP:14, VAL_PICKAXE:6, VAL_KEY:100,
+  VAL_WEAPON:10, VAL_WEAPON_IDLE:3, // a weapon is worth little until the bots can fight (step B sets CAN_FIGHT)
+  CAN_FIGHT:false,
+  MAX_WEAPONS:5,
+  FRONTIER_N:300,                // unseen floor tiles weighed when it chooses where to explore
+  AWAY:0.5,                      // the exit is never near the start, and he knows it: unseen floor far from where he began is worth this much a tile
+  MATE_GAP:10, MATE_PEN:14,      // versus: keep this far from where a teammate is already going
+  TOWARD_PEN:16,                 // do not explore toward a Minotaur it knows of
+};
+const Wits={
+  of(pl){
+    if(!pl.wits||pl.wits.n!==ROWS*COLS||pl.wits.grid!==grid) pl.wits={n:ROWS*COLS,grid:grid,map:new Uint8Array(ROWS*COLS),seen:new Map(),loot:null,explore:null,gold:(pl.wits&&pl.wits.grid===grid)?pl.wits.gold:0,taken:[]};
+    return pl.wits;
+  },
+  sight(){ return WITS.SEE+Math.round(preySkill()*WITS.SEE_SKILL); },
+  knows(pl,r,c){ const w=Wits.of(pl); return !!w.map[r*COLS+c]; },
+  // Look about from where he stands: mark the floor he can see, note what lies on it, drop what he sees is gone
+  look(pl){
+    const w=Wits.of(pl), R=Wits.sight(), now=performance.now();
+    for(let r=Math.max(0,pl.r-R);r<=Math.min(ROWS-1,pl.r+R);r++) for(let c=Math.max(0,pl.c-R);c<=Math.min(COLS-1,pl.c+R);c++){
+      const k=r*COLS+c; if(w.map[k]||grid[r][c]===WALL) continue;
+      if(Math.abs(r-pl.r)+Math.abs(c-pl.c)<=R+2&&hasLOS(pl.r,pl.c,r,c)) w.map[k]=1;
+    }
+    const see=(it,kind)=>{ if(Math.abs(it.r-pl.r)>R||Math.abs(it.c-pl.c)>R||!hasLOS(pl.r,pl.c,it.r,it.c)) return;
+      w.seen.set(it,{ref:it,kind:kind,type:it.type,r:it.r,c:it.c,amount:it.amount||0,t:now}); };
+    for(const it of items) see(it,'item');
+    for(const pu of powerupItems) see(pu,'pu');
+    const keep=WITS.MEMORY_MS+preySkill()*WITS.MEMORY_SKILL_MS;
+    for(const [ref,e] of w.seen){
+      const gone=(e.kind==='pu'?powerupItems:items).indexOf(ref)<0;
+      const inView=Math.abs(e.r-pl.r)<=R&&Math.abs(e.c-pl.c)<=R&&hasLOS(pl.r,pl.c,e.r,e.c);
+      if((gone&&inView)||now-e.t>keep) w.seen.delete(ref); // he sees it is gone, or he has forgotten it
+    }
+  },
+  // What a thing is worth to this adventurer (0: leave it)
+  value(pl,e){
+    if(e.kind==='pu') return (hunterMode&&e.type==='shield')?0:WITS.VAL_POWERUP; // a ward does nothing for the prey: a catch ends the hunt
+    if(e.type==='gold') return Math.min(WITS.VAL_GOLD_MAX,WITS.VAL_GOLD_BASE+e.amount/WITS.GOLD_PER);
+    if(e.type==='pickaxe') return (pl.perks&&pl.perks.pickaxe)?0:WITS.VAL_PICKAXE;
+    if(e.type==='exitkey') return (!hunterMode&&exitLocked&&!players.some(q=>q.hasExitKey))?WITS.VAL_KEY:0;
+    if(!WEAPONS[e.type]||pl.weapons.length>=WITS.MAX_WEAPONS) return 0;
+    const v=WITS.CAN_FIGHT?WITS.VAL_WEAPON:WITS.VAL_WEAPON_IDLE;
+    return pl.weapons.some(x=>x.type===e.type)?v/2:v;
+  },
+  // The prize worth walking to now, if any. `known` is the Minotaurs he knows of ([r,c] each). A prize once chosen is kept
+  // until it is taken, seen gone, or a Minotaur comes near it: no dithering between two piles.
+  loot(pl,exitKnown,known){
+    const w=Wits.of(pl);
+    const safe=e=>!known.some(k=>Math.abs(k[0]-e.r)+Math.abs(k[1]-e.c)<=WITS.DANGER);
+    const there=e=>(e.kind==='pu'?powerupItems:items).indexOf(e.ref)>=0;
+    if(w.loot&&w.seen.has(w.loot.ref)&&there(w.loot)&&safe(w.loot)&&Wits.value(pl,w.loot)>0) return w.loot;
+    w.loot=null;
+    let maxSteps=WITS.LOOT_STEPS+preySkill()*WITS.LOOT_STEPS_SKILL; if(exitKnown) maxSteps*=WITS.LOOT_EXIT_FRAC;
+    let best=null,bs=0;
+    for(const e of w.seen.values()){
+      const v=Wits.value(pl,e); if(v<=0||!safe(e)) continue;
+      const far=Math.abs(e.r-pl.r)+Math.abs(e.c-pl.c); if(far>maxSteps||far>v*WITS.STEPS_PER_VALUE) continue;
+      if(players.some(q=>q!==pl&&q.wits&&q.wits.loot&&q.wits.loot.ref===e.ref&&playerIn(q))) continue; // a teammate is already going for it
+      const pth=astar(pl.r,pl.c,e.r,e.c,null,false,1); if(!pth||!pth.length) continue;
+      const steps=pth.length; if(steps>maxSteps||steps>v*WITS.STEPS_PER_VALUE) continue;
+      const sc=v-steps*0.5; if(sc>bs){ bs=sc; best=e; }
+    }
+    w.loot=best;
+    return best;
+  },
+  // Where to explore next: the nearest floor he has not seen, not toward a Minotaur he knows of, and (versus) not where
+  // a teammate is already going. Null when he has seen it all.
+  frontier(pl,known){
+    const w=Wits.of(pl), D=new Int16Array(ROWS*COLS).fill(-1), q=[pl.r*COLS+pl.c], cand=[];
+    D[q[0]]=0;
+    for(let i=0;i<q.length&&cand.length<WITS.FRONTIER_N;i++){
+      const k=q[i], r=(k/COLS)|0, c=k%COLS;
+      if(!w.map[k]&&D[k]>0) cand.push(k);
+      for(const v of [[0,1],[0,-1],[1,0],[-1,0]]){ const nr=r+v[0],nc=c+v[1]; if(!inB(nr,nc)||!pwk(nr,nc)) continue; const nk=nr*COLS+nc; if(D[nk]<0){ D[nk]=D[k]+1; q.push(nk); } }
+    }
+    if(!cand.length) return null;
+    const mates=players.filter(o=>o!==pl&&o.bot&&playerIn(o)&&o.wits&&o.wits.explore).map(o=>o.wits.explore);
+    let best=null,bs=Infinity;
+    for(const k of cand){
+      const r=(k/COLS)|0, c=k%COLS; let sc=D[k]+Math.random()*2-WITS.AWAY*(Math.abs(r-pl.spawnR)+Math.abs(c-pl.spawnC));
+      for(const m of mates) if(Math.abs(m[0]-r)+Math.abs(m[1]-c)<WITS.MATE_GAP) sc+=WITS.MATE_PEN;
+      for(const e of known) if(Math.abs(e[0]-r)+Math.abs(e[1]-c)<Math.abs(e[0]-pl.r)+Math.abs(e[1]-pl.c)) sc+=WITS.TOWARD_PEN;
+      if(sc<bs){ bs=sc; best=[r,c]; }
+    }
+    w.explore=best;
+    return best;
+  },
+  // A bot (or the Hunter Mode prey) standing on something takes it, as a person does, without the person's screen
+  pickup(pl){
+    const w=Wits.of(pl), idx=items.findIndex(it=>it.r===pl.r&&it.c===pl.c);
+    if(idx>=0){
+      const it=items[idx];
+      if(it.type==='gold'){
+        items.splice(idx,1); w.gold+=it.amount; w.taken.push('gold');
+        if(vsMode&&pl.vs) pl.vs.gold+=it.amount; // his own, for the next merchant
+        try{ playSoundAt('coin_pickup',0.6,0,pl.r,pl.c,12); }catch(e){}
+        if(hunterMode){ try{ updateRosterDisplay(); }catch(e){} }
+      } else if(it.type==='pickaxe'){
+        if(!(pl.perks&&pl.perks.pickaxe)){ items.splice(idx,1); pl.perks=pl.perks||{}; pl.perks.pickaxe=true; w.taken.push('pickaxe'); Wits.say('THE PREY TOOK A PICKAXE'); try{ playSoundAt('pickup',0.6,0,pl.r,pl.c,12); }catch(e){} }
+      } else if(it.type==='exitkey'){
+        if(!hunterMode){ items.splice(idx,1); pl.hasExitKey=true; w.taken.push('exitkey'); try{ playSoundAt('pickup',0.8,0,pl.r,pl.c,12); exitDoorUnlockSound(); }catch(e){} }
+      } else if(WEAPONS[it.type]&&pl.weapons.length<WITS.MAX_WEAPONS){
+        const nw={...it}; items.splice(idx,1); pl.weapons.push(nw);
+        for(let i=0;i<5;i++){ if(!pl.hotbar[i]){ pl.hotbar[i]=nw; break; } }
+        if(!pl.activeWeapon) pl.activeWeapon=nw;
+        w.taken.push(it.type); Wits.say('THE PREY TOOK A '+it.def.name);
+        try{ playSoundAt('pickup',0.6,0,pl.r,pl.c,12); }catch(e){}
+      }
+    }
+    const pi=powerupItems.findIndex(pu=>pu.r===pl.r&&pu.c===pl.c);
+    if(pi>=0){
+      const pu=powerupItems[pi]; powerupItems.splice(pi,1); w.taken.push(pu.type);
+      try{ if(pu.type!=='blink') playSoundAt('powerup_pickup',0.7,0,pl.r,pl.c,12); }catch(e){}
+      applyPowerup(pu.type);
+      Wits.say('THE PREY TOOK '+((POWERUPS[pu.type]||RARE_POWERUP).name));
+    }
+    if(w.loot&&(w.loot.kind==='pu'?powerupItems:items).indexOf(w.loot.ref)<0){ w.seen.delete(w.loot.ref); w.loot=null; }
+  },
+  say(msg){ if(hunterMode){ try{ showToast(msg,1500); }catch(e){} } }, // the person hunting is told what the prey now has
+};
 function planPreyPath(E, skill, threatened){
   if(vsMode) return vsBotPath(threatened);
   // Prey cannot sense secret passages — all secret door cells appear as solid wall
@@ -2700,6 +2834,10 @@ function huntPreyInput(){
   const threatened=knownDist<=(5+Math.round(skill*4));
   if(vsMode&&VS&&VS.exitFound&&!_preyFoundExit){ _preyFoundExit=true; _preyPath=[]; _preyPlanAt=0; } // the team shares the find
   const _resc=(!threatened&&vsMode)?vsRescueGoal():null;
+  // What he knows of the Minotaurs: versus, those near enough to see or hear; the hunt, where he last saw it
+  const _known=vsMode?enemies.filter(e=>e.alive&&Math.abs(e.r-P.r)+Math.abs(e.c-P.c)<=14).map(e=>[e.r,e.c]):(recentlySeen?[[_preyKnownER,_preyKnownEC]]:[]);
+  if(!Wits.of(P).map[P.r*COLS+P.c]) Wits.look(P); // his first look about
+  const _loot=(!threatened&&!_resc)?Wits.loot(P,_preyFoundExit,_known):null;
   if(threatened){
     // Flee — routes to exit preferring gaps the 2×2 hunter can't follow
     if(now-_preyPlanAt>400||!_preyPath.length||_preyThreatened!==true){
@@ -2713,6 +2851,12 @@ function huntPreyInput(){
       _preyPath=astar(P.r,P.c,_resc[0],_resc[1],null,false,1)||[];
       _preyPlanAt=now; _preyPathIdx=0; _preyThreatened='r';
     }
+  } else if(_loot){
+    // A prize he has seen and thinks worth the walk
+    if(now-_preyPlanAt>900||!_preyPath.length||_preyThreatened!=='l'||P._lootRef!==_loot.ref){
+      _preyPath=astar(P.r,P.c,_loot.r,_loot.c,null,false,1)||[];
+      _preyPlanAt=now; _preyPathIdx=0; _preyThreatened='l'; P._lootRef=_loot.ref;
+    }
   } else if(_preyFoundExit){
     // Knows where exit is — route there with occasional pause
     if(now-_preyPlanAt>600||!_preyPath.length||_preyThreatened!==false){
@@ -2725,10 +2869,10 @@ function huntPreyInput(){
     }
   } else {
     // Lost — explore until the exit comes into sight range (discovery checked in movePlayer)
-    const goalReached=_preyExploreGoal&&Math.abs(P.r-_preyExploreGoal[0])+Math.abs(P.c-_preyExploreGoal[1])<2;
+    const goalReached=_preyExploreGoal&&(Math.abs(P.r-_preyExploreGoal[0])+Math.abs(P.c-_preyExploreGoal[1])<2||Wits.knows(P,_preyExploreGoal[0],_preyExploreGoal[1]));
     if(!_preyExploreGoal||goalReached||now-_preyExploreAt>5000){
-      if(Math.random()<0.10){ _preyPausedUntil=now+700+Math.random()*1000; return {x:0,y:0}; }
-      _preyExploreGoal=planPreyExplore();
+      if(Math.random()<0.10*(1-skill)){ _preyPausedUntil=now+700+Math.random()*1000; return {x:0,y:0}; } // the unsure stop to look about; a sharp one does not
+      _preyExploreGoal=Wits.frontier(P,_known)||planPreyExplore(); // the nearest floor he has not seen; all seen: anywhere far
       _preyExploreAt=now; _preyPath=[]; _preyPathIdx=0;
     }
     if(!_preyPath.length||_preyThreatened!==false){
@@ -7032,7 +7176,8 @@ function updateRosterDisplay(){
   if(hunterMode){
     const cls=HUNTER_CLASSES.find(c=>c.id===hunterClass)||HUNTER_CLASSES[0];
     const gearIcons={speed:'⚡',shadow:'🌑',shield:'🛡'};
-    const gearStr=_preyGear&&_preyGear.length?' · PREY '+_preyGear.map(g=>gearIcons[g]||'?').join(''):'';
+    const _pg=(P&&P.wits&&P.wits.gold)||0;
+    const gearStr=(_preyGear&&_preyGear.length?' · PREY '+_preyGear.map(g=>gearIcons[g]||'?').join(''):'')+(_pg?' · 💰'+_pg:''); // what the prey has gathered
     const depthStr=hunterDepth>0?' D'+(hunterDepth+1):'';
     el.innerHTML='🗡 HUNT · '+headHTML(cls.id,14)+' '+cls.name+depthStr+gearStr;
     el.style.color='rgba(220,80,80,0.9)';
@@ -10508,6 +10653,7 @@ function initGame(){
 // ═══════════════════════════════════════
 function applyPowerup(type){
   const def=type==='aegis'?RARE_POWERUP:POWERUPS[type];
+  if(hunterMode||!isMe()) return applyPowerupOther(type,def); // the prey, or another adventurer: the effect without this screen's toasts and bars
   switch(type){
     case 'speed':
       // Remove existing speed buff then add fresh one
@@ -10561,6 +10707,24 @@ function applyPowerup(type){
       break;
   }
   updatePowerupBar();
+}
+
+// The same effects for an adventurer who is not the one on this screen
+function applyPowerupOther(type,def){
+  switch(type){
+    case 'speed': activePowerups=activePowerups.filter(a=>a.type!=='speed'); activePowerups.push({type:'speed',timeLeft:def.duration,totalTime:def.duration}); break;
+    case 'shield': P.hp+=1; break;
+    case 'shadow':
+      activePowerups=activePowerups.filter(a=>a.type!=='shadow'); activePowerups.push({type:'shadow',timeLeft:def.duration,totalTime:def.duration});
+      for(const e of enemies){ if(e._human) continue; if(players.length>1&&e._prey&&e._prey!==P) continue; e.scentR=-1;e.scentC=-1;e._wanderTarget=null;e.cachedPath=[];e.pathStale=false;e.pathAge=0; }
+      break;
+    case 'blink':{
+      const reach=flood(EXIT.r,EXIT.c);
+      const safe=[...reach].map(k=>[Math.floor(k/COLS),k%COLS]).filter(([r,c])=>grid[r][c]===FLOOR&&!blinkBarred(r,c)&&!(r===EXIT.r&&c===EXIT.c)&&!enemies.some(e=>e.alive&&md(r,c,e.r,e.c)<=6));
+      if(safe.length){ const[nr,nc]=safe[ri(0,safe.length-1)]; P.r=nr;P.c=nc;P.rx=tx(nc);P.ry=ty(nr); _preyPath=[]; _preyPathIdx=0; _preyPlanAt=0; for(const e of enemies) e.pathStale=true; try{ playSoundAt('blink_whoosh',0.7,0,nr,nc); }catch(e){} }
+      break; }
+    case 'aegis': P.hp+=1; activePowerups=activePowerups.filter(a=>a.type!=='speed'); activePowerups.push({type:'speed',timeLeft:5000,totalTime:5000}); break;
+  }
 }
 
 function updateHealthHUD(){
@@ -11569,6 +11733,7 @@ function movePlayer(dt){
     if(hunterMode||P.bot){
       _preyTrail.push({r:P.r,c:P.c,t:_stepNow}); if(_preyTrail.length>10) _preyTrail.shift();
       _preyVisited.push([P.r,P.c]); if(_preyVisited.length>50) _preyVisited.shift();
+      Wits.look(P);
       // Prey discovers the exit when it wanders within sight range (skill-scaled)
       if(!_preyFoundExit){ const _sr=4+Math.round(preySkill()*8); if(Math.abs(P.r-EXIT.r)+Math.abs(P.c-EXIT.c)<=_sr){ _preyFoundExit=true; _preyPath=[]; _preyPlanAt=0; if(vsMode&&VS) vsTeamFoundExit(P); } }
     }
@@ -11655,7 +11820,7 @@ function movePlayer(dt){
       if(pu.type!=='blink') playSoundAt('powerup_pickup',0.85,0,P.r,P.c); // blink has its own whoosh
       applyPowerup(pu.type);
     }
-    } // end !hunterMode — item/powerup pickups suppressed for AI prey
+    } else if(hunterMode||P.bot||!isMe()) Wits.pickup(P); // the prey and the other adventurers take what they stand on too
   }
 }
 
@@ -14584,7 +14749,7 @@ function drawFog(){
   // sighting halo 4s → 1.5s (the prey analog of the player's shadow powerup).
   if(hunterMode&&P&&P.alive){
     const bleed=4/viewZ, nowTs=performance.now();
-    const shadowGear=_preyGear.includes('shadow');
+    const shadowGear=_preyGear.includes('shadow')||activePowerups.some(a=>a.type==='shadow'); // gear, or a shadow it picked up
     const trailLife=shadowGear?3000:8000;
     // Faint red footprint dots at recent prey cell positions, fading out
     fogCtx.save(); fogCtx.globalCompositeOperation='source-over';
