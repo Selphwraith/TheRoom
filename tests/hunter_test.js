@@ -85,23 +85,29 @@ test('hunter start: refuses while locked, sets up the inversion when unlocked', 
   assertEq(g.eval('enemies[0].variant'), 'classic', 'locked class falls back to classic');
 });
 
-test('hunter win: the minotaur catching the prey ends the hunt and posts a score', () => {
+test('hunter win: a swing that lands on the prey ends the hunt and posts a score', () => {
   const g = createGame({ seed: 96 });
   unlockHunter(g);
   g.eval(`startHunterRun('classic')`);
-  const caught = g.eval(`(function(){
-    const E=enemies[0];
-    for(const [dr,dc] of [[0,1],[0,-1],[1,0],[-1,0]]){
+  const staged = g.eval(`(function(){
+    const E=enemies[0]; window._dir=null;
+    for(const [dr,dc,d] of [[0,1,'right'],[0,-1,'left'],[1,0,'down'],[-1,0,'up']]){
       const nr=E.r+dr, nc=E.c+dc;
       if(!wk2x2(nr,nc)) continue;
-      P.r=nr; P.c=nc; P.rx=tx(nc); P.ry=ty(nr);   // place the prey on the step destination
-      startEnemyMove(E,nr,nc);                      // minotaur steps onto it → capture
+      P.r=nr; P.c=nc; P.rx=tx(nc); P.ry=ty(nr);   // the prey stands on the square it would step to
+      window._dir=d; E.dir8=d; E.dir=d; E._swingAt=-1e9;
       return true;
     }
     return false;
   })()`);
-  assert(caught, 'no valid adjacent tile to stage the catch');
-  assertEq(g.eval('hunterMode'), false, 'a catch ends the hunt');
+  assert(staged, 'no valid adjacent tile to stage the catch');
+  g.eval('phase="PLAY"');
+  g.eval('startEnemyMove(enemies[0],P.r,P.c)');
+  assertEq(g.eval('hunterMode'), true, 'stepping onto the prey does not catch it');
+  g.tick(800);
+  assertEq(g.eval('hunterMode'), true, 'standing on the prey does not catch it either');
+  g.eval('P.r=enemies[0].r; P.c=enemies[0].c; P.rx=enemies[0].rx; P.ry=enemies[0].ry; enemies[0]._swingAt=-1e9; playerFire(0)');
+  assertEq(g.eval('hunterMode'), false, 'the attack button ends the hunt');
   const board = JSON.parse(g.storage.getItem('labyrinth_leaderboard_hunter_classic'));
   assert(Array.isArray(board) && board.length === 1, 'win posts one hunter board entry');
   assert(board[0].score > 0, 'a catch scores points');
