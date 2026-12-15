@@ -2665,8 +2665,16 @@ const WITS={
   DANGER:6,                      // no prize this near a Minotaur it knows of
   GOLD_PER:10, VAL_GOLD_BASE:4, VAL_GOLD_MAX:14,
   VAL_POWERUP:14, VAL_PICKAXE:6, VAL_KEY:100,
-  VAL_WEAPON:10, VAL_WEAPON_IDLE:3, // a weapon is worth little until the bots can fight (step B sets CAN_FIGHT)
-  CAN_FIGHT:false,
+  VAL_WEAPON:10, VAL_WEAPON_IDLE:3, // a weapon he can use, and one he cannot use yet (too green for it, or a trap: step C)
+  CAN_FIGHT:true,                // step B: the bots strike and shoot
+  FIGHT_MELEE_SKILL:0.3, FIGHT_RANGED_SKILL:0.5, // the skill at which he will use a blade or club, and a bow
+  REACT_MS:750, REACT_SKILL_MS:500, // from seeing the chance to striking: 750 ms at no skill, 250 at full
+  TELL_MS:450,                   // never quicker than this against a Minotaur a person steers: the warning must be readable
+  AIM_ERR:0.14, AIM_ERR_SKILL:0.12, // how far a shot may stray, in radians: 0.14 at no skill, 0.02 at full
+  SHOT_GAP_MS:2500, MELEE_GAP_MS:1200, // no faster than this between his own attacks
+  GRACE_MS:8000,                 // nothing in the first seconds of a maze
+  SHOOT_NEAR:9, STUNBOW_NEAR:6,  // a bow is loosed only at a Minotaur this near; the stun bow is kept for one nearer still
+  HUMAN_STUN:0.6,                // a person's Minotaur is held for this share of the stun: he loses a few seconds, not the hunt
   MAX_WEAPONS:5,
   FRONTIER_N:300,                // unseen floor tiles weighed when it chooses where to explore
   AWAY:0.5,                      // the exit is never near the start, and he knows it: unseen floor far from where he began is worth this much a tile
@@ -2675,7 +2683,7 @@ const WITS={
 };
 const Wits={
   of(pl){
-    if(!pl.wits||pl.wits.n!==ROWS*COLS||pl.wits.grid!==grid) pl.wits={n:ROWS*COLS,grid:grid,map:new Uint8Array(ROWS*COLS),seen:new Map(),loot:null,explore:null,gold:(pl.wits&&pl.wits.grid===grid)?pl.wits.gold:0,taken:[]};
+    if(!pl.wits||pl.wits.n!==ROWS*COLS||pl.wits.grid!==grid) pl.wits={n:ROWS*COLS,grid:grid,bornAt:performance.now(),aim:null,lastHit:-1e9,hits:0,map:new Uint8Array(ROWS*COLS),seen:new Map(),loot:null,explore:null,gold:(pl.wits&&pl.wits.grid===grid)?pl.wits.gold:0,taken:[]};
     return pl.wits;
   },
   sight(){ return WITS.SEE+Math.round(preySkill()*WITS.SEE_SKILL); },
@@ -2705,7 +2713,7 @@ const Wits={
     if(e.type==='pickaxe') return (pl.perks&&pl.perks.pickaxe)?0:WITS.VAL_PICKAXE;
     if(e.type==='exitkey') return (!hunterMode&&exitLocked&&!players.some(q=>q.hasExitKey))?WITS.VAL_KEY:0;
     if(!WEAPONS[e.type]||pl.weapons.length>=WITS.MAX_WEAPONS) return 0;
-    const v=WITS.CAN_FIGHT?WITS.VAL_WEAPON:WITS.VAL_WEAPON_IDLE;
+    const v=Wits.canUse(WEAPONS[e.type])?WITS.VAL_WEAPON:WITS.VAL_WEAPON_IDLE;
     return pl.weapons.some(x=>x.type===e.type)?v/2:v;
   },
   // The prize worth walking to now, if any. `known` is the Minotaurs he knows of ([r,c] each). A prize once chosen is kept
@@ -2750,6 +2758,75 @@ const Wits={
     }
     w.explore=best;
     return best;
+  },
+  // ── FIGHT (step B) ──
+  // Can a bot of this skill use this weapon at all? Traps and the stone wait for step C.
+  canUse(d){ if(!WITS.CAN_FIGHT||!d||d.mine||d.isSeeing||d.isSlayer) return false; return preySkill()>=(d.proj?WITS.FIGHT_RANGED_SKILL:WITS.FIGHT_MELEE_SKILL); },
+  mine(E){ return !!E&&((hunterMode&&E._human)||(vsMode&&VS&&VS.myMino===E&&vsMinoSide())); }, // the Minotaur the person on this screen steers
+  // Would a shot from him reach this Minotaur? The same walls and corners that stop a person's shot.
+  clearShot(pl,E,x,y){
+    const n=Math.ceil(Math.hypot(x-pl.rx,y-pl.ry)/(T*0.3)); let pr=Math.floor(pl.ry/T),pc=Math.floor(pl.rx/T);
+    for(let i=1;i<=n;i++){
+      const px=pl.rx+(x-pl.rx)*i/n, py=pl.ry+(y-pl.ry)*i/n, gr=Math.floor(py/T), gc=Math.floor(px/T);
+      if(projEnemyAt(px,py)===E) return true;
+      if((gr!==pr||gc!==pc)&&projBlocked(pr,pc,gr,gc)) return false;
+      pr=gr; pc=gc;
+    }
+    return true;
+  },
+  drop(pl,wp){ // a used weapon leaves his hands (never this screen's bars)
+    const i=pl.weapons.indexOf(wp); if(i>=0) pl.weapons.splice(i,1);
+    const h=pl.hotbar.indexOf(wp); if(h>=0) pl.hotbar[h]=pl.weapons.find(x=>!pl.hotbar.includes(x))||null;
+    if(pl.activeWeapon===wp) pl.activeWeapon=pl.hotbar.find(x=>x)||pl.weapons[0]||null;
+  },
+  // Called every frame for a bot (and the prey of a hunt): strike a Minotaur within reach, or shoot one near and in the open.
+  // He sees the chance, takes his reaction time (the person hunted is warned), then acts. One weapon, one use, as for a person.
+  fight(pl){
+    const w=Wits.of(pl);
+    if(!WITS.CAN_FIGHT||!pl.weapons.length||phase!=='PLAY'||!pl.alive){ w.aim=null; return false; }
+    const now=performance.now(), skill=preySkill();
+    if(now-w.bornAt<WITS.GRACE_MS||(vsMode&&VS&&VS.t<VS_HEAD_MS)) return false;
+    let E=null,bd=1e9;
+    for(const e of enemies){ if(!e.alive||e.stunned) continue; const d=Math.hypot(e.rx-T/2-pl.rx,e.ry-T/2-pl.ry)/T; if(d<bd){ bd=d; E=e; } }
+    if(!E){ w.aim=null; return false; }
+    const cx=E.rx-T/2, cy=E.ry-T/2; // the middle of its four squares
+    // how many squares to the nearest square of its body, with a line to it
+    let near=99; for(const br of [E.r-1,E.r]) for(const bc of [E.c-1,E.c]){ const m=Math.abs(br-pl.r)+Math.abs(bc-pl.c); if(m<near&&hasLOS(pl.r,pl.c,br,bc)) near=m; }
+    let wp=null,best=-1;
+    for(const x of pl.weapons){ const d=x.def; if(!Wits.canUse(d)||d.proj) continue; if(near<=Math.ceil(d.range)&&d.stunMs>best){ best=d.stunMs; wp=x; } }
+    if(!wp) for(const x of pl.weapons){ const d=x.def; if(!Wits.canUse(d)||!d.proj) continue;
+      if((x._readyAt||0)>now||bd>d.range*0.9||bd>(d.isStunBow?WITS.STUNBOW_NEAR:WITS.SHOOT_NEAR)) continue;
+      if(d.stunMs>best&&Wits.clearShot(pl,E,cx,cy)){ best=d.stunMs; wp=x; } }
+    if(!wp){ w.aim=null; return false; }
+    if(!w.aim||w.aim.E!==E||w.aim.wp!==wp){
+      const react=Math.max(WITS.REACT_MS-skill*WITS.REACT_SKILL_MS,E._human?WITS.TELL_MS:0);
+      w.aim={E:E,wp:wp,at:now,fireAt:now+react};
+      if(Wits.mine(E)){ try{ showToast((hunterMode?'THE PREY':(pl.name||'A FOE'))+(wp.def.proj?' DRAWS A ':' RAISES A ')+wp.def.name,1100); }catch(e){} }
+      return false;
+    }
+    if(now<w.aim.fireAt||now-w.lastHit<(wp.def.proj?WITS.SHOT_GAP_MS:WITS.MELEE_GAP_MS)) return false;
+    const d=wp.def; pl.activeWeapon=wp; w.lastHit=now; w.aim=null; w.hits++;
+    if(d.proj){
+      const ang=Math.atan2(cy-pl.ry,cx-pl.rx)+(Math.random()*2-1)*Math.max(0,WITS.AIM_ERR-skill*WITS.AIM_ERR_SKILL);
+      projectiles.push({x:pl.rx,y:pl.ry,ox:pl.rx,oy:pl.ry,angle:ang,speed:T*0.32,owner:'player',def:d,rangeMult:1,by:pl});
+      try{ pxAttack(ang); }catch(e){}
+      try{ playSoundAt('bow_fire',0.8,0.06,pl.r,pl.c); }catch(e){}
+      if(d.reloads){ wp._shotsLeft=(wp._shotsLeft===undefined?d.maxShots:wp._shotsLeft)-1; if(wp._shotsLeft<=0) Wits.drop(pl,wp); else wp._readyAt=now+(d.reloadMs||3000); }
+      else Wits.drop(pl,wp);
+    } else {
+      try{ pxAttack(Math.atan2(cy-pl.ry,cx-pl.rx)); }catch(e){}
+      try{ playSoundAt('melee_swing',0.75,0.08,pl.r,pl.c); }catch(e){}
+      stunEnemy(E,d.stunMs,'WEAPON: '+d.name,pl);
+      Wits.drop(pl,wp);
+    }
+    return true;
+  },
+  // The line of a shot being readied at the Minotaur this screen steers: the warning to move or strike first
+  drawAims(){
+    for(const pl of players){ const a=pl.wits&&pl.wits.aim; if(!a||!a.wp.def.proj||!Wits.mine(a.E)||!playerIn(pl)) continue;
+      const k=Math.min(1,(performance.now()-a.at)/Math.max(1,a.fireAt-a.at));
+      ctx.save(); ctx.strokeStyle='rgba(255,90,60,'+(0.25+0.5*k).toFixed(2)+')'; ctx.lineWidth=Math.max(1,T*0.06); ctx.setLineDash([T*0.25,T*0.2]);
+      ctx.beginPath(); ctx.moveTo(pl.rx,pl.ry); ctx.lineTo(a.E.rx-T/2,a.E.ry-T/2); ctx.stroke(); ctx.restore(); }
   },
   // A bot (or the Hunter Mode prey) standing on something takes it, as a person does, without the person's screen
   pickup(pl){
@@ -2816,7 +2893,8 @@ function huntPreyInput(){
   if(!(hunterMode||(P&&P.bot))||!P) return {x:0,y:0};
   let E=enemies[0];
   if(!hunterMode){ // a bot adventurer among several Minotaurs minds the nearest one
-    E=null; let bd=Infinity; for(const e of enemies){ if(!e.alive) continue; const dd=Math.abs(e.r-P.r)+Math.abs(e.c-P.c); if(dd<bd){bd=dd;E=e;} }
+    E=null; let bd=Infinity; for(const e of enemies){ if(!e.alive||(e.stunned&&e.stunTimer>1200)) continue; const dd=Math.abs(e.r-P.r)+Math.abs(e.c-P.c); if(dd<bd){bd=dd;E=e;} } // one that is down for a while yet is no danger
+    if(!E){ for(const e of enemies){ if(!e.alive) continue; const dd=Math.abs(e.r-P.r)+Math.abs(e.c-P.c); if(dd<bd){bd=dd;E=e;} } }
     if(!_minoAccess||_minoAccess.length!==ROWS) computeMinoAccess();
   }
   const now=performance.now();
@@ -2831,7 +2909,7 @@ function huntPreyInput(){
   if(inLOS){ _preyKnownER=E.r; _preyKnownEC=E.c; _preyLostSightAt=now; }
   const recentlySeen=(now-_preyLostSightAt)<3000&&_preyKnownER>=0;
   const knownDist=recentlySeen?(Math.abs(P.r-_preyKnownER)+Math.abs(P.c-_preyKnownEC)):99;
-  const threatened=knownDist<=(5+Math.round(skill*4));
+  const threatened=knownDist<=(5+Math.round(skill*4))&&!(E&&E.stunned&&E.stunTimer>1200); // he has put it down: he walks, he does not flee
   if(vsMode&&VS&&VS.exitFound&&!_preyFoundExit){ _preyFoundExit=true; _preyPath=[]; _preyPlanAt=0; } // the team shares the find
   const _resc=(!threatened&&vsMode)?vsRescueGoal():null;
   // What he knows of the Minotaurs: versus, those near enough to see or hear; the hunt, where he last saw it
@@ -11649,9 +11727,9 @@ function movePlayer(dt){
   if(GP.moving){ ix=GP.mx; iy=GP.my; } // a controller's left stick or d-pad
   // Hunter Mode: P is the AI PREY — the prey AI drives it, human input is ignored here
   // (human input drives the minotaur instead, in the enemy loop).
-  if(hunterMode){ const pv=huntPreyInput(); ix=pv.x; iy=pv.y; }
+  if(hunterMode){ Wits.fight(P); const pv=huntPreyInput(); ix=pv.x; iy=pv.y; }
   // Another adventurer: a bot thinks for itself, anyone else is steered by pl.input (never this device's keys)
-  else if(!isMe()||P.bot){ const pv=P.bot?huntPreyInput():(P.input||{x:0,y:0}); ix=pv.x; iy=pv.y; }
+  else if(!isMe()||P.bot){ if(P.bot) Wits.fight(P); const pv=P.bot?huntPreyInput():(P.input||{x:0,y:0}); ix=pv.x; iy=pv.y; }
   if(ix===0&&iy===0) return;
 
   // Speed boost from powerup or perk
@@ -12276,16 +12354,17 @@ function loudNoise(r,c,range){
     E.lastKnownR=r;E.lastKnownC=c;E.cachedPath=[];E._wanderTarget=null;E._noiseAt=performance.now();
   }
 }
-function stunEnemy(E,ms,reason){
+function stunEnemy(E,ms,reason,by){
   if(!E||!E.alive) return; // guard FIRST — dead/null targets must not count (B8)
+  const bot=!!by&&(hunterMode||by.bot||by!==ME); // struck by a bot or the prey of a hunt: none of my perks, feats or toasts
   // Achievement: stun by variant
   const vid=E.variant||'classic';
-  achProgress('stun_'+vid);
-  _runWarden.stuns++;
+  if(!bot){ achProgress('stun_'+vid);
+  _runWarden.stuns++; }
   // interrupting a defuse lets the mine survive — and restores the normal move cadence
   E._defuseTarget=null;
   if(E._savedMoveDur!=null){ E.moveDur=E._savedMoveDur; E._savedMoveDur=null; }
-  const stunMult=(P.perks&&P.perks.longStun?1.5:1.0)*permStunMult()*(houndIs(E)?HOUND_STUN_MULT:1); // pressure THE HOUND: held twice as long
+  const stunMult=bot?((E._human?WITS.HUMAN_STUN:1)*(houndIs(E)?HOUND_STUN_MULT:1)):(P.perks&&P.perks.longStun?1.5:1.0)*permStunMult()*(houndIs(E)?HOUND_STUN_MULT:1); // pressure THE HOUND: held twice as long
   E.stunned=true; E._pauseMs=0;
   // Use per-enemy stun timers stored on E itself
   E.stunTimer=ms*stunMult;E.stunMax=ms*stunMult;
@@ -12293,8 +12372,9 @@ function stunEnemy(E,ms,reason){
   // (the update loop's stun HUD pass shows/hides the bar from per-enemy timers)
   playSoundAt('hit_minotaur',0.85,0.06,E.r,E.c);
   playSoundAt('stun_hit',0.9,0.05,E.r,E.c);
-  showToast('STUNNED! '+Math.ceil(ms*stunMult/1000)+'s — RUN',1400);
-  shk=Math.max(shk,5);
+  if(!bot) showToast('STUNNED! '+Math.ceil(ms*stunMult/1000)+'s. RUN',1400);
+  else if(Wits.mine(E)) showToast('YOU ARE STUNNED '+Math.ceil(ms*stunMult/1000)+'s',1400);
+  if(!bot||Wits.mine(E)) shk=Math.max(shk,5);
 }
 
 // Compatibility shim — playerFire uses stunMinotaur(ms); stun the nearest enemy
@@ -13552,7 +13632,7 @@ function update(dt){
       const E=projEnemyAt(pr.x,pr.y);
       if(E){
         if(pr.def.isSlayer) applySlayerHit(E);
-        else stunEnemy(E,pr.def.stunMs,'RANGED HIT');
+        else stunEnemy(E,pr.def.stunMs,'RANGED HIT',pr.by);
         projectiles.splice(i,1);continue;
       }
     }
@@ -13932,6 +14012,7 @@ function drawTraps(){
 }
 
 function drawProjectiles(){
+  try{ Wits.drawAims(); }catch(e){}
   for(const pr of projectiles){
     ctx.save();ctx.translate(pr.x,pr.y);ctx.rotate(pr.angle);
     ctx.fillStyle=pr.owner==='player'?'#aaff60':'#ff6020';
