@@ -216,3 +216,42 @@ test('freeze: a prize it cannot walk to is forgotten, so the bot goes on explori
   g.eval('usePlayer(B); var _real=astar; astar=function(){ return []; }; _preyPath=[]; _preyThreatened=null; var _mv=huntPreyInput(); astar=_real; usePlayer(ME);');
   assert(g.eval('!Wits.of(B).seen.has(G)&&Wits.of(B).loot===null'), 'no way to it: it is struck from what he remembers');
 });
+
+// ── senses (Alex, 15 Dec 2026): nothing is known by magic ──
+test('senses: a Minotaur in sight is known where it is; one only heard is a rough place; one far off or stunned and unseen is not known', () => {
+  const g = versus(750);
+  assert(g.eval('var B=players[1]; ' + PLACE + '(B,6)'), 'a straight run');
+  g.eval('var E=enemies[0]; enemies.forEach(e=>{e.stunned=false;e.r=1;e.c=1;}); for(let i=1;i<enemies.length;i++){ enemies[i].alive=false; } B.wits=null; E.r=B.r; E.c=B.c+5;');
+  assertEq(g.eval('JSON.stringify(Wits.minos(B).map(m=>[m.r,m.c,m.seen]))'), g.eval('JSON.stringify([[E.r,E.c,true]])'), 'seen: exactly there');
+  // behind a wall, near: heard
+  g.eval('B.wits=null; var _keepLOS=hasLOS; hasLOS=function(){ return false; }; E.r=B.r+3; E.c=B.c+3; var _M=Wits.minos(B);');
+  assert(g.eval('_M.length===1&&_M[0].seen===false'), 'heard, not seen');
+  const lim = g.eval('Math.ceil(WITS.HEAR_ERR_MIN+6*WITS.HEAR_ERR)');
+  assert(g.eval('Math.abs(_M[0].r-E.r)<=' + lim + '&&Math.abs(_M[0].c-E.c)<=' + lim), 'within the hearing error');
+  let off = 0; for (let i = 0; i < 30; i++) { g.eval('B.wits=null; _M=Wits.minos(B);'); if (g.eval('_M[0].r!==E.r||_M[0].c!==E.c')) off++; }
+  assert(off >= 15, 'most guesses are not the true square: ' + off + ' of 30');
+  g.eval('B.wits=null; E.stunned=true;'); assertEq(g.eval('Wits.minos(B).length'), 0, 'a stunned one makes no sound');
+  g.eval('E.stunned=false; E.r=B.r+8; E.c=B.c+8; B.wits=null;'); assertEq(g.eval('Wits.minos(B).length'), 0, 'out of earshot: not known');
+  g.eval('hasLOS=_keepLOS;');
+});
+
+test('senses: a held teammate is found by his cry (a rough place, better when near) or by seeing the cell, never by magic', () => {
+  const g = versus(751);
+  g.eval('var B=players[1], Q=players[2]; usePlayer(B); B.wits=null; var _keepLOS=hasLOS; hasLOS=function(){ return false; };');
+  g.eval('(function(){ let best=null,bd=0; for(let r=2;r<ROWS-2;r++) for(let c=2;c<COLS-2;c++){ if(!pwk(r,c)) continue; const d=Math.abs(r-B.r)+Math.abs(c-B.c); if(d>bd&&d<=30){bd=d;best=[r,c];} } Q.captive=true; Q.cell={r:best[0],c:best[1]}; Q.capT=0; Q.r=best[0]; Q.c=best[1]; })()');
+  assertEq(g.eval('vsRescueGoal()'), null, 'no cry heard, cell not seen: he does not know where');
+  g.eval('Wits.cry(Q); var _k=Wits.of(B).cells.get(Q);');
+  assert(g.eval('!!_k&&_k.exact===false&&pwk(_k.r,_k.c)'), 'the cry gives a rough place on the floor');
+  assert(g.eval('Math.abs(_k.r-Q.cell.r)<=WITS.CRY_ERR_MAX&&Math.abs(_k.c-Q.cell.c)<=WITS.CRY_ERR_MAX'), 'within the error');
+  assert(g.eval('(function(){ const G=vsRescueGoal(); return !!G&&G[0]===_k.r&&G[1]===_k.c&&G[2]===false; })()'), 'and he goes there');
+  g.eval('B.r=Q.cell.r; B.c=Q.cell.c+1; B.rx=tx(B.c); B.ry=ty(B.r);');
+  assert(g.eval('Wits.cell(B,Q).exact===true'), 'beside the cell he is sure');
+  g.eval('Q.captive=false;'); assertEq(g.eval('Wits.cell(B,Q)'), null, 'freed: forgotten');
+  g.eval('hasLOS=_keepLOS; usePlayer(ME);');
+});
+
+test('senses: the exit is found by sight, not through a wall', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'labyrinth.html'), 'utf8');
+  assert(/_xd<=2\|\|\(_xd<=_sr&&hasLOS\(P\.r,P\.c,EXIT\.r,EXIT\.c\)\)/.test(src), 'in range and a clear line, or right beside it');
+  assert(/const near=Wits\.minos\(P\);/.test(src) && !/enemies\.filter\(e=>e\.alive&&md\(e\.r,e\.c,P\.r,P\.c\)<=14\)/.test(src), 'a bot route minds only the Minotaurs it knows of');
+});
