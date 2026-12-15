@@ -472,6 +472,7 @@ enemies) · Aegis rare (30%/run): +1 HP + haste ✅.
 | Run stats + share | win/death overlays show ⏱ time, ⭐ stuns, 🗺 tiles-from-exit (death); `_shareText` + 📋 COPY RUN via clipboard with graceful fallback | ✅ |
 | Daily Gauntlet | date-seeded generation (identical maze for everyone), tier locked III, perm/shop perks neutralized, loaner bow, gold stays in the gauntlet, one attempt burned at start, no suspends, zero progression impact, result + share on finish | ✅ |
 | Pace ghost | per-bracket best clear time on profile (`ghosts`), 👻 ±s split in status bar, NEW BEST PACE toast, neutral on restore and in dailies | ✅ |
+| Bots' brain, step A | `Wits`, `WITS`, `pl.wits`, `Wits.look/loot/frontier/pickup`, `applyPowerupOther`: the Hunter Mode prey and the versus bots see, remember, fetch and take things, and explore unseen floor | ✅ tests/prey_ai.test.js; not yet played by a person |
 | Game pace | `SETTINGS.pace` fixed at 0.75, `loop` passes `sdt`, projectile step, swing and charge waits; one number for the whole world in every mode | ✅ tests/game_pace.test.js; chosen by feel on a phone |
 | Phone layout (`html.ph`) | `#rmRow` chips row above the map, `#msgStrip` under it (`phoneHome`), `calcTile` leaves `PH_CTL` + `PH_STRIP` for the controls and messages, `phoneChrome`, `fitRunMods`; nothing over the map box on a touch device | ✅ tests/phone_layout.test.js + real browser check |
 | List of players | `players`, `ME`, `usePlayer`, `eachPlayer`, `addPlayer`, `preyOf`, `mpHooks`; single player is a list of one | ✅ tests/players_list.test.js |
@@ -2409,7 +2410,7 @@ Tests: `tests/versus.test.js` (15). Title screen: **VERSUS (4 v 4, BOTS)**. Ever
 
 - **The bots are simple.** A bot adventurer explores, runs from Minotaurs it sees or hears within 9 tiles, shares the exit and goes to free a teammate (it is told which cell, which a person is not). It does not fight, pick anything up or use what it bought except Iron Skin and Fleet Foot.
 - **Trap rooms as cells** are not in: the rooms are built around one adventurer, so versus has none. Cells are the treasure room and nooks.
-- The other adventurers do not pick up items or gold. Only I do.
+- The other adventurers now pick up gold, weapons, powerups and the pickaxe (chapter `PREY_AI_DESIGN`, step A); they do not use the weapons yet.
 - No pre-game choice of side or number of rounds, no blocks of 2 rounds, no spectating a chosen teammate.
 - The Minotaur's hearing without the Horn is only the ordinary positional step sounds.
 - Not checked by a person at all: how it plays, the balance, the sounds, the screens on a real phone. A browser at phone size was played through all four rounds with no script error.
@@ -2496,11 +2497,34 @@ Every action is a real action of the game (the same functions a person's button 
 - **A seen list per player** for the memory above, kept in the player context.
 - **One test harness.** A bots against bots simulation that reports, per maze size and per skill: escapes per round, captures, items used, traps that stunned something. The balance numbers come from it, not from feel.
 
+#### As built: step A, eyes, memory and pickups (branch `prey-ai-a`, 15 Dec 2026)
+
+Alex said "go" without answering the three questions, so the recommendations stand: mines readable by sound and glint, the tricks follow the skill ladder, step A first.
+
+- **`Wits`** (in `labyrinth.html`, above `planPreyPath`) is the one brain's new part, with every number in the table **`WITS`**. Each adventurer has `pl.wits`: the floor he has seen (`map`), the things he has seen lying there (`seen`, forgotten after 30 to 120 s by skill, or at once when he sees the square is bare), the prize he is after (`loot`), where he is exploring (`explore`), the gold he has gathered (`gold`) and what he took (`taken`).
+- **Eyes:** `Wits.look(pl)` runs on every step: 6 to 10 tiles by skill, line of sight only.
+- **LOOT goal:** `Wits.loot` picks the best prize he has seen: worth (`Wits.value`) against the walk. Not within 6 squares of a Minotaur he knows of, not one a teammate is already after, half as far once the exit is known, and kept until taken or gone (no dithering). It sits in `huntPreyInput` below "flee" and "free a teammate" and above "go to the exit" and "explore".
+- **EXPLORE goal:** `Wits.frontier` replaces the random far tile: the nearest floor he has not seen, weighted away from where he started (the exit is never near the start), away from a Minotaur he knows of, and in versus away from where a teammate is going, so the four spread out.
+- **Pickups:** `Wits.pickup(pl)` runs where the person's pickup code runs, for the prey and every other adventurer. Gold goes to the bot's own purse for the next merchant (`pl.vs.gold`) in versus; weapons go into his own `weapons` and `hotbar`; a powerup works on him alone (`applyPowerupOther`: no toast, no bars of this screen); the pickaxe sets his own perk; the key is taken outside Hunter Mode. The person's own pickup branch is unchanged.
+- **Hunter Mode:** the prey now takes what it walks over. The hunter is told by a toast (THE PREY TOOK HASTE, and so on), the prey's gold shows in the top bar, and a shadow it picks up shortens its footprints as the shadow gear does. A ward is worth nothing to it (a catch ends the hunt) so it leaves wards.
+- **Not yet used:** the weapons and the pickaxe a bot holds do nothing until steps B and C. Until then a weapon is worth little to it (`WITS.VAL_WEAPON_IDLE`, and `WITS.CAN_FIGHT` is false), so it takes one only when it is nearly on its way. The prey's gold is not spent yet (step D) and starts again each maze.
+
+**Measured (bots only, no person):**
+
+| | Before | After |
+|---|---|---|
+| Hunter Mode, Minotaur held still, 10 mazes, 4 minute limit | prey out in 3 of 10, 185 s on average | out in 8 of 10, 92 s on average, about 7 things taken a hunt |
+| Versus, one round, 14 mazes | 9 escapes, 61 captures | 11 escapes, 57 captures, 54 gold and 6 things taken a round |
+
+So the prey finds the exit about twice as fast: **Hunter Mode is harder than it was.** Versus is about as it was (the Minotaur side is still well ahead; that is the tuning step).
+
+**Not checked by a person:** how it feels to hunt it, on a phone. A phone size browser ran a hunt and a versus round with no script error.
+
 #### Build order (each its own branch off `origin/main`)
 
 | Step | What | Model |
 |---|---|---|
-| A | Per-player items; the brain's goals ESCAPE, EXPLORE, LOOT, FLEE rewritten into `Wits` with a seen list; bots pick up coin, weapons, powerups, pickaxe, key; Hunter Mode prey picks up too. No fighting yet | Fable |
+| A (built) | Per-player items; the brain's goals ESCAPE, EXPLORE, LOOT, FLEE rewritten into `Wits` with a seen list; bots pick up coin, weapons, powerups, pickaxe, key; Hunter Mode prey picks up too. No fighting yet | Fable |
 | B | FIGHT: melee and ranged; powerups used; skill gates and reaction time; warnings for the person's Minotaur | Fable |
 | C | TRAP and the pickaxe shortcut: mine, noisemaker, dynamite, dig; the caps and knobs table | Fable |
 | D | Shopping brains: versus merchant plans for both sides; the Hunter Mode prey's gold and between round buying | Sonnet |
@@ -3525,6 +3549,9 @@ Pause menu, UI SIZE: Normal, Large (default on touch), Extra Large. Text, menus 
 
 #### Versus, 4 v 4 against bots
 Title screen, VERSUS. Four adventurers against four Minotaurs, bots in every other seat, four rounds with the sides swapping, a merchant between rounds, captives held in cells and freed by teammates, a hint disc in place of the exit for the Minotaurs. See chapter `MULTIPLAYER_DESIGN`.
+
+#### Bots that gather (step A of the smarter human)
+The human you hunt in Hunter Mode and the bot adventurers in versus now explore ground they have not seen, and fetch and pick up coin, weapons, powerups and the pickaxe. In Hunter Mode a toast says what the prey took. They do not fight or set traps yet. See chapter `PREY_AI_DESIGN`.
 
 #### Game pace
 The whole world runs at 75 percent speed: you, every Minotaur, shots, stuns, powerups and the versus clock slow by the same amount, in every mode. No setting. See chapter `GAME_PACE`.
