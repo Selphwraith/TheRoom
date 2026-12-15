@@ -293,3 +293,15 @@ test('a Minotaur is drawn about the middle of its four squares', () => {
   const sole = g.eval('PX_MINO_FOOT+MINO_DRAW_DY'); assert(Math.abs(sole - (-0.5)) < 0.01, 'soles on the cross: ' + sole);
   const pm = g.eval('PX_PLAYER_FOOT-PX_PLAYER_H/2'); assert(Math.abs(pm) < 0.01, 'the adventurer is centred on his square: ' + pm);
 });
+
+test('an adventurer found inside stone is set on the nearest floor', () => {
+  const g = createGame({ seed: 640, auto: true }); g.eval('vsStart({auto:true})'); g.eval('vsNextRound()');
+  g.eval('enemies.forEach(e=>{e.stunned=true;e.stunT=1e9})');
+  // put the first adventurer into a wall square next to floor and tick once
+  const ok = g.eval(`(function(){ for(let r=2;r<ROWS-2;r++) for(let c=2;c<COLS-2;c++){ if(grid[r][c]===WALL&&(pwk(r,c+1)||pwk(r,c-1)||pwk(r+1,c)||pwk(r-1,c))){ P.r=r;P.c=c;P.rx=tx(c);P.ry=ty(r); globalThis._wr=r; globalThis._wc=c; return true; } } return false; })()`);
+  assert(ok, 'found a wall beside floor');
+  g.tick(16);
+  assert(g.eval('pwk(P.r,P.c)'), 'he stands on floor again');
+  assert(g.eval('Math.abs(P.r-_wr)+Math.abs(P.c-_wc)<=2'), 'and close to where he was');
+  assert(g.eval('Math.abs(P.rx-tx(P.c))<T&&Math.abs(P.ry-ty(P.r))<T'), 'drawn on that square, not still in the wall');
+});
