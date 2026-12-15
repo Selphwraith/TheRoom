@@ -473,6 +473,7 @@ enemies) · Aegis rare (30%/run): +1 HP + haste ✅.
 | Run stats + share | win/death overlays show ⏱ time, ⭐ stuns, 🗺 tiles-from-exit (death); `_shareText` + 📋 COPY RUN via clipboard with graceful fallback | ✅ |
 | Daily Gauntlet | date-seeded generation (identical maze for everyone), tier locked III, perm/shop perks neutralized, loaner bow, gold stays in the gauntlet, one attempt burned at start, no suspends, zero progression impact, result + share on finish | ✅ |
 | Pace ghost | per-bracket best clear time on profile (`ghosts`), 👻 ±s split in status bar, NEW BEST PACE toast, neutral on restore and in dailies | ✅ |
+| Shopping brains (step D) | `vsBotPlanAdv` / `vsBotPlanMino` (`VS_BOT_ADV`, `VS_BOT_ABIL`), `vsKit` (the Armorer and Stun Bow reach the other adventurers), `PreyShop` / `PREY_SHOP` (purse, Fleet Foot, weapon, mines between depths) | ✅ tests/shop_ai.test.js; sim before and after in this chapter; not yet watched by a person |
 | Run and charge | `RUN`, `stamTick`, `runWanted`, perk `endurance`; `laneCharge` / `laneStep` / `laneCrash`; `vsLaneTo`; fog layer set over the map by the border width | ✅ tests/run_charge.test.js + browser run on a PC size; not yet played by a person |
 | Bots' mines and priorities | `Wits.trap` / `Wits.busy` / `Wits.canTrap` (hide if there is time, else leave it to stall), fleeing sticks, goals go around Minotaurs | ✅ tests/prey_ai.test.js; sim: 18 mines laid in 14 rounds; not yet watched by a person |
 | Sprite outline, club west, quit after a run | `drawPlayerOnFogAt` in world space; `PX.MIRROR`; `btnEndTitle`, `quitToTitleAfterRun` | ✅ tests/pixellab.test.js, tests/roadmap.test.js + a browser look at the club both ways |
@@ -2402,7 +2403,7 @@ Tests: `tests/versus.test.js` (15). Title screen: **VERSUS (4 v 4, BOTS)**. Ever
 - **The exit.** Adventurers must find it (a bot by coming within its sight; the find is shared, and I am told the direction). **A Minotaur is not shown it**: instead the hint disc (radius a quarter of the shorter side, the exit anywhere in it by area), which shrinks to 65 percent inside itself at 2 and 4 minutes. **A bot Minotaur runs the NPC's own AI with the exit swapped for a guess inside the disc** (`vsAI`, `vsGuess`), so it patrols the disc and cannot guard what it does not know. A Minotaur that comes within 3 tiles of the real exit finds it for the pack.
 - **The weary rule**: 25 s within 6 tiles of one spot and a Minotaur moves at 70 percent until it walks off (bots and people alike).
 - **Steering a Minotaur.** No fog. An adventurer is drawn only inside the notice distance (by distance, no line of sight, as the NPC; the Blind One only what moved within 14 tiles in the last second), or while the Tracker's Stone is lit; the Shadow powerup hides him. Noticed trails fade over 4 s (12 with Scent Sight), a teammate's notice pings for 3 s. **FIRE swings what it carries** (below). **The bar holds a slot for each thing it can use** (`vsSlots`, `vsRenderSlots`): a Tactician's mine first (one every 10 s), then Bull Rush, then the Tracker's Stone, each with its own picture, a countdown under it, and dimmed while it is not ready. Tap a slot or press its number; INTERACT uses the first one that is ready. A press speaks only of the thing it used (a Tactician is never told about a stone it does not have). Listening Horn, Scent Sight and Far Sight work by themselves and take no slot. A Scout also shoots by itself as the NPC does.
-- **The merchant** (`vsStop`, 30 s, then the round starts by itself): gold 400 to start, 150 at each stop, 100 more for the side behind, and what I pick up in the maze. As an adventurer I buy from twelve of the shop's perks; as a Minotaur I pick a kind (free; Classic, then Tactician in round 2, Bruiser in 3, Scout and Blind One in 4) and buy abilities. **What is bought lasts one round.** Bots buy by a simple rule.
+- **The merchant** (`vsStop`, 30 s, then the round starts by itself): gold 400 to start, 150 at each stop, 100 more for the side behind, and what I pick up in the maze. As an adventurer I buy from twelve of the shop's perks; as a Minotaur I pick a kind (free; Classic, then Tactician in round 2, Bruiser in 3, Scout and Blind One in 4) and buy abilities. **What is bought lasts one round.** Bots buy by a plan (chapter `PREY_AI_DESIGN`, step D): only what a bot can use, seat by seat, and a Minotaur bot buys the abilities of its kind.
 
 - **The same look as Hunter Mode (Alex, 14 Dec 2026: the two are alike, so they should look alike).** The roster pill is Hunter Mode's red one ("VERSUS", the kind I steer or the pack I face, the round). A noticed adventurer's trail is Hunter Mode's red footprints and he wears its pulsing red halo, which fades over 4 s after he slips out of the notice distance. The Horn's dots are red. The rules were not changed: Hunter Mode still shows the prey everywhere, versus still shows an adventurer only inside the notice distance.
 - **The swing is an attack (both modes; Alex, 14 Dec 2026).** FIRE while steering a Minotaur swings (`minoSwing`, at most one every 700 ms): the attack animation the way it faces and the swing sound, a punch for a kind with no weapon. **It strikes the adventurer in front of it and in reach** (`minoStrike`: beside it or with one empty tile between, within 60 degrees of its facing, never through a wall), by the same HP rules as a touch, so a wounded one is taken to a cell. A Scout looses a bolt the way it faces (2 s to wind again). **In Hunter Mode a swing that lands or a bolt that reaches the prey wins the hunt** ("YOU STRUCK IT DOWN", "YOU SHOT IT DOWN"). Bots do not swing.
@@ -2417,7 +2418,7 @@ Tests: `tests/versus.test.js` (15). Title screen: **VERSUS (4 v 4, BOTS)**. Ever
 
 **Not built, or different from the design:**
 
-- **The bots are simple.** A bot adventurer explores, runs from Minotaurs it sees or hears within 9 tiles, shares the exit and goes to free a teammate (it is told which cell, which a person is not). It does not fight, pick anything up or use what it bought except Iron Skin and Fleet Foot.
+- **The bots are simple.** A bot adventurer explores, runs from Minotaurs it sees or hears within 9 tiles, shares the exit and goes to free a teammate (it is told which cell, which a person is not). (Out of date since the bots' brain was built: they pick things up, fight, lay mines and shop by a plan; chapter `PREY_AI_DESIGN`.)
 - **Trap rooms as cells** are not in: the rooms are built around one adventurer, so versus has none. Cells are the treasure room and nooks.
 - The other adventurers now pick up gold, weapons, powerups and the pickaxe (chapter `PREY_AI_DESIGN`, step A); and use blades, clubs and bows (step B); traps wait for step C.
 - No pre-game choice of side or number of rounds, no blocks of 2 rounds, no spectating a chosen teammate.
@@ -2446,7 +2447,7 @@ Alex: the human in Hunter Mode is "extremely dumb". He does not want a prey that
 - **One brain for both.** `huntPreyInput` drives the Hunter Mode prey and every versus bot. It has three moods: *threatened* (a Minotaur seen, or heard within 9 tiles in versus, in the last 3 s: run for the exit along a path that costs tiles near the Minotaur), *knows the exit* (walk there, now and then pause), and *lost* (explore a far tile it has not been near). Versus adds "go and free a captive" and a flee goal that is held for 3.5 s (`vsBotPath`).
 - **Skill is one number.** `preySkill()`: from the profile's high score in Hunter Mode (0.15 to 1, plus 0.06 per depth), a fixed 0.8 in versus. It sets how far the prey sees (8 to 12 tiles), how near a Minotaur makes it afraid, and how often it hesitates. Nothing else.
 - **No items at all.** The pickup code runs only for the person (`isMe()`); in Hunter Mode "items pass through" the prey. A bot never picks up a coin, weapon, powerup, pickaxe or key, never fires, never lays a mine, never reads a stone. The Hunter Mode prey gets free `speed` and `shadow` gear by depth (`_preyGear`) and nothing it chooses.
-- **Versus bots shop at random.** At the merchant a bot adventurer rolls 60 percent for Extra HP and for Fleet Foot only; a Minotaur bot rolls 50 percent for each ability it can afford and takes a random kind. Gold earned in a round is never gathered by bots, so nobody has any reason to spend carefully.
+- **Versus bots shopped at random (until step D).** At the merchant a bot adventurer rolls 60 percent for Extra HP and for Fleet Foot only; a Minotaur bot rolls 50 percent for each ability it can afford and takes a random kind. Gold earned in a round is never gathered by bots, so nobody has any reason to spend carefully.
 - **Why it feels dumb:** it only ever has one idea (go to the exit, away from the horns), it has no memory of anything it passed, and it has no way to hurt, slow or trick the Minotaur, so a human Minotaur simply walks it down.
 
 #### The new brain: pick a goal, keep it, do it
@@ -2516,7 +2517,7 @@ Alex said "go" without answering the three questions, so the recommendations sta
 - **EXPLORE goal:** `Wits.frontier` replaces the random far tile: the nearest floor he has not seen, weighted away from where he started (the exit is never near the start), away from a Minotaur he knows of, and in versus away from where a teammate is going, so the four spread out.
 - **Pickups:** `Wits.pickup(pl)` runs where the person's pickup code runs, for the prey and every other adventurer. Gold goes to the bot's own purse for the next merchant (`pl.vs.gold`) in versus; weapons go into his own `weapons` and `hotbar`; a powerup works on him alone (`applyPowerupOther`: no toast, no bars of this screen); the pickaxe sets his own perk; the key is taken outside Hunter Mode. The person's own pickup branch is unchanged.
 - **Hunter Mode:** the prey now takes what it walks over. The hunter is told by a toast (THE PREY TOOK HASTE, and so on), the prey's gold shows in the top bar, and a shadow it picks up shortens its footprints as the shadow gear does. A ward is worth nothing to it (a catch ends the hunt) so it leaves wards.
-- **Not yet used (at step A):** the weapons and the pickaxe a bot holds did nothing until step B (weapons, below) and step C (traps, pickaxe). A weapon he cannot use yet is worth little to him (`WITS.VAL_WEAPON_IDLE`), so he takes one only when it is nearly on his way. The prey's gold is not spent yet (step D) and starts again each maze.
+- **Not yet used (at step A):** the weapons and the pickaxe a bot holds did nothing until step B (weapons, below) and step C (traps, pickaxe). A weapon he cannot use yet is worth little to him (`WITS.VAL_WEAPON_IDLE`), so he takes one only when it is nearly on his way. The prey's gold is kept and spent from step D (below).
 
 **Measured (bots only, no person):**
 
@@ -2579,6 +2580,31 @@ Alex watched a bot carry a mine until it died, and another flip between a rescue
 - Measured, bots only, 14 rounds, before and after: escapes 19 and 19, captures 50 and 48, rescues 13 and 11; 18 mines laid. No frozen bots in 10 rounds with a person.
 - Still to do from step C: noisemakers as lures, dynamite, the pickaxe.
 
+#### Step D, as built: shopping brains (16 Dec 2026)
+
+Alex: "Go" on step D. Nothing here changes what a person can buy.
+
+**Versus, adventurer bots** (`vsBotsShop`, `vsBotPlanAdv`, table `VS_BOT_ADV`)
+- A bot buys **only what a bot can use**: Iron Skin, Fleet Foot, the Armorer, the Stun Bow, Steady Hands. It never pays for Lantern, Hunter's Eye, X-ray, Listening Horn or Sixth Sense (they change a person's screen), Iron Grip (it changes a person's blow, a bot's blow ignores it), or the Pickaxe (a bot does not dig yet: step C, the rest).
+- Four lists, one for each seat, so a team is not four copies: the order is what a short purse buys first (seat 1 Iron Skin first, seat 2 Fleet Foot first, seat 3 the weapon first, seat 4 Iron Skin then the weapon). With 400 gold in round 1 all of them afford most of the list; at 150 to 250 a stop the order decides.
+- "The weapon" is the **Stun Bow when the purse holds 250, otherwise the Armorer**. A bot never holds both. A bot that cannot pay for an item skips it and tries the next.
+- **Gold means something**: what a bot picked up in the maze (`pl.vs.gold`) is in his purse at the next stop; he keeps what he does not spend.
+- **Fixed on the way: the Armorer and the Stun Bow gave the other three adventurers nothing.** Only `initGame` handed out the weapon, and it does that for the adventurer this screen follows; `addPlayer` only copied the perks. `vsKit(pl)` now puts the weapon in each bot's hands and on his bar (the Stun Bow with its 3 shots), the way `initGame` does.
+
+**Versus, Minotaur bots** (`vsBotPlanMino`, table `VS_BOT_ABIL`)
+- The kind is spread over the seats among the kinds that are open (`open[(seat + round) % open.length]`), not rolled. Round 1 is all Classic, as the schedule says.
+- It buys the abilities a bot can use, in the order its kind wants them: Classic, Tactician and Scout Far Sight then Bull Rush; Bruiser Bull Rush then Far Sight; the Blind One Bull Rush only (it hunts by ear, sight is no use to it). Listening Horn, Scent Sight and Tracker's Stone are for a person's screen and are never bought by a bot.
+
+**Hunter Mode, the prey** (`PreyShop`, table `PREY_SHOP`)
+- The gold the prey gathers in a depth the hunter wins (`endHunter`) goes into its **purse**. The purse is kept for the rest of the hunt and cleared when a new hunt starts.
+- As the next depth begins (`hunterNextRound`, after the maze and the free gear are made) the prey **spends** it, in this order: **Fleet Foot** (100, +8 percent speed for the rest of the hunt; three speed stacks at most, counting the free ones that come with depth), then **a weapon** (the Stun Bow at 250 when its skill is 0.6 or more, else a random knife, torch, bow or crossbow at 160; skill 0.2 or more), then **mines** (70 each, up to 2; skill `WITS.TRAP_SKILL`). The weapon and the mines are for that maze only; the speed stays.
+- The hunter is told: a toast "THE PREY BOUGHT ..." a moment after the depth toast, and the bar shows the gear (speed, a bow, a mine). It still never has more than 2 mines laid at a time (step C's cap).
+- A prey too green to use a thing does not buy it, and one that cannot afford anything keeps the purse.
+- **Measured** (bots only, 6 whole matches of 4 rounds, before and after): escapes 39 and 37 of 96 adventurers, captures 75 and 86, rescues 18 and 27. Match points, my side to the other: 4585 to 5980 before, 5126 to 5629 after, so the Minotaur side is still a little ahead and a little less so. Step F will measure with many more matches.
+- About 100 gold is gathered in a maze (0 to 235 in five sample mazes, prey left alone), so the first depths buy Fleet Foot or a mine and the weapon comes around depth 3 or 4.
+
+**Not built:** a mine or noisemaker item for sale in the versus merchant (a bot gets mines only from the floor, as a person does), team splitting (step E), and bots using the Pickaxe, the noisemaker and dynamite (step C, the rest). **Open question for Alex:** should the versus merchant sell mines (a person's side too)?
+
 #### Build order (each its own branch off `origin/main`)
 
 | Step | What | Model |
@@ -2586,7 +2612,7 @@ Alex watched a bot carry a mine until it died, and another flip between a rescue
 | A (built) | Per-player items; the brain's goals ESCAPE, EXPLORE, LOOT, FLEE rewritten into `Wits` with a seen list; bots pick up coin, weapons, powerups, pickaxe, key; Hunter Mode prey picks up too. No fighting yet | Fable |
 | B (built) | FIGHT: melee and ranged; powerups used; skill gates and reaction time; warnings for the person's Minotaur | Fable |
 | C | TRAP and the pickaxe shortcut: mine, noisemaker, dynamite, dig; the caps and knobs table | Fable |
-| D | Shopping brains: versus merchant plans for both sides; the Hunter Mode prey's gold and between round buying | Sonnet |
+| D (built) | Shopping brains: versus merchant plans for both sides; the Hunter Mode prey's gold and between round buying | Sonnet |
 | E | Team play and the Minotaur bots' sweep and mine avoidance | Fable |
 | F | Measure with the simulation and tune (this is step 2 of `MULTIPLAYER_DESIGN` for the bots) | Sonnet |
 
@@ -3678,6 +3704,9 @@ Title screen, VERSUS. Four adventurers against four Minotaurs, bots in every oth
 
 #### Bots that gather (step A of the smarter human)
 The human you hunt in Hunter Mode and the bot adventurers in versus now explore ground they have not seen, and fetch and pick up coin, weapons, powerups and the pickaxe. In Hunter Mode a toast says what the prey took. They also fight: a blade or club when the Minotaur is in reach, a bow when it is near and in the open. If the Minotaur is yours you are warned first (a toast, and a red line for a bow) and held for a shorter time. They do not set traps yet. See chapter `PREY_AI_DESIGN`.
+
+#### Bots and the prey shop (step D of the smarter human)
+Versus bots now buy by a plan: what a bot can use, in the order each seat wants it, Minotaur bots the abilities of their kind. The Armorer and the Stun Bow now really arm the other adventurers. In Hunter Mode the prey keeps the gold it gathers and spends it between depths on speed, a weapon and mines, and a toast says what it bought. See chapter `PREY_AI_DESIGN`.
 
 #### Game pace
 The whole world runs at 75 percent speed: you, every Minotaur, shots, stuns, powerups and the versus clock slow by the same amount, in every mode. No setting. See chapter `GAME_PACE`.
