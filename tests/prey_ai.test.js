@@ -6,6 +6,8 @@ const { test, assert, assertEq } = require('./t');
 function versus(seed) {
   const g = createGame({ seed }); g.eval('vsStart({auto:false})'); g.eval('vsNextRound()');
   g.eval('enemies.forEach(e=>{e.stunned=true;e.stunT=1e9;e.r=1;e.c=1;})');
+  // the merchant now arms the bots that buy the Armorer or the Stun Bow (step D); these tests start them empty handed
+  g.eval('players.forEach(p=>{ p.weapons=[]; p.hotbar=[null,null,null,null,null]; p.activeWeapon=null; })');
   return g;
 }
 function hunt(seed) {
@@ -238,13 +240,18 @@ test('senses: a Minotaur in sight is known where it is; one only heard is a roug
 
 test('senses: a held teammate is found by his cry (a rough place, better when near) or by seeing the cell, never by magic', () => {
   const g = versus(751);
-  g.eval('var B=players[1], Q=players[2]; usePlayer(B); B.wits=null; var _keepLOS=hasLOS; hasLOS=function(){ return false; };');
+  g.eval('enemies.forEach(e=>{e.alive=false;}); var B=players[1], Q=players[2]; usePlayer(B); B.wits=null; var _keepLOS=hasLOS; hasLOS=function(){ return false; };');
   g.eval('(function(){ let best=null,bd=0; for(let r=2;r<ROWS-2;r++) for(let c=2;c<COLS-2;c++){ if(!pwk(r,c)) continue; const d=Math.abs(r-B.r)+Math.abs(c-B.c); if(d>bd&&d<=30){bd=d;best=[r,c];} } Q.captive=true; Q.cell={r:best[0],c:best[1]}; Q.capT=0; Q.r=best[0]; Q.c=best[1]; })()');
   assertEq(g.eval('vsRescueGoal()'), null, 'no cry heard, cell not seen: he does not know where');
-  g.eval('Wits.cry(Q); var _k=Wits.of(B).cells.get(Q);');
-  assert(g.eval('!!_k&&_k.exact===false&&pwk(_k.r,_k.c)'), 'the cry gives a rough place on the floor');
-  assert(g.eval('Math.abs(_k.r-Q.cell.r)<=WITS.CRY_ERR_MAX&&Math.abs(_k.c-Q.cell.c)<=WITS.CRY_ERR_MAX'), 'within the error');
-  assert(g.eval('(function(){ const G=vsRescueGoal(); return !!G&&G[0]===_k.r&&G[1]===_k.c&&G[2]===false; })()'), 'and he goes there');
+  // a rough place is drawn anew at each cry; one that falls in a pocket he cannot walk to is dropped (the stuck rule), so he tries on the next cry
+  let _go = false;
+  for (let i = 0; i < 25 && !_go; i++) {
+    g.eval('Wits.of(B).cells.clear(); Wits.cry(Q); var _k=Wits.of(B).cells.get(Q);');
+    assert(g.eval('!!_k&&_k.exact===false&&pwk(_k.r,_k.c)'), 'the cry gives a rough place on the floor');
+    assert(g.eval('Math.abs(_k.r-Q.cell.r)<=WITS.CRY_ERR_MAX&&Math.abs(_k.c-Q.cell.c)<=WITS.CRY_ERR_MAX'), 'within the error');
+    _go = g.eval('(function(){ const G=vsRescueGoal(); return !!G&&G[0]===_k.r&&G[1]===_k.c&&G[2]===false; })()');
+  }
+  assert(_go, 'and he goes there');
   g.eval('B.r=Q.cell.r; B.c=Q.cell.c+1; B.rx=tx(B.c); B.ry=ty(B.r);');
   assert(g.eval('Wits.cell(B,Q).exact===true'), 'beside the cell he is sure');
   g.eval('Q.captive=false;'); assertEq(g.eval('Wits.cell(B,Q)'), null, 'freed: forgotten');
@@ -270,7 +277,7 @@ test('mine: with time in hand the bot lays it, stands to hide it for the hide ti
   const g = mineBot(760, 10);
   assert(g.eval('Wits.busy(B)'), 'laid, and he stands over it');
   assert(g.eval('traps.length===1&&traps[0].owner==="player"&&traps[0].hidden===false&&traps[0].by===B&&B.weapons.length===0'), 'in plain sight at first, out of his hands');
-  g.eval('E.r=1; E.c=1; var _los2=hasLOS; hasLOS=function(){return false;}; Wits.of(B).minos.clear();'); // it goes off elsewhere
+  g.eval('E.r=ROWS-2; E.c=COLS-2; var _los2=hasLOS; hasLOS=function(){return false;}; Wits.of(B).minos.clear();'); // it goes off elsewhere
   g.clock.advance(g.eval('HIDE_TIME') + 50);
   assert(!g.eval('Wits.busy(B)') && g.eval('traps[0].hidden===true'), 'after the hide time it is hidden and he is free');
   g.eval('hasLOS=_los2; usePlayer(ME);');

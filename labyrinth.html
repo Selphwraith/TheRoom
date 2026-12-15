@@ -2655,8 +2655,48 @@ function setupHunterRun(cls){
   }
   _hunterResult=null;
 }
+// ── What the Hunter Mode prey buys (docs/HORNFALL_MASTER.md, PREY_AI_DESIGN, step D) ──
+// The gold it gathers in a maze it does not escape is kept for the next depth (the hunter caught it, the hunt goes on).
+// Between depths it spends the purse: Fleet Foot (a speed stack for the rest of the hunt, three at most counting the
+// free ones that come with depth), then a weapon, then mines. The weapon and the mines are for that maze only.
+// It buys only what the skill lets it use: a weapon needs the bots' fighting skill, mines need WITS.TRAP_SKILL.
+const PREY_SHOP={SPEED_COST:100, SPEED_STACKS:3, SPEED_STEP:0.08, WEAPON_COST:160, STUN_COST:250, STUN_SKILL:0.6, WEAPON_SKILL:0.2, MINE_COST:70, MINES:2};
+const PreyShop={
+  purse:0, speed:0, last:[], // gold carried to the next depth; speed stacks it has paid for; what it bought this depth
+  reset(){ this.purse=0; this.speed=0; this.last=[]; },
+  // The hunter won this depth: what the prey picked up in it goes into the purse
+  bank(){ const g=(P&&P.wits&&P.wits.gold)||0; this.purse+=g; return g; },
+  // Called as a depth starts, after the maze and the free gear are made. Returns what it bought, as words.
+  spend(){
+    const sk=preySkill(), got=[]; this.last=[];
+    const free=_preyGear.filter(g=>g==='speed').length;
+    // speed it already paid for in earlier depths: back on, the gear was rebuilt
+    const on=Math.min(this.speed,Math.max(0,PREY_SHOP.SPEED_STACKS-free)); // the free stacks that come with depth count against the three
+    for(let i=0;i<on;i++) _preyGear.push('speed');
+    if(on) _preySpeedMult*=(1+on*PREY_SHOP.SPEED_STEP);
+    if(this.speed+free<PREY_SHOP.SPEED_STACKS&&this.purse>=PREY_SHOP.SPEED_COST){
+      this.purse-=PREY_SHOP.SPEED_COST; this.speed++; _preyGear.push('speed'); _preySpeedMult*=(1+PREY_SHOP.SPEED_STEP); got.push('FLEET FOOT');
+    }
+    const give=(type,extra)=>{ const w=Object.assign({r:-1,c:-1,type:type,def:WEAPONS[type]},extra||{}); P.weapons.push(w);
+      for(let i=0;i<5;i++){ if(!P.hotbar[i]){ P.hotbar[i]=w; break; } } if(!P.activeWeapon&&!w.def.mine) P.activeWeapon=w; };
+    if(WITS.CAN_FIGHT&&sk>=PREY_SHOP.WEAPON_SKILL&&!P.weapons.length){
+      if(sk>=PREY_SHOP.STUN_SKILL&&this.purse>=PREY_SHOP.STUN_COST){ this.purse-=PREY_SHOP.STUN_COST; give('stunbow',{_reloadTimer:0,_shotsLeft:3}); got.push('A STUN BOW'); _preyGear.push('arms'); }
+      else if(this.purse>=PREY_SHOP.WEAPON_COST){
+        this.purse-=PREY_SHOP.WEAPON_COST; const pool=['knife','torch','bow','xbow'], t=pool[ri(0,pool.length-1)];
+        give(t); got.push('A '+WEAPONS[t].name); _preyGear.push('arms');
+      }
+    }
+    if(WITS.CAN_FIGHT&&sk>=WITS.TRAP_SKILL){
+      let n=0; while(n<PREY_SHOP.MINES&&this.purse>=PREY_SHOP.MINE_COST){ this.purse-=PREY_SHOP.MINE_COST; give('mine'); n++; }
+      if(n){ got.push(n===1?'A MINE':n+' MINES'); _preyGear.push('mine'); }
+    }
+    this.last=got;
+    return got;
+  },
+};
 function startHunterRun(classId){
   if(hunterMode) return false;
+  PreyShop.reset();
   if(!hunterUnlocked()){ showToastHead('classic','HUNTER MODE UNLOCKS AT '+HUNTER_UNLOCK_MIN.toLocaleString(),2200); return false; }
   const allowed=hunterClassesUnlocked(profileHighScore());
   const cls=allowed.includes(classId)?classId:(allowed[0]||'classic');
@@ -3177,6 +3217,7 @@ function endHunter(win,reason){
   const cls=HUNTER_CLASSES.find(c=>c.id===savedCls)||HUNTER_CLASSES[0];
   if(win){
     submitHunterEntry(savedCumScore,{cls:savedCls,depth:savedDepth+1,time:survived},savedCls);
+    PreyShop.bank(); // the gold the prey gathered stays with it for the next depth
     _hmRestore(); // restore profile immediately; continue path re-snapshots in hunterNextRound
     const best=hunterBest(savedCls);
     const ov=document.getElementById('ov'); ov.style.display='flex';
@@ -3226,9 +3267,11 @@ function hunterNextRound(){
   score=0; totalRuns=hunterDepth*3; gold=0;
   initGame();
   setupHunterRun(hunterClass);
+  const bought=PreyShop.spend(); // between the depths the prey spends what it kept
   try{ updateCamera&&updateCamera(); camX=camTX; camY=camTY; }catch(e){}
   phase='PLAY';
   showToastHead(hunterClass||'classic','DEPTH '+(hunterDepth+1)+', THE PREY GROWS WISER',2600);
+  if(bought.length){ try{ setTimeout(()=>{ if(hunterMode&&phase==='PLAY') showToast('THE PREY BOUGHT '+bought.join(', '),2600); },2700); }catch(e){} }
 }
 function openHunterBoon(onPick){
   const ov=document.getElementById('ov'); ov.style.display='flex';
@@ -3333,7 +3376,7 @@ function vsStartRound(){
   for(let i=1;i<4;i++){
     const s=near[(i-1)%Math.max(1,near.length)]||[0,spawn[0],spawn[1]], mem=advT.m[i];
     const pl=addPlayer(s[1],s[2],{bot:true,name:mem.name,hp:1+(mem.perks.extraHP?1:0),perks:Object.assign({},mem.perks)});
-    pl.vs=mem;
+    pl.vs=mem; vsKit(pl);
   }
   if(!iAmAdv&&!VS.auto){ // I steer a Minotaur: the adventurer on "this screen" is a stand-in that is not in the maze
     const g=newPlayer(spawn[0],spawn[1],1,{}); g.ghost=true; g.name='';
@@ -3832,14 +3875,52 @@ function vsPickKind(kind){
   if(vsKindsOpen(VS.round+1).indexOf(kind)<0) return false;
   me.kind=kind; return true;
 }
+// What a bot buys at the merchant (docs/HORNFALL_MASTER.md, PREY_AI_DESIGN, step D). Only what a bot can use: Lantern,
+// Hunter's Eye, X-ray, Listening Horn and Sixth Sense change what a person's screen shows, Iron Grip changes a person's
+// blow, and the Pickaxe is not used by a bot yet (step C, the rest). A bot pays for none of those.
+// 'weapon' is the Stun Bow when the purse covers it, else the Armorer's random weapon. The four lists are the four seats'
+// habits, so a team is not four copies of one bot: the order is what a short purse buys first.
+const VS_BOT_ADV=[
+  ['extraHP','startSpeed','weapon','quickDefuse'],
+  ['startSpeed','weapon','extraHP','quickDefuse'],
+  ['weapon','extraHP','startSpeed','quickDefuse'],
+  ['extraHP','weapon','startSpeed','quickDefuse'],
+];
+// A Minotaur bot buys the abilities a bot can use, in the order its kind wants them (the Blind One hunts by ear: Far Sight is no use to it)
+const VS_BOT_ABIL={classic:['far','rush'],tactician:['far','rush'],bruiser:['rush','far'],scout:['far','rush'],blind:['rush']};
+function vsBotPlanAdv(m,seat){
+  const list=VS_BOT_ADV[seat%VS_BOT_ADV.length], bought=[];
+  for(const want of list){
+    let id=want;
+    if(want==='weapon'){ id=(m.gold>=250&&!m.perks.stunbow)?'stunbow':'extraWeapon'; if(m.perks.extraWeapon||m.perks.stunbow) continue; }
+    const it=SHOP_ITEMS.find(i=>i.id===id); if(!it||m.perks[id]||m.gold<it.cost) continue;
+    m.gold-=it.cost; m.perks[id]=true; bought.push(id);
+  }
+  return bought;
+}
+function vsBotPlanMino(m,seat){
+  const open=vsKindsOpen(VS.round+1), bought=[];
+  m.kind=open[(seat+VS.round)%open.length]; // the kinds that are open, spread over the seats
+  for(const id of (VS_BOT_ABIL[m.kind]||[])){
+    const a=VS_ABIL.find(x=>x.id===id); if(!a||!a.bot||m.abil[id]||m.gold<a.cost) continue;
+    m.gold-=a.cost; m.abil[id]=true; bought.push(id);
+  }
+  return bought;
+}
 function vsBotsShop(){
   VS.teams.forEach((t,ti)=>{ const side=vsNextSide(ti);
-    for(const m of t.m){ if(!m.bot) continue;
-      if(side==='mino'){ const open=vsKindsOpen(VS.round+1); m.kind=open[ri(0,open.length-1)];
-        for(const a of VS_ABIL){ if(a.bot&&m.gold>=a.cost&&_rand()<0.5){ m.gold-=a.cost; m.abil[a.id]=true; } } }
-      else { const picks=['extraHP','startSpeed'].filter(()=>_rand()<0.6);
-        for(const id of picks){ const it=SHOP_ITEMS.find(i=>i.id===id); if(it&&m.gold>=it.cost){ m.gold-=it.cost; m.perks[id]=true; } } }
-    } });
+    t.m.forEach((m,seat)=>{ if(!m.bot) return;
+      m.bought=side==='mino'?vsBotPlanMino(m,seat):vsBotPlanAdv(m,seat); // kept for the tests and the balance pass
+    }); });
+}
+// What the Armorer and the Stun Bow put in an adventurer's hands (the same as initGame does for the one this screen follows):
+// the other three adventurers are made by addPlayer, which only copies the perks
+function vsKit(pl){
+  const p=pl.perks||{};
+  const give=(type,extra)=>{ const w=Object.assign({r:-1,c:-1,type:type,def:WEAPONS[type]},extra||{});
+    pl.weapons.push(w); for(let i=0;i<5;i++){ if(!pl.hotbar[i]){ pl.hotbar[i]=w; break; } } if(!pl.activeWeapon) pl.activeWeapon=w; };
+  if(p.extraWeapon){ const pool=['knife','torch','bow','xbow'].filter(t=>WEAPONS[t]); give(pool[ri(0,pool.length-1)]); }
+  if(p.stunbow) give('stunbow',{_reloadTimer:0,_shotsLeft:3});
 }
 function vsEsc(s){ return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
 function vsResultHTML(res){
@@ -7478,7 +7559,7 @@ function updateRosterDisplay(){
   if(!el) return;
   if(hunterMode){
     const cls=HUNTER_CLASSES.find(c=>c.id===hunterClass)||HUNTER_CLASSES[0];
-    const gearIcons={speed:'⚡',shadow:'🌑',shield:'🛡'};
+    const gearIcons={speed:'⚡',shadow:'🌑',shield:'🛡',arms:'🏹',mine:'💣'};
     const _pg=(P&&P.wits&&P.wits.gold)||0;
     const gearStr=(_preyGear&&_preyGear.length?' · PREY '+_preyGear.map(g=>gearIcons[g]||'?').join(''):'')+(_pg?' · 💰'+_pg:''); // what the prey has gathered
     const depthStr=hunterDepth>0?' D'+(hunterDepth+1):'';
