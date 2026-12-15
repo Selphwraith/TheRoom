@@ -2993,6 +2993,7 @@ function vsStartRound(){
   // ── the round ──
   VS.t=0; VS.over=false; VS.firstOut=false; VS.caps=0; VS.rescues=0; VS.exitFound=false; VS.minoKnows=false;
   VS.watch=null; VS.shrinks=0; VS.stoneUsed=false; VS.stoneUntil=0; VS.pings=[]; VS.cryAt=0; VS.dots=[];
+  for(const pl of players) vsUnstick(pl);
   VS.cells=vsCells(spawn);
   VS.disc=vsDiscAround(EXIT.r,EXIT.c,Math.max(6,Math.round(Math.min(ROWS,COLS)*VS_DISC_FRAC)),null);
   mpHooks={down:vsCapture,escape:vsEscaped};
@@ -3128,9 +3129,26 @@ function vsRescueGoal(){
     if(mine<bd){bd=mine;best=q.cell;} }
   return best?[best.r,best.c]:null;
 }
+// An adventurer is never left inside stone: if his square is not floor (or a fallen gate), he is set on the
+// nearest floor square. A guard, run at the start of a round and every frame of it (Alex saw one spawn in a wall).
+function vsUnstick(pl){
+  if(!pl||pl.ghost||pl.captive||!inB(pl.r,pl.c)||pwk(pl.r,pl.c)) return false;
+  let best=null,bd=1e9;
+  for(let rad=1;rad<=ROWS&&!best;rad++){
+    for(let r=pl.r-rad;r<=pl.r+rad;r++) for(let c=pl.c-rad;c<=pl.c+rad;c++){
+      if(Math.max(Math.abs(r-pl.r),Math.abs(c-pl.c))!==rad||!inB(r,c)||!pwk(r,c)) continue;
+      const dd=Math.abs(r-pl.r)+Math.abs(c-pl.c); if(dd<bd){bd=dd;best=[r,c];}
+    }
+  }
+  if(!best) return false;
+  pl.r=best[0]; pl.c=best[1]; pl.rx=tx(best[1]); pl.ry=ty(best[0]);
+  try{ if(pl===ME) showToast('MOVED OUT OF THE WALL',1600); }catch(e){}
+  return true;
+}
 function vsTick(dt){
   if(!vsMode||!VS||VS.over) return;
   VS.t+=dt;
+  for(const pl of players) vsUnstick(pl);
   const myE=VS.myMino;
   if(myE&&ME&&ME.ghost){ ME.r=myE.r; ME.c=myE.c; ME.rx=myE.rx; ME.ry=myE.ry; }
   // ── adventurers: how near each has come, who has found the exit, who is seen ──
