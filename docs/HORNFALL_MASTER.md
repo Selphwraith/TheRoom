@@ -473,6 +473,7 @@ enemies) · Aegis rare (30%/run): +1 HP + haste ✅.
 | Run stats + share | win/death overlays show ⏱ time, ⭐ stuns, 🗺 tiles-from-exit (death); `_shareText` + 📋 COPY RUN via clipboard with graceful fallback | ✅ |
 | Daily Gauntlet | date-seeded generation (identical maze for everyone), tier locked III, perm/shop perks neutralized, loaner bow, gold stays in the gauntlet, one attempt burned at start, no suspends, zero progression impact, result + share on finish | ✅ |
 | Pace ghost | per-bracket best clear time on profile (`ghosts`), 👻 ±s split in status bar, NEW BEST PACE toast, neutral on restore and in dailies | ✅ |
+| Run and charge | `RUN`, `stamTick`, `runWanted`, perk `endurance`; `laneCharge` / `laneStep` / `laneCrash`; `vsLaneTo`; fog layer set over the map by the border width | ✅ tests/run_charge.test.js + browser run on a PC size; not yet played by a person |
 | Bots' mines and priorities | `Wits.trap` / `Wits.busy` / `Wits.canTrap` (hide if there is time, else leave it to stall), fleeing sticks, goals go around Minotaurs | ✅ tests/prey_ai.test.js; sim: 18 mines laid in 14 rounds; not yet watched by a person |
 | Sprite outline, club west, quit after a run | `drawPlayerOnFogAt` in world space; `PX.MIRROR`; `btnEndTitle`, `quitToTitleAfterRun` | ✅ tests/pixellab.test.js, tests/roadmap.test.js + a browser look at the club both ways |
 | PC size, mine by hand, turn at a wall | `pcZoom`, `html.pc`; `vsMineSpots` / `vsMineTap` / `vsLayMine` / `vsMineFront`; `humanMinotaurStep` faces a wall | ✅ tests/versus.test.js + browser check at 720 and 1080, and a tap on a phone-size screen |
@@ -2609,7 +2610,7 @@ Step A on its own already makes the prey look alive (it collects things and is n
 
 ### RUN_AND_CHARGE_DESIGN
 
-*HORNFALL: running with stamina, and a charge for every Minotaur. Design only, 15 Dec 2026. Nothing here is built.*
+*HORNFALL: running with stamina, and a charge for every Minotaur. Designed and built 15 Dec 2026 (branch `run-charge`). The section "As built" says what differs from the design.*
 
 #### What it is and why
 Alex: at pace 75 the game feels slow to him. A burst of speed that costs something fixes the feel without undoing the pace. The adventurer gets a **run** with a **stamina bar**. A Minotaur a person steers gets a **charge** down a lane. Both are a choice with a price, so the world stays readable.
@@ -2631,6 +2632,19 @@ Alex: at pace 75 the game feels slow to him. A burst of speed that costs somethi
 - **Cooldown:** 10 seconds from the end of the charge.
 - **A warning:** a half second wind-up (the snort and a lowered head) before it moves, so a person hunted can step out of the lane.
 - **AI Minotaurs:** in versus the bots use it when an adventurer is in the lane ahead within 6 tiles. In a normal run they do not charge in the first build (it changes the difficulty of the whole game; see the questions).
+
+#### As built (branch `run-charge`, 15 Dec 2026)
+Alex's answers: a wall one tile thick breaks; AI Minotaurs do not charge in the normal game yet (later, as the tiers climb); the phone runs at the edge of the stick.
+- **Run** (`RUN`, `runWanted`, `stamTick`, `stamMax`): SHIFT, the left trigger, or the stick past 85 percent (the nub gets a gold ring). 1.45 times a walk; 3 s of stamina, paid only on frames he really moved; refills in 5 s after 1 s of not running; an empty bar means walking until it is back to a quarter.
+- **The bar** is drawn **under his feet**, only while it is not full (green, gold while running, red while out of breath). The design said under the HP dots; under the feet needs no room in the status row and is where the eyes are.
+- **ENDURANCE** is a permanent perk (`endurance`, 3 stacks, 1 s each). It does not count in the daily, versus or Hunter Mode.
+- **Bots and the prey** run when fleeing and for the last 8 squares to the exit, on the same bar.
+- **Charge** (`laneCharge`, `laneStep`, `laneCrash`, `laneStrike`): Classic, Scout, Tactician and Blind One. A half second wind-up, then up to 6 tiles at 2.5 times its walk, no turning. An adventurer its body reaches is struck by the HP rules (RUN DOWN BY THE ...; in Hunter Mode the hunt is won). Six tiles of open floor: it just stops. A wall: stunned 3 s, a shake for it and for a person within 8 tiles, a loud noise. **A wall one tile thick is broken through** (its own squares of it; never a fortress wall or the edge of the maze), and it is still stunned. 10 s cooldown. A blow that stuns it ends the charge.
+- **Where the button is:** a CHARGE slot, last on the bar, and INTERACT when nothing else is ready. In Hunter Mode INTERACT charges. The Bruiser's own charge is untouched.
+- **Versus bots** charge when the adventurer they hunt is straight ahead down an open lane, 2 to 6 tiles off (`vsLaneTo`). AI Minotaurs in a normal run never charge.
+- **Two bot faults found by the simulation on the way** and fixed here: a bot shook in place for good when "who is nearest to the held teammate" flipped every frame on the line between two squares (a rescue once begun is now kept 4 s, `_rescHold`); and a guess at a cell he had no way to is dropped. A bot that pushes at a square for over a second without moving marks it shut and finds another way (`blocked`).
+- **Not built:** the versus merchant buy for stamina; a running step is louder only to the Listening Horn (not yet to the Blind One); no sound of its own for the crash (the wall smash plays); AI charges in the normal game.
+- Measured, bots only, 14 versus rounds: escapes 18, captures 50, rescues 12 (before: 19, 48, 11). No frozen bots in 12 rounds with a person.
 
 #### Rules to remember
 - One number each, all in one table (`RUN`): speed, seconds, refill, charge tiles, charge speed, stun, cooldown.
