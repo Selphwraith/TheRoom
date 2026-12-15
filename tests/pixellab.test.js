@@ -774,3 +774,19 @@ test('pace: a touch plays a punch row when the sheet has one; the shot keeps the
     x.g.eval('pxEnemyAttack(enemies[0])'); assertEq(x.g.eval('pxEnemyPose(enemies[0]).name'), 'attack');
   }
 });
+
+// ── 15 Dec 2026 (Alex, on a PC): a faint second outline of the adventurer, and the club's west facing ──
+test('pixellab: the club facing west is drawn as its east facing turned about', () => {
+  const { createGame } = require('./env');
+  const g = createGame({ seed: 77 });
+  assertEq(g.eval('PX.MIRROR.player_club.left'), 'right');
+  assert(g.eval('!PX.MIRROR.player&&!PX.MIRROR.player_bow'), 'only the club');
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'labyrinth.html'), 'utf8');
+  assert(/const r=rect\(id,name,mf\|\|dir,t,o\)/.test(src) && /if\(mf\)\{ c\.translate\(2\*dx\+L\.cell\[0\]\*sc,0\); c\.scale\(-1,1\); \}/.test(src), 'the mirrored row is read and drawn flipped about the middle of its cell');
+});
+
+test('the adventurer over the fog is drawn in the same space as under it, so the two never sit a pixel apart', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'labyrinth.html'), 'utf8');
+  assert(/fogCtx\.translate\(-camX\+bleed,-camY\+bleed\);\s*try\{ drawPlayerOnFogAt\(P\.rx,P\.ry\); \}/.test(src), 'world space, as drawPlayer');
+  assert(!/const x=P\.rx-camX\+bleed, y=P\.ry-camY\+bleed;/.test(src), 'not screen space any more');
+});

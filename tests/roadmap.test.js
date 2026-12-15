@@ -586,3 +586,16 @@ test('P2: multi-enemy packs still anchor on at least one classic', () => {
   })()`);
   assert(ok, 'a 3-pack spawned without a classic anchor');
 });
+
+test('after a run there is a QUIT TO TITLE button, under the others, on the devoured and the escaped screens', () => {
+  let g = createGame({ seed: 251 });
+  g.eval('initGame()'); g.eval(`P.hp=1; killPlayer('TEST')`); g.clock.advance(600);
+  let html = g.document.getElementById('ov').innerHTML;
+  assert(html.includes('btnEndTitle') && html.indexOf('btnEndTitle') > html.indexOf('btnShare'), 'devoured: the last button');
+  g.eval('quitToTitleAfterRun()');
+  assertEq(g.eval('phase'), 'MENU'); assert(/btnStart|CONTINUE|ENTER/.test(g.document.getElementById('ov').innerHTML), 'the title is up');
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'labyrinth.html'), 'utf8');
+  const win = src.slice(src.indexOf('<h2>ESCAPED</h2>'), src.indexOf("document.getElementById('btnSkipShop').addEventListener"));
+  assert(win.includes('btnEndTitle') && win.indexOf('btnEndTitle') > win.indexOf('btnShare'), 'escaped: the last button');
+  assert(/if\(id==='btnEndTitle'\)\{quitToTitleAfterRun\(\);return;\}/.test(src), 'and it is wired');
+});
