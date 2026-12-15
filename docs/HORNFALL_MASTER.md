@@ -28,6 +28,7 @@ The whole design, in one file. Every system has one chapter. To work on a system
   - [MINOTAUR_VOICES_DESIGN](#minotaur_voices_design)
   - [MULTIPLAYER_DESIGN](#multiplayer_design)
   - [PREY_AI_DESIGN](#prey_ai_design)
+  - [RUN_AND_CHARGE_DESIGN](#run_and_charge_design)
   - [LAZY_LOADING](#lazy_loading)
 - [PART 4: SOUND, ART, VIDEO AND CREDITS](#part-4-sound-art-video-and-credits)
   - [SOUNDS](#sounds)
@@ -2605,6 +2606,51 @@ Step A on its own already makes the prey look alive (it collects things and is n
 3. Start with step A (items and coin), or with something the person will notice sooner, such as fighting (B)? A is the base the others need, so A first is the recommendation.
 
 ---
+
+### RUN_AND_CHARGE_DESIGN
+
+*HORNFALL: running with stamina, and a charge for every Minotaur. Design only, 15 Dec 2026. Nothing here is built.*
+
+#### What it is and why
+Alex: at pace 75 the game feels slow to him. A burst of speed that costs something fixes the feel without undoing the pace. The adventurer gets a **run** with a **stamina bar**. A Minotaur a person steers gets a **charge** down a lane. Both are a choice with a price, so the world stays readable.
+
+#### The adventurer: run and stamina
+- **Run:** hold SHIFT on a PC, or the left trigger on a controller. On a phone, push the stick past 85 percent of its travel (the ring turns gold while running); inside that he walks.
+- **Speed:** 1.45 times a walk. It stacks with Fleet Foot and a speed powerup as those stack now.
+- **Stamina:** a bar of 3 seconds of running. It drains only while he is moving and running. It refills in 5 seconds, starting 1 second after he last ran. Empty: he walks, and cannot run again until the bar is back to a quarter (no stutter running on an empty bar).
+- **The bar** sits under the HP dots in the status row; it is hidden while full.
+- **Noise:** running is louder. A Blind One and the Listening Horn hear a running step from half again as far.
+- **Three improvements** (a new merchant line, ENDURANCE, 3 at most, like the others): each adds 1 second of running, so 6 seconds at the top. In versus it is a merchant buy with the same three steps.
+- **Bots and the prey** run by the same bar: when fleeing, and for the last squares to the exit.
+
+#### The Minotaur: charge
+- **Who:** Classic, Scout, Tactician and Blind One. **Not the Bruiser:** his own charge goes through eight tiles of wall and stays as it is.
+- **How:** a CHARGE slot on the bar (and INTERACT). It runs the way it faces, down the lane, up to 6 tiles at about 2.5 times its walk, and cannot turn.
+- **It is an attack:** an adventurer it reaches is struck by the HP rules, as a swing. In Hunter Mode that wins the hunt.
+- **At a wall:** it stops with a crash. The screen shakes for it and for adventurers within 8 tiles, with a loud noise. It is **stunned 3 seconds** while it recovers. If it stops short of a wall (6 tiles of open floor) there is no crash and no stun.
+- **Cooldown:** 10 seconds from the end of the charge.
+- **A warning:** a half second wind-up (the snort and a lowered head) before it moves, so a person hunted can step out of the lane.
+- **AI Minotaurs:** in versus the bots use it when an adventurer is in the lane ahead within 6 tiles. In a normal run they do not charge in the first build (it changes the difficulty of the whole game; see the questions).
+
+#### Rules to remember
+- One number each, all in one table (`RUN`): speed, seconds, refill, charge tiles, charge speed, stun, cooldown.
+- Pace: stamina and cooldowns run on the game clock (`sdt`), like everything in the world.
+- The run key must not fire when a text field has focus. SHIFT is free today.
+- A charge uses `chargeStep` with a flag for "stops at a wall"; the Bruiser's path is untouched.
+- Saves: stamina is not saved. ENDURANCE is a new id; no old id changes.
+
+#### Build order
+| Step | What | Job |
+|---|---|---|
+| 1 | Run, stamina bar, ENDURANCE, bots run | Fable (movement, phone stick, every mode) |
+| 2 | Charge for the four kinds, crash and stun, bots in versus | Fable |
+| 3 | Tune by simulation and by hand | Sonnet |
+
+#### Not decided (needs Alex)
+1. **Does the wall break?** You said it might destroy one layer. My advice: **no** for the first build. A 3 second stun is the price of missing; a hole in the wall as well makes a miss pay. If yes: only a wall one tile thick, with the stun kept.
+2. **Do AI Minotaurs charge in the normal game?** My advice: not yet. Add it later as a pressure or from Tier III, once it is tuned in versus.
+3. **Phone run:** the far edge of the stick (my advice), or a separate RUN button under the thumb?
+4. **Does running drain while standing against a wall?** My advice: no, only while he really moves.
 
 ### LAZY_LOADING
 
