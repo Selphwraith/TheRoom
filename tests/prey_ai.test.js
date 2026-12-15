@@ -76,7 +76,8 @@ test('wits: a weapon it cannot use yet is worth little, a ward nothing to the pr
   const g = versus(706);
   g.eval('var B=players[1];');
   assert(g.eval('Wits.value(B,{kind:"item",type:"bow"})') < g.eval('Wits.value(B,{kind:"pu",type:"speed"})'), 'a bow under a powerup');
-  assert(g.eval('Wits.value(B,{kind:"item",type:"mine"})') < g.eval('Wits.value(B,{kind:"item",type:"bow"})'), 'a trap it cannot lay yet under a bow it can shoot');
+  assert(g.eval('Wits.value(B,{kind:"item",type:"noisemaker"})') < g.eval('Wits.value(B,{kind:"item",type:"bow"})'), 'a lure it cannot use yet under a bow it can shoot');
+  assertEq(g.eval('Wits.value(B,{kind:"item",type:"mine"})'), g.eval('Wits.value(B,{kind:"item",type:"bow"})'), 'a mine it can lay is worth a weapon');
   assert(g.eval('Wits.value(B,{kind:"pu",type:"shield"})') > 0, 'a ward is worth having in versus');
   const h = hunt(707);
   assertEq(h.eval('Wits.value(P,{kind:"pu",type:"shield"})'), 0);
@@ -195,7 +196,7 @@ test('Hunter Mode: the prey warns before it strikes, and the person is held for 
 
 test('fight: a Minotaur that is down for a while does not make a bot flee', () => {
   const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'labyrinth.html'), 'utf8');
-  assert(/const threatened=knownDist<=\(5\+Math\.round\(skill\*4\)\)&&!\(E&&E\.stunned&&E\.stunTimer>1200\)/.test(src), 'the flee test minds the stun');
+  assert(/const threatened=\(knownDist<=_thr\|\|\(P\._fleeing&&knownDist<=_thr\+WITS\.FLEE_STICK\)\)&&!\(E&&E\.stunned&&E\.stunTimer>1200\)/.test(src), 'the flee test minds the stun');
   const g = duel(727, 3, 'club');
   g.eval('usePlayer(ME); enemies.forEach(e=>{e.stunned=true;e.stunTimer=5000;e.stunMax=5000;}); _preyThreatened=false; usePlayer(B); huntPreyInput(); var _th=_preyThreatened; usePlayer(ME);');
   assert(g.eval('_th!==true'), 'it is not fleeing: ' + g.eval('String(_th)'));
@@ -254,4 +255,49 @@ test('senses: the exit is found by sight, not through a wall', () => {
   const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'labyrinth.html'), 'utf8');
   assert(/_xd<=2\|\|\(_xd<=_sr&&hasLOS\(P\.r,P\.c,EXIT\.r,EXIT\.c\)\)/.test(src), 'in range and a clear line, or right beside it');
   assert(/const near=Wits\.minos\(P\);/.test(src) && !/enemies\.filter\(e=>e\.alive&&md\(e\.r,e\.c,P\.r,P\.c\)<=14\)/.test(src), 'a bot route minds only the Minotaurs it knows of');
+});
+
+// ── mines and priorities (Alex, 15 Dec 2026) ──
+function mineBot(seed, dist) {
+  const g = versus(seed);
+  g.eval('var B=players[1]; ' + PLACE + '(B,14)');
+  g.eval(`var E=enemies[0]; for(let i=1;i<enemies.length;i++) enemies[i].alive=false; E.stunned=false; E.moving=false; E.moveDur=400; E.r=B.r; E.c=B.c+${dist}; E.rx=tx(E.c); E.ry=ty(E.r);
+    B.wits=null; Wits.of(B).bornAt=-1e9; VS.t=VS_HEAD_MS+1; traps.length=0; computeMinoAccess(); _minoAccess[B.r][B.c]=true;
+    var W={type:"mine",def:WEAPONS.mine}; B.weapons=[W]; B.hotbar=[W,null,null,null,null]; B.activeWeapon=W; usePlayer(B);`);
+  return g;
+}
+test('mine: with time in hand the bot lays it, stands to hide it for the hide time, then it is hidden and he moves on', () => {
+  const g = mineBot(760, 10);
+  assert(g.eval('Wits.busy(B)'), 'laid, and he stands over it');
+  assert(g.eval('traps.length===1&&traps[0].owner==="player"&&traps[0].hidden===false&&traps[0].by===B&&B.weapons.length===0'), 'in plain sight at first, out of his hands');
+  g.eval('E.r=1; E.c=1; var _los2=hasLOS; hasLOS=function(){return false;}; Wits.of(B).minos.clear();'); // it goes off elsewhere
+  g.clock.advance(g.eval('HIDE_TIME') + 50);
+  assert(!g.eval('Wits.busy(B)') && g.eval('traps[0].hidden===true'), 'after the hide time it is hidden and he is free');
+  g.eval('hasLOS=_los2; usePlayer(ME);');
+});
+test('mine: with no time to hide it he leaves it in plain sight and keeps running; too near or too far he does not lay it', () => {
+  let g = mineBot(761, 4);
+  assert(!g.eval('Wits.busy(B)') && g.eval('traps.length===1&&traps[0].hidden===false'), 'laid to stall it, and he does not stand');
+  g = mineBot(762, 2); assert(!g.eval('Wits.busy(B)') && g.eval('traps.length===0&&B.weapons.length===1'), 'at two squares he keeps it and runs');
+  g = mineBot(763, 14); g.eval('var _l3=hasLOS; hasLOS=function(){return false;};');
+  assert(!g.eval('Wits.busy(B)') && g.eval('traps.length===0'), 'no Minotaur he knows of: he keeps it');
+});
+test('mine: his own life first. A Minotaur within three squares while he hides: he leaves the mine and is free to run', () => {
+  const g = mineBot(764, 10);
+  assert(g.eval('Wits.busy(B)'), 'hiding');
+  g.eval('E.c=B.c+2; E.rx=tx(E.c);');
+  assert(!g.eval('Wits.busy(B)') && g.eval('traps.length===1&&traps[0].hidden===false&&Wits.of(B).mineJob===null'), 'he gives up the hiding; the mine stays, in plain sight');
+});
+test('priorities: once fleeing he keeps fleeing a little past the distance that started it, and a rescue waits while a Minotaur is by the cell', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'labyrinth.html'), 'utf8');
+  const g = versus(765);
+  g.eval('var B=players[1]; ' + PLACE + '(B,14)');
+  g.eval('var E=enemies[0]; for(let i=1;i<enemies.length;i++) enemies[i].alive=false; E.stunned=false; E.r=B.r; E.c=B.c+6; usePlayer(B); B.wits=null; huntPreyInput();');
+  assert(g.eval('B._fleeing===true'), 'six squares off, in sight: he flees');
+  g.eval('E.c=B.c+11; Wits.of(B).minos.clear(); _preyPlanAt=0; huntPreyInput();');
+  assert(g.eval('B._fleeing===true'), 'eleven off is past the start distance but inside the stick: still fleeing');
+  g.eval('E.c=B.c+13; Wits.of(B).minos.clear(); var _l4=hasLOS; hasLOS=function(){return false;}; _preyLostSightAt=-1e9; huntPreyInput(); hasLOS=_l4;');
+  assert(g.eval('B._fleeing===false'), 'well clear: he stops fleeing');
+  assert(/if\(_resc&&_kn&&_kn\.some\(m=>Math\.abs\(m\.r-_resc\[0\]\)\+Math\.abs\(m\.c-_resc\[1\]\)<=WITS\.GOAL_DANGER\)\) _resc=null;/.test(src), 'no rescue with a Minotaur by the cell');
+  g.eval('usePlayer(ME);');
 });
