@@ -72,10 +72,11 @@ test('wits: no prize near a Minotaur it knows of, and none too far to be worth i
   assert(g.eval('Wits.loot(B,false,[])===null'), 'not thirty squares away');
 });
 
-test('wits: a weapon is worth little until the bots can fight, a ward nothing to the prey of a hunt', () => {
+test('wits: a weapon it cannot use yet is worth little, a ward nothing to the prey of a hunt', () => {
   const g = versus(706);
   g.eval('var B=players[1];');
   assert(g.eval('Wits.value(B,{kind:"item",type:"bow"})') < g.eval('Wits.value(B,{kind:"pu",type:"speed"})'), 'a bow under a powerup');
+  assert(g.eval('Wits.value(B,{kind:"item",type:"mine"})') < g.eval('Wits.value(B,{kind:"item",type:"bow"})'), 'a trap it cannot lay yet under a bow it can shoot');
   assert(g.eval('Wits.value(B,{kind:"pu",type:"shield"})') > 0, 'a ward is worth having in versus');
   const h = hunt(707);
   assertEq(h.eval('Wits.value(P,{kind:"pu",type:"shield"})'), 0);
@@ -108,4 +109,94 @@ test('wits: the person on this screen still picks up as before', () => {
   const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'labyrinth.html'), 'utf8');
   assert(/if\(!hunterMode&&isMe\(\)\)\{\s*\n\s*const idx=items\.findIndex/.test(src), 'my pickup code is the same branch as before');
   assert(/\} else if\(hunterMode\|\|P\.bot\|\|!isMe\(\)\) Wits\.pickup\(P\);/.test(src), 'and the others go through Wits.pickup');
+});
+
+// ── step B: fighting ──
+// a bot on a straight run with a Minotaur standing k squares along it (its body on the line), awake but not moving
+function duel(seed, k, weapon) {
+  const g = versus(seed);
+  assert(g.eval('var B=players[1]; ' + PLACE + '(B,7)'), 'a straight run');
+  g.eval(`items.length=0; powerupItems.length=0; B.wits=null; VS.t=VS_HEAD_MS+1; Wits.of(B).bornAt=-1e9;
+    var E=enemies[0]; E.r=B.r; E.c=B.c+${k}+1; E.rx=tx(E.c); E.ry=ty(E.r); E.tx=E.rx; E.ty=E.ry; E.moving=false; E.stunned=false; E.stunTimer=0; E._pauseMs=1e9;
+    var W={type:"${weapon}",def:WEAPONS["${weapon}"]}; B.weapons=[W]; B.hotbar=[W,null,null,null,null]; B.activeWeapon=W; usePlayer(B);`);
+  return g;
+}
+
+test('fight: a bot with a club strikes a Minotaur in reach after its reaction time, and the club is used up', () => {
+  const g = duel(720, 2, 'club');
+  assert(!g.eval('Wits.fight(B)'), 'the first look only sees the chance');
+  const react = g.eval('Wits.of(B).aim.fireAt-Wits.of(B).aim.at');
+  assert(react >= 250 && react <= 750, 'a reaction time by skill: ' + react);
+  assert(!g.eval('Wits.fight(B)') && !g.eval('E.stunned'), 'not before that time is up');
+  g.eval('Wits.of(B).aim.fireAt=0;');
+  assert(g.eval('Wits.fight(B)'), 'then it strikes');
+  assert(g.eval('E.stunned'), 'the Minotaur is stunned');
+  assertEq(g.eval('B.weapons.length'), 0, 'the club is gone'); assertEq(g.eval('B.activeWeapon'), null);
+  assertEq(g.eval('Math.round(E.stunMax)'), 2000, 'for the club\'s own time, none of my perks');
+  g.eval('usePlayer(ME)');
+});
+
+test('fight: out of reach a club does nothing, and nothing happens in the first seconds of a maze', () => {
+  const g = duel(721, 5, 'club');
+  assert(!g.eval('Wits.fight(B)') && g.eval('Wits.of(B).aim===null'), 'five squares is too far for a club');
+  const h = duel(722, 2, 'club');
+  h.eval('Wits.of(B).bornAt=performance.now();');
+  assert(!h.eval('Wits.fight(B)') && h.eval('Wits.of(B).aim===null'), 'the grace time');
+  h.eval('usePlayer(ME)'); g.eval('usePlayer(ME)');
+});
+
+test('fight: a bot with a bow shoots a near Minotaur in the open, and the arrow that lands is his', () => {
+  const g = duel(723, 5, 'bow');
+  g.eval('Wits.fight(B); Wits.of(B).aim.fireAt=0; var shot=Wits.fight(B);');
+  assert(g.eval('shot'), 'it shoots');
+  assertEq(g.eval('projectiles.length'), 1); assert(g.eval('projectiles[0].by===B&&projectiles[0].owner==="player"'), 'his arrow');
+  assertEq(g.eval('B.weapons.length'), 0, 'one bow, one shot');
+  g.eval('usePlayer(ME)');
+  for (let i = 0; i < 60 && !g.eval('E.stunned'); i++) g.tick(16);
+  assert(g.eval('E.stunned'), 'it lands and stuns');
+});
+
+test('fight: no shot through a wall, and none by a bot too green for a bow', () => {
+  const g = duel(724, 5, 'bow');
+  g.eval('var _g=grid[B.r][B.c+2]; grid[B.r][B.c+2]=WALL;');
+  assert(!g.eval('Wits.fight(B)') && g.eval('Wits.of(B).aim===null'), 'a wall between them');
+  g.eval('grid[B.r][B.c+2]=_g; WITS.FIGHT_RANGED_SKILL=2;');
+  assert(!g.eval('Wits.canUse(WEAPONS.bow)') && !g.eval('Wits.fight(B)') && g.eval('Wits.of(B).aim===null'), 'below the skill for a bow');
+  assert(g.eval('Wits.canUse(WEAPONS.club)'), 'a club is still his to use');
+  assert(!g.eval('Wits.canUse(WEAPONS.mine)'), 'traps wait for step C');
+  g.eval('usePlayer(ME)');
+});
+
+test('fight: a stun bow is reloaded, not thrown away, until its shots are gone', () => {
+  const g = duel(725, 4, 'stunbow');
+  g.eval('Wits.fight(B); Wits.of(B).aim.fireAt=0; Wits.fight(B);');
+  assertEq(g.eval('B.weapons.length'), 1, 'still in hand'); assertEq(g.eval('W._shotsLeft'), 2);
+  assert(g.eval('W._readyAt>performance.now()'), 'reloading');
+  g.eval('projectiles.length=0; Wits.of(B).lastHit=-1e9;');
+  assert(!g.eval('Wits.fight(B)') && g.eval('Wits.of(B).aim===null'), 'no shot while it reloads');
+  g.eval('usePlayer(ME)');
+});
+
+test('Hunter Mode: the prey warns before it strikes, and the person is held for a shorter time', () => {
+  const g = hunt(726);
+  assert(g.eval(PLACE + '(P,7)'), 'a straight run');
+  g.eval(`items.length=0; powerupItems.length=0; P.wits=null; Wits.of(P).bornAt=-1e9; WITS.FIGHT_MELEE_SKILL=0;
+    var E=enemies[0]; E.r=P.r; E.c=P.c+3; E.rx=tx(E.c); E.ry=ty(E.r); E.tx=E.rx; E.ty=E.ry; E.moving=false; E.stunned=false;
+    var W={type:"club",def:WEAPONS.club}; P.weapons=[W]; P.hotbar=[W,null,null,null,null];
+    var _said=[]; showToast=function(m){ _said.push(String(m)); };`);
+  g.eval('Wits.fight(P)');
+  assert(g.eval('_said.some(m=>/THE PREY RAISES A CLUB/.test(m))'), 'the warning: ' + g.eval('_said.join("|")'));
+  assert(g.eval('Wits.of(P).aim.fireAt-Wits.of(P).aim.at>=WITS.TELL_MS'), 'never quicker than the warning time');
+  g.eval('Wits.of(P).aim.fireAt=0; Wits.fight(P);');
+  assert(g.eval('E.stunned'), 'struck');
+  assertEq(g.eval('Math.round(E.stunMax)'), Math.round(2000 * g.eval('WITS.HUMAN_STUN')), 'a shorter stun for a person');
+  assert(g.eval('_said.some(m=>/YOU ARE STUNNED/.test(m))'), 'and he is told');
+});
+
+test('fight: a Minotaur that is down for a while does not make a bot flee', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'labyrinth.html'), 'utf8');
+  assert(/const threatened=knownDist<=\(5\+Math\.round\(skill\*4\)\)&&!\(E&&E\.stunned&&E\.stunTimer>1200\)/.test(src), 'the flee test minds the stun');
+  const g = duel(727, 3, 'club');
+  g.eval('usePlayer(ME); enemies.forEach(e=>{e.stunned=true;e.stunTimer=5000;e.stunMax=5000;}); _preyThreatened=false; usePlayer(B); huntPreyInput(); var _th=_preyThreatened; usePlayer(ME);');
+  assert(g.eval('_th!==true'), 'it is not fleeing: ' + g.eval('String(_th)'));
 });

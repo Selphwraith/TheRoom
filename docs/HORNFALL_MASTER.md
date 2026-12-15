@@ -472,6 +472,7 @@ enemies) · Aegis rare (30%/run): +1 HP + haste ✅.
 | Run stats + share | win/death overlays show ⏱ time, ⭐ stuns, 🗺 tiles-from-exit (death); `_shareText` + 📋 COPY RUN via clipboard with graceful fallback | ✅ |
 | Daily Gauntlet | date-seeded generation (identical maze for everyone), tier locked III, perm/shop perks neutralized, loaner bow, gold stays in the gauntlet, one attempt burned at start, no suspends, zero progression impact, result + share on finish | ✅ |
 | Pace ghost | per-bracket best clear time on profile (`ghosts`), 👻 ±s split in status bar, NEW BEST PACE toast, neutral on restore and in dailies | ✅ |
+| Bots' brain, step B | `Wits.fight/canUse/clearShot/drop/drawAims`, `stunEnemy(..,by)`: bots and the prey strike and shoot, with a reaction time, a warning to a person's Minotaur and skill gates | ✅ tests/prey_ai.test.js; not yet played by a person |
 | Bots' brain, step A | `Wits`, `WITS`, `pl.wits`, `Wits.look/loot/frontier/pickup`, `applyPowerupOther`: the Hunter Mode prey and the versus bots see, remember, fetch and take things, and explore unseen floor | ✅ tests/prey_ai.test.js; not yet played by a person |
 | Game pace | `SETTINGS.pace` fixed at 0.75, `loop` passes `sdt`, projectile step, swing and charge waits; one number for the whole world in every mode | ✅ tests/game_pace.test.js; chosen by feel on a phone |
 | Phone layout (`html.ph`) | `#rmRow` chips row above the map, `#msgStrip` under it (`phoneHome`), `calcTile` leaves `PH_CTL` + `PH_STRIP` for the controls and messages, `phoneChrome`, `fitRunMods`; nothing over the map box on a touch device | ✅ tests/phone_layout.test.js + real browser check |
@@ -2410,7 +2411,7 @@ Tests: `tests/versus.test.js` (15). Title screen: **VERSUS (4 v 4, BOTS)**. Ever
 
 - **The bots are simple.** A bot adventurer explores, runs from Minotaurs it sees or hears within 9 tiles, shares the exit and goes to free a teammate (it is told which cell, which a person is not). It does not fight, pick anything up or use what it bought except Iron Skin and Fleet Foot.
 - **Trap rooms as cells** are not in: the rooms are built around one adventurer, so versus has none. Cells are the treasure room and nooks.
-- The other adventurers now pick up gold, weapons, powerups and the pickaxe (chapter `PREY_AI_DESIGN`, step A); they do not use the weapons yet.
+- The other adventurers now pick up gold, weapons, powerups and the pickaxe (chapter `PREY_AI_DESIGN`, step A); and use blades, clubs and bows (step B); traps wait for step C.
 - No pre-game choice of side or number of rounds, no blocks of 2 rounds, no spectating a chosen teammate.
 - The Minotaur's hearing without the Horn is only the ordinary positional step sounds.
 - Not checked by a person at all: how it plays, the balance, the sounds, the screens on a real phone. A browser at phone size was played through all four rounds with no script error.
@@ -2507,7 +2508,7 @@ Alex said "go" without answering the three questions, so the recommendations sta
 - **EXPLORE goal:** `Wits.frontier` replaces the random far tile: the nearest floor he has not seen, weighted away from where he started (the exit is never near the start), away from a Minotaur he knows of, and in versus away from where a teammate is going, so the four spread out.
 - **Pickups:** `Wits.pickup(pl)` runs where the person's pickup code runs, for the prey and every other adventurer. Gold goes to the bot's own purse for the next merchant (`pl.vs.gold`) in versus; weapons go into his own `weapons` and `hotbar`; a powerup works on him alone (`applyPowerupOther`: no toast, no bars of this screen); the pickaxe sets his own perk; the key is taken outside Hunter Mode. The person's own pickup branch is unchanged.
 - **Hunter Mode:** the prey now takes what it walks over. The hunter is told by a toast (THE PREY TOOK HASTE, and so on), the prey's gold shows in the top bar, and a shadow it picks up shortens its footprints as the shadow gear does. A ward is worth nothing to it (a catch ends the hunt) so it leaves wards.
-- **Not yet used:** the weapons and the pickaxe a bot holds do nothing until steps B and C. Until then a weapon is worth little to it (`WITS.VAL_WEAPON_IDLE`, and `WITS.CAN_FIGHT` is false), so it takes one only when it is nearly on its way. The prey's gold is not spent yet (step D) and starts again each maze.
+- **Not yet used (at step A):** the weapons and the pickaxe a bot holds did nothing until step B (weapons, below) and step C (traps, pickaxe). A weapon he cannot use yet is worth little to him (`WITS.VAL_WEAPON_IDLE`), so he takes one only when it is nearly on his way. The prey's gold is not spent yet (step D) and starts again each maze.
 
 **Measured (bots only, no person):**
 
@@ -2520,12 +2521,37 @@ So the prey finds the exit about twice as fast: **Hunter Mode is harder than it 
 
 **Not checked by a person:** how it feels to hunt it, on a phone. A phone size browser ran a hunt and a versus round with no script error.
 
+#### As built: step B, fighting (branch `prey-ai-b`, 15 Dec 2026)
+
+- **`Wits.fight(pl)`** runs every frame for a bot and for the prey of a hunt (from `movePlayer`, before it thinks where to walk). It looks at the nearest Minotaur that is up:
+  - **A blade, club or torch** when a square of the Minotaur's body is within the weapon's reach with a line to it (knife and club 2 squares, torch 3). The biggest stun he holds is used.
+  - **A bow** when the Minotaur is within 9 tiles (a stun bow: 6), inside nine tenths of the bow's range, and the shot is clear (`Wits.clearShot` uses the walls and corners that stop a person's arrow). He aims at the middle of its four squares, with an error by skill.
+  - One weapon, one use, as for a person; a stun bow reloads and keeps its count. The arrow is tagged `by` so the stun is his, not mine.
+- **Reaction time and the warning.** Seeing the chance starts a wait of 750 ms at no skill down to 250 ms at full, and **never under 450 ms against a Minotaur a person steers**. During the wait that person sees a toast (THE PREY RAISES A CLUB, THE PREY DRAWS A BOW; in versus the bot's name) and, for a bow, a red dashed line from the archer to his Minotaur that brightens (`Wits.drawAims`). Step out of the line, or swing first.
+- **Skill gates.** A blade or club from skill 0.3, a bow from 0.5 (`Wits.canUse`). Below the gate he still picks the weapon up now and then but cannot use it. Traps and the seeing stone wait for step C. Versus bots are at 0.8, so they use both.
+- **Kept fair.** Nothing in the first 8 s of a maze or during the versus head start; at least 2.5 s between his shots and 1.2 s between his blows; a person's Minotaur is held for 60 percent of the stun (`WITS.HUMAN_STUN`) and told YOU ARE STUNNED.
+- **After the blow he walks, he does not flee:** a Minotaur that is down for more than 1.2 s is no threat, so he goes on to the exit, the prize or the unseen ground.
+- `stunEnemy(E,ms,reason,by)`: a stun by a bot or the prey takes none of my perks, feats or run counts.
+- **Powerups** are used the moment they are picked up (that is how they work for a person too), so there was nothing to add for them.
+
+**Measured (versus, bots only, one round, 14 mazes):**
+
+| | Fighting off | Fighting on |
+|---|---|---|
+| Escapes | 11 | 15 |
+| Captures | 57 | 55 |
+| Rounds in which the exit was found | 5 | 9 |
+| Blows and shots a round | 0 | 3.4 |
+| Length of a round | 84 s | 115 s |
+
+**Not measured:** Hunter Mode with fighting, since the Minotaur there is a person. A phone size browser ran a hunt against an armed prey: the warning showed, the arrow landed, the Minotaur was held 2 s, no script error. **Not played by a person.**
+
 #### Build order (each its own branch off `origin/main`)
 
 | Step | What | Model |
 |---|---|---|
 | A (built) | Per-player items; the brain's goals ESCAPE, EXPLORE, LOOT, FLEE rewritten into `Wits` with a seen list; bots pick up coin, weapons, powerups, pickaxe, key; Hunter Mode prey picks up too. No fighting yet | Fable |
-| B | FIGHT: melee and ranged; powerups used; skill gates and reaction time; warnings for the person's Minotaur | Fable |
+| B (built) | FIGHT: melee and ranged; powerups used; skill gates and reaction time; warnings for the person's Minotaur | Fable |
 | C | TRAP and the pickaxe shortcut: mine, noisemaker, dynamite, dig; the caps and knobs table | Fable |
 | D | Shopping brains: versus merchant plans for both sides; the Hunter Mode prey's gold and between round buying | Sonnet |
 | E | Team play and the Minotaur bots' sweep and mine avoidance | Fable |
@@ -3551,7 +3577,7 @@ Pause menu, UI SIZE: Normal, Large (default on touch), Extra Large. Text, menus 
 Title screen, VERSUS. Four adventurers against four Minotaurs, bots in every other seat, four rounds with the sides swapping, a merchant between rounds, captives held in cells and freed by teammates, a hint disc in place of the exit for the Minotaurs. See chapter `MULTIPLAYER_DESIGN`.
 
 #### Bots that gather (step A of the smarter human)
-The human you hunt in Hunter Mode and the bot adventurers in versus now explore ground they have not seen, and fetch and pick up coin, weapons, powerups and the pickaxe. In Hunter Mode a toast says what the prey took. They do not fight or set traps yet. See chapter `PREY_AI_DESIGN`.
+The human you hunt in Hunter Mode and the bot adventurers in versus now explore ground they have not seen, and fetch and pick up coin, weapons, powerups and the pickaxe. In Hunter Mode a toast says what the prey took. They also fight: a blade or club when the Minotaur is in reach, a bow when it is near and in the open. If the Minotaur is yours you are warned first (a toast, and a red line for a bow) and held for a shorter time. They do not set traps yet. See chapter `PREY_AI_DESIGN`.
 
 #### Game pace
 The whole world runs at 75 percent speed: you, every Minotaur, shots, stuns, powerups and the versus clock slow by the same amount, in every mode. No setting. See chapter `GAME_PACE`.
