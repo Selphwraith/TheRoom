@@ -240,6 +240,25 @@ test('a Minotaur a person steers does not catch by touch: standing on an adventu
   assert(g.eval('A.alive&&A.hp===3&&VS.caps===0'), 'walking at him is not enough either');
 });
 
+test('a Minotaur that stands too long on one tile lets that adventurer be for a while, and turns to another', () => {
+  const g = match(630); g.eval('vsNextRound()');
+  g.eval('var E=enemies[1], A=players[0], B=players[1]; VS.t=VS_HEAD_MS+1000; E._prey=A; A.alive=true;B.alive=true;A.out=false;B.out=false; E.scentR=A.r; E.scentC=A.c;');
+  for (let i = 0; i < 80; i++) g.eval('VS.t+=100; vsCampCheck(E)');
+  assert(g.eval('vsGaveUp(E,A)&&E._prey===null&&E.scentR===-1'), 'after VS_CAMP_MS it lets him be');
+  g.eval('E.r=A.r+1; E.c=A.c; B.r=A.r+9; B.c=A.c+9;');
+  assert(g.eval('(function(){ const q=preyOf(E); return q!==A&&playerIn(q); })()'), 'and goes for another adventurer, though he is farther');
+  g.eval('players.forEach(q=>{ if(q!==A){ q.alive=false; q.out=true; } });'); assert(g.eval('preyOf(E)===A'), 'with no other in the maze it has him again');
+  g.eval('VS.t+=VS_GIVEUP_MS+1'); assert(!g.eval('vsGaveUp(E,A)'), 'and it may come back later');
+  g.eval('E._campK=null; E.r=5; E.c=5; E._prey=A; vsCampCheck(E); VS.t+=VS_CAMP_MS*2; vsCampCheck(E);');
+  assert(g.eval('!E._giveUp||!vsGaveUp(E,A)||E._giveUp.until<=VS.t'), 'a long gap between asks (stunned, paused) is not counted as standing');
+});
+
+test('while I am out and watching, the world runs at the speed I played at, not faster', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'labyrinth.html'), 'utf8');
+  assert(!/VS_WATCH_EXTRA/.test(src), 'no fast-forward number is left');
+  assert(/if\(phase==='PLAY'\)\{update\(sdt\); if\(phase==='PLAY'\) drawAll\(\);/.test(src), 'the loop steps the world once a frame, for everyone');
+});
+
 test('a Bruiser steered by a person aims and charges: eight tiles straight through the walls, then a rest', () => {
   const g = match(628); g.eval('vsNextRound()'); g.eval('players.forEach(p=>{ p.alive=false; p.out=true; p.lost=true; });'); g.tick(16);
   g.eval('VS.round=2; vsPickKind("bruiser"); VS.round=1; vsNextRound()');

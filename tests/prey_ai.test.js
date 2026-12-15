@@ -200,3 +200,19 @@ test('fight: a Minotaur that is down for a while does not make a bot flee', () =
   g.eval('usePlayer(ME); enemies.forEach(e=>{e.stunned=true;e.stunTimer=5000;e.stunMax=5000;}); _preyThreatened=false; usePlayer(B); huntPreyInput(); var _th=_preyThreatened; usePlayer(ME);');
   assert(g.eval('_th!==true'), 'it is not fleeing: ' + g.eval('String(_th)'));
 });
+
+// ── Alex's clip, 15 Dec 2026: a bot froze on the spot and a Minotaur stood by it ──
+test('freeze: a bot that starts on a prize takes it and walks on, it does not stand on it for good', () => {
+  const g = versus(740);
+  g.eval('var B=players[1]; usePlayer(B); B.weapons=[]; B.hotbar=[null,null,null,null,null]; B.activeWeapon=null; items.length=0; powerupItems.length=0; B.wits=null; items.push({r:B.r,c:B.c,type:"club",def:WEAPONS.club}); Wits.look(B); huntPreyInput(); usePlayer(ME);');
+  assert(g.eval('B.weapons.length===1&&B.weapons[0].type==="club"'), 'what lay under its feet is its own');
+  g.eval('usePlayer(B); items.length=0; powerupItems.length=0; Wits.of(B).seen.clear(); items.push({r:B.r,c:B.c,type:"gold",def:GOLD_DEF,amount:60}); Wits.look(B); var _L=Wits.loot(B,false,[]); usePlayer(ME);');
+  assert(g.eval('_L===null'), 'a prize on its own square is never chosen as a goal (nothing to walk to)');
+});
+
+test('freeze: a prize it cannot walk to is forgotten, so the bot goes on exploring', () => {
+  const g = versus(741);
+  g.eval('var B=players[1]; usePlayer(B); items.length=0; powerupItems.length=0; B.wits=null; var G={r:B.r,c:B.c+3,type:"gold",def:GOLD_DEF,amount:60}; items.push(G); Wits.look(B); Wits.of(B).seen.set(G,{ref:G,kind:"item",type:"gold",r:G.r,c:G.c,amount:60,t:performance.now()}); Wits.of(B).loot=Wits.of(B).seen.get(G); usePlayer(ME);');
+  g.eval('usePlayer(B); var _real=astar; astar=function(){ return []; }; _preyPath=[]; _preyThreatened=null; var _mv=huntPreyInput(); astar=_real; usePlayer(ME);');
+  assert(g.eval('!Wits.of(B).seen.has(G)&&Wits.of(B).loot===null'), 'no way to it: it is struck from what he remembers');
+});
