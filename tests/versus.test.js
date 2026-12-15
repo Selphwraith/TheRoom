@@ -259,6 +259,26 @@ test('while I am out and watching, the world runs at the speed I played at, not 
   assert(/if\(phase==='PLAY'\)\{update\(sdt\); if\(phase==='PLAY'\) drawAll\(\);/.test(src), 'the loop steps the world once a frame, for everyone');
 });
 
+test('a Minotaur a person steers turns to face a wall it cannot walk into', () => {
+  const g = createGame({ seed: 632 }); g.eval('getActiveProfile().highScore=30000; startHunterRun("classic")');
+  g.eval('var E=enemies[0]; E.moving=false; var _d=null; for(const v of [["arrowleft",0,-1,"left"],["arrowright",0,1,"right"],["arrowup",-1,0,"up"],["arrowdown",1,0,"down"]]){ if(!wk2x2(E.r+v[1],E.c+v[2])){ _d=v; break; } }');
+  if (!g.eval('!!_d')) { g.eval('grid[E.r][E.c+1]=WALL; grid[E.r-1][E.c+1]=WALL; invalidateFloorCache(); _d=["arrowright",0,1,"right"];'); }
+  g.eval('E.dir8=_d[3]==="left"?"right":"left"; E.dir=E.dir8; var _r=E.r,_c=E.c; KEYS[_d[0]]=true; humanMinotaurStep(E); KEYS[_d[0]]=false;');
+  assert(g.eval('E.r===_r&&E.c===_c&&!E.moving'), 'it does not move');
+  assertEq(g.eval('getDir8Enemy(E)'), g.eval('_d[3]'), 'but it faces the wall');
+});
+
+test('the head start is shown: whoever steers a Minotaur is told why it stands, with the seconds left', () => {
+  const g = match(633); g.eval('vsNextRound()'); g.eval('players.forEach(p=>{ p.alive=false; p.out=true; p.lost=true; });'); g.tick(16); g.eval('vsNextRound()');
+  assert(g.eval('!!VS.myMino'), 'I steer a Minotaur');
+  g.eval('var _t=[]; var _st=showToast; showToast=function(m){ _t.push(String(m)); };'); g.tick(1200);
+  assert(/HEAD START\. YOU MOVE IN \d+/.test(g.eval('_t.join("|")')), 'a toast with the seconds: ' + g.eval('_t.join("|")'));
+  assert(/YOU MOVE IN \d+s/.test(g.eval('vsStatus()')), 'and the status bar counts down');
+  g.eval('VS.t=VS_HEAD_MS-20; _t.length=0;'); g.tick(100);
+  assert(/GO\. HUNT THEM/.test(g.eval('_t.join("|")')) && !/YOU MOVE IN/.test(g.eval('vsStatus()')), 'then it is told to go');
+  g.eval('showToast=_st;');
+});
+
 test('a Bruiser steered by a person aims and charges: eight tiles straight through the walls, then a rest', () => {
   const g = match(628); g.eval('vsNextRound()'); g.eval('players.forEach(p=>{ p.alive=false; p.out=true; p.lost=true; });'); g.tick(16);
   g.eval('VS.round=2; vsPickKind("bruiser"); VS.round=1; vsNextRound()');
@@ -301,7 +321,14 @@ test('versus: a Minotaur\'s bar holds one slot for each thing it can use, each w
   assertEq(g.eval('new Set(vsSlots(E).map(s=>s.icon)).size'), 3, 'three different pictures');
   assertEq(g.eval('new Set(VS_ABIL.map(a=>a.icon)).size'), g.eval('VS_ABIL.length'), 'every ability has its own picture');
   assert(g.eval('!!document.getElementById("vsSlot_mine")&&!!document.getElementById("vsSlot_rush")&&!!document.getElementById("vsSlot_stone")'), 'the bar shows them');
-  g.eval('vsMinoAct("mine")'); assert(g.eval('traps.some(t=>t.owner==="enemy"&&t.r===E.r&&t.c===E.c)'), 'a mine where it stands');
+  g.eval('var _n0=traps.length; vsMinoAct("mine")'); assert(g.eval('VS.mineAim===true&&traps.length===_n0'), 'the first press asks where');
+  assertEq(g.eval('vsSlotLabel(E,{id:"mine"})'), 'WHERE?');
+  assert(g.eval('vsMineSpots(E).length>=4&&vsMineSpots(E).every(k=>k[0]>=E.r-2&&k[0]<=E.r+1&&k[1]>=E.c-2&&k[1]<=E.c+1&&wk(k[0],k[1]))'), 'its own squares and the ring of floor around them');
+  assert(!g.eval('vsLayMine(E,E.r+4,E.c)') && g.eval('VS.mineAim&&traps.length===_n0'), 'a square out of reach is refused');
+  g.eval('var _k=vsMineSpots(E).find(k=>!(k[0]===E.r&&k[1]===E.c)); vsLayMine(E,_k[0],_k[1]);');
+  assert(g.eval('traps.some(t=>t.owner==="enemy"&&t.r===_k[0]&&t.c===_k[1])&&!VS.mineAim&&!vsSlotReady(E,"mine")'), 'the chosen square gets the mine, not always the same corner');
+  g.eval('E._mineReady=0; E.dir8="left"; E.dir="left"; vsMinoAct("mine"); var _f=vsMineFront(E); vsMinoAct("mine");');
+  assert(g.eval('traps.some(t=>t.owner==="enemy"&&t.r===_f[0]&&t.c===_f[1])&&_f[1]<E.c'), 'MINE twice lays it in front, the way it faces');
   g.eval('_t.length=0; vsMinoAct("mine")'); assert(/NEXT MINE IN/.test(g.eval('_t.join("|")')) && !/STONE|RUSH/.test(g.eval('_t.join("|")')), 'the mine slot speaks only of the mine');
   assertEq(g.eval('document.getElementById("vsSlot_mine").textContent'), '10s', 'and counts down on the bar');
   g.eval('_t.length=0; playerInteract()'); assert(/BULL RUSH/.test(g.eval('_t.join("|")')), 'INTERACT takes the first one that is ready: the rush');

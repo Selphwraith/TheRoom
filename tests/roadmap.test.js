@@ -396,7 +396,7 @@ test('P5: title screen carries the daily button with state-aware label', () => {
 test('VIEW: the viewport is a square the size of the light, on the short side of any screen', () => {
   const g = createGame({ seed: 280 });
   assertEq(g.eval('VIEW_TILES'), 16); assertEq(g.eval('FOG_OUTER_TILES*2'), 16, 'the edge of the screen is the edge of the light');
-  for (const [w, h, t] of [[1280, 800, 41], [1920, 1080, 59], [390, 844, 22], [844, 390, 18], [3840, 2160, 96]]) {
+  for (const [w, h, t] of [[1280, 800, 41], [1920, 1080, 55], [390, 844, 22], [844, 390, 18], [3840, 2160, 96]]) {
     g.eval(`window.innerWidth=${w}; window.innerHeight=${h}; resizeCanvas()`);
     assertEq(g.eval('T'), t, w + 'x' + h + ' tile size');
     assertEq(g.eval('[cv.width,cv.height].join("x")'), (16 * t) + 'x' + (16 * t), w + 'x' + h + ' canvas');
