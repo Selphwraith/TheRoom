@@ -2514,7 +2514,7 @@ let hunterDepth=0, hunterBoons=[], _hunterCumScore=0, _preySpeedMult=1.0;
 const HUNTER_LB_KEY='labyrinth_leaderboard_hunter';
 const HUNTER_BOONS=[
   {id:'swift',icon:'⚡',name:'SWIFT STRIDE', desc:'You move 7% faster per boon'},
-  {id:'reach',icon:'🎯',name:'LONG REACH',   desc:'Catch radius +25% per boon'},
+  {id:'reach',icon:'🎯',name:'LONG REACH',   desc:'Swing reach +25% per boon'},
   {id:'slow', icon:'🐇',name:'SLOW QUARRY',  desc:'The prey moves 12% slower per boon'},
 ];
 const HUNTER_CLASSES=[
@@ -3434,9 +3434,10 @@ function minoStrike(E){
   const cx=E.rx-T*0.5, cy=E.ry-T*0.5;
   let i=DIR8_NAMES.indexOf(getDir8Enemy(E)); if(i<0) i=({right:0,down:2,left:4,up:6})[E.dir]||0;
   const fa=i*Math.PI/4, cands=hunterMode?[P]:(players.length>1?players.filter(playerIn):[P]);
+  const reach=T*MINO_SWING_REACH*(hunterMode?Math.pow(1.25,hunterBoons.filter(b=>b==='reach').length):1); // LONG REACH lengthens the swing
   for(const pl of cands){
     if(!pl||!pl.alive||pl.invincible||pl.ghost) continue;
-    const dx=pl.rx-cx, dy=pl.ry-cy, dist=Math.hypot(dx,dy); if(dist>T*MINO_SWING_REACH) continue;
+    const dx=pl.rx-cx, dy=pl.ry-cy, dist=Math.hypot(dx,dy); if(dist>reach) continue;
     let da=Math.atan2(dy,dx)-fa; while(da>Math.PI) da-=2*Math.PI; while(da<-Math.PI) da+=2*Math.PI;
     if(dist>T*1.1&&Math.abs(da)>MINO_SWING_ARC) continue; // right against it counts whichever way it faces
     if(![[E.r,E.c],[E.r-1,E.c],[E.r,E.c-1],[E.r-1,E.c-1]].some(t=>hasLOS(t[0],t[1],pl.r,pl.c))) continue;
@@ -11957,9 +11958,9 @@ function startEnemyMove(E,nr,nc){
   const half=T*0.5;
   const corners=[[-half,-half],[-half,half],[half,-half],[half,half]];
   const reachMult=hunterMode?Math.pow(1.25,hunterBoons.filter(b=>b==='reach').length):1;
-  const catchR=(hunterMode&&E._human?T*1.5:T*0.8)*reachMult;
+  const catchR=T*0.8*reachMult;
   let caught=false;
-  for(const[br,bc] of corners){
+  if(!E._human) for(const[br,bc] of corners){ // a Minotaur a person steers never catches by touch: only the attack does (minoSwing)
     const pdx=(tx(nc)+bc)-P.rx, pdy=(ty(nr)+br)-P.ry;
     if(pdx*pdx+pdy*pdy<catchR*catchR){caught=true;break;}
   }
@@ -11969,7 +11970,6 @@ function startEnemyMove(E,nr,nc){
     faceEnemy(E,nr,nc);
     E.r=nr;E.c=nc;
     E.moving=true;E.moveT=0;
-    if(hunterMode&&E._human){ endHunter(true,'YOU RAN IT DOWN'); return; } // capture = win
     const name=(E.vDef&&E.vDef.id!=='classic')?E.vDef.name:'MINOTAUR';
     pxEnemyAttack(E,true);
     killPlayer('CAUGHT BY THE '+name);
@@ -12008,12 +12008,11 @@ function startEnemyMove(E,nr,nc){
   }
   // Post-move catch check with 4-corner hitbox
   let caught2=false;
-  for(const[br,bc] of corners){
+  if(!E._human) for(const[br,bc] of corners){
     const pdx2=(E.tx+bc)-P.rx, pdy2=(E.ty+br)-P.ry;
     if(pdx2*pdx2+pdy2*pdy2<catchR*catchR){caught2=true;break;}
   }
   if(caught2){
-    if(hunterMode&&E._human){ endHunter(true,'YOU RAN IT DOWN'); return; } // capture = win
     const name=(E.vDef&&E.vDef.id!=='classic')?E.vDef.name:'MINOTAUR';
     pxEnemyAttack(E,true);
     killPlayer('CAUGHT BY THE '+name);
@@ -13436,18 +13435,17 @@ function update(dt){
     const _quarry=P;
     for(const _pl of (multiOn()?players.filter(playerIn):[P])){ // it catches whoever it touches, not only the one it is after
     if(multiOn()) usePlayer(_pl);
-    if(P.alive&&!E.stunned&&!P.invincible&&((hunterMode&&E._human)||blindCatch||!activePowerups.some(a=>a.type==='shadow'))){
+    if(P.alive&&!E.stunned&&!P.invincible&&!E._human&&(blindCatch||!activePowerups.some(a=>a.type==='shadow'))){ // never a Minotaur a person steers: it catches with the attack button
       const half=T*0.5;
       const bodyCorners=[[-half,-half],[-half,half],[half,-half],[half,half]];
       const boonMult=hunterMode?Math.pow(1.25,hunterBoons.filter(b=>b==='reach').length):1;
-      const catchR=(hunterMode&&E._human?T*1.5:T*0.8)*boonMult;
+      const catchR=T*0.8*boonMult;
       let caught=false;
       for(const[br,bc] of bodyCorners){
         const cdx=(E.rx+bc)-P.rx, cdy=(E.ry+br)-P.ry;
         if(cdx*cdx+cdy*cdy<catchR*catchR){caught=true;break;}
       }
       if(caught){
-        if(hunterMode&&E._human){ endHunter(true,'YOU RAN IT DOWN'); return; }
         const dmg=E.vDef?E.vDef.dmg:1;
         const name=(E.vDef&&E.vDef.id!=='classic')?E.vDef.name:'MINOTAUR';
         pxEnemyAttack(E,true);

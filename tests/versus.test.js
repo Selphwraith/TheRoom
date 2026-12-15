@@ -231,6 +231,15 @@ test('versus: a swing strikes the adventurer in front and in reach, by the HP ru
   g.eval('E.dir8="right"; E.dir="right"; grid[E.r][E.c+1]=WALL; grid[E.r-1][E.c+1]=WALL; invalidateFloorCache();'); assert(g.eval('minoStrike(E)===null'), 'not through a wall');
 });
 
+test('a Minotaur a person steers does not catch by touch: standing on an adventurer or walking at him does nothing', () => {
+  const g = match(629); g.eval('vsNextRound()'); g.eval('players.forEach(p=>{ p.alive=false; p.out=true; p.lost=true; });'); g.tick(16); g.eval('vsNextRound()');
+  g.eval('var E=VS.myMino, A=players[0]; VS.t=VS_HEAD_MS+1; players.forEach(p=>{p.bot=false;}); A.invincible=false; A.hp=3; A.r=E.r; A.c=E.c; A.rx=E.rx; A.ry=E.ry;');
+  g.tick(500);
+  assert(g.eval('A.alive&&A.hp===3&&VS.caps===0'), 'on top of him, he is not hurt or taken');
+  g.eval('for(const dd of [[0,1],[1,0],[0,-1],[-1,0]]){ if(wk2x2(E.r+dd[0],E.c+dd[1])){ startEnemyMove(E,E.r+dd[0],E.c+dd[1]); break; } }'); g.tick(500);
+  assert(g.eval('A.alive&&A.hp===3&&VS.caps===0'), 'walking at him is not enough either');
+});
+
 test('a Bruiser steered by a person aims and charges: eight tiles straight through the walls, then a rest', () => {
   const g = match(628); g.eval('vsNextRound()'); g.eval('players.forEach(p=>{ p.alive=false; p.out=true; p.lost=true; });'); g.tick(16);
   g.eval('VS.round=2; vsPickKind("bruiser"); VS.round=1; vsNextRound()');
