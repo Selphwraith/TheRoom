@@ -13938,6 +13938,23 @@ interactBtn.addEventListener('click',()=>{if(interactTouched){interactTouched=fa
 // GAME LOOP
 // ═══════════════════════════════════════
 var _runSilenced=false; // the map's loops were already cut after it ended
+// ─── The loading veil (FEATURES, "Loading veil") ───
+// Every new maze, in every mode, opens under a black screen that holds VEIL.HOLD_MS and then fades over VEIL.FADE_MS. The
+// game runs under it, so anything that has to settle in the first frames (the tile size, an adventurer set back on floor)
+// has done so before anyone sees the map. A new maze is known by the grid being a new one, so no mode has to ask for it.
+// Touches pass through it. Black for now: a picture can go on #loadVeil later.
+const VEIL={HOLD_MS:350,FADE_MS:500,grid:null,t0:-1e9,el:null};
+function veilAlpha(now){ const a=now-VEIL.t0; return a<VEIL.HOLD_MS?1:Math.max(0,1-(a-VEIL.HOLD_MS)/VEIL.FADE_MS); }
+function veilTick(now){
+  if(phase==='PLAY'&&grid&&grid.length&&grid!==VEIL.grid){ VEIL.grid=grid; VEIL.t0=now; }
+  const a=phase==='PLAY'?veilAlpha(now):0;
+  try{
+    if(!VEIL.el){ if(a<=0) return a; const e=document.createElement('div'); e.id='loadVeil';
+      e.style.cssText='position:fixed;inset:0;background:#000;z-index:700;pointer-events:none;display:none;'; document.body.appendChild(e); VEIL.el=e; }
+    VEIL.el.style.display=a>0?'block':'none'; VEIL.el.style.opacity=String(a);
+  }catch(e){}
+  return a;
+}
 function loop(ts){
   const dt=Math.min(ts-lastT,80);lastT=ts;
   const sdt=dt*SETTINGS.pace; // GAME PACE: the world runs at this share of real time, for everyone in it alike
@@ -13948,6 +13965,7 @@ function loop(ts){
       if(shk>0) shk=Math.max(0,shk-dt*0.12); drawAll(); hbTick(ts,false); } // the world is frozen; only his death plays
     else { if(!_runSilenced){ _runSilenced=true; silenceRunSounds(false); } hbTick(ts,false); }
     if(phase==='PLAY') _runSilenced=false;
+    veilTick(ts);
   }catch(err){
     crashLog('frame',err&&err.message,err&&err.stack); // self-deduping; never throws
     if(!loop._lastErr||ts-loop._lastErr>1000){loop._lastErr=ts;console.error('frame error:',err);}

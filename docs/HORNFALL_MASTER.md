@@ -488,6 +488,7 @@ enemies) · Aegis rare (30%/run): +1 HP + haste ✅.
 | Attack only (a person's Minotaur) | `E._human` skips the touch catch in `startEnemyMove` and `update`; `minoStrike` reach takes the LONG REACH boon | ✅ tests/hunter_test.js, tests/versus.test.js |
 | Bots' brain, step B | `Wits.fight/canUse/clearShot/drop/drawAims`, `stunEnemy(..,by)`: bots and the prey strike and shoot, with a reaction time, a warning to a person's Minotaur and skill gates | ✅ tests/prey_ai.test.js; not yet played by a person |
 | Free movement for a person's Minotaur | `minoFree`, `minoFreeMove`, `minoFreeFits`, `minoFreeAnchor`, `minoFreeStep`, `MINO_FREE_BODY`, `E._freeWalk`, chapter `MINOTAUR_MOVE_DESIGN` | ✅ tests/mino_free.test.js; seen in a browser, not yet played by a person |
+| Loading veil | `VEIL`, `veilAlpha(now)`, `veilTick(now)`, `#loadVeil` | ✅ tests/load_veil.test.js; seen in a browser, not yet on a phone |
 | Minotaur footsteps | `MINO_STEP_KEYS`, `MINO_STEP_RATE`, `step_mino1` to `step_mino4`, `playMinoStep`, `playMinoStepFar` | ✅ tests/player_steps.test.js; not yet heard by a person |
 | Phone view size | `phoneView(mw,mh)`, `phoneRoom`, `PH_VIEW_ROWS`, `VIEW_TILES_H`, `calcTile`, `resizeCanvas` | ✅ tests/phone_view.test.js; seen in a browser at 360 wide, not yet on Alex's phone |
 | Bots' brain, step A | `Wits`, `WITS`, `pl.wits`, `Wits.look/loot/frontier/pickup`, `applyPowerupOther`: the Hunter Mode prey and the versus bots see, remember, fetch and take things, and explore unseen floor | ✅ tests/prey_ai.test.js; not yet played by a person |
@@ -4001,6 +4002,9 @@ The machinery for dungeon trap rooms is in (`registerTrapKind`, `stampTrapRooms`
 
 #### Free movement for the Minotaur a person steers (built 15 Dec 2026)
 - Built: in Hunter Mode and versus the person's Minotaur moves as the adventurer does (any direction, stops and turns at once, slides along walls) with a body 1.6 tiles wide, so it has a little room in a hall. Its tile is worked out from its place, so the rest of the game is unchanged. Help at corners slides it into line with a side hall. The game's Minotaurs still step by tiles. chapter MINOTAUR_MOVE_DESIGN.
+
+#### Loading veil (16 Dec 2026)
+- Alex: every game mode gets a loading screen, black for now with a fade in, so anything that has to settle at the start (the tile size, an adventurer set back on floor) has done so before the map is seen. Every new maze opens under a black screen over the whole page (`#loadVeil`) that holds 350 ms and fades over 500 ms (`VEIL`, `veilAlpha`, `veilTick` in the frame loop). The game runs under it and touches pass through it. It starts when the grid is a new one, so every mode has it without asking: a run, the next maze, a continued run, Hunter Mode, a versus round, the daily and the tutorial. Not over menus, and not after a pause. A picture can replace the black later. Seen in a browser; not yet on a phone.
 
 #### Minotaur footsteps (15 Dec 2026)
 - The Minotaur walks on a giant's footsteps: four single steps cut from Alex's Pixabay recording (`step_mino1` to `step_mino4`, `MINO_STEP_KEYS`), played as recorded (`MINO_STEP_RATE` 1) in turn, near and through the Listening Horn. The older stone steps stay only as the preview of the steps slider. Not yet heard by a person in the game.
