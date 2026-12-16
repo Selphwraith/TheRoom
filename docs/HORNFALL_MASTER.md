@@ -502,6 +502,7 @@ enemies) · Aegis rare (30%/run): +1 HP + haste ✅.
 |---|---|---|
 | Daily Gauntlet | always | ✅ tested (roadmap.test.js); quit now resets dailyMode |
 | Hunter Mode | 5k, 25k class ladder | ✅ tested (hunter_test.js); shadow gear + Ascension gate fixed 2026-07-02 |
+| Hunter Mode pace and hidden exit | `HUNTER_START_MULT` 0.65, `HUNT_EXIT`, `hunterExitHidden`, `hunterExitSetup`, `hunterExitTick`, `hunterDrawDisc` | ✅ tests/hunter_balance.test.js; not yet played by a person |
 | Ironman | 10,000 | ✅ tested (ironman_test.js); quit no longer leaves a resumable save |
 | Endless Siege | 15,000 | ✅ SHIPPED 2026-07-02, tested (endless_test.js), no exit, waves, quickens, drops, camping penalty |
 
@@ -4009,6 +4010,12 @@ hangs off the win screen, so Survival needs its own death→score route).
 
 #### 3. Hunter Mode (BE the minotaur, hunt hyper-human prey)
 **Meta-loop impact: ★★★★★ · Balance risk: HIGH (unproven) · Effort: ~2-3 wks · Unlock: highScore ladder (5k→25k)**
+
+**As built since (15 Dec 2026, Alex: "almost impossible to catch the prey", and "the exit hidden from the Minotaur just like versus"):**
+- **Pace.** The person's Minotaur starts at 65 percent of the main game's step time for its kind (`HUNTER_START_MULT`; a Classic 429 ms a tile, about 2.3 tiles a second, was 660 ms and 1.5; the prey walks 4.2). It still quickens 7 percent a depth and a swift boon, and the floor is where it was (45 percent of the main game's time, reached near depth 5 now).
+- **The exit is hidden,** as in versus: `drawExit` draws nothing while `hunterExitHidden()`. He has the same green dashed hint disc (`HUNT_EXIT.disc`, the exit is somewhere inside), which closes in to 65 percent at 30 s and again at 60 s ("THE SCENT OF THE GATE NARROWS"). Standing within 3 tiles of the exit finds it ("THE EXIT IS FOUND. GUARD IT IF YOU DARE") and it is drawn from then on. Every new depth hides it again.
+- **Measured:** a simulated chaser that always walks the shortest way to the prey caught it in 6 or 7 of 12 mazes at every speed tried (the old one, 0.7, 0.5, 0.45 and 0.35 of it), so the sim does not tell the speeds apart: the number is a judgement and Alex's hand test decides.
+
 
 You play a minotaur. Pick a class (classic / scout / bruiser / tactician / blind one),
 hunt AI-controlled prey across tiers. **Win:** catch all prey. **Lose:** any prey escapes
