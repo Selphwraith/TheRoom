@@ -478,6 +478,7 @@ enemies) · Aegis rare (30%/run): +1 HP + haste ✅.
 | Pace ghost | per-bracket best clear time on profile (`ghosts`), 👻 ±s split in status bar, NEW BEST PACE toast, neutral on restore and in dailies | ✅ |
 | Blind One sonar screen (part B) | `blindSightOn`, `blindPlan`, `drawBlindSight`, `blindHear`, `blindWallSegs`, `BLIND`, `E._deafLeft`; sound `blind_heartbeat` | ✅ tests/blind_sight.test.js; seen in a browser, not yet played by a person |
 | Noisemaker calls every Minotaur (part A) | `bellRing`, `bellCall`, `bellWalk`, `bellTick`, `bellBusy`, `drawBellMark`, `E._bell`, `pl._bellHold`, `NOISE_MAX_ACTIVE`, `NOISE_COOLDOWN_MS`, `NOISE_HEAR`, `NOISE_STAND_MS` | ✅ tests/bell_lure.test.js; not yet played by a person |
+| Bots play as a team (step E) | `VS_TEAM`, `TEAM`, `teamOn`, `teamSweepStart`, `teamWanderPick`, `teamCutOff`, `teamTick`, `E._sweep`, `E._flank`, the cover rule in `Wits.lure` | ✅ tests/bot_team.test.js; bot sim before and after; not yet played by a person |
 | Bots dig, blast and ring (step C, the rest) | `Wits.cut` / `cutPlan` / `keepWall` / `exitMap` (a one or two square wall, a tunnel walked into), `Wits.lure` (a bell for a Blind One), `Wits.canTool`; `Wits.busy` may return a walk direction | ✅ tests/bot_tools.test.js; sim: bots dig on the long walk after the exit is found; not yet watched by a person |
 | Shopping brains (step D) | `vsBotPlanAdv` / `vsBotPlanMino` (`VS_BOT_ADV`, `VS_BOT_ABIL`), `vsKit` (the Armorer and Stun Bow reach the other adventurers), `PreyShop` / `PREY_SHOP` (purse, Fleet Foot, weapon, mines between depths) | ✅ tests/shop_ai.test.js; sim before and after in this chapter; not yet watched by a person |
 | Run and charge | `RUN`, `stamTick`, `runWanted`, perk `endurance`; `laneCharge` / `laneStep` / `laneCrash`; `vsLaneTo`; fog layer set over the map by the border width | ✅ tests/run_charge.test.js + browser run on a PC size; not yet played by a person |
@@ -2809,6 +2810,18 @@ Alex: "Go" after step D. Everything is in `Wits` (`lure`, `cut`, `cutPlan`, `kee
 
 **Not built:** dynamite as an ambush, a bell to cover a rescue, the prey buying a pickaxe (it would make a hunt much harder to win), Minotaur bots going round a dug hole, and tuning the numbers on many rounds (step F).
 
+#### Step E, as built: team play (16 Dec 2026)
+All of it is versus only and for bots only (`teamOn`, `VS_TEAM`); the main game's Minotaurs and a person's Minotaur are as they were.
+
+- **Minotaur bots search where he was lost** (`teamSweepStart`, `E._sweep`). A bot that reaches the place it last knew of an adventurer and finds nothing no longer wanders off at once: its next 3 walks (`TEAM.SWEEP_N`) go to places 3 to 10 tiles from that spot, for at most 25 s.
+- **Minotaur bots keep apart** (`teamWanderPick`). A wandering bot takes, of 10 places, the one farthest from where the other Minotaurs stand and are going, so the pack covers the maze and does not bunch.
+- **One drives, one cuts off** (`teamTick` once a second, `teamCutOff`, `E._flank`). While one bot has an adventurer (`minoHasHim`), the nearest other bot that has nothing (within 34 tiles; never a Blind One, never one in a charge, on a fuse or called by a bell) goes to a place 10 steps ahead of him on his walk to the exit: the exit the Minotaurs know, or the one that bot guesses from the hint disc. One at a time for each adventurer, for 9 s, then it is asked again.
+- **Adventurer bots: a bell to cover a rescue** (`Wits.lure`). A bot with a noisemaker rings it when a Minotaur that would come stands within 10 tiles of a held teammate's cell he knows of and he himself is 8 or more from the cell, so the Minotaur leaves the cell.
+- **Already there before this step:** the four spread out to explore (`Wits.frontier`), share a found exit, and the nearest free one goes to a held teammate.
+- **Measured** (bots only, 8 matches of 4 rounds, the same seeds, team play off and on): 88 searches and 132 cut offs. Captures 87 and 125, escapes 52 and 39 of 128, rescues 11 and 36. Match points, the two sides: 7198 to 6622 before, 7070 to 7275 after. So the Minotaur bots are clearly stronger as a pack: against a person on the adventurers' side the rounds will be harder. Every number is in `TEAM`; step F tunes them on many more matches.
+- **Not built:** Minotaur bots going round a mine they have seen (they still stop and defuse it); a bot with a bow or a pickaxe standing guard at a rescue; two bots going to one cell. Not yet played by a person.
+- Tests: `tests/bot_team.test.js` (6).
+
 #### Build order (each its own branch off `origin/main`)
 
 | Step | What | Model |
@@ -2817,7 +2830,7 @@ Alex: "Go" after step D. Everything is in `Wits` (`lure`, `cut`, `cutPlan`, `kee
 | B (built) | FIGHT: melee and ranged; powerups used; skill gates and reaction time; warnings for the person's Minotaur | Fable |
 | C (built) | TRAP and the pickaxe shortcut: mine (15 Dec), then noisemaker, dynamite and the pickaxe (16 Dec); the caps and knobs table | Fable |
 | D (built) | Shopping brains: versus merchant plans for both sides; the Hunter Mode prey's gold and between round buying | Sonnet |
-| E | Team play and the Minotaur bots' sweep and mine avoidance | Fable |
+| E | Team play and the Minotaur bots' sweep (BUILT 16 Dec 2026; mine avoidance not built) | Fable |
 | F | Measure with the simulation and tune (this is step 2 of `MULTIPLAYER_DESIGN` for the bots) | Sonnet |
 
 Step A on its own already makes the prey look alive (it collects things and is no longer a ghost that ignores the map). Steps B and C are where it stops being easy to catch.
@@ -3911,6 +3924,9 @@ Title screen, VERSUS. Four adventurers against four Minotaurs, bots in every oth
 
 #### Bots that gather (step A of the smarter human)
 The human you hunt in Hunter Mode and the bot adventurers in versus now explore ground they have not seen, and fetch and pick up coin, weapons, powerups and the pickaxe. In Hunter Mode a toast says what the prey took. They also fight: a blade or club when the Minotaur is in reach, a bow when it is near and in the open. If the Minotaur is yours you are warned first (a toast, and a red line for a bow) and held for a shorter time. They do not set traps yet. See chapter `PREY_AI_DESIGN`.
+
+#### Bots play as a team (step E, 16 Dec 2026)
+- Versus bots only. Minotaur bots search round the place where they lost an adventurer, keep apart when they wander, and while one has an adventurer the nearest free one goes to cut him off on his way to the exit. An adventurer bot rings a noisemaker to pull a Minotaur off a held teammate's cell. Measured with bots only: captures 87 to 125, escapes 52 to 39 of 128, so the pack is clearly stronger. chapter PREY_AI_DESIGN, step E.
 
 #### Bots dig, blast and ring (step C, the rest)
 A bot that holds a pickaxe digs through a wall when it spares him a long walk to the exit and no Minotaur is near, through two square walls too, walking into the hole. One that holds dynamite blasts a wall open the same way. One that holds a noisemaker rings it when a Blind One is hunting him. A bot now buys the Pickaxe at the versus merchant. See chapter `PREY_AI_DESIGN`.
