@@ -1626,7 +1626,7 @@ let eKeyHeld=false;
 let hidingMine=false,hideTimer=0,hideTarget=null;
 const HIDE_TIME=2000;
 // Pickaxe digging state
-let digging=false,digTimer=0;
+let digging=false,digTimer=0,_digHand=false; // _digHand: clearing fallen rubble with bare hands
 // A shut heavy door being opened by a hold of the interact button: {room,d,t,need}, or null (docs/HORNFALL_MASTER.md (TRAP_ROOMS_DESIGN) section 26)
 let doorOpening=null;
 const DIG_TINK_MS=380; // one swing of the pickaxe (a tink) this often while he digs
@@ -3575,6 +3575,7 @@ const VS_ABIL=[
   {id:'rush', icon:'💨',name:'BULL RUSH',      cost:150,desc:'Slot or INTERACT: a 3 second burst of speed, then 20 seconds to recover',bot:true},
   {id:'stone',icon:'🔮',name:'TRACKER\'S STONE',cost:180,desc:'Slot or INTERACT: once a round, see every adventurer through the walls for 10 seconds',bot:false},
   {id:'stalk',icon:'🤫',name:'STALK',          cost:150,desc:'Slot: 5 seconds with no sound at all, no steps, no growl, no dot on a horn. Once a round',bot:false},
+  {id:'rubble',icon:'🪨',name:'RUBBLE',        cost:150,desc:'Slot: the hall in front of you falls in, for good. 3 a round, 60 seconds apart. It never shuts anyone in, and can be dug out by hand',bot:false},
   {id:'roar', icon:'📢',name:'ROAR',           cost:150,desc:'Slot: adventurers within 6 tiles stumble for 1 second. Once a round, and every bot hears it',bot:false},
 ];
 const VS_ADV_SHOP=['extraHP','startSpeed','longStun','extraWeapon','compass','wideFog','mineDetect','xray','horn','quickDefuse','pickaxe','stunbow'];
@@ -3984,8 +3985,9 @@ function vsRush(E){
 const MINO_TRICKS={
   stalk:{icon:'🤫',name:'STALK',lv:[{ms:5000,uses:1},{ms:8000,uses:1},{ms:8000,uses:2}]},
   roar:{icon:'📢',name:'ROAR',lv:[{tiles:6,ms:1000,uses:1},{tiles:8,ms:1500,uses:1},{tiles:8,ms:1500,uses:2}]},
+  rubble:{icon:'🪨',name:'RUBBLE',lv:[{uses:3,cd:60000},{uses:4,cd:60000},{uses:5,cd:45000}]},
 };
-const TRICK_ORDER=['stalk','roar']; // the order of the slots on the bar
+const TRICK_ORDER=['stalk','roar','rubble']; // the order of the slots on the bar
 const TRK={t:0,slotAt:0,SIGHT:0.6,FX_MS:700}; // Hunter Mode's clock for the tricks; SIGHT: how much of its sight the prey keeps while the Minotaur stalks (Hunter Mode)
 function trkNow(){ return (vsMode&&VS)?VS.t:TRK.t; } // game time of this maze (a pause does not run it)
 function trkBox(){ return (vsMode&&VS)?VS:TRK; } // where the slot bar keeps its time of last refresh
@@ -3997,7 +3999,8 @@ function minoSideE(){ // the Minotaur this device steers: versus or Hunter Mode
 function trickLv(E,id){ const n=(E&&E.trickLv&&E.trickLv[id])|0; return Math.max(1,Math.min(3,n||1)); }
 function trickDef(E,id){ const t=MINO_TRICKS[id]; return t?t.lv[trickLv(E,id)-1]:null; }
 function trickHas(E,id){ return !!(E&&E.abil&&E.abil[id]&&MINO_TRICKS[id]); }
-function trickBox(E,id){ const S=E._trk||(E._trk={}); return S[id]||(S[id]={used:0,until:0}); }
+function trickBox(E,id){ const S=E._trk||(E._trk={}); return S[id]||(S[id]={used:0,until:0,ready:0}); }
+function trickWait(E,id){ return Math.max(0,(trickBox(E,id).ready||0)-trkNow()); } // ms until it can be used again (rubble)
 function trickLeft(E,id){ const d=trickDef(E,id); return d?Math.max(0,d.uses-trickBox(E,id).used):0; }
 function trickActive(E,id){ return !!(E&&E._trk&&E._trk[id]&&E._trk[id].until>trkNow()); }
 function trickStalking(E){ return trickActive(E,'stalk'); }
@@ -4025,11 +4028,106 @@ function trickUse(E,id){
   if(!trickHas(E,id)||!E.alive||E.stunned||phase!=='PLAY') return false;
   if(vsMode&&VS&&VS.t<VS_HEAD_MS) return false;
   const d=trickDef(E,id), b=trickBox(E,id);
-  if(!d||b.used>=d.uses||b.until>trkNow()) return false;
+  if(!d||b.used>=d.uses||b.until>trkNow()||(b.ready||0)>trkNow()) return false;
+  if(id==='rubble'){ const why=rubbleFall(E); E._trkWhy=why===true?'':why; if(why!==true) return false; b.ready=trkNow()+d.cd; } // refused: nothing is spent
   b.used++;
   if(id==='stalk') b.until=trkNow()+d.ms;
   else if(id==='roar') trickRoar(E,d);
   return true;
+}
+// ── RUBBLE: the roof comes down in the hall in front of it. The two floor tiles before it become wall, for good. ──
+// It never shuts anyone in (rubbleWhyNot), and an adventurer can dig a fallen tile by hand (RUBBLE.DIG_MS; only rubble,
+// never the maze's own walls). The fallen tiles are kept on the grid itself (grid._rubble), so a new maze has none.
+const RUBBLE={DIG_MS:8000,NEAR:2,SHAKE_R:12};
+function rubbleSet(){ return grid._rubble||(grid._rubble=new Set()); }
+function rubbleAt(r,c){ return !!(grid&&grid._rubble&&grid._rubble.has(r*COLS+c)&&grid[r]&&grid[r][c]===WALL); }
+// The two tiles just in front of its body, the way it faces (four ways)
+function rubbleCells(E){
+  const v=({right:[0,1],left:[0,-1],down:[1,0],up:[-1,0]})[E.dir]||[0,1];
+  let rs=[E.r-1,E.r], cs=[E.c-1,E.c];
+  if(E._human&&minoFree(E)){ rs=minoFreeSpan(E.ry-T/2); cs=minoFreeSpan(E.rx-T/2); }
+  if(v[1]){ const c=v[1]>0?cs[1]+1:cs[0]-1; return {cells:[[E.r-1,c],[E.r,c]],flank:[[E.r-2,c],[E.r+1,c]],past:[[E.r-1,c+v[1]],[E.r,c+v[1]]]}; }
+  const r=v[0]>0?rs[1]+1:rs[0]-1; return {cells:[[r,E.c-1],[r,E.c]],flank:[[r,E.c-2],[r,E.c+1]],past:[[r+v[0],E.c-1],[r+v[0],E.c]]};
+}
+// Every tile a walker can reach from (r,c), with `blocked` (a Set of r*COLS+c) taken as wall. The exit counts as floor.
+function rubbleReach(r,c,blocked){
+  const seen=new Set([r*COLS+c]), q=[[r,c]];
+  for(let i=0;i<q.length;i++){ const cur=q[i];
+    for(const d of [[0,1],[0,-1],[1,0],[-1,0]]){ const nr=cur[0]+d[0], nc=cur[1]+d[1], k=nr*COLS+nc;
+      if(seen.has(k)||blocked.has(k)||!inB(nr,nc)) continue;
+      if(!wk(nr,nc)&&!(nr===EXIT.r&&nc===EXIT.c)) continue;
+      seen.add(k); q.push([nr,nc]); } }
+  return seen;
+}
+// Every corner a Minotaur (four tiles) can stand on, walking from anchor (r,c)
+function rubbleReach2(r,c,blocked){
+  const ok=(a,b)=>wk2x2(a,b)&&!blocked.has(a*COLS+b)&&!blocked.has((a-1)*COLS+b)&&!blocked.has(a*COLS+b-1)&&!blocked.has((a-1)*COLS+b-1);
+  const seen=new Set([r*COLS+c]), q=[[r,c]];
+  for(let i=0;i<q.length;i++){ const cur=q[i];
+    for(const d of [[0,1],[0,-1],[1,0],[-1,0]]){ const nr=cur[0]+d[0], nc=cur[1]+d[1], k=nr*COLS+nc;
+      if(seen.has(k)||!inB(nr,nc)||!ok(nr,nc)) continue; seen.add(k); q.push([nr,nc]); } }
+  return seen;
+}
+function rubbleTouches(set,r,c){ return set.has(r*COLS+c)||set.has((r+1)*COLS+c)||set.has(r*COLS+c+1)||set.has((r+1)*COLS+c+1); } // can a Minotaur in `set` stand on tile (r,c)?
+// Why the stone will not fall here ('' when it may). The rules of MINOTAUR_TRICKS_DESIGN, "Rules that keep it fair".
+function rubbleWhyNot(E){
+  const g=rubbleCells(E), cells=g.cells, HALL='NO HALL TO BRING DOWN HERE', HOLD='THE STONE HOLDS';
+  for(const k of cells){ const r=k[0],c=k[1];
+    if(!(r>0&&r<ROWS-1&&c>0&&c<COLS-1)||grid[r][c]!==FLOOR) return HALL;
+    if(r===EXIT.r&&c===EXIT.c) return HOLD;
+    if(trapRoomAt(r,c)||_secretDoorCells.has(r*COLS+c)||(_gateCells.size&&_gateCells.has(r*COLS+c))) return HOLD;
+    if(vaultRect&&r>=vaultRect.r0-1&&r<=vaultRect.r1+1&&c>=vaultRect.c0-1&&c<=vaultRect.c1+1) return HOLD;
+    if(typeof trapDoorAt==='function'&&trapDoorAt(r,c)) return HOLD;
+    const on=o=>o.r===r&&o.c===c;
+    if(items.some(on)||powerupItems.some(on)||traps.some(on)) return HOLD; // nothing is buried
+    for(const e of enemies){ if(e!==E&&e.alive!==false&&r>=e.r-1&&r<=e.r&&c>=e.c-1&&c<=e.c) return HOLD; }
+  }
+  for(const k of g.flank){ if(inB(k[0],k[1])&&grid[k[0]][k[1]]!==WALL) return HALL; } // it must close the hall from wall to wall
+  if(!g.past.some(k=>inB(k[0],k[1])&&grid[k[0]][k[1]]===FLOOR)) return HALL; // the hall must go on past it: the end of a blind hall is not worth a fall
+  const all=players.length>1?players:[P], advs=all.filter(pl=>pl&&pl.alive&&!pl.ghost&&!(vsMode&&pl.lost)&&!(vsMode&&pl.out&&!pl.captive));
+  for(const pl of advs){ for(const k of cells){ if(Math.abs(pl.r-k[0])<=RUBBLE.NEAR&&Math.abs(pl.c-k[1])<=RUBBLE.NEAR) return 'TOO CLOSE TO AN ADVENTURER'; } }
+  // never shut in: whatever each adventurer and each Minotaur can reach now, they can reach after
+  const none=new Set(), blk=new Set(cells.map(k=>k[0]*COLS+k[1]));
+  const want=[[EXIT.r,EXIT.c]]; { const key=exitLocked?items.find(i=>i.type==='exitkey'):null; if(key) want.push([key.r,key.c]); }
+  for(const pl of advs){ want.push([pl.r,pl.c]); if(pl.captive&&pl.cell) want.push([pl.cell.r,pl.cell.c]); }
+  for(const pl of advs){ if(pl.captive) continue;
+    const a=rubbleReach(pl.r,pl.c,none), b=rubbleReach(pl.r,pl.c,blk);
+    for(const w of want){ const kk=w[0]*COLS+w[1]; if(a.has(kk)&&!b.has(kk)) return HOLD; } }
+  for(const e of enemies){ if(e.alive===false) continue;
+    const a=rubbleReach2(e.r,e.c,none), b=rubbleReach2(e.r,e.c,blk);
+    for(const w of want){ if(rubbleTouches(a,w[0],w[1])&&!rubbleTouches(b,w[0],w[1])) return HOLD; } }
+  return '';
+}
+// The one helper that changes the grid for rubble: every path and every cache that reads the grid is made stale
+function rubbleChanged(){
+  invalidateFloorCache(); Wits._ver++; _preyPath=[]; _preyPlanAt=0;
+  for(const e of enemies){ e.pathStale=true; e.cachedPath=[]; }
+  try{ computeMinoAccess(); }catch(e){}
+}
+function rubbleFall(E){
+  const why=rubbleWhyNot(E); if(why) return why;
+  const cells=rubbleCells(E).cells, S=rubbleSet();
+  for(const k of cells){ grid[k[0]][k[1]]=WALL; S.add(k[0]*COLS+k[1]); }
+  rubbleChanged();
+  try{ playSoundAt('stone_break',1,0,cells[0][0],cells[0][1],24,0.7); }catch(e){}
+  try{ loudNoise(cells[0][0],cells[0][1],NOISE_RANGE.mine); }catch(e){}
+  const v0=viewActor?viewActor():ME; if(v0&&md(v0.r,v0.c,cells[0][0],cells[0][1])<=RUBBLE.SHAKE_R) shk=Math.max(shk,9);
+  return true;
+}
+// A fallen tile is cleared (dug by hand, a pickaxe, dynamite or a charge): it is floor again
+function rubbleClear(r,c){ if(grid._rubble) grid._rubble.delete(r*COLS+c); rubbleChanged(); }
+// Fallen stone is drawn as a heap over its wall tiles, so it is known for what it is
+function rubbleDraw(){
+  if(!grid||!grid._rubble||!grid._rubble.size) return;
+  for(const k of grid._rubble){ const r=Math.floor(k/COLS), c=k%COLS;
+    if(grid[r][c]!==WALL){ grid._rubble.delete(k); continue; }
+    const x=c*T, y=r*T; if(!onScreen(x+T/2,y+T/2,T*2)) continue;
+    ctx.save(); ctx.fillStyle='rgba(20,16,12,0.55)'; ctx.fillRect(x,y,T,T);
+    const rnd=i=>{ const v=Math.sin((k+1)*12.9898+i*78.233)*43758.5453; return v-Math.floor(v); };
+    for(let i=0;i<7;i++){ const px=x+T*(0.15+0.7*rnd(i)), py=y+T*(0.2+0.65*rnd(i+20)), rr=T*(0.13+0.12*rnd(i+40));
+      ctx.fillStyle=i%2?'#6d6253':'#8a7d68'; ctx.beginPath(); ctx.arc(px,py,rr,0,Math.PI*2); ctx.fill();
+      ctx.strokeStyle='rgba(0,0,0,0.5)'; ctx.lineWidth=Math.max(1,T*0.03); ctx.stroke(); }
+    ctx.restore(); }
 }
 // Hunter Mode's clock for the tricks and the refresh of the slot bar
 function trkTick(dt){
@@ -4115,7 +4213,7 @@ function vsSlotReady(E,id){
   if(id==='charge') return minoChargeReady(E)&&E.state!=='CHARGING'&&E.state!=='LANE';
   if(id==='rush') return (E._rushReady||0)<=VS.t;
   if(id==='stone') return !VS.stoneUsed;
-  if(MINO_TRICKS[id]) return trickLeft(E,id)>0&&!trickActive(E,id)&&!(vsMode&&VS&&VS.t<VS_HEAD_MS);
+  if(MINO_TRICKS[id]) return trickLeft(E,id)>0&&!trickActive(E,id)&&trickWait(E,id)<=0&&!(vsMode&&VS&&VS.t<VS_HEAD_MS);
   return false;
 }
 function vsSlotLabel(E,s){
@@ -4123,7 +4221,7 @@ function vsSlotLabel(E,s){
   if(s.id==='charge') return (E.state==='CHARGING'||E.state==='LANE')?'CHARGING':minoChargeReady(E)?'CHARGE':Math.ceil((E._chargeReady-performance.now())/1000)+'s';
   if(s.id==='rush') return (E._rushUntil||0)>VS.t?'RUSHING':vsSlotReady(E,'rush')?'RUSH':Math.ceil((E._rushReady-VS.t)/1000)+'s';
   if(s.id==='stone') return VS.stoneUntil>VS.t?'LIT':VS.stoneUsed?'SPENT':'STONE';
-  if(MINO_TRICKS[s.id]){ const n=trickLeft(E,s.id), max=trickDef(E,s.id).uses; return trickActive(E,s.id)?Math.ceil((trickBox(E,s.id).until-trkNow())/1000)+'s':n<=0?'SPENT':(max>1?s.name+' '+n:s.name); }
+  if(MINO_TRICKS[s.id]){ const n=trickLeft(E,s.id), max=trickDef(E,s.id).uses; return trickActive(E,s.id)?Math.ceil((trickBox(E,s.id).until-trkNow())/1000)+'s':n<=0?'SPENT':trickWait(E,s.id)>0?Math.ceil(trickWait(E,s.id)/1000)+'s':(max>1?s.name+' '+n:s.name); }
   return s.name;
 }
 // The bar at the bottom while steering a Minotaur: one slot for each thing it can use, with its own picture
@@ -4210,7 +4308,9 @@ function vsMinoAct(what){
     if(vsMode&&VS&&VS.t<VS_HEAD_MS){ showToast(nm+': NOT BEFORE THE HUNT BEGINS',1000); }
     else if(trickLeft(E,what)<=0){ showToast(nm+' IS SPENT FOR THIS MAP',1000); }
     else if(trickActive(E,what)){ /* already on */ }
-    else if(trickUse(E,what)) showToast(what==='stalk'?nm+': NO SOUND FOR '+Math.round(trickDef(E,what).ms/1000)+' SECONDS':nm+'!',1100);
+    else if(trickWait(E,what)>0){ showToast(nm+' READY IN '+Math.ceil(trickWait(E,what)/1000)+'s',900); }
+    else if(trickUse(E,what)) showToast(what==='stalk'?nm+': NO SOUND FOR '+Math.round(trickDef(E,what).ms/1000)+' SECONDS':what==='rubble'?nm+': THE HALL IS SHUT. '+trickLeft(E,what)+' LEFT':nm+'!',1300);
+    else if(what==='rubble'&&E._trkWhy) showToast('🪨 '+E._trkWhy,1200);
   } else if(what==='stone'){
     if(!E.abil.stone) return;
     if(VS.stoneUsed){ showToast('🔮 THE STONE IS SPENT FOR THIS ROUND',1000); return; }
@@ -13072,6 +13172,19 @@ function playerInteract(){
   // Try defuse first
   if(tryStartDefuse()) return;
   if(trapDoorStartOpen()) return; // a shut heavy door beside him: hold to open
+  // Fallen rubble can be dug by bare hands (slow); a pickaxe digs it as it digs any wall
+  if(!hasPickaxe()){
+    const v=({right:[0,1],left:[0,-1],down:[1,0],up:[-1,0]})[P.dir]||[0,1], wr=P.r+v[0], wc=P.c+v[1];
+    if(rubbleAt(wr,wc)){
+      digging=true;digTimer=0;_digTinkT=DIG_TINK_MS;_digHand=true;
+      document.getElementById('digWrap').style.display='block';
+      document.getElementById('digFill').style.width='0%';
+      document.getElementById('digCountdown').textContent=(RUBBLE.DIG_MS/1000).toFixed(1);
+      document.getElementById('digLabel').textContent='🪨 CLEARING THE RUBBLE…';
+      showToast(holdKey+' TO CLEAR THE RUBBLE BY HAND',1400);
+      return;
+    }
+  }
   // Try pickaxe dig
   if(hasPickaxe()){
     const dirMap={right:[0,1],left:[0,-1],down:[1,0],up:[-1,0]};
@@ -13079,7 +13192,7 @@ function playerInteract(){
     const wr=P.r+dr, wc=P.c+dc;
     if(inB(wr,wc)&&grid[wr][wc]===WALL&&trapWallLocked(wr,wc)){ showToast('THIS STONE WILL NOT BREAK',1200); return; }
     if(inB(wr,wc)&&grid[wr][wc]===WALL&&wr>0&&wr<ROWS-1&&wc>0&&wc<COLS-1){
-      digging=true;digTimer=0;_digTinkT=DIG_TINK_MS; // the first swing rings at once
+      digging=true;digTimer=0;_digTinkT=DIG_TINK_MS;_digHand=false; // the first swing rings at once
       document.getElementById('digWrap').style.display='block';
       document.getElementById('digFill').style.width='0%';
       document.getElementById('digCountdown').textContent=(DIG_TIME/1000).toFixed(1);
@@ -14492,22 +14605,24 @@ function update(dt){
       cancelDig();
       if(moving) showToast('DIG CANCELLED — MOVED',700);
     } else {
-      const digNeeded=(P.perks&&P.perks.quickDefuse?DIG_TIME*0.5:DIG_TIME)*permSteadyMult();
+      const digNeeded=_digHand?RUBBLE.DIG_MS:(P.perks&&P.perks.quickDefuse?DIG_TIME*0.5:DIG_TIME)*permSteadyMult();
       digTimer+=dt;
       _digTinkT+=dt;
       if(_digTinkT>=DIG_TINK_MS&&digTimer<digNeeded){ // tink, then a higher tink
         _digTinkT-=DIG_TINK_MS; _digTinkAlt=!_digTinkAlt;
-        try{ playSoundAt('pickaxe_tink',0.75,0.04,wr,wc,18,_digTinkAlt?1.0:1.12); }catch(e){}
+        try{ if(_digHand) playSoundAt('stone_break',0.3,0.1,wr,wc,14,_digTinkAlt?1.5:1.7); else playSoundAt('pickaxe_tink',0.75,0.04,wr,wc,18,_digTinkAlt?1.0:1.12); }catch(e){}
       }
       const pct=Math.min(digTimer/digNeeded,1);
       document.getElementById('digFill').style.width=(pct*100)+'%';
       document.getElementById('digCountdown').textContent=Math.max(0,(digNeeded-digTimer)/1000).toFixed(1);
       if(digTimer>=digNeeded){
         // Break the wall
+        const _wasRub=rubbleAt(wr,wc);
         if(wr>0&&wr<ROWS-1&&wc>0&&wc<COLS-1&&!trapWallLocked(wr,wc)){grid[wr][wc]=FLOOR;invalidateFloorCache();}
+        if(_wasRub) rubbleClear(wr,wc);
         playSoundAt('stone_break',0.8,0.05,wr,wc);
         loudNoise(wr,wc,NOISE_RANGE.dig);
-        showToast('⛏️ WALL BROKEN',900);
+        showToast(_digHand?'🪨 RUBBLE CLEARED':'⛏️ WALL BROKEN',900);
         for(const e of enemies){e.pathStale=true;}
         cancelDig();
       }
@@ -14723,7 +14838,7 @@ function drawAll(){
     if(camX+vw>W) ctx.fillRect(W,camY-T,camX+vw-W+T,vh+2*T);
     if(camY+vh>H) ctx.fillRect(camX-T,H,vw+2*T,camY+vh-H+T);
   }
-  drawMaze();drawTrapRooms();pressureDrawWorld();drawTraps();drawItems();drawProjectiles();drawExit();vsDrawWorld();hunterDrawDisc();trickDrawFx();
+  drawMaze();rubbleDraw();drawTrapRooms();pressureDrawWorld();drawTraps();drawItems();drawProjectiles();drawExit();vsDrawWorld();hunterDrawDisc();trickDrawFx();
   if(tutorialMode) drawTutorial();
   // A Minotaur is drawn only while part of the floor it stands on is in sight (never in Hunter Mode: he IS one)
   const _seeE=E=>hunterMode||vsMinoSide()||losSeesBody(E.rx,E.ry,T*0.85);

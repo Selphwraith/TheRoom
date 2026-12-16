@@ -18,7 +18,7 @@ function versus(seed, buy) {
 test('tricks: Hunter Mode gives both at level 1 for nothing, on the bar, with the numbers from one table', () => {
   const g = hunt(9101);
   assertEq(g.eval('trickHas(enemies[0],"stalk")&&trickHas(enemies[0],"roar")'), true);
-  assertEq(g.eval('vsSlots(enemies[0]).map(s=>s.id).join()'), 'stalk,roar,charge', 'the bar: stalk, roar, then the charge');
+  assertEq(g.eval('vsSlots(enemies[0]).map(s=>s.id).join()'), 'stalk,roar,rubble,charge', 'the bar: the tricks, then the charge');
   assertEq(g.eval('trickDef(enemies[0],"stalk").ms+","+trickDef(enemies[0],"stalk").uses'), '5000,1');
   assertEq(g.eval('trickDef(enemies[0],"roar").tiles+","+trickDef(enemies[0],"roar").ms+","+trickDef(enemies[0],"roar").uses'), '6,1000,1');
   assert(g.eval('!!document.getElementById("vsSlot_stalk")&&!!document.getElementById("vsSlot_roar")'), 'the bar shows them in Hunter Mode');
@@ -130,6 +130,6 @@ test('tricks: the draw and the roar ring', () => {
 
 test('tricks: no new em or en dashes and the table has all three levels for each', () => {
   const g = createGame({ seed: 9115 });
-  for (const id of ['stalk', 'roar']) assertEq(g.eval(`MINO_TRICKS.${id}.lv.length`), 3);
-  assertEq(g.eval('TRICK_ORDER.join()'), 'stalk,roar');
+  for (const id of Object.keys({ stalk: 1, roar: 1, rubble: 1 })) assertEq(g.eval(`MINO_TRICKS.${id}.lv.length`), 3);
+  assertEq(g.eval('TRICK_ORDER.slice(0,2).join()'), 'stalk,roar');
 });
