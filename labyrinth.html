@@ -5268,6 +5268,10 @@ const SOUND_FILES={
   step_stone:      'sounds/step_stone.mp3',
   step_stone2:     'sounds/step_stone2.mp3',
   step_stone3:     'sounds/step_stone3.mp3',
+  step_mino1:      'sounds/step_mino1.mp3',      // the Minotaur's footsteps: four single steps of a giant walking (see CREDITS)
+  step_mino2:      'sounds/step_mino2.mp3',
+  step_mino3:      'sounds/step_mino3.mp3',
+  step_mino4:      'sounds/step_mino4.mp3',
   step_player1:    'sounds/step_player1.mp3',
   step_player2:    'sounds/step_player2.mp3',
   step_player3:    'sounds/step_player3.mp3',
@@ -5382,7 +5386,8 @@ let minoLoaded=false;
 let stepIdx=0;
 const STEP_KEYS=['step_player1','step_player2','step_player3','step_player4']; // the player's own steps (concrete recording, see CREDITS)
 let minoStepIdx=0;
-const MINO_STEP_KEYS=['step_stone','step_stone2','step_stone3']; // the older stone steps, pitched down in playMinoStep
+const MINO_STEP_KEYS=['step_mino1','step_mino2','step_mino3','step_mino4']; // a giant's steps (see CREDITS), played as recorded
+const MINO_STEP_RATE=1; // the recording is already deep (the older stone steps were pitched to 0.62)
 
 // The music tracks are most of the sound: they wait their turn.
 const SOUND_MUSIC={music_game:1,music_menu:1,music_labyrinth:1,music_labyrinth2:1,music_escalation1:1,music_escalation2:1};
@@ -5391,7 +5396,7 @@ const _soundAsked={}; // name -> the one promise for that file (settles either w
 // with a soft limiter so a quiet recording can be lifted without clipping. The footsteps were recorded
 // about 10 dB under everything else and their peaks leave no room to turn them up with volume alone.
 // Applies to whatever file is in sounds/ at the name, so a replacement recording is levelled the same way.
-const SOUND_LEVEL={step_stone:-21,step_stone2:-21,step_stone3:-21,step_player1:-21,step_player2:-21,step_player3:-21,step_player4:-21};
+const SOUND_LEVEL={step_mino1:-19,step_mino2:-19,step_mino3:-19,step_mino4:-19,step_stone:-21,step_stone2:-21,step_stone3:-21,step_player1:-21,step_player2:-21,step_player3:-21,step_player4:-21};
 const SOUND_LEVEL_MAXGAIN=6; // never lift more than about 15 dB (a near-silent file stays near-silent)
 function levelSound(name,buf){
   const target=SOUND_LEVEL[name];
@@ -6192,14 +6197,14 @@ function playStep(srcR,srcC){
   if(SETTINGS.steps<=0) return;
   playSoundAt(key,0.8*SETTINGS.steps,0.08,srcR,srcC,16); // YOUR STEPS slider: only what he hears, never what the Minotaur hears
 }
-// Heavy minotaur thud — same step files pitched to 0.62× for a beastly low rumble.
+// Heavy Minotaur thud: a giant's footsteps, one of four in turn.
 function playMinoStep(srcR,srcC){
   const key=MINO_STEP_KEYS[minoStepIdx%MINO_STEP_KEYS.length]; minoStepIdx++;
   if(hornOn()){
     const L=getListenerPos(), sv=minoStepVol(Math.hypot(srcR-L.r,srcC-L.c),true);
     if(sv.far){ playMinoStepFar(key,sv,srcR,srcC,L); return; }
   }
-  playSoundAt(key,0.95,0.06,srcR,srcC,MINO_STEP_RANGE,0.62);
+  playSoundAt(key,0.95,0.06,srcR,srcC,MINO_STEP_RANGE,MINO_STEP_RATE);
 }
 // The Listening Horn's far step: the same recording, quiet and muffled, panned to its side. Lights an edge dot.
 function playMinoStepFar(key,sv,srcR,srcC,L){
@@ -6208,7 +6213,7 @@ function playMinoStepFar(key,sv,srcR,srcC,L){
   try{
     const vol=clamp(0.95*sv.vol,0,1); if(vol<0.004) return;
     const src=audioCtx.createBufferSource(); src.buffer=sounds[key];
-    src.playbackRate.value=0.62+(Math.random()*2-1)*0.06;
+    src.playbackRate.value=MINO_STEP_RATE+(Math.random()*2-1)*0.06;
     const g=audioCtx.createGain(); g.gain.value=vol;
     let tail=src;
     if(audioCtx.createBiquadFilter){ const f=audioCtx.createBiquadFilter(); f.type='lowpass'; f.frequency.value=sv.cut; src.connect(f); tail=f; }
@@ -16244,6 +16249,8 @@ const CREDITS=[
    used:'The Minotaur snorts, growls, notice growls and roars.',changed:'Cut into ten short sounds, faded and made the same loudness.'},
   {kind:'SOUND',title:'Footstep concrete walking running scuff clean concrete dry hard 001',by:'freesound_community (Pixabay)',url:'https://pixabay.com/users/freesound_community-46691455/',license:'Pixabay Content License',licenseUrl:'https://pixabay.com/service/license-summary/',
    used:'The adventurer\'s footsteps.',changed:'Four single steps cut out of a long recording, faded and made the same loudness.'},
+  {kind:'SOUND',title:'Giant Walking',by:'u_83ynl5kta9 (Pixabay)',url:'https://pixabay.com/sound-effects/film-special-effects-giant-walking-149155/',license:'Pixabay Content License',licenseUrl:'https://pixabay.com/service/license-summary/',
+   used:'The Minotaur\'s footsteps.',changed:'Four single steps cut out of a longer recording, shortened, faded and made quieter.'},
   {kind:'MUSIC',own:true,title:'Hornfall soundtrack',by:'Selphwraith',producer:'Wraithbound Sounds',used:'All six music tracks: the title and shop music, the run music and the danger music.'},
   {kind:'FONT',title:'Cinzel and Cinzel Decorative',by:'Natanael Gama',url:'https://fonts.google.com/specimen/Cinzel',license:'SIL Open Font License 1.1',licenseUrl:'https://openfontlicense.org/',
    used:'All the lettering in the game.'},

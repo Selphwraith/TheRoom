@@ -18,9 +18,21 @@ test('player steps: four files, all there, all in the sound table and levelled',
   }
 });
 
-test('player steps: the Minotaur still walks on the older stone steps', () => {
+test('Minotaur steps: four giant steps of its own, played as recorded, levelled, on disk and credited', () => {
   const g = createGame({ seed: 411 });
-  assertEq(g.eval('JSON.stringify(MINO_STEP_KEYS)'), '["step_stone","step_stone2","step_stone3"]');
+  assertEq(g.eval('JSON.stringify(MINO_STEP_KEYS)'), '["step_mino1","step_mino2","step_mino3","step_mino4"]');
+  assertEq(g.eval('MINO_STEP_RATE'), 1);
+  for (let i = 1; i <= 4; i++) {
+    assertEq(g.eval('SOUND_FILES.step_mino' + i), 'sounds/step_mino' + i + '.mp3');
+    assertEq(g.eval('SOUND_LEVEL.step_mino' + i), -19);
+    const st = require('fs').statSync(require('path').join(__dirname, '..', 'sounds', 'step_mino' + i + '.mp3'));
+    assert(st.size > 3000 && st.size < 20000, 'a short file: ' + st.size);
+  }
+  const c = JSON.parse(g.eval('JSON.stringify(CREDITS)')).find(x => /giant-walking-149155/.test(x.url || ''));
+  assert(c && c.by.indexOf('u_83ynl5kta9') === 0 && c.license === 'Pixabay Content License', 'the recording is credited');
+  // each Minotaur step plays one of them in turn
+  g.eval('var _k=[]; var _ps=playSoundAt; playSoundAt=function(k){ _k.push(k); }; for(let i=0;i<5;i++) playMinoStep(P.r,P.c);');
+  assertEq(g.eval('_k.join(",")'), 'step_mino1,step_mino2,step_mino3,step_mino4,step_mino1');
 });
 
 test('player steps: the recording is credited', () => {

@@ -488,6 +488,7 @@ enemies) · Aegis rare (30%/run): +1 HP + haste ✅.
 | Attack only (a person's Minotaur) | `E._human` skips the touch catch in `startEnemyMove` and `update`; `minoStrike` reach takes the LONG REACH boon | ✅ tests/hunter_test.js, tests/versus.test.js |
 | Bots' brain, step B | `Wits.fight/canUse/clearShot/drop/drawAims`, `stunEnemy(..,by)`: bots and the prey strike and shoot, with a reaction time, a warning to a person's Minotaur and skill gates | ✅ tests/prey_ai.test.js; not yet played by a person |
 | Free movement for a person's Minotaur | `minoFree`, `minoFreeMove`, `minoFreeFits`, `minoFreeAnchor`, `minoFreeStep`, `MINO_FREE_BODY`, `E._freeWalk`, chapter `MINOTAUR_MOVE_DESIGN` | ✅ tests/mino_free.test.js; seen in a browser, not yet played by a person |
+| Minotaur footsteps | `MINO_STEP_KEYS`, `MINO_STEP_RATE`, `step_mino1` to `step_mino4`, `playMinoStep`, `playMinoStepFar` | ✅ tests/player_steps.test.js; not yet heard by a person |
 | Bots' brain, step A | `Wits`, `WITS`, `pl.wits`, `Wits.look/loot/frontier/pickup`, `applyPowerupOther`: the Hunter Mode prey and the versus bots see, remember, fetch and take things, and explore unseen floor | ✅ tests/prey_ai.test.js; not yet played by a person |
 | Game pace | `SETTINGS.pace` fixed at 0.75, `loop` passes `sdt`, projectile step, swing and charge waits; one number for the whole world in every mode | ✅ tests/game_pace.test.js; chosen by feel on a phone |
 | Phone layout (`html.ph`) | `#rmRow` chips row above the map, `#msgStrip` under it (`phoneHome`), `calcTile` leaves `PH_CTL` + `PH_STRIP` for the controls and messages, `phoneChrome`, `fitRunMods`; nothing over the map box on a touch device | ✅ tests/phone_layout.test.js + real browser check |
@@ -3011,7 +3012,7 @@ name, so a replacement recording is levelled the same way. Player steps play at 
 
 #### Recordings in the game
 
-`step_player1` to `step_player4` (the adventurer's steps), `step_stone`, `step_stone2`, `step_stone3` (now only the Minotaur's steps, pitched down), `minotaur_rumble`, `pickup`, `stun_hit`,
+`step_player1` to `step_player4` (the adventurer's steps), `step_mino1` to `step_mino4` (the Minotaur's steps since 15 Dec 2026: a giant's footsteps, played as recorded, levelled to -19 dB), `step_stone`, `step_stone2`, `step_stone3` (the older stone steps: now only the preview of the steps slider), `minotaur_rumble`, `pickup`, `stun_hit`,
 `mine_place`, `mine_explode`, `noisemaker_ring`, `stone_break`, `wall_smash`, `bow_fire`,
 `melee_swing`, `hit_player`, `hit_minotaur`, and the six music tracks (see Music below).
 
@@ -3060,7 +3061,7 @@ A music download that fails (a weak signal) is written to the Crash Log (kind `m
 
 Tests: `tests/music_pools.test.js` (fake audio context).
 
-Listening Horn (14 Dec 2026): no file of its own. A Minotaur step heard past about 14 tiles with the Horn is the same `step_stone` recordings, pitched down as ever, played quietly through a low pass filter (`playMinoStepFar`).
+Listening Horn (14 Dec 2026): no file of its own. A Minotaur step heard past about 14 tiles with the Horn is the same Minotaur step recordings (`step_mino1` to `step_mino4` since 15 Dec 2026), played quietly through a low pass filter (`playMinoStepFar`).
 
 #### Minotaur voices (14 Dec 2026, chapter MINOTAUR_VOICES_DESIGN)
 The ten files are cut from one recording: "Monster Growls and Grunt" by LaurenPonder, https://freesound.org/s/638897/ , Attribution 4.0 (credited on the CREDITS screen and in chapter `CREDITS_ATTRIBUTIONS`). `scripts/cut_minotaur_voices.py <source.wav>` re-cuts them; every cut is a time range at the top of that script. All ten are levelled to the same loudness; the game sets the volume per kind. Pitched per Minotaur kind in code, so one file serves all five. If a file is deleted the game plays a stand-in made in code, and a different recording dropped in at the same path wins.
@@ -3301,6 +3302,7 @@ The one list of every third party asset (sound, music, image, font, code) that n
 | Monster Growls and Grunt | LaurenPonder | https://freesound.org/s/638897/ | Attribution 4.0 (CC BY 4.0, https://creativecommons.org/licenses/by/4.0/) | The ten Minotaur voice files: `mino_snort1..3`, `mino_growl1..3`, `mino_notice1..2`, `mino_roar1..2` | Yes: cut into ten short sounds, faded in and out, levelled to one loudness, saved as mono mp3. `scripts/cut_minotaur_voices.py` lists each cut by time. |
 | Cinzel and Cinzel Decorative | Natanael Gama | https://fonts.google.com/specimen/Cinzel | SIL Open Font License 1.1 (https://openfontlicense.org/) | All the lettering in the game, loaded from Google Fonts | No |
 | Footstep concrete walking running scuff clean concrete dry hard 001 | freesound_community (Pixabay) | https://pixabay.com/users/freesound_community-46691455/ | Pixabay Content License (https://pixabay.com/service/license-summary/) | The adventurer's footsteps: `step_player1` to `step_player4` | Yes: four single steps cut out of a 2.5 minute recording of walking, running and scuffing on concrete, faded, made the same loudness. `scripts/cut_player_steps.py` lists each cut by time. |
+| Giant Walking | u_83ynl5kta9 (Pixabay) | https://pixabay.com/sound-effects/film-special-effects-giant-walking-149155/ | Pixabay Content License (https://pixabay.com/service/license-summary/) | The Minotaur's footsteps: `step_mino1` to `step_mino4` | Yes: four single steps cut out of the 16 s recording (0.62 s each), mono, faded, 7 dB quieter |
 | Hornfall soundtrack | Artist: Selphwraith, Producer: Wraithbound Sounds | Alex's own | none (his own music) | All six music tracks | n/a |
 
 The sound licence asks for the author's name, a link to the source, a link to the licence and a note of any changes. The CREDITS screen shows all four. It must stay in every build (web, PC app, phone apps).
@@ -3320,7 +3322,8 @@ Alex believes these are free but cannot find where they came from. Replace them,
 | `bow_fire.mp3`, `melee_swing.mp3`, `hit_player.mp3`, `hit_minotaur.mp3`, `stun_hit.mp3` | combat |
 | `mine_place.mp3`, `mine_explode.mp3`, `stone_break.mp3`, `wall_smash.mp3` | mines and walls |
 | `minotaur_rumble.mp3`, `noisemaker_ring.mp3`, `pickup.mp3` | the rumble loop, the noisemaker, item pickup |
-| `step_stone.mp3`, `step_stone2.mp3`, `step_stone3.mp3` | the Minotaur's footsteps (pitched down) |
+| `step_mino1.mp3` to `step_mino4.mp3` | the Minotaur's footsteps (Giant Walking, see CREDITS_ATTRIBUTIONS) |
+| `step_stone.mp3`, `step_stone2.mp3`, `step_stone3.mp3` | the older stone steps: the preview of the steps slider only |
 
 #### Still to check
 
@@ -3997,6 +4000,9 @@ The machinery for dungeon trap rooms is in (`registerTrapKind`, `stampTrapRooms`
 
 #### Free movement for the Minotaur a person steers (built 15 Dec 2026)
 - Built: in Hunter Mode and versus the person's Minotaur moves as the adventurer does (any direction, stops and turns at once, slides along walls) with a body 1.6 tiles wide, so it has a little room in a hall. Its tile is worked out from its place, so the rest of the game is unchanged. Help at corners slides it into line with a side hall. The game's Minotaurs still step by tiles. chapter MINOTAUR_MOVE_DESIGN.
+
+#### Minotaur footsteps (15 Dec 2026)
+- The Minotaur walks on a giant's footsteps: four single steps cut from Alex's Pixabay recording (`step_mino1` to `step_mino4`, `MINO_STEP_KEYS`), played as recorded (`MINO_STEP_RATE` 1) in turn, near and through the Listening Horn. The older stone steps stay only as the preview of the steps slider. Not yet heard by a person in the game.
 
 #### Minotaur voices (built 14 Dec 2026)
 - Snorts and low growls while a Minotaur walks, a louder growl when it notices you, a roar 0.8 s later when it gives chase (also when a Bruiser starts a wall charge). Three snorts, three growls, two notice growls, two roars; stand-in sounds until you add recordings (rows in chapter SOUNDS).
