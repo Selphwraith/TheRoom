@@ -155,7 +155,7 @@ test('dynamite: laid at his feet facing the wall, the fuse burns, the wall falls
   done(h);
 });
 
-test('noisemaker: laid when a Blind One he knows of is four to fourteen squares off, one bell at a time, never for another kind', () => {
+test('noisemaker: laid when a Blind One he knows of is four to fourteen squares off, one bell at a time, and a wait before the next', () => {
   const g = lab(940);
   g.eval('var E=enemies[0]; E.stunned=false; E.vDef=Object.assign({},E.vDef,{soundHunter:true}); var N={r:-1,c:-1,type:"noisemaker",def:WEAPONS.noisemaker}; B.weapons=[N]; B.hotbar=[N,null,null,null,null]; B.activeWeapon=N;');
   assert(!g.eval('Wits.lure(B,[{e:E,r:B.r,c:B.c+2,seen:true}])'), 'two squares off: too near, he runs');
@@ -165,8 +165,8 @@ test('noisemaker: laid when a Blind One he knows of is four to fourteen squares 
   assertEq(g.eval('B.weapons.length'), 0, 'out of his hands');
   g.eval('var N2={r:-1,c:-1,type:"noisemaker",def:WEAPONS.noisemaker}; B.weapons=[N2];');
   assert(!g.eval('Wits.lure(B,[{e:E,r:B.r,c:B.c+8,seen:true}])'), 'a bell is already ringing');
-  g.eval('traps.length=0; E.vDef=Object.assign({},E.vDef,{soundHunter:false});');
-  assert(!g.eval('Wits.lure(B,[{e:E,r:B.r,c:B.c+8,seen:true}])'), 'a Minotaur that does not hunt by ear ignores a bell: he keeps it');
+  g.eval('traps.length=0;');
+  assert(!g.eval('Wits.lure(B,[{e:E,r:B.r,c:B.c+8,seen:true}])'), 'his twenty second wait: he keeps it (other kinds: tests/bell_lure.test.js)');
   done(g);
 });
 

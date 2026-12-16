@@ -2923,21 +2923,21 @@ const Wits={
     if(eta>=hideMs+WITS.MINE_MARGIN_MS) w.mineJob={trap:placed,hideAt:now+hideMs};
     return !!w.mineJob;
   },
-  // ── NOISEMAKER ── Only a Blind One hunts by the noise (the NPC rule, `soundHunter`), so he lays one only when he knows of a
-  // Blind One 4 to 14 squares off. He lays it where he stands, as a person does, and goes on: the Blind One goes to the bell, not to him.
-  // One bell at a time, and never in the first seconds. A Minotaur a person steers is not lured, so the prey of a hunt never lays one.
+  // ── NOISEMAKER ── A bell calls every Minotaur the game steers that has not got an adventurer, and a Blind One always
+  // (chapter BLIND_SIGHT_DESIGN, part A). He lays one where he stands when such a Minotaur he knows of is 4 to 14 squares off,
+  // and goes on: it goes to the bell, not to him. A person's Minotaur is not called (only a person's Blind One, whose screen
+  // goes black), so the prey of a hunt never lays one. bellRing() keeps it to one bell at a time and his 20 s wait.
   lure(pl,known){
     if(!WITS.CAN_FIGHT||hunterMode||preySkill()<WITS.TRAP_SKILL||phase!=='PLAY'||!pl.alive) return false;
     const wp=pl.weapons.find(x=>x.def&&x.def.isNoisemaker); if(!wp) return false;
     const w=Wits.of(pl), now=performance.now();
     if(now-w.bornAt<WITS.GRACE_MS||(vsMode&&VS&&VS.t<VS_HEAD_MS)) return false;
-    if(traps.some(t=>t.def&&t.def.isNoisemaker&&t.active)) return false;
-    let nd=1e9; for(const m of known){ if(!m.e||!m.e.vDef||!m.e.vDef.soundHunter||m.e.stunned) continue; nd=Math.min(nd,Math.abs(m.r-pl.r)+Math.abs(m.c-pl.c)); }
+    let nd=1e9; for(const m of known){ const e=m.e; if(!e||!e.vDef||e.stunned) continue;
+      if(!e.vDef.soundHunter&&(e._human||minoHasHim(e)||bellBusy(e))) continue; // it would not come
+      nd=Math.min(nd,Math.abs(m.r-pl.r)+Math.abs(m.c-pl.c)); }
     if(nd<WITS.LURE_MIN||nd>WITS.LURE_MAX) return false;
-    const placed={r:pl.r,c:pl.c,owner:'player',def:wp.def,hidden:false,noiseTimeLeft:wp.def.noiseDuration,active:true,by:pl};
-    traps.push(placed); Wits.drop(pl,wp); w.taken.push('laid a noisemaker');
-    try{ playNoisemakerLoop(placed.r,placed.c); }catch(e){}
-    for(const e of enemies) e.pathStale=true;
+    if(typeof bellRing(pl,wp.def)==='string') return false;
+    Wits.drop(pl,wp); w.taken.push('laid a noisemaker');
     return true;
   },
   // ── SHORTCUTS ── The walk to the exit, square by square, from the exit (rebuilt every 3 s and when he breaks a wall)
@@ -3560,7 +3560,7 @@ function vsShadowed(pl){ const ap=(pl===P)?activePowerups:(pl._ctx&&pl._ctx[0]);
 // A Minotaur notices an adventurer by distance alone, as the NPC does (no line of sight needed), unless he is in shadow
 function vsNotices(E,pl){
   if(!playerIn(pl)) return false;
-  if(E.vDef&&E.vDef.soundHunter) return VS.t-(pl._movedAt===undefined?-1e9:pl._movedAt)<1200&&Math.hypot(E.r-pl.r,E.c-pl.c)<=14; // the Blind One: only what moves, only by ear
+  if(E.vDef&&E.vDef.soundHunter) return !blindDeaf(E)&&VS.t-(pl._movedAt===undefined?-1e9:pl._movedAt)<1200&&Math.hypot(E.r-pl.r,E.c-pl.c)<=14; // the Blind One: only what moves, only by ear
   return !vsShadowed(pl)&&md(E.r,E.c,pl.r,pl.c)<=((E.vDef&&E.vDef.visionRadius)||12);
 }
 // Does the person steering a Minotaur see this adventurer?
@@ -3926,6 +3926,7 @@ function vsStepHeard(pl){
 }
 function vsDrawDots(){
   if(!vsMode||!VS||!VS.dots||!VS.dots.length) return;
+  if(blindBell()){ VS.dots=[]; return; } // a bell drowns every step
   const now=performance.now(); VS.dots=VS.dots.filter(o=>now-o.t<HORN_DOT_MS*2);
   const bleed=4/viewZ, vw=viewW(), vh=viewH();
   for(const o of VS.dots){
@@ -11530,6 +11531,7 @@ function minotaurAI(E,dt){
   if(!E.alive||E.moving||E.stunned) return;
   E.stateTimer=Math.max(0,E.stateTimer-dt);
   E.pathAge+=dt;
+  if(E._bell){ bellWalk(E); return; } // a bell called it (chapter BLIND_SIGHT_DESIGN, part A)
 
   /* =========================================================
      TACTICIAN AI — seal exit with mines, then hunt
@@ -12030,6 +12032,14 @@ function minotaurAI(E,dt){
         }
         // Do NOT update _lastHeardR/C — so when noisemaker expires we have no
         // fresh player position and must wander
+      } else if(E._deafLeft>0){
+        // The bell has stopped and its ears ring: it hears no step, it walks on to where the bell was and wanders
+        E.soundR=-1;E.soundC=-1;E._listenUntil=0;E._listenDone=false;E._phaseStart=0;
+        E._prevPlayerR=P.r;E._prevPlayerC=P.c;
+        if(E.cachedPath.length===0){
+          const ft=floorTiles2x2();
+          if(ft.length){ const[wr,wc]=wardenMemPick(ft); E.cachedPath=astar(E.r,E.c,wr,wc,null,false,2)||[]; }
+        }
       } else {
         // No noisemaker — use (P.r!==P.spawnR||P.c!==P.spawnC) as the authoritative gate.
         // Until the player has actually crossed a grid tile, the Blind One
@@ -12641,15 +12651,13 @@ function playerFire(aimAng){
   }
   if(w.mine){
     if(w.isNoisemaker){
-      // Noisemaker: placed trap that rings for 5s, luring sound-hunting enemies
-      const placed={r:P.r,c:P.c,owner:'player',def:w,hidden:false,
-                    noiseTimeLeft:w.noiseDuration, active:true};
-      traps.push(placed);
+      // Noisemaker: a bell that rings for 5 s and calls the Minotaurs to it (one at a time, and a wait before the next: bellRing)
+      const placed=bellRing(P,w);
+      if(placed==='ringing'){ showToast('A BELL IS ALREADY RINGING',1200); return; }
+      if(placed==='hold'){ showToast('THE BELL IS NOT READY: '+Math.ceil(P._bellHold/1000)+' s',1200); return; }
       pxSet('noisemaker');
       removePlayerWeapon();
-      playNoisemakerLoop(placed.r,placed.c);
-      for(const e of enemies) e.pathStale=true;
-      showToast('🔔 NOISEMAKER PLACED — RINGING 5s',1600);
+      showToast('🔔 NOISEMAKER PLACED: RINGING 5s',1600);
     } else if(w.isDynamite){
       // Dynamite: placed at player tile, explodes after fuse (3w×2d in facing direction)
       const fuseNeeded=(P.perks&&P.perks.quickDefuse?w.fuseMs*0.5:w.fuseMs)*permSteadyMult();
@@ -14157,8 +14165,7 @@ function update(dt){
   }
 
   // A Blind One cannot hear while a bell rings, nor for BLIND.DEAF_MS after it stops (chapter BLIND_SIGHT_DESIGN)
-  { const ringing=!!blindBell(); if(_bellGrid!==grid){ _bellGrid=grid; _bellWas=false; } if(_bellWas&&!ringing) for(const e of enemies) if(e.vDef&&e.vDef.soundHunter) e._deafLeft=BLIND.DEAF_MS; _bellWas=ringing;
-    for(const e of enemies) if(e._deafLeft>0) e._deafLeft=Math.max(0,e._deafLeft-dt); }
+  bellTick(dt);
   // Tick noisemaker traps — lure sound-hunting enemies while active
   for(let i=traps.length-1;i>=0;i--){
     const tr=traps[i];
@@ -15302,7 +15309,64 @@ function difficultyPicked(d){
 // drawBlindSight() paints it on the fog canvas, over the world.
 const BLIND={RANGE:7,TRAVEL_MS:900,FADE_MS:1500,WALK_MS:1000,STILL_MS:2500,MAX_PULSES:3,HEAR_MS:1200,PIN:14,SHIFT:20,REROLL_MS:3000,
   BEAT_MS:800,BEAT_RUN_MS:550,DEAF_MS:10000,BODY_A:0.15,SOUNDS:3};
-let _bellWas=false, _bellGrid=null;
+// ─── The bell calls every Minotaur (docs/HORNFALL_MASTER.md (BLIND_SIGHT_DESIGN), part A) ───
+// One bell on the map at a time, and NOISE_COOLDOWN_MS before the same adventurer can ring again: every place that makes a
+// lure goes through bellRing(). When a bell starts, every Minotaur the game steers that hears it and has no adventurer
+// (bellCall) walks to it, stands there NOISE_STAND_MS when it stops, then goes back to its work. The Blind One keeps its own
+// rule (it hears a bell from anywhere and always goes), and cannot hear for BLIND.DEAF_MS after.
+const NOISE_MAX_ACTIVE=1, NOISE_COOLDOWN_MS=20000, NOISE_HEAR=30, NOISE_STAND_MS=2000;
+function bellRing(pl,def){ // lays the bell where he stands; returns it, or why not ('ringing', 'hold')
+  if(traps.filter(t=>t.def&&t.def.isNoisemaker&&t.active).length>=NOISE_MAX_ACTIVE) return 'ringing';
+  if(((pl&&pl._bellHold)||0)>0) return 'hold';
+  const placed={r:pl.r,c:pl.c,owner:'player',def:def,hidden:false,noiseTimeLeft:def.noiseDuration,active:true,by:pl};
+  traps.push(placed); pl._bellHold=NOISE_COOLDOWN_MS;
+  try{ playNoisemakerLoop(placed.r,placed.c); }catch(e){}
+  for(const e of enemies) e.pathStale=true;
+  return placed;
+}
+function bellBusy(E){ return E.state==='CHARGING'||E.state==='LANE'||E._tacState==='waiting_boom'||!!E._defuseTarget; } // mid charge, mid fuse: it finishes that
+// Does this Minotaur answer a bell that has just begun? Not one a person steers (he gets a pointer), not one that has him.
+function bellCall(E,bell){
+  if(!E||E.alive===false||E._human||!bell) return false;
+  if(E.vDef&&E.vDef.soundHunter) return false; // the Blind One's own rule
+  if(Math.hypot(E.r-bell.r,E.c-bell.c)>NOISE_HEAR||minoHasHim(E)||bellBusy(E)) return false;
+  E._bell={r:bell.r,c:bell.c,left:(bell.noiseTimeLeft||0)+NOISE_STAND_MS,trap:bell}; E.cachedPath=[]; E._wanderTarget=null;
+  return true;
+}
+// A called Minotaur's turn: walk to the bell while it rings, then stand
+function bellWalk(E){
+  const b=E._bell; if(!b.trap.active||traps.indexOf(b.trap)<0) return; // it has stopped: he stands and listens
+  if(!b.goal){ const g=nearestValid2x2(b.r,b.c,E.r,E.c); b.goal=g||[E.r,E.c]; E.cachedPath=astar(E.r,E.c,b.goal[0],b.goal[1],null,false,2)||[]; }
+  while(E.cachedPath.length&&E.cachedPath[0][0]===E.r&&E.cachedPath[0][1]===E.c) E.cachedPath.shift();
+  if(E.cachedPath.length){ const n=E.cachedPath.shift(); startEnemyMove(E,n[0],n[1]); }
+}
+function bellTick(dt){
+  const bell=blindBell(), me=blindMino(), mine=me&&Wits.mine(me);
+  if(_bellGrid!==grid){ _bellGrid=grid; _bellWas=false; _bellObj=null; for(const p of players) if(p) p._bellHold=0; }
+  if(bell&&bell!==_bellObj){ for(const e of enemies) bellCall(e,bell); if(mine) showToast('THE BELL RINGS',1400); }
+  if(_bellWas&&!bell){ for(const e of enemies) if(e.vDef&&e.vDef.soundHunter) e._deafLeft=BLIND.DEAF_MS; if(mine&&me.vDef&&me.vDef.soundHunter) showToast('YOU CANNOT HEAR',1600); }
+  _bellWas=!!bell; _bellObj=bell;
+  for(const e of enemies){
+    if(e._deafLeft>0) e._deafLeft=Math.max(0,e._deafLeft-dt);
+    if(e._bell){ e._bell.left-=dt; if(e._bell.left<=0||e._human){ e._bell=null; e.cachedPath=[]; e._wanderTarget=null; e.pathStale=true; e.pathAge=999; } }
+  }
+  for(const p of players) if(p&&p._bellHold>0) p._bellHold=Math.max(0,p._bellHold-dt);
+}
+// The amber mark on a ringing bell: rings on it when it is on the screen, an arrow on the screen's edge when it is not
+function drawBellMark(c,bell,now,vw,vh,bleed){
+  const wx=tx(bell.c), wy=ty(bell.r), pulse=0.6+0.4*Math.sin(now/120), sx=wx-camX+bleed, sy=wy-camY+bleed;
+  if(wx>=camX&&wx<=camX+vw&&wy>=camY&&wy<=camY+vh){
+    for(let i=0;i<3;i++){ const ph=((now/400)+i/3)%1; c.strokeStyle='rgba(255,190,40,'+((1-ph)*0.8*pulse).toFixed(2)+')'; c.lineWidth=Math.max(2,T*0.1*(1-ph)); c.beginPath(); c.arc(sx,sy,T*(0.5+ph*2.2),0,Math.PI*2); c.stroke(); }
+    c.fillStyle='rgba(255,200,60,'+(0.9*pulse).toFixed(2)+')'; c.beginPath(); c.arc(sx,sy,T*0.18,0,Math.PI*2); c.fill();
+  } else { const q=blindEdge(wx,wy,vw,vh), hh=T*0.4; c.save(); c.translate(q.x+bleed,q.y+bleed); c.rotate(q.ang); c.globalAlpha=0.6+0.4*pulse; c.fillStyle='rgba(255,190,40,0.95)';
+    c.beginPath(); c.moveTo(hh*1.5,0); c.lineTo(-hh*0.7,-hh*0.7); c.lineTo(-hh*0.25,0); c.lineTo(-hh*0.7,hh*0.7); c.closePath(); c.fill(); c.restore(); }
+}
+// A person who steers a Minotaur of any other kind cannot be made to walk: he is shown where the bell is
+function drawBellPointer(){
+  const bell=blindBell(), E=blindMino(); if(!bell||!E||!Wits.mine(E)) return;
+  fogCtx.save(); drawBellMark(fogCtx,bell,performance.now(),viewW(),viewH(),4/viewZ); fogCtx.restore();
+}
+let _bellWas=false, _bellGrid=null, _bellObj=null;
 const _bs={E:null,grid:null,pulses:[],lastAt:-1e9,lastR:-1,lastC:-1,lastMoveAt:-1e9,adv:new WeakMap(),bell:null};
 function blindMino(){ return enemies.find(e=>e&&e._human&&e.alive!==false)||null; }
 function blindSightOn(){ const E=blindMino(); return !!E&&!!E.vDef&&!!E.vDef.soundHunter&&!!Wits.mine(E); }
@@ -15403,14 +15467,7 @@ function drawBlindSight(w,h){
   }
   for(const g of plan.pings){ // a teammate's notice ping is a heart too
     const x=sx(g.x), y=sy(g.y); c.fillStyle='rgba(235,45,60,'+(0.7*g.f).toFixed(2)+')'; blindHeartPath(c,x,y,T*0.3*(1+(1-g.f)*0.6)); c.fill(); }
-  if(plan.bell){ // the one thing lit while it rings: where the bell is
-    const wx=tx(plan.bell.c), wy=ty(plan.bell.r), pulse=0.6+0.4*Math.sin(now/120);
-    if(onS(wx,wy,0)){
-      for(let i=0;i<3;i++){ const ph=((now/400)+i/3)%1; c.strokeStyle='rgba(255,190,40,'+((1-ph)*0.8*pulse).toFixed(2)+')'; c.lineWidth=Math.max(2,T*0.1*(1-ph)); c.beginPath(); c.arc(sx(wx),sy(wy),T*(0.5+ph*2.2),0,Math.PI*2); c.stroke(); }
-      c.fillStyle='rgba(255,200,60,'+(0.9*pulse).toFixed(2)+')'; c.beginPath(); c.arc(sx(wx),sy(wy),T*0.18,0,Math.PI*2); c.fill();
-    } else { const q=blindEdge(wx,wy,vw,vh), hh=T*0.4; c.save(); c.translate(q.x+bleed,q.y+bleed); c.rotate(q.ang); c.globalAlpha=0.6+0.4*pulse; c.fillStyle='rgba(255,190,40,0.95)';
-      c.beginPath(); c.moveTo(hh*1.5,0); c.lineTo(-hh*0.7,-hh*0.7); c.lineTo(-hh*0.25,0); c.lineTo(-hh*0.7,hh*0.7); c.closePath(); c.fill(); c.restore(); }
-  }
+  if(plan.bell) drawBellMark(c,plan.bell,now,vw,vh,bleed); // the one thing lit while it rings: where the bell is
   if(plan.deafLeft>0&&!plan.bell){ c.fillStyle='rgba(150,150,150,0.5)'; c.fillRect(bleed,h-3-bleed,(w-2*bleed)*Math.min(1,plan.deafLeft/BLIND.DEAF_MS),3); } // how long the black lasts
   c.restore();
 }
@@ -15422,8 +15479,8 @@ function drawFog(){
   fogCtx.clearRect(0,0,w,h);
 
   if(blindSightOn()){ drawBlindSight(w,h); return; } // a person's Blind One plays on a black screen (chapter BLIND_SIGHT_DESIGN)
-  if(hunterMode) return; // the Minotaur is the hunter: no fog, the whole maze and the prey are in sight
-  if(vsMinoSide()){ vsDrawDots(); return; } // a Minotaur knows its labyrinth: no fog, only what it hears
+  if(hunterMode){ drawBellPointer(); return; } // the Minotaur is the hunter: no fog, the whole maze and the prey are in sight
+  if(vsMinoSide()){ drawBellPointer(); vsDrawDots(); return; } // a Minotaur knows its labyrinth: no fog, only what it hears
   const innerR=(FOG_INNER_TILES+fogBonus())*T;
   const outerR=(FOG_OUTER_TILES+fogBonus())*T;
   if(outerR<1) return;
