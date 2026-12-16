@@ -3395,12 +3395,31 @@ function endHunter(win,reason){
       `<h2>PREY ESCAPED</h2>`+
       `<p>${reason?reason+'<br>':''}The prey reached the exit.`+
       (savedDepth>0?`<br><span style="font-size:9px;letter-spacing:1px">REACHED DEPTH ${savedDepth+1}</span>`:'')+
-      `<br><span style="font-size:9px;color:rgba(201,168,76,.7);letter-spacing:2px">${headHTML(cls.id,12)} CLASS BEST: ${best}</span></p>`+
-      `<button id="btnHuntTitle">RETURN TO TITLE</button>`;
+      `<br><span style="font-size:9px;color:rgba(201,168,76,.7);letter-spacing:2px">${headHTML(cls.id,12)} CLASS BEST: ${best}</span>`+
+      (savedCumScore>0?`<br><span style="font-size:9px;letter-spacing:1px;color:#e8a0a0">A RETRY KEEPS YOUR DEPTH AND BOONS AND LOSES THE ${savedCumScore} PTS OF THIS HUNT</span>`:'')+`</p>`+
+      `<button id="btnHuntRetry" style="background:rgba(210,90,90,.15);border:1px solid rgba(210,90,90,.7);color:#e8a0a0;font-family:'Cinzel',serif;font-size:11px;letter-spacing:3px;padding:9px 20px;cursor:pointer;border-radius:3px;margin-bottom:0;">RETRY THIS HUNT</button>`+
+      `<button id="btnHuntTitle" style="margin-top:6px;padding:7px 20px;background:transparent;border:1px solid rgba(255,255,255,.2);color:var(--dim);font-family:'Cinzel',serif;font-size:9px;letter-spacing:3px;cursor:pointer;border-radius:3px;">RETURN TO TITLE</button>`;
     const go=()=>{ ov.style.display='none'; buildTitleScreen(); document.getElementById('ov').style.display='flex'; };
-    const bt=document.getElementById('btnHuntTitle');
+    const goRetry=()=>{ ov.style.display='none'; hunterRetry(savedDepth,savedBoons,savedCls); };
+    const bt=document.getElementById('btnHuntTitle'), br=document.getElementById('btnHuntRetry');
+    if(br){ br.addEventListener('click',goRetry); br.addEventListener('touchend',e=>{e.preventDefault();goRetry();},{passive:false}); }
     if(bt){ bt.addEventListener('click',go); bt.addEventListener('touchend',e=>{e.preventDefault();go();},{passive:false}); }
   }
+}
+// The prey escaped and he tries again: the same depth, class and boons, a new maze, and the points of this hunt are lost
+// (scores already on the class board stay there). The prey keeps what it has bought.
+function hunterRetry(depth,boons,cls){
+  _hmSnap={score,tier,totalRuns,runs,gold,highScore}; // the real profile, for isolation (as hunterNextRound)
+  hunterMode=true; hunterDepth=depth; hunterBoons=[...boons]; hunterClass=cls; _hunterCumScore=0;
+  _preySpeedMult=1.0; hunterBoons.forEach(b=>{ if(b==='slow') _preySpeedMult=Math.max(_preySpeedMult*0.88,0.5); });
+  tier=Math.max(1,Math.min(5,Math.ceil(hunterDepth/2)));
+  score=0; totalRuns=hunterDepth*3; gold=0;
+  initGame();
+  setupHunterRun(hunterClass);
+  PreyShop.spend();
+  try{ updateCamera&&updateCamera(); camX=camTX; camY=camTY; }catch(e){}
+  phase='PLAY';
+  showToastHead(hunterClass||'classic','DEPTH '+(hunterDepth+1)+', AGAIN. YOUR POINTS ARE GONE',2600);
 }
 function hunterNextRound(){
   _hmSnap={score,tier,totalRuns,runs,gold,highScore}; // re-snapshot real profile for isolation
