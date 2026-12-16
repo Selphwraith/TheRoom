@@ -489,6 +489,7 @@ enemies) · Aegis rare (30%/run): +1 HP + haste ✅.
 | Attack only (a person's Minotaur) | `E._human` skips the touch catch in `startEnemyMove` and `update`; `minoStrike` reach takes the LONG REACH boon | ✅ tests/hunter_test.js, tests/versus.test.js |
 | Bots' brain, step B | `Wits.fight/canUse/clearShot/drop/drawAims`, `stunEnemy(..,by)`: bots and the prey strike and shoot, with a reaction time, a warning to a person's Minotaur and skill gates | ✅ tests/prey_ai.test.js; not yet played by a person |
 | Free movement for a person's Minotaur | `minoFree`, `minoFreeMove`, `minoFreeFits`, `minoFreeAnchor`, `minoFreeStep`, `MINO_FREE_BODY`, `E._freeWalk`, chapter `MINOTAUR_MOVE_DESIGN` | ✅ tests/mino_free.test.js; seen in a browser, not yet played by a person |
+| The game's Minotaurs: diagonals and soft turns | `minoDiag`, `minoStepDur`, `MINO_DIAG`, `MINO_DIAG_K`, `MINO_DIAG_CLEAR`, `minoSoftTick`, `MINO_SOFT_MS`, `E._diag`, `E.vx`, `E.vy` | ✅ tests/mino_ai_move.test.js; bot sim before and after; not yet seen by a person |
 | Loading veil | `VEIL`, `LOAD_ART`, `veilPickArt`, `veilFrozen(now)`, `veilSkip()`, `veilAlpha(now)`, `veilTick(now)`, `#loadVeil`, `sprites/loading/` | ✅ tests/load_veil.test.js; seen in a browser, not yet on a phone |
 | Minotaur footsteps | `MINO_STEP_KEYS`, `MINO_STEP_RATE`, `step_mino1` to `step_mino4`, `playMinoStep`, `playMinoStepFar` | ✅ tests/player_steps.test.js; not yet heard by a person |
 | Phone view size | `phoneView(mw,mh)`, `phoneRoom`, `PH_VIEW_ROWS`, `VIEW_TILES_H`, `calcTile`, `resizeCanvas` | ✅ tests/phone_view.test.js; seen in a browser at 360 wide, not yet on Alex's phone |
@@ -2319,9 +2320,17 @@ The adventurer glides: his place is a point in pixels, he can go any way the sti
 - **Seen in a browser** on a phone sized page with the keys (Hunter Mode, a Classic): it glides, turns at once, comes flush to walls, faces the diagonals. Not yet played by a person, and not tried with the touch stick by hand (the stick feeds the same numbers the keys do).
 - Tests: `tests/mino_free.test.js` (9), among them 12 mazes of random walks where its body is never in a wall and its tile is always one a stepping Minotaur can reach.
 
+#### Part 2, as built: the game's Minotaurs (16 Dec 2026)
+- **Diagonal steps** (`minoDiag`, at the top of `startEnemyMove`). A Minotaur the game steers plans on tiles as before. When the step it is about to take and the next one on its path make a diagonal, and the whole three by three block under both is bare floor (no wall, door, gate or trap in it), it takes the two as one diagonal step and faces the diagonal. The step takes 1.41 step times (`MINO_DIAG_K`, `minoStepDur`), so it is no faster over ground; the path is shorter. Never within 4 tiles of an adventurer (`MINO_DIAG_CLEAR`): near him it steps as it always did, so catching is unchanged. Never for a person's own, in a charge or a lane.
+- **Soft turns** (`minoSoftTick`, `drawMinotaur`). Its picture follows its place with a lag of 45 ms (`MINO_SOFT_MS`), which rounds the hard turn at a corner and the start and stop of a walk. Drawing only: where it is for catching, mines and sight is unchanged. At a fast kind's pace the picture is at most about a fifth of a tile behind.
+- **Measured** (bots only, 6 versus matches of 4 rounds, the same seeds, diagonals off and on): 50 diagonal steps in 15,643 steps. The halls are two tiles wide, so there is almost never open ground to cut across; only rooms give it. Escapes 37 and 44, captures 63 and 57: no difference beyond the noise of the bots. So the main game's tiers were not shifted and no tier needed retuning. What a player will see is mostly the soft turns.
+- `MINO_DIAG` is a `let` so a sim can switch the diagonals off.
+- Not done: the game's Minotaurs do not move freely as a person's does; their paths are still made of tiles. Not yet seen by a person.
+- Tests: `tests/mino_ai_move.test.js` (5).
+
 #### Build order and size
 1. **The free movement itself, Hunter Mode and versus (Fable), BUILT 15 Dec 2026:** `minoFree`, `minoFreeMove`, the tile helper and its hooks, the snap before a charge, a wall break and a phase, facing and feet, tests, a versus sim. One branch.
-2. **The game's Minotaurs (Fable, not built, Alex allows diagonals for them):** diagonal steps where the corner is open, and a rounded turn at corners. It changes how fast they close in the main game, so it needs its own measure of the tiers.
+2. **The game's Minotaurs (Fable), BUILT 16 Dec 2026:** diagonal steps where the corner is open, and a soft turn at corners. Measured: the tiers did not shift.
 
 ### MINOTAUR_VOICES_DESIGN
 
@@ -4004,6 +4013,9 @@ The machinery for dungeon trap rooms is in (`registerTrapKind`, `stampTrapRooms`
 
 #### Free movement for the Minotaur a person steers (built 15 Dec 2026)
 - Built: in Hunter Mode and versus the person's Minotaur moves as the adventurer does (any direction, stops and turns at once, slides along walls) with a body 1.6 tiles wide, so it has a little room in a hall. Its tile is worked out from its place, so the rest of the game is unchanged. Help at corners slides it into line with a side hall. The game's Minotaurs still step by tiles. chapter MINOTAUR_MOVE_DESIGN.
+
+#### The game's Minotaurs: diagonal steps and soft turns (16 Dec 2026)
+- A Minotaur the game steers cuts an open corner in one diagonal step (never near an adventurer, never over a trap or a door, no faster over ground), and its picture follows its place with a 45 ms lag that rounds its turns. In the two wide halls diagonals are rare (50 in 15,643 steps in the sim), so the tiers did not shift; the soft turns are what shows. chapter MINOTAUR_MOVE_DESIGN, part 2.
 
 #### Loading veil (16 Dec 2026)
 - Alex: every game mode gets a loading screen, black for now with a fade in, so anything that has to settle at the start (the tile size, an adventurer set back on floor) has done so before the map is seen. Every new maze opens under a black screen over the whole page (`#loadVeil`) that holds 350 ms and fades over 500 ms (`VEIL`, `veilAlpha`, `veilTick` in the frame loop). The game runs under it and touches pass through it. It starts when the grid is a new one, so every mode has it without asking: a run, the next maze, a continued run, Hunter Mode, a versus round, the daily and the tutorial. Not over menus, and not after a pause. A picture can replace the black later. Seen in a browser; not yet on a phone.
