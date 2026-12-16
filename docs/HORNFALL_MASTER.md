@@ -2122,6 +2122,8 @@ Alex, play testing Hunter Mode: "I cannot catch the prey on the first round. We 
 - **Rubble:** yes, and it **stays**: it does not disappear. 60 seconds before it can be used again, and 3 uses a map.
 - **Stalk** and **Roar:** yes, each **once a map**.
 - **Every trick can be upgraded**, for more uses and for more power (stronger, or lasting longer).
+- **Answers, 16 Dec 2026:** in versus the tricks are **bought** at the merchant. The decoy has 25 s between uses and no limit a map. Rubble is refused where it would cut the exit off, "or make it diggable by hand without a pickaxe, it just takes time": both are taken (see the rules below).
+- **The main game's Minotaurs get the tricks too** (Alex, the same day): not at the beginning, only as the game gets progressively worse, and any of them may have any trick, at random. See "The main game" below.
 
 #### The four tricks (level 1)
 | Trick | What it does | Uses and wait |
@@ -2134,6 +2136,7 @@ Alex, play testing Hunter Mode: "I cannot catch the prey on the first round. We 
 #### Rules that keep it fair
 - **Rubble never shuts anyone in.** It is refused ("THE STONE HOLDS") if it would cut any adventurer off from the exit or from the key, cut the Minotaur off from them, fall within 2 tiles of an adventurer, or fall on the exit, a door, the treasure room or a trap room. The check is the same reachability test the maze maker uses.
 - **Rubble is real wall:** bots' paths and the Minotaurs' own paths are worked out again when it falls.
+- **Rubble can be dug by hand.** An adventurer with no pickaxe can clear a fallen tile by holding INTERACT against it: 6 s a tile (proposed; a pickaxe takes 2.5 s on any wall). Only rubble, not the maze's own walls. It makes the digging noise, so a Minotaur may hear it.
 - **The decoy never catches, blocks or sets off anything:** no mine, no trap, no door. It is a picture, a sound and an entry in what bots know.
 - **A roar is not a catch.** One second is enough to close two tiles, not to cross a room.
 - **Only a person's Minotaur** has the tricks at first. Bot Minotaurs get them in a later build (see the end).
@@ -2150,6 +2153,13 @@ Alex, play testing Hunter Mode: "I cannot catch the prey on the first round. We 
 | Stalk | 8 s | twice a map |
 | Roar | 8 tiles, 1.5 s | twice a map |
 
+#### The main game: the game's own Minotaurs learn the tricks
+- **Not at the beginning.** Tiers I and II: none. From Tier III each Minotaur in a maze may be given tricks when the maze is made, at random from the four, more of them and at a higher level as the tier and the run number rise (proposed: Tier III one Minotaur in the maze has one trick; Tier IV each has one; Tier V each has two, at level 2).
+- **The player is told.** A Minotaur that has a trick shows its small icon by its head, and the maze's opening line names what is abroad ("ONE OF THEM CAN ROAR"), so it is a danger he can plan for and not a surprise death.
+- **How they use them** (simple rules, each a number): Roar when it has him and he is within its reach but out of its grasp. Stalk when it has his trail from 8 to 14 tiles off. Decoy when it loses him, sent down the other way. Rubble on a hall between him and the exit it knows, only where the "never shut in" check allows, and never the last way out.
+- **Counts and waits are the same** as a person's, so a Tier III maze sees a roar once.
+- **It is a rise in difficulty**, so the build measures each tier before and after and the tier numbers above are tuned from that.
+
 #### Rules to remember (for the build)
 - One table (`MINO_TRICKS`) holds every number by level; one function (`trickUse(E,id)`) is the only way a trick fires, so the counts and waits hold in every mode.
 - The counts and waits are per map and are reset where the grid becomes a new one.
@@ -2158,10 +2168,9 @@ Alex, play testing Hunter Mode: "I cannot catch the prey on the first round. We 
 - Never rename `hunterBoons` ids or `VS_ABIL` ids: saves and bots use them.
 
 #### Not built or open (Alex to answer)
-1. Versus: bought at the merchant (recommended), or free for every Minotaur?
-2. Decoy: 25 s between and no limit a map (recommended), or a limit as the others have?
-3. Rubble refused when it would cut the exit off (recommended)?
-4. Should the first Hunter Mode maze also get a slower prey, or do the tricks do the job? Recommended: tricks only, then tune.
+1. Digging rubble by hand: 6 s a tile?
+2. The main game: none in Tiers I and II, then one, then one each, then two each. Right?
+3. Should the first Hunter Mode maze also get a slower prey, or do the tricks do the job? Recommended: tricks only, then tune.
 
 #### Tests planned
 - Each trick: what it does, its count, its wait, reset in a new maze, nothing for a Minotaur the game steers.
@@ -2175,7 +2184,7 @@ Alex, play testing Hunter Mode: "I cannot catch the prey on the first round. We 
 2. **Rubble (Fable):** the grid change and the "never shut in" check.
 3. **Decoy (Fable):** the false Minotaur, drawn and heard, and in what bots know.
 4. **Upgrades (Sonnet):** Hunter Mode boons and the versus merchant.
-5. **Bot Minotaurs use them (Fable):** with the team play of the bots chapter.
+5. **The game's Minotaurs use them (Fable):** versus bots, and the main game from Tier III with its own measure of the tiers.
 
 ### BLIND_SIGHT_DESIGN
 
@@ -4093,7 +4102,7 @@ The machinery for dungeon trap rooms is in (`registerTrapKind`, `stampTrapRooms`
 - **Pictures (16 Dec 2026, Alex's five paintings).** A load now shows one picture, the next of the list each time (`LOAD_ART`, files in `sprites/loading/`: `chase`, `vault`, `blades`, `bridge`, `overlook`, 1344 by 1008, about 0.3 MB each, fetched one ahead). It fades in over 0.3 s, is held 3 s and the screen fades out over 0.6 s (`VEIL.ART_IN_MS`, `ART_HOLD_MS`, `ART_OUT_MS`). The game stands still under it after its first 150 ms (`veilFrozen`, the frame loop skips `update`), so no Minotaur moves unseen. A tap or any key ends the hold (`veilSkip`, "TAP TO SKIP"). A thin gold loading bar near the bottom fills over the hold (`veilBar`); it shows time passing, not work being done, since the maze is already built. On a narrow screen the picture fills the height, keeps its `fx` point in the middle and drifts 10 percent across it. A picture that has not arrived yet gives the short black screen as before. To add one: put the file in `sprites/loading/` and add a line to `LOAD_ART`. Seen in a browser at phone and PC size; not yet on a phone.
 
 #### Four tricks for a person's Minotaur (design only, 16 Dec 2026)
-- Planned, for Hunter Mode and versus: a decoy (a false Minotaur that bots flee and people cannot tell apart), rubble (the hall ahead falls in for good, 3 a map, 60 s between, never shutting anyone in), stalk (5 s of silence, once a map) and roar (adventurers near him stumble for 1 s, once a map). Each can be upgraded for uses and power. chapter MINOTAUR_TRICKS_DESIGN. Nothing built yet.
+- Planned, for Hunter Mode and versus (bought at the merchant there), and for the main game's own Minotaurs from Tier III: a decoy (a false Minotaur that bots flee and people cannot tell apart), rubble (the hall ahead falls in for good, 3 a map, 60 s between, never shutting anyone in), stalk (5 s of silence, once a map) and roar (adventurers near him stumble for 1 s, once a map). Each can be upgraded for uses and power. chapter MINOTAUR_TRICKS_DESIGN. Nothing built yet.
 
 #### Minotaur footsteps (15 Dec 2026)
 - The Minotaur walks on a giant's footsteps: four single steps cut from Alex's Pixabay recording (`step_mino1` to `step_mino4`, `MINO_STEP_KEYS`), played as recorded (`MINO_STEP_RATE` 1) in turn, near and through the Listening Horn. The older stone steps stay only as the preview of the steps slider. Not yet heard by a person in the game.
