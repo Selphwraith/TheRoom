@@ -2822,7 +2822,8 @@ const Wits={
   minos(pl){
     const w=Wits.of(pl), now=performance.now(), R=8+Math.round(preySkill()*4), out=[];
     if(!w.minos) w.minos=new Map();
-    for(const e of enemies){
+    const _dl=decoyLive();
+    for(const e of (_dl.length?enemies.concat(_dl.filter(D=>!(D._fade>0))):enemies)){ // a decoy is a Minotaur to him
       if(!e.alive){ w.minos.delete(e); continue; }
       const d=Math.abs(e.r-pl.r)+Math.abs(e.c-pl.c); let m=w.minos.get(e);
       if(d<=R&&hasLOS(pl.r,pl.c,e.r,e.c)){ m={e:e,r:e.r,c:e.c,t:now,seen:true}; w.minos.set(e,m); }
@@ -3239,6 +3240,7 @@ function huntPreyInput(){
   }
   const now=performance.now();
   const skill=preySkill();
+  if(hunterMode){ const _fd=decoyFools(P,E,8+Math.round(skill*4)); if(_fd) E=_fd; } // the prey takes a decoy in its sight for the hunter
   // --- Pause: prey occasionally freezes to "look around" ---
   if(now<_preyPausedUntil) return {x:0,y:0};
   // Prey only detects the hunter when it has line-of-sight — not through walls.
@@ -3576,6 +3578,7 @@ const VS_ABIL=[
   {id:'stone',icon:'🔮',name:'TRACKER\'S STONE',cost:180,desc:'Slot or INTERACT: once a round, see every adventurer through the walls for 10 seconds',bot:false},
   {id:'stalk',icon:'🤫',name:'STALK',          cost:150,desc:'Slot: 5 seconds with no sound at all, no steps, no growl, no dot on a horn. Once a round',bot:false},
   {id:'rubble',icon:'🪨',name:'RUBBLE',        cost:150,desc:'Slot: the hall in front of you falls in, for good. 3 a round, 60 seconds apart. It never shuts anyone in, and can be dug out by hand',bot:false},
+  {id:'decoy',icon:'🎭',name:'DECOY',          cost:150,desc:'Slot: a false Minotaur steps out of you and walks the hall for 6 seconds. Bots run from it. Every 25 seconds',bot:false},
   {id:'roar', icon:'📢',name:'ROAR',           cost:150,desc:'Slot: adventurers within 6 tiles stumble for 1 second. Once a round, and every bot hears it',bot:false},
 ];
 const VS_ADV_SHOP=['extraHP','startSpeed','longStun','extraWeapon','compass','wideFog','mineDetect','xray','horn','quickDefuse','pickaxe','stunbow'];
@@ -3986,8 +3989,9 @@ const MINO_TRICKS={
   stalk:{icon:'🤫',name:'STALK',lv:[{ms:5000,uses:1},{ms:8000,uses:1},{ms:8000,uses:2}]},
   roar:{icon:'📢',name:'ROAR',lv:[{tiles:6,ms:1000,uses:1},{tiles:8,ms:1500,uses:1},{tiles:8,ms:1500,uses:2}]},
   rubble:{icon:'🪨',name:'RUBBLE',lv:[{uses:3,cd:60000},{uses:4,cd:60000},{uses:5,cd:45000}]},
+  decoy:{icon:'🎭',name:'DECOY',lv:[{ms:6000,cd:25000,n:1,uses:Infinity},{ms:9000,cd:25000,n:1,uses:Infinity},{ms:9000,cd:18000,n:2,uses:Infinity}]}, // n: how many step out (the second walks the other way)
 };
-const TRICK_ORDER=['stalk','roar','rubble']; // the order of the slots on the bar
+const TRICK_ORDER=['stalk','roar','rubble','decoy']; // the order of the slots on the bar
 const TRK={t:0,slotAt:0,SIGHT:0.6,FX_MS:700}; // Hunter Mode's clock for the tricks; SIGHT: how much of its sight the prey keeps while the Minotaur stalks (Hunter Mode)
 function trkNow(){ return (vsMode&&VS)?VS.t:TRK.t; } // game time of this maze (a pause does not run it)
 function trkBox(){ return (vsMode&&VS)?VS:TRK; } // where the slot bar keeps its time of last refresh
@@ -4033,7 +4037,70 @@ function trickUse(E,id){
   b.used++;
   if(id==='stalk') b.until=trkNow()+d.ms;
   else if(id==='roar') trickRoar(E,d);
+  else if(id==='decoy'){ b.ready=trkNow()+d.cd; decoySend(E,d); }
   return true;
+}
+// ── DECOY: a false Minotaur of its own kind steps out of it and walks the way it faces, following the hall. ──
+// It is NOT in `enemies`: nothing that loops over real Minotaurs ever sees it, so it catches no one, blocks nothing and sets
+// off no mine, trap or door. It is a picture, footsteps, and an entry in what bots know (Wits.minos, and the Hunter Mode
+// prey's eyes), so they run from it. It fades when its time is up or when an adventurer touches it.
+const DECOY={list:[],grid:null,TOUCH:1.1,FADE_MS:350,OWN_ALPHA:0.55};
+function decoyLive(){ if(DECOY.grid!==grid){ DECOY.grid=grid; DECOY.list=[]; } return DECOY.list; } // a new maze has none
+function decoyOpen(r,c){ return inB(r,c)&&wk2x2(r,c); }
+function decoySend(E,d){
+  const L=decoyLive(), v=({right:[0,1],left:[0,-1],down:[1,0],up:[-1,0]})[E.dir]||[0,1];
+  for(let i=0;i<(d.n||1);i++){
+    const D=makeEnemy(E.r,E.c,E.variant||'classic'), w=i?[-v[0],-v[1]]:v;
+    D._decoy=true; D._owner=E; D._left=d.ms; D._fade=0; D._v=w; D.moveDur=E.moveDur; D.abil={}; D.weapon=E.weapon?Object.assign({},E.weapon):null;
+    D.dir=E.dir; D.dir8=E.dir8; faceEnemy(D,D.r+w[0],D.c+w[1]);
+    L.push(D);
+  }
+}
+// Its next corner: straight on if it can; else a side hall (either, by chance); else back the way it came
+function decoyNext(D){
+  const v=D._v, f=[D.r+v[0],D.c+v[1]];
+  if(decoyOpen(f[0],f[1])) return v;
+  const sides=[[v[1],v[0]],[-v[1],-v[0]]].filter(w=>decoyOpen(D.r+w[0],D.c+w[1]));
+  if(sides.length) return sides[Math.floor(Math.random()*sides.length)];
+  return decoyOpen(D.r-v[0],D.c-v[1])?[-v[0],-v[1]]:null;
+}
+function decoyTick(dt){
+  const L=decoyLive(); if(!L.length||phase!=='PLAY') return;
+  const advs=trickAdvs();
+  for(let i=L.length-1;i>=0;i--){
+    const D=L[i];
+    if(D._fade>0){ D._fade-=dt; if(D._fade<=0) L.splice(i,1); continue; }
+    D._left-=dt;
+    const cx=D.rx-T*0.5, cy=D.ry-T*0.5;
+    if(D._left<=0||advs.some(pl=>Math.hypot(pl.rx-cx,pl.ry-cy)<T*DECOY.TOUCH)||(D._owner&&D._owner.alive===false)){ D._fade=DECOY.FADE_MS; D.moving=false; continue; }
+    if(D.moving){
+      D.moveT+=dt; const k=Math.min(1,D.moveT/D.moveDur);
+      D.rx=D.sx+(D.tx-D.sx)*k; D.ry=D.sy+(D.ty-D.sy)*k;
+      if(k>=1){ D.moving=false; D.rx=D.tx; D.ry=D.ty; }
+    }
+    if(!D.moving){
+      const w=decoyNext(D); if(!w) continue;
+      D._v=w; faceEnemy(D,D.r+w[0],D.c+w[1]);
+      D.sx=D.rx; D.sy=D.ry; D.r+=w[0]; D.c+=w[1]; D.tx=tx(D.c); D.ty=ty(D.r); D.moving=true; D.moveT=0;
+      try{ playMinoStep(D.r,D.c,D); }catch(e){}
+    }
+  }
+}
+// Drawn as the Minotaur it copies. The one who sent it sees it faint, so he knows his own trick
+function decoyDraw(see){
+  for(const D of decoyLive()){
+    if(!onScreen(D.rx,D.ry,T*4)||!see(D)) continue;
+    drawMinotaur(D);
+  }
+}
+function decoyAlpha(D){ return (D._fade>0?Math.max(0,D._fade/DECOY.FADE_MS):1)*(minoSideE()?DECOY.OWN_ALPHA:1); }
+// The decoy the Hunter Mode prey takes for the hunter: one in its sight, nearer than the real one it can see
+function decoyFools(pl,E,range){
+  let best=null, bd=Infinity;
+  for(const D of decoyLive()){ if(D._fade>0) continue; const d=Math.abs(D.r-pl.r)+Math.abs(D.c-pl.c); if(d<=range&&d<bd&&hasLOS(pl.r,pl.c,D.r,D.c)){ bd=d; best=D; } }
+  if(!best) return null;
+  if(E&&E.alive){ const de=Math.abs(E.r-pl.r)+Math.abs(E.c-pl.c); if(de<=bd&&de<=range&&hasLOS(pl.r,pl.c,E.r,E.c)) return null; } // the real one is nearer and in sight
+  return best;
 }
 // ── RUBBLE: the roof comes down in the hall in front of it. The two floor tiles before it become wall, for good. ──
 // It never shuts anyone in (rubbleWhyNot), and an adventurer can dig a fallen tile by hand (RUBBLE.DIG_MS; only rubble,
@@ -4221,7 +4288,7 @@ function vsSlotLabel(E,s){
   if(s.id==='charge') return (E.state==='CHARGING'||E.state==='LANE')?'CHARGING':minoChargeReady(E)?'CHARGE':Math.ceil((E._chargeReady-performance.now())/1000)+'s';
   if(s.id==='rush') return (E._rushUntil||0)>VS.t?'RUSHING':vsSlotReady(E,'rush')?'RUSH':Math.ceil((E._rushReady-VS.t)/1000)+'s';
   if(s.id==='stone') return VS.stoneUntil>VS.t?'LIT':VS.stoneUsed?'SPENT':'STONE';
-  if(MINO_TRICKS[s.id]){ const n=trickLeft(E,s.id), max=trickDef(E,s.id).uses; return trickActive(E,s.id)?Math.ceil((trickBox(E,s.id).until-trkNow())/1000)+'s':n<=0?'SPENT':trickWait(E,s.id)>0?Math.ceil(trickWait(E,s.id)/1000)+'s':(max>1?s.name+' '+n:s.name); }
+  if(MINO_TRICKS[s.id]){ const n=trickLeft(E,s.id), max=trickDef(E,s.id).uses; return trickActive(E,s.id)?Math.ceil((trickBox(E,s.id).until-trkNow())/1000)+'s':n<=0?'SPENT':trickWait(E,s.id)>0?Math.ceil(trickWait(E,s.id)/1000)+'s':((max>1&&isFinite(max))?s.name+' '+n:s.name); }
   return s.name;
 }
 // The bar at the bottom while steering a Minotaur: one slot for each thing it can use, with its own picture
@@ -4309,7 +4376,7 @@ function vsMinoAct(what){
     else if(trickLeft(E,what)<=0){ showToast(nm+' IS SPENT FOR THIS MAP',1000); }
     else if(trickActive(E,what)){ /* already on */ }
     else if(trickWait(E,what)>0){ showToast(nm+' READY IN '+Math.ceil(trickWait(E,what)/1000)+'s',900); }
-    else if(trickUse(E,what)) showToast(what==='stalk'?nm+': NO SOUND FOR '+Math.round(trickDef(E,what).ms/1000)+' SECONDS':what==='rubble'?nm+': THE HALL IS SHUT. '+trickLeft(E,what)+' LEFT':nm+'!',1300);
+    else if(trickUse(E,what)) showToast(what==='stalk'?nm+': NO SOUND FOR '+Math.round(trickDef(E,what).ms/1000)+' SECONDS':what==='rubble'?nm+': THE HALL IS SHUT. '+trickLeft(E,what)+' LEFT':what==='decoy'?nm+': IT WALKS ON WITHOUT YOU':nm+'!',1300);
     else if(what==='rubble'&&E._trkWhy) showToast('🪨 '+E._trkWhy,1200);
   } else if(what==='stone'){
     if(!E.abil.stone) return;
@@ -7405,7 +7472,7 @@ function tickAnims(dt){
   }
 
   // Enemies — only animate when their move animation is playing
-  for(const e of enemies){
+  for(const e of (DECOY.list.length?enemies.concat(decoyLive()):enemies)){
     if(!e.anim) e.anim={frame:0,timer:0};
     // an in-place mine defuse is a timed "move" that goes nowhere: it stands, it doesn't walk
     pxTick(e.anim,((e.moving||e._freeWalk)&&!e._defuseTarget)||(e.state==='CHARGING'&&e._pauseMs>0),dt,pxWalkRate(e)); // (a Bruiser winding up paws the ground)
@@ -14368,6 +14435,7 @@ function update(dt){
   soloUnstick();
   hunterExitTick(dt);
   trkTick(dt);
+  decoyTick(dt);
   { const hide=!!(hunterMode||(vsMode&&VS&&VS.myMino)); if(RUNBTN.hid!==hide){ RUNBTN.hid=hide; const b=document.getElementById('runBtn'); if(b) b.style.visibility=hide?'hidden':''; if(hide) runBtnSet(false); } } // no RUN button while I steer a Minotaur
   playersSync();
   if(vsMode){ vsTick(dt); if(phase!=='PLAY') return; }
@@ -14844,6 +14912,7 @@ function drawAll(){
   const _seeE=E=>hunterMode||vsMinoSide()||losSeesBody(E.rx,E.ry,T*0.85);
   for(const E of enemies) if(E.alive===false&&onScreen(E.rx,E.ry,T*4)&&_seeE(E)) drawMinotaur(E); // bodies first, under the living
   for(const E of enemies) if(E.alive&&onScreen(E.rx,E.ry,T*4)&&_seeE(E)) drawMinotaur(E);
+  decoyDraw(_seeE);
   drawAimLine();
   if(multiOn()) drawOthers();
   if((P.alive||P.pxOver)&&!P.ghost&&!(vsMode&&P.out)) drawPlayer(); // dead with a death animation: he is drawn falling, then lying there
@@ -15165,7 +15234,7 @@ function minoSoftTick(E,dt){
 function drawMinotaur(E){
   const ox=(E.vx===undefined||E._human)?0:E.vx-E.rx, oy=(E.vy===undefined||E._human)?0:E.vy-E.ry;
   ctx.save(); ctx.translate(T*MINO_DRAW_DX+ox,T*MINO_DRAW_DY+oy);
-  if(E._human&&trickStalking(E)) ctx.globalAlpha*=0.5; // the one who steers a stalking Minotaur sees it faint
+  E._drawA=(E._human&&trickStalking(E))?0.5:E._decoy?decoyAlpha(E):1; // the one who steers a stalking Minotaur sees it faint; a decoy fades out, and is faint to its sender
   try{ drawMinotaurBody(E); } finally { ctx.restore(); }
 }
 function drawMinotaurBody(E){
@@ -15238,7 +15307,7 @@ function drawMinotaurBody(E){
     ?SPRITE_VARIANTS[E.variant]:SPRITE.minotaur;
 
   // Stun tint
-  const stunAlpha=E.stunned?(0.7+0.3*Math.sin(Date.now()/110)):1;
+  const stunAlpha=(E.stunned?(0.7+0.3*Math.sin(Date.now()/110)):1)*(E._drawA==null?1:E._drawA);
   // Pixellab sheet first; soles on the bottom edge of the 2×2 footprint (anchor + T*0.5)
   const pxId=pxPoseE.id;
   let usedSprite=false;
