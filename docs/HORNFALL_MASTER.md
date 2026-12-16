@@ -490,6 +490,7 @@ enemies) · Aegis rare (30%/run): +1 HP + haste ✅.
 | Free movement for a person's Minotaur | `minoFree`, `minoFreeMove`, `minoFreeFits`, `minoFreeAnchor`, `minoFreeStep`, `MINO_FREE_BODY`, `E._freeWalk`, chapter `MINOTAUR_MOVE_DESIGN` | ✅ tests/mino_free.test.js; seen in a browser, not yet played by a person |
 | Minotaur footsteps | `MINO_STEP_KEYS`, `MINO_STEP_RATE`, `step_mino1` to `step_mino4`, `playMinoStep`, `playMinoStepFar` | ✅ tests/player_steps.test.js; not yet heard by a person |
 | Phone view size | `phoneView(mw,mh)`, `phoneRoom`, `PH_VIEW_ROWS`, `VIEW_TILES_H`, `calcTile`, `resizeCanvas` | ✅ tests/phone_view.test.js; seen in a browser at 360 wide, not yet on Alex's phone |
+| Never left in a wall | `rescaleWorld(k)` in `resizeCanvas`, `soloUnstick()`, `vsUnstick(pl)` | ✅ tests/resume_unstick.test.js; not yet seen on Alex's phone |
 | Bots' brain, step A | `Wits`, `WITS`, `pl.wits`, `Wits.look/loot/frontier/pickup`, `applyPowerupOther`: the Hunter Mode prey and the versus bots see, remember, fetch and take things, and explore unseen floor | ✅ tests/prey_ai.test.js; not yet played by a person |
 | Game pace | `SETTINGS.pace` fixed at 0.75, `loop` passes `sdt`, projectile step, swing and charge waits; one number for the whole world in every mode | ✅ tests/game_pace.test.js; chosen by feel on a phone |
 | Phone layout (`html.ph`) | `#rmRow` chips row above the map, `#msgStrip` under it (`phoneHome`), `calcTile` leaves `PH_CTL` + `PH_STRIP` for the controls and messages, `phoneChrome`, `fitRunMods`; nothing over the map box on a touch device | ✅ tests/phone_layout.test.js + real browser check |
@@ -4007,6 +4008,12 @@ The machinery for dungeon trap rooms is in (`registerTrapKind`, `stampTrapRooms`
 
 #### Phone: a bigger view when the screen is short (15 Dec 2026)
 - Alex's phone in Chrome showed 12 to 15 px tiles: the view was a square of 16 tiles in the height left between the bars and the thumb controls, with a third of the width unused. On a phone the view may now be wider than tall (`phoneView`): always 16 tiles across, as many down as fit and never fewer than 12 (`PH_VIEW_ROWS`), tiles as big as that allows (16 to 20 px on his screen, a third bigger). He sees 6 tiles up and down instead of 8 on such a screen: all of the clear light (5 tiles) and one tile of the fade. With height to spare, and on a PC, it is the square as before. Seen in a browser at his screen size; not yet seen on his phone.
+
+#### Never left in a wall (16 Dec 2026)
+- Alex continued a run on his phone and stood in a wall. Cause: places are kept in pixels, and when the tile size changed in the middle of a run (the window, the phone turned, the bars above the map growing, which the phone view of 15 Dec made more likely) nothing moved them. `resizeCanvas` now calls `rescaleWorld(newT/oldT)`: the adventurers, the Minotaurs (also mid step), shots in flight and the camera move with the tile size.
+- A guard as in versus, in every other mode: `soloUnstick()` runs every frame of play. Pixels inside stone put him back on the middle of his own tile; a tile that is stone puts him on the nearest floor ("MOVED OUT OF THE WALL").
+- He then saw each Continue push him further off the map: the title screen has more room than play, so the tiles were bigger when the save was read and smaller in play, and each round trip multiplied his place (4,10 to 26,69 in four Continues in a test without the fix). `restoreRun` also brings a saved place that is off the maze back inside it, then to the nearest floor, so a save broken by this still loads.
+- Not moved by a resize: the arrows of a trap room in flight. Not yet seen on his phone.
 
 #### Minotaur voices (built 14 Dec 2026)
 - Snorts and low growls while a Minotaur walks, a louder growl when it notices you, a roar 0.8 s later when it gives chase (also when a Bruiser starts a wall charge). Three snorts, three growls, two notice growls, two roars; stand-in sounds until you add recordings (rows in chapter SOUNDS).

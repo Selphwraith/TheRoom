@@ -1365,11 +1365,27 @@ function calcTile(){
   const mw=window.innerWidth-24, mh=window.innerHeight-130*z-rmH;
   return Math.max(18,Math.min(Math.floor(Math.min(mw,mh)/VIEW_TILES),96));
 }
+// The tile size has changed (the window, the phone turned, the bars above the map grew): everything that is kept in
+// pixels moves with it. Without this a resize in the middle of a run left the adventurer and the Minotaurs standing at
+// their old pixels, which are other tiles now, often inside a wall (Alex, 16 Dec 2026, on Continue Run).
+function rescaleWorld(k){
+  try{
+    if(!(k>0)||k===1) return;
+    const seen=new Set();
+    const body=o=>{ if(!o||seen.has(o)) return; seen.add(o); for(const f of ['rx','ry','sx','sy','tx','ty']) if(typeof o[f]==='number') o[f]*=k; };
+    if(typeof P!=='undefined') body(P);
+    if(typeof players!=='undefined'&&players) players.forEach(body);
+    if(typeof enemies!=='undefined'&&enemies) enemies.forEach(body);
+    if(typeof projectiles!=='undefined'&&projectiles) for(const q of projectiles){ for(const f of ['x','y','ox','oy','speed']) if(typeof q[f]==='number') q[f]*=k; }
+    camX*=k; camY*=k; camTX*=k; camTY*=k;
+    if(typeof _bs!=='undefined') _bs.pulses=[];
+  }catch(e){}
+}
 function resizeCanvas(){
   try{ if(typeof renderRunMods==='function'){ _runModsKey=null; renderRunMods(); } }catch(e){}
   // the layout class and text size first, so the height above the map is the real one
   try{ if(isTouchDevice&&typeof applyUiScale==='function') applyUiScale(); }catch(e){}
-  T=calcTile();
+  { const oldT=T; T=calcTile(); if(oldT>0&&T!==oldT) rescaleWorld(T/oldT); }
   let touch=false; try{ touch=!!isTouchDevice; }catch(e){}
   VIEW_TILES_H=VIEW_TILES; if(touch){ const q=phoneRoom(); VIEW_TILES_H=phoneView(q.mw,q.mh).rows; }
   const vw=VIEW_TILES*T, vh=VIEW_TILES_H*T;
@@ -3812,6 +3828,26 @@ function vsUnstick(pl){
   try{ if(pl===ME) showToast('MOVED OUT OF THE WALL',1600); }catch(e){}
   return true;
 }
+// The same guard in every other mode: if the adventurer's place is inside stone (his pixels or his tile), he is put back
+// on his own tile, or on the nearest floor. Run every frame of play.
+function soloUnstick(){
+  if(vsMode||!P||!P.alive||P.ghost||phase!=='PLAY'||!grid||!T) return false;
+  const r=Math.floor(P.ry/T), c=Math.floor(P.rx/T);
+  if(!inB(P.r,P.c)){ P.r=clamp(P.r|0,0,ROWS-1); P.c=clamp(P.c|0,0,COLS-1); } // off the maze: back inside it, then to floor
+  if(inB(P.r,P.c)&&wk(P.r,P.c)){
+    if(inB(r,c)&&wk(r,c)) return false;
+    P.rx=tx(P.c); P.ry=ty(P.r); try{ showToast('MOVED OUT OF THE WALL',1600); }catch(e){} return true; // his pixels are in a wall: back to the middle of his tile
+  }
+  let best=null,bd=1e9;
+  for(let rad=1;rad<=ROWS+COLS&&!best;rad++) for(let rr=P.r-rad;rr<=P.r+rad;rr++) for(let cc=P.c-rad;cc<=P.c+rad;cc++){
+    if(Math.max(Math.abs(rr-P.r),Math.abs(cc-P.c))!==rad||!inB(rr,cc)||!pwk(rr,cc)) continue;
+    const dd=Math.abs(rr-P.r)+Math.abs(cc-P.c); if(dd<bd){bd=dd;best=[rr,cc];}
+  }
+  if(!best) return false;
+  P.r=best[0]; P.c=best[1]; P.rx=tx(best[1]); P.ry=ty(best[0]);
+  try{ showToast('MOVED OUT OF THE WALL',1600); }catch(e){}
+  return true;
+}
 function vsTick(dt){
   if(!vsMode||!VS||VS.over) return;
   VS.t+=dt;
@@ -4805,7 +4841,8 @@ function restoreRun(){
     if(secretDoors.length) invalidateFloorCache();
     activePowerups=data.ap.map(a=>({type:a.t,timeLeft:a.tl,totalTime:a.tt}));
     // Player
-    P.r=data.p.r;P.c=data.p.c;P.rx=tx(P.c);P.ry=ty(P.r);
+    // a save made while he was shifted off the maze (the tile size bug of Dec 2026) is brought back inside it first
+    P.r=clamp(Math.round(+data.p.r||0),0,ROWS-1);P.c=clamp(Math.round(+data.p.c||0),0,COLS-1);P.rx=tx(P.c);P.ry=ty(P.r);
     // B9: if the run was saved while the player stood inside an OPEN secret door,
     // the re-seal above just entombed them — relocate to the nearest walkable tile
     if(!wk(P.r,P.c)){
@@ -13974,6 +14011,7 @@ function update(dt){
   trapRoomsTick(dt);
   pressureTick(dt);
   seeingTick(dt);
+  soloUnstick();
   hunterExitTick(dt);
   { const hide=!!(hunterMode||(vsMode&&VS&&VS.myMino)); if(RUNBTN.hid!==hide){ RUNBTN.hid=hide; const b=document.getElementById('runBtn'); if(b) b.style.visibility=hide?'hidden':''; if(hide) runBtnSet(false); } } // no RUN button while I steer a Minotaur
   playersSync();
