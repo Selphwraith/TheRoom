@@ -2621,6 +2621,34 @@ function _hmRestore(){
   // Expunge any run save that captured Hunter state — hunter runs cannot be resumed
   clearRunSave();
 }
+const HUNTER_START_MULT=0.65; // Hunter Mode: the step time of the person's Minotaur at depth 0, as a share of the main game's
+// ── Hunter Mode: the exit is hidden from the person's Minotaur, as in versus (FEATURES, Hunter Mode) ──
+// It is not drawn until he stands within HUNT_EXIT_NEAR tiles of it. Until then he has the green hint disc (the exit is
+// somewhere inside it), which closes in at HUNT_EXIT.SHRINK_MS and twice that.
+const HUNT_EXIT={known:true,disc:null,ms:0,shrinks:0,NEAR:3,SHRINK_MS:30000};
+function hunterExitHidden(){ return hunterMode&&!HUNT_EXIT.known; }
+function hunterExitSetup(){
+  HUNT_EXIT.known=false; HUNT_EXIT.ms=0; HUNT_EXIT.shrinks=0;
+  HUNT_EXIT.disc=vsDiscAround(EXIT.r,EXIT.c,Math.max(6,Math.round(Math.min(ROWS,COLS)*VS_DISC_FRAC)),null);
+}
+function hunterExitTick(dt){
+  if(!hunterExitHidden()||phase!=='PLAY') return;
+  const E=enemies[0]; if(!E) return;
+  if(md(E.r,E.c,EXIT.r,EXIT.c)<=HUNT_EXIT.NEAR){ HUNT_EXIT.known=true; try{ showToast('THE EXIT IS FOUND. GUARD IT IF YOU DARE',2600); }catch(e){} return; }
+  HUNT_EXIT.ms+=dt;
+  if(HUNT_EXIT.shrinks<2&&HUNT_EXIT.ms>=HUNT_EXIT.SHRINK_MS*(HUNT_EXIT.shrinks+1)){
+    HUNT_EXIT.shrinks++; HUNT_EXIT.disc=vsDiscAround(EXIT.r,EXIT.c,HUNT_EXIT.disc.rad*VS_DISC_SHRINK,HUNT_EXIT.disc);
+    try{ showToast('THE SCENT OF THE GATE NARROWS',2200); }catch(e){}
+  }
+}
+function hunterDrawDisc(){
+  if(!hunterExitHidden()||!HUNT_EXIT.disc) return;
+  const d=HUNT_EXIT.disc; ctx.save();
+  ctx.beginPath(); ctx.arc(tx(d.c),ty(d.r),d.rad*T,0,Math.PI*2);
+  ctx.fillStyle='rgba(100,255,80,0.05)'; ctx.fill();
+  ctx.setLineDash([T*0.5,T*0.5]); ctx.lineWidth=2; ctx.strokeStyle='rgba(100,255,80,0.45)'; ctx.stroke(); ctx.setLineDash([]);
+  ctx.restore();
+}
 function hunterSpawnFarFrom(pr,pc){
   const tiles=floorTiles2x2(); let best=null,bd=-1;
   for(const t of tiles){ const d=md(t[0],t[1],pr,pc); if(d>bd){bd=d;best=t;} }
@@ -2632,12 +2660,14 @@ function setupHunterRun(cls){
   enemies.length=0;
   const E=makeEnemy(spawn[0],spawn[1],cls);
   E._human=true; E.scentR=-1; E.scentC=-1;
-  // Hunter accelerates 7% per depth + 12% per 'swift' boon; floor at 45% of base moveDur
+  // The person's Minotaur starts HUNTER_START_MULT quicker than the same kind in the main game (the prey walks 4.2 tiles a
+  // second), then 7% per depth and 7% per 'swift' boon; the floor stays 45% of the main game's step time
   const depthMult=Math.pow(0.93,hunterDepth);
   const swiftMult=Math.pow(0.93,hunterBoons.filter(b=>b==='swift').length);
-  E.moveDur=Math.max(E.moveDur*depthMult*swiftMult, E.moveDur*0.45);
+  E.moveDur=Math.round(Math.max(E.moveDur*HUNTER_START_MULT*depthMult*swiftMult, E.moveDur*0.45));
   enemies.push(E);
   computeMinoAccess();
+  hunterExitSetup();
   _preyPath=[]; _preyPlanAt=0; _preyPathIdx=0; _preyThreatened=false;
   _preyFoundExit=false; _preyExploreGoal=null; _preyExploreAt=0; _preyPausedUntil=0;
   _preyTrail=[]; _preySightedAt=-Infinity; _lastPreyStepAt=0;
@@ -13840,6 +13870,7 @@ function update(dt){
   trapRoomsTick(dt);
   pressureTick(dt);
   seeingTick(dt);
+  hunterExitTick(dt);
   { const hide=!!(hunterMode||(vsMode&&VS&&VS.myMino)); if(RUNBTN.hid!==hide){ RUNBTN.hid=hide; const b=document.getElementById('runBtn'); if(b) b.style.visibility=hide?'hidden':''; if(hide) runBtnSet(false); } } // no RUN button while I steer a Minotaur
   playersSync();
   if(vsMode){ vsTick(dt); if(phase!=='PLAY') return; }
@@ -14306,7 +14337,7 @@ function drawAll(){
     if(camX+vw>W) ctx.fillRect(W,camY-T,camX+vw-W+T,vh+2*T);
     if(camY+vh>H) ctx.fillRect(camX-T,H,vw+2*T,camY+vh-H+T);
   }
-  drawMaze();drawTrapRooms();pressureDrawWorld();drawTraps();drawItems();drawProjectiles();drawExit();vsDrawWorld();
+  drawMaze();drawTrapRooms();pressureDrawWorld();drawTraps();drawItems();drawProjectiles();drawExit();vsDrawWorld();hunterDrawDisc();
   if(tutorialMode) drawTutorial();
   // A Minotaur is drawn only while part of the floor it stands on is in sight (never in Hunter Mode: he IS one)
   const _seeE=E=>hunterMode||vsMinoSide()||losSeesBody(E.rx,E.ry,T*0.85);
@@ -14378,6 +14409,7 @@ function drawMaze(){
 
 function drawExit(){
   if(vsMinoSide()&&!VS.minoKnows) return; // a Minotaur is not shown the exit: it has the hint disc
+  if(hunterExitHidden()) return; // Hunter Mode too
   if(endlessMode) return; // the siege has no exit — don't dangle a lie
   const x=tx(EXIT.c),y=ty(EXIT.r);
   const p=0.7+0.3*Math.sin(Date.now()/380);

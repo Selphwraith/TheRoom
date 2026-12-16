@@ -23,7 +23,7 @@ const FILES = [
   'contracts_test.js',
   'ironman_test.js',
   'ai_blind_listens.test.js',
-  'hunter_test.js',
+  'hunter_test.js', 'hunter_balance.test.js',
   'endless_test.js',
   'speed_ceiling.test.js',
   'pressures.test.js',
