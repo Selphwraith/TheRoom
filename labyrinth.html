@@ -2991,7 +2991,12 @@ const Wits={
     let nd=1e9; for(const m of known){ const e=m.e; if(!e||!e.vDef||e.stunned) continue;
       if(!e.vDef.soundHunter&&(e._human||minoHasHim(e)||bellBusy(e))) continue; // it would not come
       nd=Math.min(nd,Math.abs(m.r-pl.r)+Math.abs(m.c-pl.c)); }
-    if(nd<WITS.LURE_MIN||nd>WITS.LURE_MAX) return false;
+    let cover=false; // team play (step E): a Minotaur that would come stands by a held teammate's cell he knows of, and he is well away: ring, to pull it off
+    if(VS_TEAM&&vsMode&&VS&&w.cells) for(const [q,k] of w.cells){ if(!q.captive||!k) continue; if(Math.abs(pl.r-k.r)+Math.abs(pl.c-k.c)<TEAM.COVER_AWAY) continue;
+      for(const m of known){ const e=m.e; if(!e||!e.vDef||e.stunned) continue; if(!e.vDef.soundHunter&&(e._human||minoHasHim(e)||bellBusy(e))) continue;
+        if(Math.abs(m.r-k.r)+Math.abs(m.c-k.c)<=TEAM.COVER_CELL){ cover=true; break; } }
+      if(cover) break; }
+    if(!cover&&(nd<WITS.LURE_MIN||nd>WITS.LURE_MAX)) return false;
     if(typeof bellRing(pl,wp.def)==='string') return false;
     Wits.drop(pl,wp); w.taken.push('laid a noisemaker');
     return true;
@@ -3730,6 +3735,57 @@ function vsCampCheck(E){
   const q=E._prey; if(!q) return;
   E._giveUp={who:q,until:t+VS_GIVEUP_MS};
   E._prey=null; E.scentR=-1; E.scentC=-1; E.lastKnownR=-1; E.lastKnownC=-1; E._wanderTarget=null; E.cachedPath=[]; E._holdUntil=0; E.pathStale=true;
+}
+// ─── Team play for the versus bots (docs/HORNFALL_MASTER.md (PREY_AI_DESIGN), step E) ───
+// Minotaur bots: (1) SWEEP: one that reaches the place it last knew of an adventurer and finds nothing searches round that
+// place (TEAM.SWEEP_N walks, 3 to 10 tiles from it) before it wanders off. (2) SPREAD: a wandering one picks, of a few
+// places, the one farthest from where the other Minotaurs are and are going, so the pack covers the maze. (3) CUT OFF:
+// while one has an adventurer, the nearest other that has nothing goes to a place ahead of him on his way to the exit
+// (the exit they know, or the one it guesses), so one drives and one waits. All three only in versus, only for a
+// Minotaur the game steers. Adventurer bots: a bell to cover a rescue is in Wits.lure.
+let VS_TEAM=true; // (let: the sims switch it off to measure the game without it)
+const TEAM={SWEEP_N:3,SWEEP_MIN:3,SWEEP_MAX:10,SWEEP_MS:25000,SPREAD_TRIES:10,FLANK_MS:9000,FLANK_STEPS:10,FLANK_MAX:34,TICK_MS:1000,COVER_CELL:10,COVER_AWAY:8};
+function teamOn(E){ return VS_TEAM&&vsMode&&!!VS&&!VS.over&&!!E&&!E._human&&E.alive!==false; }
+function teamSweepStart(E,r,c){ if(teamOn(E)&&r>=0) E._sweep={r:r,c:c,left:TEAM.SWEEP_N,until:VS.t+TEAM.SWEEP_MS}; }
+function teamWanderPick(E,pool){ // where a wandering Minotaur bot goes next, or null for the old choice
+  if(!teamOn(E)||!pool||!pool.length) return null;
+  let sw=E._sweep; if(sw&&(sw.left<=0||sw.until<=VS.t)){ E._sweep=null; sw=null; }
+  let cand=pool;
+  if(sw){ const near=pool.filter(([r,c])=>{ const d=md(r,c,sw.r,sw.c); return d>=TEAM.SWEEP_MIN&&d<=TEAM.SWEEP_MAX&&md(r,c,E.r,E.c)>=3; });
+    if(near.length){ cand=near; sw.left--; } else { E._sweep=null; sw=null; } }
+  const mates=enemies.filter(o=>o!==E&&o.alive!==false);
+  if(!mates.length&&!sw) return null;
+  let best=null,bs=-1e9;
+  for(let i=0;i<TEAM.SPREAD_TRIES;i++){
+    const q=cand[Math.floor(Math.random()*cand.length)]; let m=40;
+    for(const o of mates){ m=Math.min(m,md(q[0],q[1],o.r,o.c)); if(o._wanderTarget) m=Math.min(m,md(q[0],q[1],o._wanderTarget[0],o._wanderTarget[1])); }
+    if(m>bs){ bs=m; best=q; }
+  }
+  return best;
+}
+// A place ahead of an adventurer on his way out: TEAM.FLANK_STEPS down the walk to the exit this Minotaur knows or guesses
+function teamCutOff(F,q){
+  const ex=VS.minoKnows?EXIT:vsGuess(F); if(!ex) return null;
+  if(!VS._cutMap||VS._cutR!==ex.r||VS._cutC!==ex.c||VS._cutGrid!==grid||VS.t-VS._cutAt>3000){ VS._cutMap=vsDistMap(ex.r,ex.c); VS._cutR=ex.r; VS._cutC=ex.c; VS._cutGrid=grid; VS._cutAt=VS.t; }
+  const D=VS._cutMap; let r=q.r,c=q.c; if(!(D[r]&&D[r][c]>=0)) return null;
+  for(let i=0;i<TEAM.FLANK_STEPS&&D[r][c]>0;i++){ let nb=null; for(const[dr,dc] of [[0,1],[0,-1],[1,0],[-1,0]]){ const rr=r+dr,cc=c+dc; if(inB(rr,cc)&&D[rr][cc]>=0&&D[rr][cc]<D[r][c]){ nb=[rr,cc]; break; } } if(!nb) break; r=nb[0]; c=nb[1]; }
+  if(md(r,c,q.r,q.c)<4) return null; // he is at the exit already: nothing to cut
+  return nearestValid2x2(r,c,F.r,F.c);
+}
+function teamTick(){
+  if(!VS_TEAM||!vsMode||!VS||VS.over||phase!=='PLAY'||VS.t<VS_HEAD_MS) return;
+  if(VS.t-(VS._teamAt||0)<TEAM.TICK_MS) return; VS._teamAt=VS.t;
+  const bots=enemies.filter(e=>e.alive!==false&&!e._human&&!e.stunned);
+  for(const C of bots){
+    const q=C._prey; if(!q||!playerIn(q)||!minoHasHim(C)) continue;
+    if(bots.some(f=>f._flank&&f._flank.who===q&&f._flank.until>VS.t)) continue; // someone is cutting him off already
+    let F=null,fd=TEAM.FLANK_MAX;
+    for(const f of bots){ if(f===C||minoHasHim(f)||f._bell||bellBusy(f)||(f._flank&&f._flank.until>VS.t)||(f.vDef&&f.vDef.soundHunter)) continue;
+      const d=md(f.r,f.c,q.r,q.c); if(d<fd){ fd=d; F=f; } }
+    if(!F) continue;
+    const cut=teamCutOff(F,q); if(!cut) continue;
+    F._flank={who:q,until:VS.t+TEAM.FLANK_MS,r:cut[0],c:cut[1]}; F.lastKnownR=cut[0]; F.lastKnownC=cut[1]; F.cachedPath=[]; F._wanderTarget=null; F._sweep=null; F.pathStale=true;
+  }
 }
 function vsGaveUp(E,pl){ return !!(vsMode&&VS&&E._giveUp&&E._giveUp.who===pl&&E._giveUp.until>VS.t); }
 function vsAI(E,dt){
@@ -11987,7 +12043,7 @@ function minotaurAI(E,dt){
       }
       if(E.cachedPath.length){
         while(E.cachedPath.length&&E.cachedPath[0][0]===E.r&&E.cachedPath[0][1]===E.c)E.cachedPath.shift();
-        if(!E.cachedPath.length){E.pathAge=999;E.lastKnownR=-1;E.lastKnownC=-1;}else{ // standing on it: looked, nothing here
+        if(!E.cachedPath.length){E.pathAge=999;teamSweepStart(E,E.lastKnownR,E.lastKnownC);E.lastKnownR=-1;E.lastKnownC=-1;}else{ // standing on it: looked, nothing here
         const[nr,nc]=E.cachedPath.shift();
         startEnemyMove(E,nr,nc);}
       } else { E.lastKnownR=-1; E.lastKnownC=-1; }
@@ -12127,11 +12183,12 @@ function minotaurAI(E,dt){
       }
       if(E.cachedPath.length){
         while(E.cachedPath.length&&E.cachedPath[0][0]===E.r&&E.cachedPath[0][1]===E.c)E.cachedPath.shift();
-        if(!E.cachedPath.length){E.pathAge=999;E.lastKnownR=-1;E.lastKnownC=-1;}else{ // standing on it: looked, nothing here
+        if(!E.cachedPath.length){E.pathAge=999;teamSweepStart(E,E.lastKnownR,E.lastKnownC);E.lastKnownR=-1;E.lastKnownC=-1;}else{ // standing on it: looked, nothing here
         const[nr,nc]=E.cachedPath.shift();
         startEnemyMove(E,nr,nc);}
       } else {
         // Arrived at last known — clear it, start wandering
+        teamSweepStart(E,E.lastKnownR,E.lastKnownC);
         E.lastKnownR=-1; E.lastKnownC=-1;
       }
       return;
@@ -12144,7 +12201,7 @@ function minotaurAI(E,dt){
       if(ft.length){
         const farTiles=ft.filter(([r,c])=>md(r,c,P.r,P.c)>=8);
         const pool=farTiles.length?farTiles:ft;
-        const[wr,wc]=wardenMemPick(pool);
+        const[wr,wc]=teamWanderPick(E,pool)||wardenMemPick(pool); // versus bots: search where he was lost, and keep apart (step E)
         E._wanderTarget=[wr,wc];
         E.cachedPath=astar(E.r,E.c,wr,wc,null,false,2)||[];
       }
@@ -14427,6 +14484,7 @@ function update(dt){
 
   // A Blind One cannot hear while a bell rings, nor for BLIND.DEAF_MS after it stops (chapter BLIND_SIGHT_DESIGN)
   bellTick(dt);
+  teamTick();
   // Tick noisemaker traps — lure sound-hunting enemies while active
   for(let i=traps.length-1;i>=0;i--){
     const tr=traps[i];
