@@ -2686,6 +2686,7 @@ function setupHunterRun(cls){
   enemies.length=0;
   const E=makeEnemy(spawn[0],spawn[1],cls);
   E._human=true; E.scentR=-1; E.scentC=-1;
+  E.abil={}; for(const id of TRICK_ORDER) E.abil[id]=true; TRK.t=0; TRK.slotAt=0; // Hunter Mode: every trick at level 1, free, from the first maze
   // The person's Minotaur starts HUNTER_START_MULT quicker than the same kind in the main game (the prey walks 4.2 tiles a
   // second), then 7% per depth and 7% per 'swift' boon; the floor stays 45% of the main game's step time
   const depthMult=Math.pow(0.93,hunterDepth);
@@ -2825,7 +2826,7 @@ const Wits={
       if(!e.alive){ w.minos.delete(e); continue; }
       const d=Math.abs(e.r-pl.r)+Math.abs(e.c-pl.c); let m=w.minos.get(e);
       if(d<=R&&hasLOS(pl.r,pl.c,e.r,e.c)){ m={e:e,r:e.r,c:e.c,t:now,seen:true}; w.minos.set(e,m); }
-      else if(d<=VS_BOT_HEAR&&!e.stunned&&(!m||now-m.t>=WITS.HEAR_EVERY_MS)){
+      else if(d<=VS_BOT_HEAR&&!e.stunned&&!trickStalking(e)&&(!m||now-m.t>=WITS.HEAR_EVERY_MS)){
         const err=WITS.HEAR_ERR_MIN+d*WITS.HEAR_ERR, j=()=>Math.round((Math.random()*2-1)*err);
         m={e:e,r:clamp(e.r+j(),1,ROWS-2),c:clamp(e.c+j(),1,COLS-2),t:now,seen:false}; w.minos.set(e,m);
       }
@@ -3242,7 +3243,7 @@ function huntPreyInput(){
   if(now<_preyPausedUntil) return {x:0,y:0};
   // Prey only detects the hunter when it has line-of-sight — not through walls.
   // It remembers the last seen position for 3 s (heard footsteps, inferred movement).
-  const sightRange=8+Math.round(skill*4); // 8 tiles at min skill, 12 at max
+  const sightRange=Math.round((8+Math.round(skill*4))*((hunterMode&&E&&trickStalking(E))?TRK.SIGHT:1)); // 8 tiles at min skill, 12 at max; a stalking Minotaur is noticed at 60 percent of that (the prey has no ears in Hunter Mode)
   const directDist=(E&&E.alive)?(Math.abs(P.r-E.r)+Math.abs(P.c-E.c)):99;
   const inLOS=vsMode?!!_km:(E&&E.alive&&directDist<=sightRange&&hasLOS(P.r,P.c,E.r,E.c)); // versus: seen, or heard through the wall as a rough place (Wits.minos)
   if(inLOS){ _preyKnownER=_km?_km.r:E.r; _preyKnownEC=_km?_km.c:E.c; _preyLostSightAt=now; }
@@ -3409,7 +3410,7 @@ function minoFreeStep(E,nr,nc,ox,oy){
     const pt=traps.find(t=>t.r===fr&&t.c===fc&&t.owner==='player'&&t.def===WEAPONS.mine);
     if(pt){traps.splice(traps.indexOf(pt),1);playSoundAt('mine_explode',0.9,0,pt.r,pt.c);stunEnemy(E,pt.def.stunMs,'MINE TRAP',pt.by);loudNoise(pt.r,pt.c,NOISE_RANGE.mine);break;}
   }
-  try{ playMinoStep(E.r,E.c); }catch(e){}
+  try{ playMinoStep(E.r,E.c,E); }catch(e){}
   return true;
 }
 function minoFreeMove(E,dt){
@@ -3573,6 +3574,8 @@ const VS_ABIL=[
   {id:'far',  icon:'🔭',name:'FAR SIGHT',      cost:150,desc:'Notice adventurers 3 tiles farther off',bot:true},
   {id:'rush', icon:'💨',name:'BULL RUSH',      cost:150,desc:'Slot or INTERACT: a 3 second burst of speed, then 20 seconds to recover',bot:true},
   {id:'stone',icon:'🔮',name:'TRACKER\'S STONE',cost:180,desc:'Slot or INTERACT: once a round, see every adventurer through the walls for 10 seconds',bot:false},
+  {id:'stalk',icon:'🤫',name:'STALK',          cost:150,desc:'Slot: 5 seconds with no sound at all, no steps, no growl, no dot on a horn. Once a round',bot:false},
+  {id:'roar', icon:'📢',name:'ROAR',           cost:150,desc:'Slot: adventurers within 6 tiles stumble for 1 second. Once a round, and every bot hears it',bot:false},
 ];
 const VS_ADV_SHOP=['extraHP','startSpeed','longStun','extraWeapon','compass','wideFog','mineDetect','xray','horn','quickDefuse','pickaxe','stunbow'];
 function vsMinoSide(){ return !!(vsMode&&VS&&VS.myMino); } // this device is steering a Minotaur this round
@@ -3974,6 +3977,80 @@ function vsRush(E){
   try{ minoVoice(E,'snort'); }catch(e){}
   return true;
 }
+// ── The Minotaur's tricks (docs/HORNFALL_MASTER.md, MINOTAUR_TRICKS_DESIGN) ──
+// Two so far: STALK (no sound at all for a time) and ROAR (the adventurers near it stumble). One table holds every number by
+// level and one function (trickUse) is the only way a trick fires, so the counts and the waits hold in every mode. The count
+// and the timers live on the Minotaur (E._trk), which is made anew with each maze, so they begin again with every map.
+const MINO_TRICKS={
+  stalk:{icon:'🤫',name:'STALK',lv:[{ms:5000,uses:1},{ms:8000,uses:1},{ms:8000,uses:2}]},
+  roar:{icon:'📢',name:'ROAR',lv:[{tiles:6,ms:1000,uses:1},{tiles:8,ms:1500,uses:1},{tiles:8,ms:1500,uses:2}]},
+};
+const TRICK_ORDER=['stalk','roar']; // the order of the slots on the bar
+const TRK={t:0,slotAt:0,SIGHT:0.6,FX_MS:700}; // Hunter Mode's clock for the tricks; SIGHT: how much of its sight the prey keeps while the Minotaur stalks (Hunter Mode)
+function trkNow(){ return (vsMode&&VS)?VS.t:TRK.t; } // game time of this maze (a pause does not run it)
+function trkBox(){ return (vsMode&&VS)?VS:TRK; } // where the slot bar keeps its time of last refresh
+function minoSideE(){ // the Minotaur this device steers: versus or Hunter Mode
+  if(vsMode&&VS) return VS.myMino||null;
+  if(hunterMode){ const E=enemies[0]; return (E&&E._human)?E:null; }
+  return null;
+}
+function trickLv(E,id){ const n=(E&&E.trickLv&&E.trickLv[id])|0; return Math.max(1,Math.min(3,n||1)); }
+function trickDef(E,id){ const t=MINO_TRICKS[id]; return t?t.lv[trickLv(E,id)-1]:null; }
+function trickHas(E,id){ return !!(E&&E.abil&&E.abil[id]&&MINO_TRICKS[id]); }
+function trickBox(E,id){ const S=E._trk||(E._trk={}); return S[id]||(S[id]={used:0,until:0}); }
+function trickLeft(E,id){ const d=trickDef(E,id); return d?Math.max(0,d.uses-trickBox(E,id).used):0; }
+function trickActive(E,id){ return !!(E&&E._trk&&E._trk[id]&&E._trk[id].until>trkNow()); }
+function trickStalking(E){ return trickActive(E,'stalk'); }
+// The adventurers a roar can reach: those still in the maze, not a ghost and not out of the round
+function trickAdvs(){
+  const list=hunterMode?[P]:(players.length>1?players.filter(playerIn):[P]);
+  return list.filter(pl=>pl&&pl.alive&&!pl.ghost&&!(vsMode&&pl.out));
+}
+function trickRoar(E,d){
+  if(trickStalking(E)) E._trk.stalk.until=0; // a roar ends the silence
+  const cx=E.rx-T*0.5, cy=E.ry-T*0.5, now=performance.now(); let hit=0;
+  for(const pl of trickAdvs()){
+    if(Math.hypot(pl.rx-cx,pl.ry-cy)/T>d.tiles) continue;
+    pl._stumbleMs=Math.max(pl._stumbleMs||0,d.ms); pl._running=false; hit++;
+  }
+  E._roarFx={t:now,tiles:d.tiles};
+  try{ minoVoice(E,'roar'); }catch(e){}
+  // heard by all: the bots learn where it stands
+  for(const pl of (hunterMode?[]:players)){ if(!pl||!pl.bot) continue; const w=Wits.of(pl); if(!w.minos) w.minos=new Map(); w.minos.set(E,{e:E,r:E.r,c:E.c,t:now,seen:false}); }
+  if(hunterMode){ _preyKnownER=E.r; _preyKnownEC=E.c; _preyLostSightAt=now; }
+  return hit;
+}
+// The one way a trick fires. false: it cannot be used now (not owned, spent, down, or the head start is not over)
+function trickUse(E,id){
+  if(!trickHas(E,id)||!E.alive||E.stunned||phase!=='PLAY') return false;
+  if(vsMode&&VS&&VS.t<VS_HEAD_MS) return false;
+  const d=trickDef(E,id), b=trickBox(E,id);
+  if(!d||b.used>=d.uses||b.until>trkNow()) return false;
+  b.used++;
+  if(id==='stalk') b.until=trkNow()+d.ms;
+  else if(id==='roar') trickRoar(E,d);
+  return true;
+}
+// Hunter Mode's clock for the tricks and the refresh of the slot bar
+function trkTick(dt){
+  if(!hunterMode||phase!=='PLAY') return;
+  TRK.t+=dt; const E=minoSideE(); if(!E) return;
+  if(TRK.hudFor!==E){ TRK.hudFor=E; try{ updateHUD(); }catch(e){} } // each maze has a new Minotaur: its bar is drawn once
+  vsSlotsTick();
+}
+// What the tricks look like: a roar's ring spreading from the Minotaur, a stalking one drawn faint on its own screen
+function trickDrawFx(){
+  for(const E of enemies){
+    const f=E&&E._roarFx; if(!f) continue;
+    const k=(performance.now()-f.t)/TRK.FX_MS; if(k>=1){ E._roarFx=null; continue; }
+    ctx.save(); ctx.strokeStyle='rgba(255,170,90,'+(0.7*(1-k)).toFixed(3)+')'; ctx.lineWidth=Math.max(2,T*0.14*(1-k));
+    ctx.beginPath(); ctx.arc(E.rx-T*0.5,E.ry-T*0.5,f.tiles*T*(0.15+0.85*k),0,Math.PI*2); ctx.stroke(); ctx.restore();
+  }
+  for(const pl of players.length?players:[P]){
+    if(!pl||!(pl._stumbleMs>0)) continue;
+    ctx.save(); ctx.font=Math.round(T*0.7)+'px serif'; ctx.textAlign='center'; ctx.fillText('💫',pl.rx,pl.ry-T*0.7); ctx.restore();
+  }
+}
 // FIRE while steering a Minotaur (Hunter Mode and versus): it attacks with what it carries. A club or an axe
 // is swung and a bare-handed kind throws a punch: an adventurer in front of it and in reach is struck (minoStrike),
 // by the same HP rules as a touch. A Scout looses a bolt the way it faces. In Hunter Mode either ends the hunt.
@@ -4025,10 +4102,11 @@ function minoSwing(E){
 // then the abilities bought. (Listening Horn, Scent Sight and Far Sight work by themselves and take no slot.)
 function vsSlots(E){
   const out=[]; if(!E) return out;
-  if(E.vDef&&E.vDef.mineLayer) out.push({id:'mine',icon:'💣',name:'MINE'});
+  if(E.vDef&&E.vDef.mineLayer&&!hunterMode) out.push({id:'mine',icon:'💣',name:'MINE'}); // Hunter Mode lays no mines by hand
   if(E.vDef&&E.vDef.wallBreaker) out.push({id:'charge',icon:'💥',name:'CHARGE'});
   if(E.abil&&E.abil.rush) out.push({id:'rush',icon:'💨',name:'RUSH'});
   if(E.abil&&E.abil.stone) out.push({id:'stone',icon:'🔮',name:'STONE'});
+  for(const id of TRICK_ORDER) if(trickHas(E,id)) out.push({id:id,icon:MINO_TRICKS[id].icon,name:MINO_TRICKS[id].name});
   if(E.vDef&&!E.vDef.wallBreaker) out.push({id:'charge',icon:'💥',name:'CHARGE'}); // the lane charge of the other kinds: last on the bar
   return out;
 }
@@ -4037,6 +4115,7 @@ function vsSlotReady(E,id){
   if(id==='charge') return minoChargeReady(E)&&E.state!=='CHARGING'&&E.state!=='LANE';
   if(id==='rush') return (E._rushReady||0)<=VS.t;
   if(id==='stone') return !VS.stoneUsed;
+  if(MINO_TRICKS[id]) return trickLeft(E,id)>0&&!trickActive(E,id)&&!(vsMode&&VS&&VS.t<VS_HEAD_MS);
   return false;
 }
 function vsSlotLabel(E,s){
@@ -4044,14 +4123,15 @@ function vsSlotLabel(E,s){
   if(s.id==='charge') return (E.state==='CHARGING'||E.state==='LANE')?'CHARGING':minoChargeReady(E)?'CHARGE':Math.ceil((E._chargeReady-performance.now())/1000)+'s';
   if(s.id==='rush') return (E._rushUntil||0)>VS.t?'RUSHING':vsSlotReady(E,'rush')?'RUSH':Math.ceil((E._rushReady-VS.t)/1000)+'s';
   if(s.id==='stone') return VS.stoneUntil>VS.t?'LIT':VS.stoneUsed?'SPENT':'STONE';
+  if(MINO_TRICKS[s.id]){ const n=trickLeft(E,s.id), max=trickDef(E,s.id).uses; return trickActive(E,s.id)?Math.ceil((trickBox(E,s.id).until-trkNow())/1000)+'s':n<=0?'SPENT':(max>1?s.name+' '+n:s.name); }
   return s.name;
 }
 // The bar at the bottom while steering a Minotaur: one slot for each thing it can use, with its own picture
 function vsRenderSlots(){
   const hud=document.getElementById('weaponHUD'); if(!hud) return;
   hud.innerHTML='';
-  const E=VS.myMino, list=vsSlots(E);
-  for(let i=0;i<5;i++){
+  const E=minoSideE(), list=vsSlots(E);
+  for(let i=0;i<Math.max(5,list.length);i++){
     const s=list[i], el=document.createElement('div');
     el.className='wslot'+(s?'':' empty');
     el.innerHTML='<span class="wkey">'+(i+1)+'</span>'+(s?'<span class="vsSlotIcon" style="font-size:20px;line-height:1.1;">'+s.icon+'</span><span class="wlabel" id="vsSlot_'+s.id+'" style="--lf:.85">'+vsSlotLabel(E,s)+'</span>':'·');
@@ -4062,7 +4142,7 @@ function vsRenderSlots(){
   const w=document.getElementById('sWeap'); if(w) w.textContent=(E.weapon&&E.weapon.def)?E.weapon.def.name:'FISTS';
 }
 function vsSlotsTick(){
-  const E=VS.myMino; if(!E||(VS._slotAt||0)>VS.t) return; VS._slotAt=VS.t+250;
+  const E=minoSideE(), B=trkBox(); if(!E||(B._slotAt||B.slotAt||0)>trkNow()) return; if(B===VS) VS._slotAt=VS.t+250; else TRK.slotAt=TRK.t+250;
   for(const s of vsSlots(E)){ const el=document.getElementById('vsSlot_'+s.id); if(el){ const t=vsSlotLabel(E,s); if(el.textContent!==t) el.textContent=t; if(el.parentNode&&el.parentNode.style) el.parentNode.style.opacity=vsSlotReady(E,s.id)?'1':'0.5'; } }
 }
 // A slot, a number key or INTERACT while steering a Minotaur. Each press speaks only of the thing it used.
@@ -4103,7 +4183,7 @@ function vsDrawMineAim(){
   ctx.restore();
 }
 function vsMinoAct(what){
-  const E=VS&&VS.myMino; if(!E||phase!=='PLAY') return;
+  const E=minoSideE(); if(!E||phase!=='PLAY') return;
   if(what==='use'){ // INTERACT: the first thing on the bar that is ready
     const list=vsSlots(E);
     if(!list.length){ showToast('NOTHING TO USE YET. FIRE SWINGS',1300); return; }
@@ -4124,12 +4204,19 @@ function vsMinoAct(what){
     if(!E.abil.rush) return;
     if(vsRush(E)) showToast('💨 BULL RUSH',700);
     else showToast('💨 RUSH READY IN '+Math.ceil(((E._rushReady||0)-VS.t)/1000)+'s',900);
+  } else if(MINO_TRICKS[what]){
+    const nm=MINO_TRICKS[what].icon+' '+MINO_TRICKS[what].name;
+    if(!trickHas(E,what)) return;
+    if(vsMode&&VS&&VS.t<VS_HEAD_MS){ showToast(nm+': NOT BEFORE THE HUNT BEGINS',1000); }
+    else if(trickLeft(E,what)<=0){ showToast(nm+' IS SPENT FOR THIS MAP',1000); }
+    else if(trickActive(E,what)){ /* already on */ }
+    else if(trickUse(E,what)) showToast(what==='stalk'?nm+': NO SOUND FOR '+Math.round(trickDef(E,what).ms/1000)+' SECONDS':nm+'!',1100);
   } else if(what==='stone'){
     if(!E.abil.stone) return;
     if(VS.stoneUsed){ showToast('🔮 THE STONE IS SPENT FOR THIS ROUND',1000); return; }
     VS.stoneUsed=true; VS.stoneUntil=VS.t+VS_STONE_MS; showToast('🔮 THE STONE SHOWS THEM ALL',1600);
   }
-  VS._slotAt=0; vsSlotsTick();
+  if(vsMode&&VS) VS._slotAt=0; else TRK.slotAt=0; vsSlotsTick();
 }
 // An adventurer's footstep, as a Minotaur with the Listening Horn hears it: a dot on the edge of the screen
 function vsStepHeard(pl){
@@ -6301,7 +6388,8 @@ function playStep(srcR,srcC){
   playSoundAt(key,0.8*SETTINGS.steps,0.08,srcR,srcC,16); // YOUR STEPS slider: only what he hears, never what the Minotaur hears
 }
 // Heavy Minotaur thud: a giant's footsteps, one of four in turn.
-function playMinoStep(srcR,srcC){
+function playMinoStep(srcR,srcC,E){
+  if(E&&trickStalking(E)) return; // a stalking Minotaur makes no sound
   const key=MINO_STEP_KEYS[minoStepIdx%MINO_STEP_KEYS.length]; minoStepIdx++;
   if(hornOn()){
     const L=getListenerPos(), sv=minoStepVol(Math.hypot(srcR-L.r,srcC-L.c),true);
@@ -6365,6 +6453,7 @@ function minoVoiceFire(E,kind,file){
   }catch(e){}
 }
 function minoVoice(E,kind){
+  if(trickStalking(E)) return null; // no growl, snort or roar while it stalks
   const V=mvState(E), list=MV_FILES[kind];
   let f; do{ f=list[Math.floor(Math.random()*list.length)]; }while(list.length>1&&V.last&&V.last[kind]===f);
   (V.last=V.last||{})[kind]=f;
@@ -11680,7 +11769,7 @@ function fitRunMods(el){
 }
 function updateHUD(){
   renderRunMods();
-  if(vsMinoSide()){ vsRenderSlots(); updateHealthHUD(); return; } // steering a Minotaur: its own slots, not an adventurer's weapons
+  if(minoSideE()){ vsRenderSlots(); updateHealthHUD(); return; } // steering a Minotaur (versus or Hunter Mode): its own slots, not an adventurer's weapons
   const hud=document.getElementById('weaponHUD');
   hud.innerHTML='';
   // Exactly 5 fixed slots — overflow lives in the backpack, never on the canvas
@@ -12449,6 +12538,7 @@ function movePlayer(dt){
   _pIntX=0;_pIntY=0;
   if(!P.alive||phase!=='PLAY') return;
   if(P.ghost||(vsMode&&P.out)) return; // steering a Minotaur, or out of the round
+  if(P._stumbleMs>0){ P._stumbleMs=Math.max(0,P._stumbleMs-dt); P._running=false; stamTick(P,dt); return; } // a roar: he cannot move, and stops running
   stamTick(P,dt);
   if(_trapLockMs>0) return; // climbing out of a pit
 
@@ -13795,7 +13885,7 @@ document.addEventListener('keydown',e=>{
   }
   else{
     const num=parseInt(e.key);
-    if(!isNaN(num)&&num>=1&&num<=5&&vsMinoSide()){ const s=vsSlots(VS.myMino)[num-1]; if(s) vsMinoAct(s.id); }
+    if(!isNaN(num)&&num>=1&&num<=9&&minoSideE()){ const s=vsSlots(minoSideE())[num-1]; if(s) vsMinoAct(s.id); }
     else if(!isNaN(num)&&num>=1&&num<=5){
       const w=P.hotbar[num-1];
       if(w){P.activeWeapon=w;updateHUD();}
@@ -14164,6 +14254,7 @@ function update(dt){
   seeingTick(dt);
   soloUnstick();
   hunterExitTick(dt);
+  trkTick(dt);
   { const hide=!!(hunterMode||(vsMode&&VS&&VS.myMino)); if(RUNBTN.hid!==hide){ RUNBTN.hid=hide; const b=document.getElementById('runBtn'); if(b) b.style.visibility=hide?'hidden':''; if(hide) runBtnSet(false); } } // no RUN button while I steer a Minotaur
   playersSync();
   if(vsMode){ vsTick(dt); if(phase!=='PLAY') return; }
@@ -14211,8 +14302,8 @@ function update(dt){
           for(const e of enemies) e.pathStale=true;
         }
         if(!E.stunned&&(P.alive||(vsMode&&E._human))){
-          if((hunterMode||vsMode)&&E._human){ playMinoStep(E.r,E.c); humanMinotaurStep(E); } // heavy thud + human input
-          else { playMinoStep(E.r,E.c); _enemyPathing=true; try{ vsAI(E,0); } finally { _enemyPathing=false; } }
+          if((hunterMode||vsMode)&&E._human){ playMinoStep(E.r,E.c,E); humanMinotaurStep(E); } // heavy thud + human input
+          else { playMinoStep(E.r,E.c,E); _enemyPathing=true; try{ vsAI(E,0); } finally { _enemyPathing=false; } }
           if(E.moving) E.moveT=Math.min(leftover,E.moveDur);
         }
       }
@@ -14632,7 +14723,7 @@ function drawAll(){
     if(camX+vw>W) ctx.fillRect(W,camY-T,camX+vw-W+T,vh+2*T);
     if(camY+vh>H) ctx.fillRect(camX-T,H,vw+2*T,camY+vh-H+T);
   }
-  drawMaze();drawTrapRooms();pressureDrawWorld();drawTraps();drawItems();drawProjectiles();drawExit();vsDrawWorld();hunterDrawDisc();
+  drawMaze();drawTrapRooms();pressureDrawWorld();drawTraps();drawItems();drawProjectiles();drawExit();vsDrawWorld();hunterDrawDisc();trickDrawFx();
   if(tutorialMode) drawTutorial();
   // A Minotaur is drawn only while part of the floor it stands on is in sight (never in Hunter Mode: he IS one)
   const _seeE=E=>hunterMode||vsMinoSide()||losSeesBody(E.rx,E.ry,T*0.85);
@@ -14959,6 +15050,7 @@ function minoSoftTick(E,dt){
 function drawMinotaur(E){
   const ox=(E.vx===undefined||E._human)?0:E.vx-E.rx, oy=(E.vy===undefined||E._human)?0:E.vy-E.ry;
   ctx.save(); ctx.translate(T*MINO_DRAW_DX+ox,T*MINO_DRAW_DY+oy);
+  if(E._human&&trickStalking(E)) ctx.globalAlpha*=0.5; // the one who steers a stalking Minotaur sees it faint
   try{ drawMinotaurBody(E); } finally { ctx.restore(); }
 }
 function drawMinotaurBody(E){
