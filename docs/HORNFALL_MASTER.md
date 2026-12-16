@@ -108,6 +108,7 @@ Each kind of thing you add has one folder. The game finds it by file name and fa
 | Plain art (an item, a weapon, an icon) | `sprites/` | The name in `sprites/images.txt`. | Loaded on demand. |
 | The opening video | `video/` | `hornfall_intro.mp4`, 1280 by 720, H.264. | Plays on launch, skippable (OPENING_VIDEO chapter). |
 | The title picture | root | `splash.jpg` | Shown behind the title. |
+| A loading picture | `sprites/loading/` | `chase.jpg` | Add a line to `LOAD_ART` in `labyrinth.html`. One is shown each load. |
 | A store picture | `store/` | `icon-512.png`, `feature-graphic-1024x500.jpg` | Used by the store listings (STORE_LISTING chapter). |
 | Something that needs credit | CREDITS_ATTRIBUTIONS chapter and the `CREDITS` list in `labyrinth.html` | One row. | Shows on the CREDITS screen. |
 
@@ -488,7 +489,7 @@ enemies) · Aegis rare (30%/run): +1 HP + haste ✅.
 | Attack only (a person's Minotaur) | `E._human` skips the touch catch in `startEnemyMove` and `update`; `minoStrike` reach takes the LONG REACH boon | ✅ tests/hunter_test.js, tests/versus.test.js |
 | Bots' brain, step B | `Wits.fight/canUse/clearShot/drop/drawAims`, `stunEnemy(..,by)`: bots and the prey strike and shoot, with a reaction time, a warning to a person's Minotaur and skill gates | ✅ tests/prey_ai.test.js; not yet played by a person |
 | Free movement for a person's Minotaur | `minoFree`, `minoFreeMove`, `minoFreeFits`, `minoFreeAnchor`, `minoFreeStep`, `MINO_FREE_BODY`, `E._freeWalk`, chapter `MINOTAUR_MOVE_DESIGN` | ✅ tests/mino_free.test.js; seen in a browser, not yet played by a person |
-| Loading veil | `VEIL`, `veilAlpha(now)`, `veilTick(now)`, `#loadVeil` | ✅ tests/load_veil.test.js; seen in a browser, not yet on a phone |
+| Loading veil | `VEIL`, `LOAD_ART`, `veilPickArt`, `veilFrozen(now)`, `veilSkip()`, `veilAlpha(now)`, `veilTick(now)`, `#loadVeil`, `sprites/loading/` | ✅ tests/load_veil.test.js; seen in a browser, not yet on a phone |
 | Minotaur footsteps | `MINO_STEP_KEYS`, `MINO_STEP_RATE`, `step_mino1` to `step_mino4`, `playMinoStep`, `playMinoStepFar` | ✅ tests/player_steps.test.js; not yet heard by a person |
 | Phone view size | `phoneView(mw,mh)`, `phoneRoom`, `PH_VIEW_ROWS`, `VIEW_TILES_H`, `calcTile`, `resizeCanvas` | ✅ tests/phone_view.test.js; seen in a browser at 360 wide, not yet on Alex's phone |
 | Never left in a wall | `rescaleWorld(k)` in `resizeCanvas`, `soloUnstick()`, `vsUnstick(pl)` | ✅ tests/resume_unstick.test.js; not yet seen on Alex's phone |
@@ -4006,6 +4007,7 @@ The machinery for dungeon trap rooms is in (`registerTrapKind`, `stampTrapRooms`
 
 #### Loading veil (16 Dec 2026)
 - Alex: every game mode gets a loading screen, black for now with a fade in, so anything that has to settle at the start (the tile size, an adventurer set back on floor) has done so before the map is seen. Every new maze opens under a black screen over the whole page (`#loadVeil`) that holds 350 ms and fades over 500 ms (`VEIL`, `veilAlpha`, `veilTick` in the frame loop). The game runs under it and touches pass through it. It starts when the grid is a new one, so every mode has it without asking: a run, the next maze, a continued run, Hunter Mode, a versus round, the daily and the tutorial. Not over menus, and not after a pause. A picture can replace the black later. Seen in a browser; not yet on a phone.
+- **Pictures (16 Dec 2026, Alex's five paintings).** A load now shows one picture, the next of the list each time (`LOAD_ART`, files in `sprites/loading/`: `chase`, `vault`, `blades`, `bridge`, `overlook`, 1344 by 1008, about 0.3 MB each, fetched one ahead). It fades in over 0.3 s, is held 3 s and the screen fades out over 0.6 s (`VEIL.ART_IN_MS`, `ART_HOLD_MS`, `ART_OUT_MS`). The game stands still under it after its first 150 ms (`veilFrozen`, the frame loop skips `update`), so no Minotaur moves unseen. A tap or any key ends the hold (`veilSkip`, "TAP TO SKIP"). A thin gold loading bar near the bottom fills over the hold (`veilBar`); it shows time passing, not work being done, since the maze is already built. On a narrow screen the picture fills the height, keeps its `fx` point in the middle and drifts 10 percent across it. A picture that has not arrived yet gives the short black screen as before. To add one: put the file in `sprites/loading/` and add a line to `LOAD_ART`. Seen in a browser at phone and PC size; not yet on a phone.
 
 #### Minotaur footsteps (15 Dec 2026)
 - The Minotaur walks on a giant's footsteps: four single steps cut from Alex's Pixabay recording (`step_mino1` to `step_mino4`, `MINO_STEP_KEYS`), played as recorded (`MINO_STEP_RATE` 1) in turn, near and through the Listening Horn. The older stone steps stay only as the preview of the steps slider. Not yet heard by a person in the game.

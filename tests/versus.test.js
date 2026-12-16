@@ -256,7 +256,7 @@ test('a Minotaur that stands too long on one tile lets that adventurer be for a 
 test('while I am out and watching, the world runs at the speed I played at, not faster', () => {
   const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'labyrinth.html'), 'utf8');
   assert(!/VS_WATCH_EXTRA/.test(src), 'no fast-forward number is left');
-  assert(/if\(phase==='PLAY'\)\{update\(sdt\); if\(phase==='PLAY'\) drawAll\(\);/.test(src), 'the loop steps the world once a frame, for everyone');
+  assert(/if\(phase==='PLAY'\)\{ if\(!veilFrozen\(ts\)\) update\(sdt\); if\(phase==='PLAY'\) drawAll\(\);/.test(src), 'the loop steps the world once a frame, for everyone (not at all under a loading picture)');
 });
 
 test('a Minotaur a person steers turns to face a wall it cannot walk into', () => {

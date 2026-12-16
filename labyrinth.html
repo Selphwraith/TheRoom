@@ -13976,28 +13976,76 @@ interactBtn.addEventListener('click',()=>{if(interactTouched){interactTouched=fa
 // ═══════════════════════════════════════
 var _runSilenced=false; // the map's loops were already cut after it ended
 // ─── The loading veil (FEATURES, "Loading veil") ───
-// Every new maze, in every mode, opens under a black screen that holds VEIL.HOLD_MS and then fades over VEIL.FADE_MS. The
-// game runs under it, so anything that has to settle in the first frames (the tile size, an adventurer set back on floor)
-// has done so before anyone sees the map. A new maze is known by the grid being a new one, so no mode has to ask for it.
-// Touches pass through it. Black for now: a picture can go on #loadVeil later.
-const VEIL={HOLD_MS:350,FADE_MS:500,grid:null,t0:-1e9,el:null};
-function veilAlpha(now){ const a=now-VEIL.t0; return a<VEIL.HOLD_MS?1:Math.max(0,1-(a-VEIL.HOLD_MS)/VEIL.FADE_MS); }
+// Every new maze, in every mode, opens under a loading screen. A new maze is known by the grid being a new one, so no
+// mode has to ask for it. With a picture ready (LOAD_ART, one each load, in turn) it fades in over VEIL.ART_IN_MS, is held
+// VEIL.ART_HOLD_MS and the whole screen fades out over VEIL.ART_OUT_MS; the game is frozen under it after its first
+// frames (veilFrozen), so no Minotaur moves while nobody can see it, and a tap or a key ends the hold. With no picture
+// loaded yet it is the black screen: held VEIL.HOLD_MS, faded over VEIL.FADE_MS, the game running under it, touches
+// passing through. Either way the first frames run unseen, so the tile size and the wall guard have settled.
+// To add a picture: put the file in sprites/loading/ and add a line here. fx is the part of the picture (percent from the
+// left) that a narrow screen keeps in the middle; the picture drifts VEIL.PAN percent across it while it is held.
+const LOAD_ART=[
+  {src:'sprites/loading/chase.jpg',fx:60},    // the axe at his back
+  {src:'sprites/loading/vault.jpg',fx:45},    // the treasure room
+  {src:'sprites/loading/blades.jpg',fx:66},   // under the blades
+  {src:'sprites/loading/bridge.jpg',fx:50},   // two of them at the bridge
+  {src:'sprites/loading/overlook.jpg',fx:28}, // the maze from above
+];
+const VEIL={HOLD_MS:350,FADE_MS:500,ART_IN_MS:300,ART_HOLD_MS:3000,ART_OUT_MS:600,SETTLE_MS:150,PAN:10,grid:null,t0:-1e9,el:null,img:null,art:null,next:Date.now()%LOAD_ART.length};
+function veilPreload(i){
+  const a=LOAD_ART[i]; if(!a||a.im) return;
+  try{ const im=new Image(); a.im=im; im.onload=()=>{ a.ok=true; }; im.onerror=()=>{ a.im=null; }; im.src=a.src; }catch(e){}
+}
+function veilPickArt(){ // the next picture if it has arrived, else none (and it is asked for, for next time)
+  const i=VEIL.next%LOAD_ART.length, a=LOAD_ART[i];
+  if(!a||!a.ok){ veilPreload(i); return null; }
+  VEIL.next=(i+1)%LOAD_ART.length; veilPreload(VEIL.next);
+  return a;
+}
+function veilHold(){ return VEIL.art?VEIL.ART_IN_MS+VEIL.ART_HOLD_MS:VEIL.HOLD_MS; }
+function veilAlpha(now){ const a=now-VEIL.t0, h=veilHold(), f=VEIL.art?VEIL.ART_OUT_MS:VEIL.FADE_MS; return a<h?1:Math.max(0,1-(a-h)/f); }
+// The game stands still under a picture, once its first frames have run
+function veilFrozen(now){ if(!VEIL.art||phase!=='PLAY') return false; const a=now-VEIL.t0; return a>=VEIL.SETTLE_MS&&a<veilHold(); }
+function veilBar(now){ return VEIL.art?Math.max(0,Math.min(1,(now-VEIL.t0)/veilHold())):0; } // how full the loading bar is: it fills over the hold (a skip fills it)
+function veilSkip(){ const now=performance.now(); if(!veilFrozen(now)) return false; VEIL.t0=now-veilHold(); return true; } // a tap or a key: on with it
 function veilTick(now){
-  if(phase==='PLAY'&&grid&&grid.length&&grid!==VEIL.grid){ VEIL.grid=grid; VEIL.t0=now; }
+  if(phase==='PLAY'&&grid&&grid.length&&grid!==VEIL.grid){ VEIL.grid=grid; VEIL.t0=now; VEIL.art=veilPickArt(); VEIL.shown=null; }
   const a=phase==='PLAY'?veilAlpha(now):0;
   try{
     if(!VEIL.el){ if(a<=0) return a; const e=document.createElement('div'); e.id='loadVeil';
-      e.style.cssText='position:fixed;inset:0;background:#000;z-index:700;pointer-events:none;display:none;'; document.body.appendChild(e); VEIL.el=e; }
+      e.style.cssText='position:fixed;inset:0;background:#000;z-index:700;pointer-events:none;display:none;overflow:hidden;';
+      const im=document.createElement('img'); im.alt=''; im.draggable=false;
+      im.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none;user-select:none;-webkit-user-drag:none;';
+      const tip=document.createElement('div'); tip.textContent='TAP TO SKIP';
+      tip.style.cssText="position:absolute;left:0;right:0;bottom:calc(14px + env(safe-area-inset-bottom,0px));text-align:center;font-family:'Cinzel',serif;font-size:10px;letter-spacing:3px;color:rgba(255,255,255,.55);text-shadow:0 1px 3px #000;display:none;";
+      // the loading bar: a thin gold line that fills over the time the picture is held
+      const bar=document.createElement('div'), fill=document.createElement('div');
+      bar.style.cssText="position:absolute;left:50%;transform:translateX(-50%);bottom:calc(38px + env(safe-area-inset-bottom,0px));width:min(64%,340px);height:5px;border:1px solid rgba(201,168,76,.75);border-radius:4px;background:rgba(0,0,0,.55);box-shadow:0 0 10px rgba(0,0,0,.8);overflow:hidden;display:none;";
+      fill.style.cssText="height:100%;width:0%;background:linear-gradient(90deg,#8a6a1e,#e8c766 70%,#fff3c4);box-shadow:0 0 8px rgba(232,199,102,.8);";
+      bar.appendChild(fill); e.appendChild(im); e.appendChild(bar); e.appendChild(tip); document.body.appendChild(e); VEIL.el=e; VEIL.img=im; VEIL.tip=tip; VEIL.bar=bar; VEIL.fill=fill;
+      const skip=ev=>{ if(veilSkip()){ try{ ev.preventDefault(); ev.stopPropagation(); }catch(x){} } };
+      e.addEventListener('pointerdown',skip); e.addEventListener('touchstart',skip,{passive:false});
+    }
     VEIL.el.style.display=a>0?'block':'none'; VEIL.el.style.opacity=String(a);
+    if(a>0&&VEIL.art){
+      const t=now-VEIL.t0, p=Math.min(1,t/(veilHold()+VEIL.ART_OUT_MS));
+      if(VEIL.shown!==VEIL.art){ VEIL.shown=VEIL.art; VEIL.img.src=VEIL.art.src; }
+      VEIL.img.style.display='block'; VEIL.img.style.opacity=String(Math.min(1,t/VEIL.ART_IN_MS));
+      VEIL.img.style.objectPosition=(VEIL.art.fx+VEIL.PAN*(p-0.5)).toFixed(2)+'% 50%';
+      VEIL.tip.style.display=veilFrozen(now)?'block':'none';
+      VEIL.bar.style.display='block'; VEIL.fill.style.width=(veilBar(now)*100).toFixed(1)+'%';
+      VEIL.el.style.pointerEvents=veilFrozen(now)?'auto':'none'; // a tap ends the hold; once it fades, touches are the game's again
+    } else { if(VEIL.img) VEIL.img.style.display='none'; if(VEIL.tip) VEIL.tip.style.display='none'; if(VEIL.bar) VEIL.bar.style.display='none'; VEIL.el.style.pointerEvents='none'; }
   }catch(e){}
   return a;
 }
+try{ veilPreload(VEIL.next); window.addEventListener('keydown',ev=>{ if(veilSkip()){ try{ ev.preventDefault(); ev.stopPropagation(); }catch(x){} } },true); }catch(e){}
 function loop(ts){
   const dt=Math.min(ts-lastT,80);lastT=ts;
   const sdt=dt*SETTINGS.pace; // GAME PACE: the world runs at this share of real time, for everyone in it alike
   // A thrown frame must NOT kill the rAF chain — that reads as a total freeze.
   try{
-    if(phase==='PLAY'){update(sdt); if(phase==='PLAY') drawAll(); hbTick(ts,true);}
+    if(phase==='PLAY'){ if(!veilFrozen(ts)) update(sdt); if(phase==='PLAY') drawAll(); hbTick(ts,true);} // the game stands still under a loading picture
     else if(phase==='DEAD'&&P&&(P.pxOver||enemies.some(e=>e.pxOver))){ pxTick(anim.player,false,dt); for(const e of enemies) if(e.pxOver&&e.anim&&e.anim.px) e.anim.px.t+=dt/1000*(e.anim.px.rate||1); // his killer finishes the swing
       if(shk>0) shk=Math.max(0,shk-dt*0.12); drawAll(); hbTick(ts,false); } // the world is frozen; only his death plays
     else { if(!_runSilenced){ _runSilenced=true; silenceRunSounds(false); } hbTick(ts,false); }
