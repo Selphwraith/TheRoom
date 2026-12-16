@@ -3325,9 +3325,64 @@ function planPreyExplore(){
   return far[Math.floor(Math.random()*far.length)];
 }
 // Step the human-controlled minotaur one tile in the input direction (when idle).
-function humanMinotaurStep(E){
-  if(E.state==='CHARGING'){ chargeStep(E); return; } // mid-charge: it runs its line, the stick does nothing
-  if(E.state==='LANE'){ laneStep(E); return; }
+// ─── The Minotaur a person steers moves freely (docs/HORNFALL_MASTER.md (MINOTAUR_MOVE_DESIGN)) ───
+// Its true place is a point (E.rx, E.ry); it goes the way the stick points, any direction, stops when the stick is let go,
+// and slides along walls, as the adventurer does. Against walls its body is a square MINO_FREE_BODY tiles wide, so a two
+// wide hall leaves it a little room. Such a square always lies over a free two by two block, so its tile (E.r, E.c: the
+// nearest corner with that block under the body, minoFreeAnchor) is always one a stepping Minotaur could stand on, and the
+// rest of the game goes on reading E.r, E.c. A charge, a lane, a defuse and a stun still run on tiles: they start from
+// where it stands (startEnemyMove slides it onto the next tile) and free movement goes on after.
+const MINO_FREE_BODY=1.6, MINO_FREE_ASSIST=0.6, MINO_FREE_AXIS=0.35;
+function minoFree(E){ return !!E&&!!E._human&&(hunterMode||vsMode)&&!E.stunned&&!E.moving&&E.state!=='CHARGING'&&E.state!=='LANE'&&!E._defuseTarget; }
+function minoFreeSpan(v){ const h=T*MINO_FREE_BODY/2; return [Math.floor((v-h)/T),Math.floor((v+h-0.001)/T)]; } // the tiles its body lies over, along one axis
+function minoFreeFits(bx,by){ // (bx, by) is the middle of its body: E.rx-T/2, E.ry-T/2
+  const cs=minoFreeSpan(bx), rs=minoFreeSpan(by);
+  for(let r=rs[0];r<=rs[1];r++) for(let c=cs[0];c<=cs[1];c++) if(!inB(r,c)||grid[r][c]===WALL) return false;
+  return true;
+}
+function minoFreeAnchor(bx,by){
+  const cs=minoFreeSpan(bx), rs=minoFreeSpan(by);
+  return [clamp(Math.round(by/T),rs[0]+1,rs[1]),clamp(Math.round(bx/T),cs[0]+1,cs[1])];
+}
+// Pushing into a closed secret door swings it open
+function minoFreeDoor(bx,by){
+  if(!_secretDoorCells.size) return;
+  const cs=minoFreeSpan(bx), rs=minoFreeSpan(by);
+  for(const d of secretDoors){ if(d.open) continue;
+    if(d.cells.some(([r,c])=>r>=rs[0]&&r<=rs[1]&&c>=cs[0]&&c<=cs[1])){ openSecretDoor(d); return; } }
+}
+// One axis of a move: go, or come flush to the wall; when the stick points nearly straight at the edge of an opening, slide sideways into line with it
+function minoFreeAxis(b,along,step,other,isX){
+  const fits=(a,o)=>isX?minoFreeFits(a,o):minoFreeFits(o,a), h=T*MINO_FREE_BODY/2, to=b.a+along*step;
+  if(fits(to,b.o)){ b.a=to; return true; }
+  minoFreeDoor(isX?to:b.o,isX?b.o:to);
+  const flush=along>0?Math.floor((to+h-0.001)/T)*T-h:(Math.floor((to-h)/T)+1)*T+h;
+  if((along>0?flush>b.a+0.01:flush<b.a-0.01)&&fits(flush,b.o)){ b.a=flush; return true; }
+  if(Math.abs(other)<MINO_FREE_AXIS) for(let d=T*0.1;d<=T*MINO_FREE_ASSIST+0.01;d+=T*0.1) for(const sg of [1,-1]){
+    if(fits(b.a,b.o+sg*d)&&fits(to,b.o+sg*d)){ const o2=b.o+sg*Math.min(step,d); if(fits(b.a,o2)){ b.o=o2; return true; } }
+  }
+  return false;
+}
+// Its tile has changed: what a step onto that tile does today (a seen mine is defused first, a hidden one goes off, the thud)
+function minoFreeStep(E,nr,nc,ox,oy){
+  const fp=[[nr-1,nc-1],[nr-1,nc],[nr,nc-1],[nr,nc]], here=[[E.r-1,E.c-1],[E.r-1,E.c],[E.r,E.c-1],[E.r,E.c]];
+  const on=(t,cells)=>cells.some(([fr,fc])=>fr===t.r&&fc===t.c);
+  const vm=traps.find(t=>t.owner==='player'&&t.def===WEAPONS.mine&&!t.hidden&&on(t,fp)&&!on(t,here));
+  if(vm){ // it stops short and defuses, as a stepping Minotaur does
+    E.rx=ox; E.ry=oy; E._defuseTarget=vm; E._savedMoveDur=E.moveDur;
+    E.sx=E.rx;E.sy=E.ry;E.tx=E.rx;E.ty=E.ry; E.moving=true;E.moveT=0;E.moveDur=enemyDefuseMs(E);
+    return false;
+  }
+  E.r=nr; E.c=nc;
+  for(const[fr,fc] of fp){
+    const pt=traps.find(t=>t.r===fr&&t.c===fc&&t.owner==='player'&&t.def===WEAPONS.mine);
+    if(pt){traps.splice(traps.indexOf(pt),1);playSoundAt('mine_explode',0.9,0,pt.r,pt.c);stunEnemy(E,pt.def.stunMs,'MINE TRAP',pt.by);loudNoise(pt.r,pt.c,NOISE_RANGE.mine);break;}
+  }
+  try{ playMinoStep(E.r,E.c); }catch(e){}
+  return true;
+}
+function minoFreeMove(E,dt){
+  E._freeWalk=false;
   let ix=0,iy=0;
   if(KEYS['arrowleft']||KEYS['a']) ix-=1;
   if(KEYS['arrowright']||KEYS['d']) ix+=1;
@@ -3336,20 +3391,27 @@ function humanMinotaurStep(E){
   if(JOY.active){ const ax=Math.abs(JOY.dx),ay=Math.abs(JOY.dy); if(ax>DEAD||ay>DEAD){ix=JOY.dx;iy=JOY.dy;} }
   if(GP.moving){ ix=GP.mx; iy=GP.my; }
   if(Math.abs(ix)<0.01&&Math.abs(iy)<0.01) return;
-  let dr=0,dc=0;
-  if(Math.abs(ix)>=Math.abs(iy)) dc=ix>0?1:-1; else dr=iy>0?1:-1;
-  const nr=E.r+dr,nc=E.c+dc;
-  // Secret doors are walls until the minotaur steps into them — open first, then recheck
-  if(!wk2x2(nr,nc)&&_secretDoorCells.size){
-    const fp=[[nr-1,nc-1],[nr-1,nc],[nr,nc-1],[nr,nc]];
-    for(const d of secretDoors){
-      if(!d.open&&d.cells.some(([r,cc])=>fp.some(([fr,fc])=>fr===r&&fc===cc))){
-        openSecretDoor(d); break;
-      }
-    }
-  }
-  if(wk2x2(nr,nc)) startEnemyMove(E,nr,nc);
-  else faceEnemy(E,nr,nc); // it cannot go that way: it still turns to face it (to swing into a gap, or just to look)
+  const len=Math.hypot(ix,iy), nx=ix/len, ny=iy/len;
+  const d8=((Math.round(Math.atan2(ny,nx)/(Math.PI/4))%8)+8)%8;
+  if(E._freeDir!==d8||E.dir8!==DIR8_NAMES[d8]){ E._freeDir=d8; faceEnemy(E,E.r+Math.round(Math.sin(d8*Math.PI/4)),E.c+Math.round(Math.cos(d8*Math.PI/4))); }
+  if(!(dt>0)) return;
+  const rate=(_trapCell?trapMinoSpeed(E):1)*(vsMode&&VS?vsMinoRate(E):1);
+  const step=Math.min(T*0.45,T*dt*rate/E.moveDur), ox=E.rx, oy=E.ry;
+  const bx={a:E.rx-T/2,o:E.ry-T/2}; let moved=false;
+  if(Math.abs(nx)>0.01&&minoFreeAxis(bx,Math.sign(nx),step*Math.abs(nx),ny,true)) moved=true;
+  const by={a:bx.o,o:bx.a};
+  if(Math.abs(ny)>0.01&&minoFreeAxis(by,Math.sign(ny),step*Math.abs(ny),nx,false)) moved=true;
+  if(!moved) return;
+  E.rx=by.o+T/2; E.ry=by.a+T/2; E._freeWalk=true;
+  const q=minoFreeAnchor(by.o,by.a);
+  if(q[0]!==E.r||q[1]!==E.c){ if(!minoFreeStep(E,q[0],q[1],ox,oy)) return; }
+  E.sx=E.tx=E.rx; E.sy=E.ty=E.ry;
+}
+function humanMinotaurStep(E,dt){
+  if(E.state==='CHARGING'){ chargeStep(E); return; } // mid-charge: it runs its line, the stick does nothing
+  if(E.state==='LANE'){ laneStep(E); return; }
+  if(E._defuseTarget||E.moving) return;
+  minoFreeMove(E,dt||0);
 }
 function endHunter(win,reason){
   if(!hunterMode) return;
@@ -6210,7 +6272,7 @@ function minoVoiceTick(E,dt){
     else if(V.clock-V.lastNotice>=MV_RENOTICE_MS){ V.lastNotice=V.clock; minoVoice(E,'notice'); V.roarAt=V.clock+MV_ROAR_DELAY; V.quiet=V.clock+1500; }
   } else if(!has&&V.had) V.had=false;
   if(V.roarAt&&V.clock>=V.roarAt){ V.roarAt=0; if(has) minoRoar(E); }
-  if(E.moving&&V.clock>=V.quiet){
+  if((E.moving||E._freeWalk)&&V.clock>=V.quiet){
     V.amb-=dt;
     if(V.amb<=0){
       V.amb=(has?4000+Math.random()*6000:6000+Math.random()*8000);
@@ -7030,10 +7092,10 @@ function tickAnims(dt){
   for(const e of enemies){
     if(!e.anim) e.anim={frame:0,timer:0};
     // an in-place mine defuse is a timed "move" that goes nowhere: it stands, it doesn't walk
-    pxTick(e.anim,(e.moving&&!e._defuseTarget)||(e.state==='CHARGING'&&e._pauseMs>0),dt,pxWalkRate(e)); // (a Bruiser winding up paws the ground)
+    pxTick(e.anim,((e.moving||e._freeWalk)&&!e._defuseTarget)||(e.state==='CHARGING'&&e._pauseMs>0),dt,pxWalkRate(e)); // (a Bruiser winding up paws the ground)
     if(e.alive===false&&e._deathT!=null) e._deathT+=dt/1000*PX_E_DEATH_RATE;
     if(e._turnMs>0) e._turnMs-=dt;
-    if(e.moving){
+    if(e.moving||e._freeWalk){
       e.anim.timer+=dt;
       if(e.anim.timer>=ANIM_FRAME_MS){
         e.anim.timer=0;
@@ -13936,8 +13998,9 @@ function update(dt){
         E.rx=E.sx+(E.tx-E.sx)*t;
         E.ry=E.sy+(E.ty-E.sy)*t;
       }
-    } else if((hunterMode||vsMode)&&E._human&&!E.stunned&&phase==='PLAY'){
-      humanMinotaurStep(E); // idle human minotaur waiting on input (idle enemies never re-tick otherwise)
+    } else if((hunterMode||vsMode)&&E._human&&phase==='PLAY'&&E.stunned){ E._freeWalk=false; }
+    else if((hunterMode||vsMode)&&E._human&&!E.stunned&&phase==='PLAY'){
+      humanMinotaurStep(E,dt); // the person's Minotaur: free movement by the stick (chapter MINOTAUR_MOVE_DESIGN)
     }
 
     minoVoiceTick(E,dt); // snorts, growls, the notice growl and the roar

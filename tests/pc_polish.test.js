@@ -202,7 +202,7 @@ test('gamepad: the HOLD prompts name the button in use', () => {
 });
 
 test('gamepad: Hunter Mode reads the stick too, and a pad with too few buttons is not used', () => {
-  assert(/function humanMinotaurStep[\s\S]{0,700}GP\.moving/.test(SRC), 'the human Minotaur walks by the stick');
+  assert(/function minoFreeMove[\s\S]{0,700}GP\.moving/.test(SRC), 'the human Minotaur walks by the stick');
   const g = createGame({ seed: 19 });
   g.eval(`navigator.getGamepads=()=>[null,{connected:true,axes:[0,0],buttons:[{},{}]}];`);
   assertEq(g.eval('gpPad()'), null);
