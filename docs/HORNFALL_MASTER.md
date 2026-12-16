@@ -26,6 +26,7 @@ The whole design, in one file. Every system has one chapter. To work on a system
   - [STEALTH_DESIGN](#stealth_design)
   - [BLIND_SIGHT_DESIGN](#blind_sight_design)
   - [MAGIC_MIRROR_DESIGN](#magic_mirror_design)
+  - [MINOTAUR_MOVE_DESIGN](#minotaur_move_design)
   - [MINOTAUR_VOICES_DESIGN](#minotaur_voices_design)
   - [MULTIPLAYER_DESIGN](#multiplayer_design)
   - [PREY_AI_DESIGN](#prey_ai_design)
@@ -486,6 +487,7 @@ enemies) · Aegis rare (30%/run): +1 HP + haste ✅.
 | Versus freezes fixed | `Wits.pickup` each frame for a bot, loot with no path forgotten, `vsCampCheck` / `vsGaveUp`, spectator fast-forward removed | ✅ tests/prey_ai.test.js, tests/versus.test.js; sim: 14 rounds with a person and seven bots: 0 frozen bots and 0 Minotaurs standing 8 s near an adventurer (before: 4 rounds with a frozen bot, 1 with a Minotaur standing) |
 | Attack only (a person's Minotaur) | `E._human` skips the touch catch in `startEnemyMove` and `update`; `minoStrike` reach takes the LONG REACH boon | ✅ tests/hunter_test.js, tests/versus.test.js |
 | Bots' brain, step B | `Wits.fight/canUse/clearShot/drop/drawAims`, `stunEnemy(..,by)`: bots and the prey strike and shoot, with a reaction time, a warning to a person's Minotaur and skill gates | ✅ tests/prey_ai.test.js; not yet played by a person |
+| Free movement for a person's Minotaur | `minoFree`, `minoFreeMove`, `MINO_FREE_BODY`, chapter `MINOTAUR_MOVE_DESIGN` | design only, nothing built |
 | Bots' brain, step A | `Wits`, `WITS`, `pl.wits`, `Wits.look/loot/frontier/pickup`, `applyPowerupOther`: the Hunter Mode prey and the versus bots see, remember, fetch and take things, and explore unseen floor | ✅ tests/prey_ai.test.js; not yet played by a person |
 | Game pace | `SETTINGS.pace` fixed at 0.75, `loop` passes `sdt`, projectile step, swing and charge waits; one number for the whole world in every mode | ✅ tests/game_pace.test.js; chosen by feel on a phone |
 | Phone layout (`html.ph`) | `#rmRow` chips row above the map, `#msgStrip` under it (`phoneHome`), `calcTile` leaves `PH_CTL` + `PH_STRIP` for the controls and messages, `phoneChrome`, `fitRunMods`; nothing over the map box on a touch device | ✅ tests/phone_layout.test.js + real browser check |
@@ -2246,6 +2248,64 @@ Today the Minotaurs of the next maze are a surprise until he is in it, so the me
 - Not shown without buying; gone after the run; not in the Daily, Hunter or the tutorial.
 - Gold price taken once; the info button text; a portrait for every kind.
 
+### MINOTAUR_MOVE_DESIGN
+
+*HORNFALL: the Minotaur a person steers moves freely, like the adventurer*
+
+Status: **design only, 15 Dec 2026** (Alex: "choppy", "moves in blocks", "feels enclosed"; he wants smoother transitions, more mobility and a little freedom within the halls, in Hunter Mode and versus). No code changes until Alex says "go". The build is a **Fable** job (large and risky).
+
+#### What it is and why
+The adventurer glides: his place is a point in pixels, he can go any way the stick points, and a wall only stops the part of the move that hits it. The Minotaur a person steers does none of that, so it feels like a different, worse game to hold. This chapter gives the person's Minotaur the adventurer's kind of movement in Hunter Mode and versus. The Minotaurs the game steers stay as they are.
+
+#### As the game works now (checked in the code)
+- A person's Minotaur is moved by `humanMinotaurStep(E)`: it reads the stick only when a step has ended, picks one of four ways, and `startEnemyMove` slides it one whole tile in a straight line (`E.moveDur` a tile: 660 ms for a Classic, 429 ms once the Hunter Mode pace change is merged).
+- So a turn waits for the tile to finish (up to a whole step), it cannot go diagonally, it cannot stop or turn back mid tile, and it always stands exactly on the grid.
+- Its body is two tiles by two (`wk2x2`), standing on a tile corner. Most halls are two tiles wide, so it fills a hall wall to wall with no room to shift: that is the "enclosed" feeling.
+- The adventurer (`movePlayer`) moves a point by `PSPEED` tiles a second, each axis tested on its own against the walls (so he slides along a wall), with a body of about half a tile.
+- Much code reads the Minotaur's tile (`E.r`, `E.c`): the swing (`minoSwing`), the charge and its lane, the Bruiser's wall break, the Tactician's mine aim, mines and trap rooms it steps on, secret doors it opens, what the bots know of it (`Wits`), the versus notice and trail rules, its step sounds, the camera, the Blind One's screen.
+
+#### The design
+- **Only the Minotaur a person steers** (`Wits.mine(E)`: Hunter Mode, and my Minotaur in versus). A Minotaur the game or a bot steers keeps its tile steps: its paths are made of tiles and its glide between them is already even.
+- **A point, not a tile.** The person's Minotaur keeps `E.rx, E.ry` as its true place and moves by `speed x dt` each frame the way the stick points, in any direction (keys give eight, the stick and a controller give all). Each axis is tested on its own, so it slides along a wall and round a corner as the adventurer does. It stops the moment the stick is let go and turns at once.
+- **A body a little narrower than the hall.** For walls its body is a square **1.6 tiles** wide (`MINO_FREE_BODY`), not 2. In a two wide hall that leaves 0.2 of a tile each side to shift, cut a corner and line up a swing. It still cannot enter a one wide gap, so it can go exactly where a Minotaur can go today and nowhere new (a 1.6 square always lies over a free two by two block; the build has a test for this on many mazes).
+- **Its tile is worked out from the point.** `E.r, E.c` become the nearest tile corner whose two by two block is free under it. Everything in the list above goes on reading `E.r, E.c` and needs no change. When that tile changes, the same things happen that happen today when a step begins: a secret door opens, a mine or trap room is stepped on, the step sound plays, the bots' paths go stale.
+- **Speed.** The same tiles a second as now (`1000 / E.moveDur`), so no balance change comes from this by itself. Diagonal movement is no faster. The weary rule, the rush and the depth and boon quickening go on changing `E.moveDur` as today.
+- **Things that run on rails stay on rails.** A charge (`laneCharge`, `chargeStep`), the Bruiser's wall break and the Blind One's wall phase first slide the Minotaur the small way (at most 0.2 of a tile) onto its tile corner, then run as today, and free movement starts again after. A stun stops it where it is.
+- **The swing** keeps its reach and arc from the body's centre, which is now the true point, so lining up by a small shift is real.
+- **Facing and the walk animation** follow the stick (the sheets have four or eight directions; the build checks which and uses the nearest), and the feet beat by ground covered, as the adventurer's do (`walkBeat`), not once a tile.
+- **The camera** already follows `E.rx, E.ry`, so it becomes smooth with no change.
+- **What the others see.** Bots and the prey see the worked out tile, as now. Online versus is not built yet (network steps 3 and 4); when it is, the Minotaur's point is sent the way an adventurer's is.
+
+#### Rules to remember (for the build)
+- One switch, `minoFree(E)`, says whether a Minotaur moves freely (a person steers it, it is not stunned, not charging, not on a lane, not mid wall break or phase). Everything else asks it.
+- One function moves it (`minoFreeMove(E,dt)`), called from the place `humanMinotaurStep` is called today. It never writes `E.r, E.c` except through the one "tile changed" helper, which also fires the step hooks.
+- A new thing that needs the Minotaur on a tile corner (a new ability) calls the one "snap to corner" helper first.
+- The tile helper must never return a tile whose two by two block has a wall: tests hold this on many mazes and many random walks.
+- Never rename `E.r`, `E.c`, `E.rx`, `E.ry`, `E.moveDur`.
+
+#### Decisions (Alex, 15 Dec 2026)
+- The Minotaur should move smoothly, with more mobility and a little freedom within the halls.
+- Hunter Mode and versus.
+
+#### Not built or open (Alex to answer)
+1. Only the Minotaur a person steers, and the game's Minotaurs keep their steps? Recommended: yes. (They can get a rounded turn at corners later, for looks only: a small Sonnet job.)
+2. Body 1.6 tiles wide (0.2 of a tile free each side in a hall)? Recommended. 1.5 gives more room but starts to look as if it clips the wall art.
+3. Any direction, diagonals too? Recommended: yes.
+4. Same speed in tiles a second as today? Recommended: yes, and tune after playing.
+5. Whether the adventurer's catch feel changes for bots (a Minotaur that can cut corners is a little quicker round a bend): only known by playing; the versus sims are rerun in the build.
+
+#### Tests planned
+- It moves any way the stick points, stops when the stick is let go, slides along a wall, and is no faster diagonally.
+- On many mazes and random walks its 1.6 body never overlaps a wall, its tile always has a free two by two block, and it never reaches a tile a stepping Minotaur cannot reach.
+- A tile change opens a secret door, sets off a mine and a trap room, and plays the step, once each.
+- The swing, the charge, the wall break and the wall phase still work from a free position (they snap first), in Hunter Mode and versus.
+- A Minotaur the game or a bot steers still moves by tiles, unchanged.
+- The weary rule, the rush and the Hunter Mode depth pace still change its speed.
+
+#### Build order and size
+1. **The free movement itself, Hunter Mode and versus (Fable):** `minoFree`, `minoFreeMove`, the tile helper and its hooks, the snap before a charge, a wall break and a phase, facing and feet, tests, a versus sim. One branch.
+2. **Looks for the game's Minotaurs (Sonnet, optional):** a rounded turn at corners, drawing only.
+
 ### MINOTAUR_VOICES_DESIGN
 
 *HORNFALL: Minotaur voices*
@@ -3922,6 +3982,9 @@ The machinery for dungeon trap rooms is in (`registerTrapKind`, `stampTrapRooms`
 - **LISTENING HORN** (200 gold, one run): Minotaur steps carry on past the usual 16 tiles as a faint, muffled tail out to 30, panned to their side; inside about 14 tiles nothing changes. Each far step lights a small dot on the screen edge for half a second (GAME setting SOUND DOTS).
 - **MAGIC MIRROR** (60 gold, sold from 5 escapes): shows the next run's Minotaurs at the merchant, each kind with a count and its line. The lineup is rolled once when bought, stored on the profile and used by the next run.
 - Tests: `tests/horn_mirror.test.js`. Docs: chapter `STEALTH_DESIGN` (LISTENING HORN), chapter `MAGIC_MIRROR_DESIGN`.
+
+#### Free movement for the Minotaur a person steers (design only, 15 Dec 2026)
+- Planned: in Hunter Mode and versus the person's Minotaur moves as the adventurer does (any direction, stops and turns at once, slides along walls) with a body 1.6 tiles wide, so it has a little room in a hall. Its tile is worked out from its place, so the rest of the game is unchanged. chapter MINOTAUR_MOVE_DESIGN. Nothing built yet.
 
 #### Minotaur voices (built 14 Dec 2026)
 - Snorts and low growls while a Minotaur walks, a louder growl when it notices you, a roar 0.8 s later when it gives chase (also when a Bruiser starts a wall charge). Three snorts, three growls, two notice growls, two roars; stand-in sounds until you add recordings (rows in chapter SOUNDS).
