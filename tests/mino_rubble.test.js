@@ -20,7 +20,7 @@ test('rubble: the numbers are in the one table, it is on the bar, and free in Hu
   assertEq(g.eval('MINO_TRICKS.rubble.lv.map(l=>l.uses+"/"+l.cd).join()'), '3/60000,4/60000,5/45000');
   assertEq(g.eval('RUBBLE.DIG_MS'), 8000, 'Alex: 8 s a tile by hand');
   assertEq(g.eval('vsSlots(enemies[0]).map(s=>s.id).join()'), 'stalk,roar,rubble,decoy,charge');
-  assert(g.eval('VS_ABIL.some(a=>a.id==="rubble"&&a.cost===150&&a.bot===false)'), 'at the versus merchant');
+  assert(g.eval('VS_ABIL.some(a=>a.id==="rubble"&&a.cost===150)'), 'at the versus merchant');
 });
 
 test('rubble: the two tiles in front become wall for good, with 60 s before the next and 3 a map', () => {

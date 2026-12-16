@@ -3577,10 +3577,10 @@ const VS_ABIL=[
   {id:'far',  icon:'🔭',name:'FAR SIGHT',      cost:150,desc:'Notice adventurers 3 tiles farther off',bot:true},
   {id:'rush', icon:'💨',name:'BULL RUSH',      cost:150,desc:'Slot or INTERACT: a 3 second burst of speed, then 20 seconds to recover',bot:true},
   {id:'stone',icon:'🔮',name:'TRACKER\'S STONE',cost:180,desc:'Slot or INTERACT: once a round, see every adventurer through the walls for 10 seconds',bot:false},
-  {id:'stalk',icon:'🤫',name:'STALK',          cost:150,desc:'Slot: 5 seconds with no sound at all, no steps, no growl, no dot on a horn. Once a round',bot:false},
-  {id:'rubble',icon:'🪨',name:'RUBBLE',        cost:150,desc:'Slot: the hall in front of you falls in, for good. 3 a round, 60 seconds apart. It never shuts anyone in, and can be dug out by hand',bot:false},
-  {id:'decoy',icon:'🎭',name:'DECOY',          cost:150,desc:'Slot: a false Minotaur steps out of you and walks the hall for 6 seconds. Bots run from it. Every 25 seconds',bot:false},
-  {id:'roar', icon:'📢',name:'ROAR',           cost:150,desc:'Slot: adventurers within 6 tiles stumble for 1 second. Once a round, and every bot hears it',bot:false},
+  {id:'stalk',icon:'🤫',name:'STALK',          cost:150,desc:'Slot: 5 seconds with no sound at all, no steps, no growl, no dot on a horn. Once a round',bot:true},
+  {id:'rubble',icon:'🪨',name:'RUBBLE',        cost:150,desc:'Slot: the hall in front of you falls in, for good. 3 a round, 60 seconds apart. It never shuts anyone in, and can be dug out by hand',bot:true},
+  {id:'decoy',icon:'🎭',name:'DECOY',          cost:150,desc:'Slot: a false Minotaur steps out of you and walks the hall for 6 seconds. Bots run from it. Every 25 seconds',bot:true},
+  {id:'roar', icon:'📢',name:'ROAR',           cost:150,desc:'Slot: adventurers within 6 tiles stumble for 1 second. Once a round, and every bot hears it',bot:true},
 ];
 const VS_ADV_SHOP=['extraHP','startSpeed','longStun','extraWeapon','compass','wideFog','mineDetect','xray','horn','quickDefuse','pickaxe','stunbow'];
 function vsMinoSide(){ return !!(vsMode&&VS&&VS.myMino); } // this device is steering a Minotaur this round
@@ -4039,6 +4039,7 @@ function trickRoar(E,d){
   for(const pl of trickAdvs()){
     if(Math.hypot(pl.rx-cx,pl.ry-cy)/T>d.tiles) continue;
     pl._stumbleMs=Math.max(pl._stumbleMs||0,d.ms); pl._running=false; hit++;
+    if(!hunterMode&&!pl.bot&&(pl===ME||players.length<=1)) try{ showToast('📢 THE ROAR STAGGERS YOU',1100); }catch(e){}
   }
   E._roarFx={t:now,tiles:d.tiles};
   try{ minoVoice(E,'roar'); }catch(e){}
@@ -4060,6 +4061,89 @@ function trickUse(E,id){
   else if(id==='decoy'){ b.ready=trkNow()+d.cd; decoySend(E,d); }
   return true;
 }
+// ── The game's own Minotaurs use the tricks (MINOTAUR_TRICKS_DESIGN, step 5) ──
+// Main game: none in Tiers I and II; Tier III one Minotaur of the maze has one trick; Tier IV each has one; Tier V each has
+// two, at level 2 (trickTierPlan). Which tricks: by chance. Versus: a bot Minotaur buys them at the merchant like anyone.
+// The counts and the waits are the same as a person's. Each rule below is a number in TRICK_AI.
+let MINO_AI_TRICKS=true; // off: the game's Minotaurs are dealt none and use none (to measure, to test)
+const TRICK_AI={EVERY_MS:300,at:0,ROAR_MIN:2.5,STALK_MIN:8,STALK_MAX:14,DECOY_FAR:5,DECOY_MIN:6,DECOY_MAX:16,RUB_MIN:4,RUB_MAX:14,RUB_GAIN:8,RUB_EVERY_MS:1500,SAY_MS:1500,said:true,
+  CAN:{roar:'ROAR',stalk:'STALK IN SILENCE',rubble:'BRING DOWN THE ROOF',decoy:'SEND A DECOY'}};
+function trickTierPlan(t){ return t>=5?{all:true,n:2,lv:2}:t>=4?{all:true,n:1,lv:1}:t>=3?{all:false,n:1,lv:1}:null; }
+function trickGive(E,ids,lv){ E.abil=E.abil||{}; E.trickLv=E.trickLv||{}; for(const id of ids){ if(!MINO_TRICKS[id]) continue; E.abil[id]=true; E.trickLv[id]=Math.max(1,Math.min(TRICK_MAX_LV,lv|0||1)); } }
+function trickList(E){ return (E&&E.abil)?TRICK_ORDER.filter(id=>trickHas(E,id)):[]; }
+// Called when a main game maze is made: deal the tricks its tier allows, and start the maze's clock
+function trickDeal(){
+  TRK.t=0; TRK.slotAt=0; TRICK_AI.at=0; TRICK_AI.said=true;
+  if(!MINO_AI_TRICKS||hunterMode||vsMode||tutorialMode) return;
+  const plan=trickTierPlan(Math.min(Math.max(tier|0,1),5)), live=enemies.filter(e=>e.alive!==false&&!e._human);
+  if(!plan||!live.length) return;
+  const who=plan.all?live:[live[Math.floor(Math.random()*live.length)]];
+  for(const E of who){ const pool=TRICK_ORDER.slice().sort(()=>Math.random()-0.5); trickGive(E,pool.slice(0,plan.n),plan.lv); }
+  TRICK_AI.said=false;
+}
+// The maze's opening line: what is abroad, so it is a danger he can plan for
+function trickSayLine(){
+  const have=enemies.filter(e=>e.alive!==false&&!e._human&&trickList(e).length); if(!have.length) return '';
+  const ids=TRICK_ORDER.filter(id=>have.some(e=>trickHas(e,id))), names=ids.map(id=>TRICK_AI.CAN[id]);
+  const list=names.length>1?names.slice(0,-1).join(', ')+' AND '+names[names.length-1]:names[0];
+  return (have.length===1?'ONE OF THEM CAN ':'THEY CAN ')+list;
+}
+// Whom this Minotaur is after: its own prey in versus, else the nearest adventurer in the maze
+function trickPrey(E){
+  if(E._prey&&playerIn(E._prey)) return E._prey;
+  let best=null, bd=Infinity; for(const pl of trickAdvs()){ if(pl.captive) continue; const d=md(E.r,E.c,pl.r,pl.c); if(d<bd){ bd=d; best=pl; } }
+  return best;
+}
+// Would a fall in front of it lengthen his walk to the exit by RUB_GAIN or more? (The "never shut in" rules are rubbleWhyNot's.)
+function trickRubbleWorth(E,q){
+  const g=rubbleCells(E), blk=new Set(g.cells.map(k=>k[0]*COLS+k[1]));
+  const dist=(set)=>{ const D=new Map([[q.r*COLS+q.c,0]]), qu=[[q.r,q.c]];
+    for(let i=0;i<qu.length;i++){ const cur=qu[i], dd=D.get(cur[0]*COLS+cur[1]); if(cur[0]===EXIT.r&&cur[1]===EXIT.c) return dd;
+      for(const v of [[0,1],[0,-1],[1,0],[-1,0]]){ const nr=cur[0]+v[0], nc=cur[1]+v[1], k=nr*COLS+nc; if(D.has(k)||set.has(k)||!inB(nr,nc)) continue; if(!wk(nr,nc)&&!(nr===EXIT.r&&nc===EXIT.c)) continue; D.set(k,dd+1); qu.push([nr,nc]); } }
+    return -1; };
+  const a=dist(new Set()), b=dist(blk);
+  return a>=0&&b>=0&&b-a>=TRICK_AI.RUB_GAIN;
+}
+function trickAI(E){
+  const ids=trickList(E); if(!ids.length||E.stunned||E._bell||E.state==='CHARGING'||E.state==='LANE') return;
+  const q=trickPrey(E), has=!!q&&minoHasHim(E), d=q?Math.hypot(q.rx-(E.rx-T*0.5),q.ry-(E.ry-T*0.5))/T:Infinity, m=q?md(E.r,E.c,q.r,q.c):Infinity;
+  const had=!!E._trkHad; E._trkHad=has;
+  // ROAR: it has him, he is within its reach but out of its grasp
+  if(has&&trickHas(E,'roar')&&d>=TRICK_AI.ROAR_MIN&&d<=trickDef(E,'roar').tiles-0.5&&trickUse(E,'roar')) return;
+  // STALK: it has his trail from 8 to 14 tiles off
+  if(has&&trickHas(E,'stalk')&&m>=TRICK_AI.STALK_MIN&&m<=TRICK_AI.STALK_MAX&&trickUse(E,'stalk')) return;
+  // DECOY: it has just lost him; the false one goes the other way
+  if(had&&!has&&q&&m>=TRICK_AI.DECOY_FAR&&trickHas(E,'decoy')){
+    const v=({right:[0,1],left:[0,-1],down:[1,0],up:[-1,0]})[E.dir]||[0,1];
+    E._decoyV=[-v[0],-v[1]]; const ok=trickUse(E,'decoy'); E._decoyV=null; if(ok) return;
+  }
+  // DECOY, on the hunt: from 6 to 16 tiles off a false one walks ahead of it, so he hears and sees two
+  if(has&&trickHas(E,'decoy')&&m>=TRICK_AI.DECOY_MIN&&m<=TRICK_AI.DECOY_MAX&&trickUse(E,'decoy')) return;
+  // RUBBLE: a hall between him and the exit it knows, where the fall costs him a long way round
+  // (it looks every way from the corner it stands on or is stepping to: the fall is always past its own four tiles)
+  if(has&&trickHas(E,'rubble')&&m>=TRICK_AI.RUB_MIN&&m<=TRICK_AI.RUB_MAX&&!(vsMode&&VS&&!VS.minoKnows)&&trkNow()>=(E._rubAt||0)&&trickLeft(E,'rubble')>0&&trickWait(E,'rubble')<=0){
+    E._rubAt=trkNow()+TRICK_AI.RUB_EVERY_MS;
+    const d0=E.dir;
+    for(const dir of [d0,'right','left','down','up']){
+      E.dir=dir;
+      if(rubbleWhyNot(E)===''&&trickRubbleWorth(E,q)&&trickUse(E,'rubble')) break;
+    }
+    E.dir=d0;
+  }
+}
+function trickAITick(dt){
+  if(phase!=='PLAY') return;
+  if(!TRICK_AI.said&&TRK.t>=TRICK_AI.SAY_MS){ TRICK_AI.said=true; const line=trickSayLine(); if(line) try{ showToast('⚠ '+line,3200); }catch(e){} }
+  if(!MINO_AI_TRICKS) return;
+  TRICK_AI.at-=dt; if(TRICK_AI.at>0) return; TRICK_AI.at=TRICK_AI.EVERY_MS;
+  for(const E of enemies){ if(E.alive===false||E._human||!E.abil) continue; try{ trickAI(E); }catch(e){ try{ crashLog('trick',e&&e.message,e&&e.stack); }catch(_){} } }
+}
+// A Minotaur the game steers shows what it can do: its tricks' pictures over its head
+function trickDrawIcons(E){
+  if(E._human||E.alive===false) return; const ids=trickList(E); if(!ids.length) return;
+  ctx.save(); ctx.font=Math.round(T*0.5)+'px serif'; ctx.textAlign='center'; ctx.globalAlpha=0.9;
+  ctx.fillText(ids.map(id=>MINO_TRICKS[id].icon).join(''),E.rx-T/2,E.ry-T*2.25); ctx.restore();
+}
 // ── DECOY: a false Minotaur of its own kind steps out of it and walks the way it faces, following the hall. ──
 // It is NOT in `enemies`: nothing that loops over real Minotaurs ever sees it, so it catches no one, blocks nothing and sets
 // off no mine, trap or door. It is a picture, footsteps, and an entry in what bots know (Wits.minos, and the Hunter Mode
@@ -4068,7 +4152,7 @@ const DECOY={list:[],grid:null,TOUCH:1.1,FADE_MS:350,OWN_ALPHA:0.55};
 function decoyLive(){ if(DECOY.grid!==grid){ DECOY.grid=grid; DECOY.list=[]; } return DECOY.list; } // a new maze has none
 function decoyOpen(r,c){ return inB(r,c)&&wk2x2(r,c); }
 function decoySend(E,d){
-  const L=decoyLive(), v=({right:[0,1],left:[0,-1],down:[1,0],up:[-1,0]})[E.dir]||[0,1];
+  const L=decoyLive(), v=E._decoyV||({right:[0,1],left:[0,-1],down:[1,0],up:[-1,0]})[E.dir]||[0,1]; // E._decoyV: the way a Minotaur the game steers sends it
   for(let i=0;i<(d.n||1);i++){
     const D=makeEnemy(E.r,E.c,E.variant||'classic'), w=i?[-v[0],-v[1]]:v;
     D._decoy=true; D._owner=E; D._left=d.ms; D._fade=0; D._v=w; D.moveDur=E.moveDur; D.abil={}; D.weapon=E.weapon?Object.assign({},E.weapon):null;
@@ -4218,7 +4302,7 @@ function rubbleDraw(){
 }
 // Hunter Mode's clock for the tricks and the refresh of the slot bar
 function trkTick(dt){
-  if(!hunterMode||phase!=='PLAY') return;
+  if(phase!=='PLAY'||(vsMode&&VS)) return; // versus keeps its own clock (VS.t)
   TRK.t+=dt; const E=minoSideE(); if(!E) return;
   if(TRK.hudFor!==E){ TRK.hudFor=E; try{ updateHUD(); }catch(e){} } // each maze has a new Minotaur: its bar is drawn once
   vsSlotsTick();
@@ -4492,7 +4576,7 @@ const VS_BOT_ADV=[
   ['extraHP','pickaxe','weapon','startSpeed','quickDefuse'],
 ];
 // A Minotaur bot buys the abilities a bot can use, in the order its kind wants them (the Blind One hunts by ear: Far Sight is no use to it)
-const VS_BOT_ABIL={classic:['far','rush'],tactician:['far','rush'],bruiser:['rush','far'],scout:['far','rush'],blind:['rush']};
+const VS_BOT_ABIL={classic:['far','roar','rush'],tactician:['far','decoy','rush'],bruiser:['rush','roar','far'],scout:['far','stalk','rush'],blind:['rush','stalk']}; // what a bot Minotaur buys, in order, while its gold lasts
 function vsBotPlanAdv(m,seat){
   const list=VS_BOT_ADV[seat%VS_BOT_ADV.length], bought=[];
   for(const want of list){
@@ -5087,6 +5171,7 @@ function saveRunState(force){
     const data={
       v:1, ts:Date.now(),
       grid:grid.map(row=>row.join('')).join('|'),
+      rub:(grid._rubble&&grid._rubble.size)?Array.from(grid._rubble):undefined, // fallen rubble (it can be dug by hand)
       seen:losSeenString(), // what he has seen (docs/HORNFALL_MASTER.md (LINE_OF_SIGHT))
       exit:{r:EXIT.r,c:EXIT.c},
       vault:vaultRect,
@@ -5099,6 +5184,7 @@ function saveRunState(force){
          perks:{...P.perks}},
       en:enemies.map(E=>({v:E.variant||'classic',r:E.r,c:E.c,alive:E.alive!==false,st:!!E.stunned,stt:E.stunTimer||0,
                           sh:E._slayerHits||0,
+                          tk:(E.trickLv&&trickList(E).length)?Object.fromEntries(trickList(E).map(id=>[id,[trickLv(E,id),trickBox(E,id).used]])):undefined,
                           tacS:(E._tacChasing?'seal_exit':E._tacState)||null,tacM:E._tacMineCount||0})),
       it:items.map(i=>({r:i.r,c:i.c,t:i.type,a:i.amount||0})),
       pu:powerupItems.map(p=>({r:p.r,c:p.c,t:p.type})),
@@ -5139,6 +5225,7 @@ function restoreRun(){
   runs--;     // resume, not a new run
   try{
     grid=data.grid.split('|').map(s=>s.split('').map(Number));
+    if(Array.isArray(data.rub)) grid._rubble=new Set(data.rub.filter(k=>Number.isInteger(k)&&k>=0));
     losSeenLoad(data.seen); // what he had seen (an older save: nothing, he re-learns it)
     EXIT.r=data.exit.r;EXIT.c=data.exit.c;
     vaultRect=data.vault||null;
@@ -5221,6 +5308,7 @@ function restoreRun(){
       const E=makeEnemy(e.r,e.c,VARIANTS[e.v]?e.v:'classic');
       E.alive=e.alive!==false;E.stunned=!!e.st;E.stunTimer=e.stt||0;
       E._slayerHits=e.sh||0;
+      if(e.tk&&typeof e.tk==='object'){ for(const id of Object.keys(e.tk)){ if(!MINO_TRICKS[id]||!Array.isArray(e.tk[id])) continue; trickGive(E,[id],e.tk[id][0]); trickBox(E,id).used=e.tk[id][1]|0; } } // its tricks, and how many it has spent
       if(e.tacS){E._tacState=e.tacS;E._tacMineCount=e.tacM||0;E._tacLastMine=performance.now();}
       return E;
     });
@@ -11700,6 +11788,7 @@ function initGame(){
   updateCamera();camX=camTX;camY=camTY; // snap, no lerp
   fogX=tx(pSpawn[1])-camX;fogY=ty(pSpawn[0])-camY;
   _rand=Math.random; // generation done — gameplay RNG stays organic
+  trickDeal(); // the game's Minotaurs' tricks, by tier (after the maze: its own dice)
   const _wMsg=wardenMessage();
   if(_wMsg) showToast(_wMsg,2400);
   pressureAnnounce(_wMsg?2500:0);
@@ -14458,6 +14547,7 @@ function update(dt){
   hunterExitTick(dt);
   trkTick(dt);
   decoyTick(dt);
+  trickAITick(dt);
   { const hide=!!(hunterMode||(vsMode&&VS&&VS.myMino)); if(RUNBTN.hid!==hide){ RUNBTN.hid=hide; const b=document.getElementById('runBtn'); if(b) b.style.visibility=hide?'hidden':''; if(hide) runBtnSet(false); } } // no RUN button while I steer a Minotaur
   playersSync();
   if(vsMode){ vsTick(dt); if(phase!=='PLAY') return; }
@@ -14933,7 +15023,7 @@ function drawAll(){
   // A Minotaur is drawn only while part of the floor it stands on is in sight (never in Hunter Mode: he IS one)
   const _seeE=E=>hunterMode||vsMinoSide()||losSeesBody(E.rx,E.ry,T*0.85);
   for(const E of enemies) if(E.alive===false&&onScreen(E.rx,E.ry,T*4)&&_seeE(E)) drawMinotaur(E); // bodies first, under the living
-  for(const E of enemies) if(E.alive&&onScreen(E.rx,E.ry,T*4)&&_seeE(E)) drawMinotaur(E);
+  for(const E of enemies) if(E.alive&&onScreen(E.rx,E.ry,T*4)&&_seeE(E)){ drawMinotaur(E); trickDrawIcons(E); }
   decoyDraw(_seeE);
   drawAimLine();
   if(multiOn()) drawOthers();

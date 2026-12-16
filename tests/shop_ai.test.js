@@ -39,15 +39,15 @@ test('shop: a Minotaur bot buys the abilities a bot can use for its kind, and th
   const g = match(903);
   // team 1 hunts in round 1: only the Classic is open
   const r1 = g.eval('VS.teams[1].m.map(m=>({kind:m.kind,abil:Object.keys(m.abil).sort().join(","),gold:m.gold}))');
-  for (const m of r1) { assertEq(m.kind, 'classic'); assertEq(m.abil, 'far,rush', 'a Classic buys both: ' + m.abil); assertEq(m.gold, 100); }
+  for (const m of r1) { assertEq(m.kind, 'classic'); assertEq(m.abil, 'far,roar', 'a Classic buys Far Sight and its trick: ' + m.abil); assertEq(m.gold, 100); }
   // round 4: every kind is open; the Blind One does not pay for sight it cannot use
   g.eval('VS.round=3; VS.teams.forEach(t=>t.m.forEach(m=>{ m.gold=400; m.abil={}; m.perks={}; })); vsBotsShop();');
   const side = g.eval('vsNextSide(0)'), t = side === 'adv' ? 1 : 0;
   const r4 = g.eval('VS.teams[' + t + '].m.map(m=>({kind:m.kind,abil:Object.keys(m.abil).sort().join(",")}))');
   const kinds = new Set(r4.map(m => m.kind));
   assert(kinds.size >= 2, 'a team of one kind only? ' + [...kinds]);
-  for (const m of r4) { if (m.kind === 'blind') assertEq(m.abil, 'rush', 'the Blind One: Bull Rush only'); }
-  for (const m of r4) for (const a of m.abil.split(',').filter(Boolean)) assert(['far', 'rush'].indexOf(a) >= 0, 'only what a bot uses: ' + a);
+  for (const m of r4) { if (m.kind === 'blind') assertEq(m.abil, 'rush,stalk', 'the Blind One: Bull Rush and its trick, never Far Sight'); }
+  for (const m of r4) for (const a of m.abil.split(',').filter(Boolean)) assert(['far', 'rush', 'roar', 'stalk', 'decoy', 'rubble'].indexOf(a) >= 0, 'only what a bot uses: ' + a);
 });
 
 test('shop: the Armorer and the Stun Bow put a weapon in the hands of the other adventurers too', () => {
