@@ -1372,7 +1372,7 @@ function rescaleWorld(k){
   try{
     if(!(k>0)||k===1) return;
     const seen=new Set();
-    const body=o=>{ if(!o||seen.has(o)) return; seen.add(o); for(const f of ['rx','ry','sx','sy','tx','ty']) if(typeof o[f]==='number') o[f]*=k; };
+    const body=o=>{ if(!o||seen.has(o)) return; seen.add(o); for(const f of ['rx','ry','sx','sy','tx','ty','vx','vy']) if(typeof o[f]==='number') o[f]*=k; };
     if(typeof P!=='undefined') body(P);
     if(typeof players!=='undefined'&&players) players.forEach(body);
     if(typeof enemies!=='undefined'&&enemies) enemies.forEach(body);
@@ -12625,7 +12625,35 @@ function tickSecretDoors(){
 // Scout & Tactician fastest, Classic & Bruiser middle, Blind One slowest.
 function enemyDefuseMs(E){ return (E.vDef&&E.vDef.mineDefuseMs)||2400; }
 
+// ─── The game's Minotaurs: diagonal steps and soft turns (docs/HORNFALL_MASTER.md (MINOTAUR_MOVE_DESIGN), part 2) ───
+// A Minotaur the game steers plans on tiles as before. When its path turns a corner over open ground (the step it is
+// about to take and the one after make a diagonal, and the whole three by three block under both is bare floor), it takes
+// the two as one diagonal step, in MINO_DIAG_K step times, so it is no faster over ground. Never near an adventurer
+// (MINO_DIAG_CLEAR tiles): there it steps as it always did, so catching is unchanged. Never over a trap, a mine or a door.
+// Its picture also follows its place with a short lag (MINO_SOFT_MS), which rounds the hard turns; the lag is drawing only.
+let MINO_DIAG=true; // (let: the sims switch it off to measure the game without it)
+const MINO_DIAG_K=Math.SQRT2, MINO_DIAG_CLEAR=3, MINO_SOFT_MS=45;
+function minoDiag(E,nr,nc){
+  if(!MINO_DIAG||!E||E._human||E.alive===false||E.state==='CHARGING'||E.state==='LANE'||E._defuseTarget) return null;
+  const n2=E.cachedPath&&E.cachedPath[0]; if(!n2) return null;
+  const dr=n2[0]-E.r, dc=n2[1]-E.c;
+  if(Math.abs(dr)!==1||Math.abs(dc)!==1) return null;                              // the step after next is not the diagonal tile
+  if(Math.abs(nr-E.r)+Math.abs(nc-E.c)!==1||Math.abs(n2[0]-nr)+Math.abs(n2[1]-nc)!==1) return null; // not a corner of two steps
+  const r0=Math.min(E.r,n2[0])-1, r1=Math.max(E.r,n2[0]), c0=Math.min(E.c,n2[1])-1, c1=Math.max(E.c,n2[1]);
+  for(let r=r0;r<=r1;r++) for(let c=c0;c<=c1;c++){
+    if(!inB(r,c)||grid[r][c]===WALL) return null;
+    if(_secretDoorCells.size&&_secretDoorCells.has(r*COLS+c)) return null;
+    if(_gateCells.size&&_gateCells.has(r*COLS+c)) return null;
+  }
+  if(traps.some(t=>t.r>=r0&&t.r<=r1&&t.c>=c0&&t.c<=c1)) return null;
+  const advs=(vsMode&&VS)?players:[P];
+  for(const a of advs){ if(!a||a.alive===false||a.out) continue; if(Math.max(Math.abs(a.r-E.r),Math.abs(a.c-E.c))<=MINO_DIAG_CLEAR+1) return null; }
+  return [n2[0],n2[1]];
+}
+function minoStepDur(E){ return E.moveDur*(E._diag?MINO_DIAG_K:1); } // how long the step it is on takes
 function startEnemyMove(E,nr,nc){
+  E._diag=false;
+  { const q=minoDiag(E,nr,nc); if(q){ nr=q[0]; nc=q[1]; E.cachedPath.shift(); E._diag=true; } }
   // Stepping into a closed secret door swings it open
   if(_secretDoorCells.size){
     const fp=[[nr-1,nc-1],[nr-1,nc],[nr,nc-1],[nr,nc]];
@@ -14113,8 +14141,8 @@ function update(dt){
     // it, so corridors read as continuous walking, like the player.
     if(E.moving){
       E.moveT+=(_trapCell?dt*trapMinoSpeed(E):dt)*(vsMode&&VS?vsMinoRate(E):1);
-      if(E.moveT>=E.moveDur){
-        const leftover=E.moveT-E.moveDur;
+      if(E.moveT>=minoStepDur(E)){
+        const leftover=E.moveT-minoStepDur(E);
         E.rx=E.tx;E.ry=E.ty;E.moving=false;
         // Completed an in-place mine-defuse action? Remove the visible mine now,
         // before the AI decides its next step (the route just opened up).
@@ -14132,7 +14160,7 @@ function update(dt){
         }
       }
       if(E.moving){
-        const t=E.moveT/E.moveDur;
+        const t=Math.min(1,E.moveT/minoStepDur(E));
         E.rx=E.sx+(E.tx-E.sx)*t;
         E.ry=E.sy+(E.ty-E.sy)*t;
       }
@@ -14141,6 +14169,7 @@ function update(dt){
       humanMinotaurStep(E,dt); // the person's Minotaur: free movement by the stick (chapter MINOTAUR_MOVE_DESIGN)
     }
 
+    minoSoftTick(E,dt);
     minoVoiceTick(E,dt); // snorts, growls, the notice growl and the roar
     // Per-enemy stun timer
     if(E.stunned){
@@ -14864,8 +14893,14 @@ function drawPlayer(){
 // about the point where the four meet, the way the adventurer is drawn about the middle of his one square
 // (a large figure on a 2 by 2 base beside a medium one): half a tile left, and its FEET on that cross.
 const MINO_DRAW_DX=-0.5, MINO_DRAW_DY=-1.0; // the soles are at ry+PX_MINO_FOOT*T, so this lands them on ry-0.5T, the cross
+// Where its picture is: a short lag behind its true place, which rounds its turns (drawing only; a person's own is not lagged)
+function minoSoftTick(E,dt){
+  if(E._human||E.vx===undefined||Math.hypot(E.rx-E.vx,E.ry-E.vy)>T*1.5){ E.vx=E.rx; E.vy=E.ry; return; }
+  const k=1-Math.exp(-dt/MINO_SOFT_MS); E.vx+=(E.rx-E.vx)*k; E.vy+=(E.ry-E.vy)*k;
+}
 function drawMinotaur(E){
-  ctx.save(); ctx.translate(T*MINO_DRAW_DX,T*MINO_DRAW_DY);
+  const ox=(E.vx===undefined||E._human)?0:E.vx-E.rx, oy=(E.vy===undefined||E._human)?0:E.vy-E.ry;
+  ctx.save(); ctx.translate(T*MINO_DRAW_DX+ox,T*MINO_DRAW_DY+oy);
   try{ drawMinotaurBody(E); } finally { ctx.restore(); }
 }
 function drawMinotaurBody(E){
