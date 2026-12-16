@@ -1325,7 +1325,7 @@ const wrap=document.getElementById('wrap');
 // the view zooms out (viewZ < 1) until the wider circle touches the edge again.
 // A dimmer light (darkness, fading) just shrinks the circle; no zoom in.
 const VIEW_TILES=16;   // tiles across the viewport at zoom 1 (2 × FOG_OUTER_TILES)
-let VIEW_TILES_W=VIEW_TILES, VIEW_TILES_H=VIEW_TILES; // kept for older code: always the square
+let VIEW_TILES_W=VIEW_TILES, VIEW_TILES_H=VIEW_TILES; // tiles across and down: the square, except on a phone that is short of height (phoneView)
 let viewZ=1;           // draw-time zoom: screen px = world px × viewZ
 let camX=0,camY=0;     // world pixel offset of viewport top-left
 let camTX=0,camTY=0;   // target camera position (lerps toward)
@@ -1348,11 +1348,19 @@ function phoneChrome(){
 }
 // PC: the words, bars and menus grow with the window (made for 720 tall: 1.5 times at 1080, at most 2). The map fills what is left.
 function pcZoom(){ if(isTouchDevice) return 1; return Math.max(1,Math.min(2,Math.round(window.innerHeight/720*20)/20)); }
+// PURE. A phone held upright has width to spare and little height once the bars and the thumb controls have theirs, and a
+// square of 16 tiles in that height made everything tiny (Alex, 15 Dec 2026: 12 px tiles on a 360 wide screen). So the
+// phone's view may be wider than it is tall: always 16 tiles across, and down as many as fit, never fewer than
+// PH_VIEW_ROWS (6 tiles of sight up and down: all of the clear light, which ends at 5, and a tile of the fade). The tiles
+// are as big as that allows. With height to spare it is the square again.
+const PH_VIEW_ROWS=12;
+function phoneView(mw,mh){
+  const t=Math.max(10,Math.min(Math.floor(mw/VIEW_TILES),Math.floor(mh/PH_VIEW_ROWS),96));
+  return {t:t,rows:Math.max(PH_VIEW_ROWS,Math.min(VIEW_TILES,Math.floor(mh/t)))};
+}
+function phoneRoom(){ return {mw:window.innerWidth-24,mh:window.innerHeight-phoneChrome()-4-PH_CTL-PH_STRIP}; }
 function calcTile(){
-  if(isTouchDevice){
-    const mw=window.innerWidth-24, mh=window.innerHeight-phoneChrome()-4-PH_CTL-PH_STRIP;
-    return Math.max(10,Math.min(Math.floor(Math.min(mw,mh)/VIEW_TILES),96));
-  }
+  if(isTouchDevice){ const q=phoneRoom(); return phoneView(q.mw,q.mh).t; }
   const rm=document.getElementById('rmRow'), z=pcZoom(), rmH=((rm&&rm.offsetHeight)||0)*z;
   const mw=window.innerWidth-24, mh=window.innerHeight-130*z-rmH;
   return Math.max(18,Math.min(Math.floor(Math.min(mw,mh)/VIEW_TILES),96));
@@ -1362,7 +1370,9 @@ function resizeCanvas(){
   // the layout class and text size first, so the height above the map is the real one
   try{ if(isTouchDevice&&typeof applyUiScale==='function') applyUiScale(); }catch(e){}
   T=calcTile();
-  const vw=VIEW_TILES*T, vh=VIEW_TILES*T;
+  let touch=false; try{ touch=!!isTouchDevice; }catch(e){}
+  VIEW_TILES_H=VIEW_TILES; if(touch){ const q=phoneRoom(); VIEW_TILES_H=phoneView(q.mw,q.mh).rows; }
+  const vw=VIEW_TILES*T, vh=VIEW_TILES_H*T;
   cv.width=vw;cv.height=vh;
   // Fog canvas is 8px larger (4px bleed each side) to prevent edge slivers
   fogCv.width=vw+8;fogCv.height=vh+8;
