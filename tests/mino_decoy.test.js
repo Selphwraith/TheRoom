@@ -22,7 +22,7 @@ test('decoy: the numbers, the bar and the merchant', () => {
   const g = hunt(9301);
   assertEq(g.eval('MINO_TRICKS.decoy.lv.map(l=>l.ms+"/"+l.cd+"/"+l.n).join()'), '6000/25000/1,9000/25000/1,9000/18000/2');
   assertEq(g.eval('vsSlots(enemies[0]).map(s=>s.id).join()'), 'stalk,roar,rubble,decoy,charge');
-  assert(g.eval('VS_ABIL.some(a=>a.id==="decoy"&&a.cost===150&&a.bot===false)'), 'at the versus merchant');
+  assert(g.eval('VS_ABIL.some(a=>a.id==="decoy"&&a.cost===150)'), 'at the versus merchant');
   assertEq(g.eval('vsSlotLabel(enemies[0],{id:"decoy",name:"DECOY"})'), 'DECOY', 'no count: any number a map');
 });
 
