@@ -2686,7 +2686,7 @@ function setupHunterRun(cls){
   enemies.length=0;
   const E=makeEnemy(spawn[0],spawn[1],cls);
   E._human=true; E.scentR=-1; E.scentC=-1;
-  E.abil={}; for(const id of TRICK_ORDER) E.abil[id]=true; TRK.t=0; TRK.slotAt=0; // Hunter Mode: every trick at level 1, free, from the first maze
+  E.abil={}; E.trickLv={}; for(const id of TRICK_ORDER){ E.abil[id]=true; E.trickLv[id]=hunterTrickLv(id); } TRK.t=0; TRK.slotAt=0; // Hunter Mode: every trick free from the first maze, at the level its upgrade boons give
   // The person's Minotaur starts HUNTER_START_MULT quicker than the same kind in the main game (the prey walks 4.2 tiles a
   // second), then 7% per depth and 7% per 'swift' boon; the floor stays 45% of the main game's step time
   const depthMult=Math.pow(0.93,hunterDepth);
@@ -3537,6 +3537,7 @@ function hunterNextRound(){
 function openHunterBoon(onPick){
   const ov=document.getElementById('ov'); ov.style.display='flex';
   const pool=[...HUNTER_BOONS].sort(()=>Math.random()-0.5).slice(0,3);
+  { const up=hunterTrickOffer(); if(up) pool.push(up); } // and one upgrade for a trick
   const btnStyle='display:block;width:260px;margin:5px auto;padding:10px 14px;background:rgba(210,90,90,.1);border:1px solid rgba(210,90,90,.5);color:#e8dcc0;font-family:Cinzel,serif;font-size:11px;letter-spacing:2px;cursor:pointer;border-radius:4px;text-align:left;-webkit-tap-highlight-color:transparent;';
   ov.innerHTML=
     `<div class="rune">${headHTML(hunterClass,44)}</div>`+
@@ -4000,7 +4001,26 @@ function minoSideE(){ // the Minotaur this device steers: versus or Hunter Mode
   if(hunterMode){ const E=enemies[0]; return (E&&E._human)?E:null; }
   return null;
 }
-function trickLv(E,id){ const n=(E&&E.trickLv&&E.trickLv[id])|0; return Math.max(1,Math.min(3,n||1)); }
+function trickLv(E,id){ // 1 to 3: E.trickLv (Hunter Mode: one per upgrade boon), else the level bought at the versus merchant (E.abil[id] is a number there)
+  let n=(E&&E.trickLv&&E.trickLv[id])|0; if(!n&&E&&E.abil&&typeof E.abil[id]==='number') n=E.abil[id]|0;
+  return Math.max(1,Math.min(TRICK_MAX_LV,n||1));
+}
+const TRICK_MAX_LV=3, TRICK_COST=150; // versus: gold for each level
+// What each level adds, in a line (the merchant and the boon screen)
+const TRICK_UP={
+  stalk:['5 seconds with no sound at all. Once a map','LEVEL 2: silent for 8 seconds','LEVEL 3: twice a map'],
+  roar:['Adventurers within 6 tiles stumble for 1 second. Once a map','LEVEL 2: 8 tiles, and they stumble 1.5 seconds','LEVEL 3: twice a map'],
+  rubble:['The hall in front of you falls in for good. 3 a map, 60 seconds apart','LEVEL 2: 4 a map','LEVEL 3: 5 a map, 45 seconds apart'],
+  decoy:['A false Minotaur walks the hall for 6 seconds. Every 25 seconds','LEVEL 2: it walks for 9 seconds','LEVEL 3: two step out, every 18 seconds'],
+};
+// Hunter Mode: the level of a trick is 1 plus its upgrade boons ('up_<id>' in hunterBoons)
+function hunterTrickLv(id){ return Math.min(TRICK_MAX_LV,1+hunterBoons.filter(b=>b==='up_'+id).length); }
+// The one upgrade a boon screen offers: a trick, by chance, that is not yet at its top level (null when all are)
+function hunterTrickOffer(){
+  const open=TRICK_ORDER.filter(id=>hunterTrickLv(id)<TRICK_MAX_LV); if(!open.length) return null;
+  const id=open[Math.floor(Math.random()*open.length)], lv=hunterTrickLv(id)+1;
+  return {id:'up_'+id,icon:MINO_TRICKS[id].icon,name:MINO_TRICKS[id].name+' '+(lv===2?'II':'III'),desc:TRICK_UP[id][lv-1].replace(/^LEVEL \d: /,'')};
+}
 function trickDef(E,id){ const t=MINO_TRICKS[id]; return t?t.lv[trickLv(E,id)-1]:null; }
 function trickHas(E,id){ return !!(E&&E.abil&&E.abil[id]&&MINO_TRICKS[id]); }
 function trickBox(E,id){ const S=E._trk||(E._trk={}); return S[id]||(S[id]={used:0,until:0,ready:0}); }
@@ -4448,8 +4468,9 @@ function vsBuy(id){
     const it=SHOP_ITEMS.find(i=>i.id===id); if(!it||VS_ADV_SHOP.indexOf(id)<0||me.perks[id]||me.gold<it.cost) return false;
     me.gold-=it.cost; me.perks[id]=true;
   } else {
-    const a=VS_ABIL.find(x=>x.id===id); if(!a||me.abil[id]||me.gold<a.cost) return false;
-    me.gold-=a.cost; me.abil[id]=true;
+    const a=VS_ABIL.find(x=>x.id===id); if(!a||me.gold<a.cost) return false;
+    if(MINO_TRICKS[id]){ const lv=(me.abil[id]|0); if(lv>=TRICK_MAX_LV) return false; me.gold-=a.cost; me.abil[id]=lv+1; } // a trick bought again is its next level
+    else { if(me.abil[id]) return false; me.gold-=a.cost; me.abil[id]=true; }
   }
   gold=me.gold; try{ playSound('cha_ching',0.7); }catch(e){}
   return true;
@@ -4544,8 +4565,9 @@ function vsStop(){
     for(const k of Object.keys(VS_KIND_ROUND)){ const open=VS_KIND_ROUND[k]<=VS.round+1, v=VARIANTS[k], sel=me.kind===k;
       h+='<button id="vsKind_'+k+'" style="'+VS_BTN+(sel?'border-color:#80e860;':open?'':'opacity:.4;')+'">'+headHTML(k,14)+' '+vsEsc(v.name)+(sel?' <span style="color:#80e860">CHOSEN</span>':open?'':' <span style="color:#9d9070">OPENS IN ROUND '+VS_KIND_ROUND[k]+'</span>')+'<br><span style="font-size:8px;color:#9d9070;">'+vsEsc(v.desc)+'</span></button>'; }
     h+='<div style="font-size:9px;letter-spacing:2px;color:#cdb978;margin:6px 0 4px;">ABILITIES</div>';
-    for(const a of VS_ABIL){ const own=!!me.abil[a.id];
-      h+='<button id="vsBuy_'+a.id+'" style="'+VS_BTN+(own?'border-color:#80e860;':me.gold<a.cost?'opacity:.45;':'')+'">'+a.icon+' '+vsEsc(a.name)+' <span style="color:var(--gold)">'+(own?'BOUGHT':a.cost)+'</span><br><span style="font-size:8px;color:#9d9070;">'+vsEsc(a.desc)+'</span></button>'; }
+    for(const a of VS_ABIL){ const own=!!me.abil[a.id], trk=!!MINO_TRICKS[a.id], lv=trk?(me.abil[a.id]|0):0, top=trk&&lv>=TRICK_MAX_LV;
+      const tag=trk?(top?'LEVEL 3':lv?'LEVEL '+lv+' · NEXT '+a.cost:a.cost):(own?'BOUGHT':a.cost), line=trk&&lv&&!top?TRICK_UP[a.id][lv]:a.desc;
+      h+='<button id="vsBuy_'+a.id+'" style="'+VS_BTN+(own?'border-color:#80e860;':'')+(((trk&&!top)||!own)&&me.gold<a.cost?'opacity:.45;':'')+'">'+a.icon+' '+vsEsc(a.name)+' <span style="color:var(--gold)">'+tag+'</span><br><span style="font-size:8px;color:#9d9070;">'+vsEsc(line)+'</span></button>'; }
   }
   h+='</div><button id="vsNext" style="margin-top:8px;">START ROUND '+(VS.round+1)+'</button>'+
      '<button id="vsQuit" style="margin-top:4px;padding:6px 16px;background:transparent;border:1px solid var(--dim);color:var(--dim);font-family:\'Cinzel\',serif;font-size:9px;letter-spacing:2px;cursor:pointer;border-radius:3px;">LEAVE THE MATCH</button>';
