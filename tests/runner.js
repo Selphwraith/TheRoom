@@ -56,7 +56,7 @@ const FILES = [
   'shop_sounds.test.js',
   'aiming.test.js',
   'variant_unlocks.test.js',
-  'hunter_no_fog.test.js', 'hunter_retry.test.js', 'mino_tricks.test.js', 'mino_rubble.test.js', 'load_veil.test.js',
+  'hunter_no_fog.test.js', 'hunter_retry.test.js', 'mino_tricks.test.js', 'mino_rubble.test.js', 'mino_decoy.test.js', 'load_veil.test.js',
   'hunter_head_icons.test.js',
   'sound_cutoff.test.js',
   'trap_rooms.test.js',
