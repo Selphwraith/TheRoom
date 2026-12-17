@@ -2801,10 +2801,11 @@ Alex's rule: in versus the key always lies inside a trap room. His answers (16 D
 - **Finding it.** The room's walls are plain to see, so "find it" means walking the maze until the room comes into sight. A bot that sees the room tells the team, as with the exit; a person who sees it is not announced (he can lead the team there or go himself).
 - **The Minotaur side.** A person steering a Minotaur sees the whole maze, so he sees the room, and a one tile door is a choke point of exactly the kind Alex has just ruled out for the exit. See question 1.
 
-**Open questions for Alex.**
+**Alex's answers (16 Dec 2026, second round).**
 
-1. **One room, or two with the key in one?** With one room every Minotaur knows where the key is from the first second and can wait at its only door. Proposed: **two rooms**, the key in one and gold in the other, and nothing tells a Minotaur which. The rule that a Minotaur standing in one place for 25 seconds turns weary and slow already works against waiting at a door.
-2. **May the room hold gold as well as the key?** Proposed: no, the key is the prize; gold is what the other room holds.
+1. **Two rooms, the key in one.** The other holds gold, and nothing tells a Minotaur which is which.
+2. **The key's room holds no gold.** The key is the prize.
+3. He added: "Other traps can be randomly distributed as well." Read as: beside the two rooms, a versus maze may hold more trap rooms at random, as a main game maze does. **Still to settle with him:** which kinds (proposed: the same three walk-through kinds only, so no puzzle room seals an adventurer in with four Minotaurs about) and how many (proposed: none or one more, since two rooms and the fair start rules already ask a lot of a 71 by 55 maze).
 
 **Build order.**
 
