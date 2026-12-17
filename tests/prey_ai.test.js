@@ -19,7 +19,7 @@ function hunt(seed) {
 // a floor square n steps along an open line from the adventurer, with line of sight: [r,c] or null
 const LINE = `(function(pl,n){ for(const v of [[0,1],[0,-1],[1,0],[-1,0]]){ let ok=true; for(let i=1;i<=n;i++){ if(!pwk(pl.r+v[0]*i,pl.c+v[1]*i)) ok=false; } if(ok) return [pl.r+v[0]*n,pl.c+v[1]*n]; } return null; })`;
 // put the adventurer somewhere with a straight run of n floor squares
-const PLACE = `(function(pl,n){ for(let r=2;r<ROWS-2;r++) for(let c=2;c<COLS-2-n;c++){ let ok=true; for(let i=0;i<=n;i++) if(!pwk(r,c+i)||(r===EXIT.r&&c+i===EXIT.c)) ok=false; if(ok&&Math.abs(r-EXIT.r)+Math.abs(c-EXIT.c)>25){ pl.r=r;pl.c=c;pl.rx=tx(c);pl.ry=ty(r); return true; } } return false; })`;
+const PLACE = `(function(pl,n){ for(let r=2;r<ROWS-2;r++) for(let c=2;c<COLS-2-n;c++){ let ok=true; for(let i=0;i<=n;i++) if(!pwk(r,c+i)||(r===EXIT.r&&c+i===EXIT.c)||trapRoomNear(r,c+i,1)) ok=false; if(ok&&Math.abs(r-EXIT.r)+Math.abs(c-EXIT.c)>25){ pl.r=r;pl.c=c;pl.rx=tx(c);pl.ry=ty(r); return true; } } return false; })`;
 
 test('wits: a bot sees the floor in its line of sight and not what is behind a wall', () => {
   const g = versus(701);
@@ -43,7 +43,7 @@ test('wits: a thing lying in sight is remembered, and forgotten when it is seen 
 test('wits: a bot walks to gold it has seen and the gold goes into its own purse for the merchant', () => {
   const g = versus(703);
   assert(g.eval('var B=players[1]; ' + PLACE + '(B,5)'), 'a straight run');
-  g.eval('items.length=0; powerupItems.length=0; B.wits=null; var G={r:B.r,c:B.c+4,type:"gold",def:GOLD_DEF,amount:60}; items.push(G);');
+  g.eval('items.length=0; powerupItems.length=0; B.wits=null; var G={r:B.r,c:B.c+4,type:"gold",def:GOLD_DEF,amount:60}; items.push(G); players.forEach(p=>{ if(p!==B&&p!==ME) p.bot=false; });'); // (the team may start beside this run: only B fetches)
   const mine = g.eval('gold'), purse = g.eval('B.vs.gold');
   for (let i = 0; i < 250 && g.eval('items.indexOf(G)>=0'); i++) g.tick(16);
   assert(g.eval('items.indexOf(G)<0'), 'it fetched the gold');
