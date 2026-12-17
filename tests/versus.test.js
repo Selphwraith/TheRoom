@@ -139,7 +139,12 @@ test('versus: steering a Minotaur, I see an adventurer only inside the notice di
   assert(g.eval('!losOn()||losSees(0,0)===true'), 'no fog for a Minotaur');
   g.eval('var _fills=0; var _cg=ctx.createRadialGradient; ctx.createRadialGradient=function(){ _fills++; return _cg.apply(ctx,arguments); }; drawExit();');
   assertEq(g.eval('_fills'), 0, 'the exit is not drawn for a Minotaur who has not found it');
-  g.eval('VS.minoKnows=true; drawExit();'); assert(g.eval('_fills>0'), 'drawn once the pack has found it');
+  // standing on it does not give it away, to the person or to the bots
+  g.eval('VS.t=VS_HEAD_MS+1; for(const e of enemies){ e.r=EXIT.r; e.c=EXIT.c; e.rx=tx(e.c); e.ry=ty(e.r); e.stunned=true; e.stunTimer=9e9; }');
+  for (let i = 0; i < 60; i++) g.tick(16);
+  assertEq(g.eval('VS.minoKnows'), false, 'a Minotaur on the exit does not find it');
+  g.eval('_fills=0; drawExit();'); assertEq(g.eval('_fills'), 0, 'and it is still not drawn');
+  assert(g.eval('!!VS.disc&&VS.disc.rad>=6'), 'the hint disc is all they have');
 });
 
 test('versus: a Minotaur that stays in one place for 25 s turns weary and slow, and recovers by moving on', () => {
