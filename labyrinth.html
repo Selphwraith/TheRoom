@@ -445,6 +445,9 @@ canvas{display:block}
 #shopBtns button:hover{background:rgba(201,168,76,.12);}
 #shopBtns button.skip{border-color:var(--dim);color:var(--dim);}
 #shopBtns button.skip:hover{background:rgba(255,255,255,.05);}
+.savedNote{font-size:8px;letter-spacing:2px;color:var(--dim);text-align:center;line-height:1.7;max-width:300px;margin:8px auto 0;}
+#shopSaved{padding-bottom:22px;}
+.quitSmall{padding:6px 18px;background:transparent;border:1px solid rgba(255,255,255,.2);color:var(--dim);font-family:'Cinzel',serif;font-size:9px;letter-spacing:3px;cursor:pointer;border-radius:3px;}
 #scoreDisplay{font-size:10px;letter-spacing:2px;color:var(--gold);}
 /* Splash screen — z-index 2000, on top of everything */
 #splashOv{position:fixed;inset:0;z-index:2000;background:#0a0806;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:opacity .6s;}
@@ -915,7 +918,7 @@ html.ph #defuseLabel,html.ph #hideLabel,html.ph #digLabel,html.ph #defuseCountdo
   <h2>LEVEL UP</h2>
   <p class="luSub">Tap one to select it, then confirm</p>
   <div id="levelUpCards"></div>
-  <div id="levelUpBar"><div id="levelUpMsg"></div><button id="levelUpGo">CONFIRM UPGRADE</button></div>
+  <div id="levelUpBar"><div id="levelUpMsg"></div><button id="levelUpGo">CONFIRM UPGRADE</button><button id="levelUpQuit" class="quitSmall">QUIT TO TITLE</button><div class="savedNote" style="margin-top:0">PROGRESS SAVED. CONTINUE BRINGS YOU BACK TO THIS LEVEL UP.</div></div>
 </div>
 <div id="ov">
   <div class="rune">🏛️</div>
@@ -961,6 +964,8 @@ html.ph #defuseLabel,html.ph #hideLabel,html.ph #digLabel,html.ph #defuseCountdo
     <button id="shopEnter">ENTER HORNFALL</button>
     <button id="shopSkip" class="skip">SKIP SHOP</button>
   </div>
+  <button id="shopQuit" class="quitSmall" style="margin-top:12px;">QUIT TO TITLE</button>
+  <div id="shopSaved" class="savedNote">PROGRESS SAVED. CONTINUE BRINGS YOU BACK TO THE MERCHANT WITH WHAT YOU BOUGHT.</div>
 </div>
 <div id="powerupBar"></div>
 <div id="weaponHUD"></div>
@@ -2304,6 +2309,7 @@ function loadProfiles(){
       // Migration: gold splits from score — seed a bounded starter purse
       if(typeof p.gold!=='number'||isNaN(p.gold)) p.gold=Math.min(p.score||0,500);
       if(typeof p.atMerchant!=='boolean') p.atMerchant=false;
+      if(p.shopPending&&typeof p.shopPending!=='object') delete p.shopPending;
       if(!Array.isArray(p.stash)) p.stash=[];
       p.stash=p.stash.filter(s=>typeof s==='string'||(s&&typeof s==='object'&&typeof s.t==='string'));
       if(!p.permPerks||typeof p.permPerks!=='object') p.permPerks={};
@@ -3483,7 +3489,8 @@ function endHunter(win,reason){
       (savedDepth>0?`<br><span style="font-size:9px;letter-spacing:1px">DEPTH ${savedDepth+1} · TOTAL ${savedCumScore} pts</span>`:'')+
       `<br><span style="font-size:9px;color:rgba(201,168,76,.7);letter-spacing:2px">${headHTML(cls.id,12)} CLASS BEST: ${best}</span></p>`+
       `<button id="btnHuntContinue" style="background:rgba(210,90,90,.15);border:1px solid rgba(210,90,90,.7);color:#e8a0a0;font-family:'Cinzel',serif;font-size:11px;letter-spacing:3px;padding:9px 20px;cursor:pointer;border-radius:3px;margin-bottom:0;">CONTINUE HUNT ▶ DEPTH ${savedDepth+2}</button>`+
-      `<button id="btnHuntTitle" style="margin-top:6px;padding:7px 20px;background:transparent;border:1px solid rgba(255,255,255,.2);color:var(--dim);font-family:'Cinzel',serif;font-size:9px;letter-spacing:3px;cursor:pointer;border-radius:3px;">RETURN TO TITLE</button>`;
+      `<button id="btnHuntTitle" style="margin-top:6px;padding:7px 20px;background:transparent;border:1px solid rgba(255,255,255,.2);color:var(--dim);font-family:'Cinzel',serif;font-size:9px;letter-spacing:3px;cursor:pointer;border-radius:3px;">RETURN TO TITLE</button>`+
+      `<div class="savedNote">SCORE SAVED TO THE CLASS BOARD. QUITTING ENDS THIS HUNT.</div>`;
     const goReturn=()=>{ ov.style.display='none'; buildTitleScreen(); document.getElementById('ov').style.display='flex'; };
     const goContinue=()=>{
       // restore session state and re-enter hunter isolation for the next round
@@ -3555,7 +3562,11 @@ function openHunterBoon(onPick){
     `<div class="rune">${headHTML(hunterClass,44)}</div>`+
     `<h2>CHOOSE A BOON</h2>`+
     `<p style="font-size:9px;letter-spacing:2px;color:var(--dim)">DEPTH ${hunterDepth+2} UPGRADE — PICK ONE</p>`+
-    pool.map(b=>`<button class="hboon" data-id="${b.id}" style="${btnStyle}">${b.icon} ${b.name}<br><span style="font-size:8px;color:#9a8a6a;letter-spacing:1px">${b.desc}</span></button>`).join('');
+    pool.map(b=>`<button class="hboon" data-id="${b.id}" style="${btnStyle}">${b.icon} ${b.name}<br><span style="font-size:8px;color:#9a8a6a;letter-spacing:1px">${b.desc}</span></button>`).join('')+
+    `<button id="btnBoonQuit" style="margin-top:10px;padding:6px 18px;background:transparent;border:1px solid rgba(255,255,255,.2);color:var(--dim);font-family:'Cinzel',serif;font-size:9px;letter-spacing:3px;cursor:pointer;border-radius:3px;">QUIT TO TITLE</button>`+
+    `<div class="savedNote">SCORE SAVED TO THE CLASS BOARD. QUITTING ENDS THIS HUNT.</div>`;
+  { const q=document.getElementById('btnBoonQuit'), go=e=>{ if(e&&e.preventDefault) e.preventDefault(); ov.style.display='none'; try{ setGameControlsActive(false); }catch(_e){} phase='MENU'; buildTitleScreen(); document.getElementById('ov').style.display='flex'; };
+    q.addEventListener('click',go); q.addEventListener('touchend',go,{passive:false}); }
   document.querySelectorAll('.hboon').forEach(btn=>{
     const pick=()=>{
       const id=btn.getAttribute('data-id');
@@ -5537,7 +5548,7 @@ function clearProgress(){
     const p=getActiveProfile();
     if(p){
       p.score=0;p.totalRuns=0;p.tier=1;p.highScore=0;
-      p.gold=0;p.stash=[];p.atMerchant=false;p.permPerks={};
+      p.gold=0;p.stash=[];p.atMerchant=false;delete p.shopPending;delete p.levelUpDue;p.permPerks={};
       p.warden={mines:0,stuns:0,defuses:0,still:0,move:0,fast:0,n:0};
       p.ghosts={};
       saveProfiles();
@@ -5909,6 +5920,7 @@ function openLevelUp(onDone){
     // Achievement: perk stack progress
     achSet('perk_'+perk.id, permPerks[perk.id]);
     checkCompositeAchievements();
+    { const _lp=getActiveProfile(); if(_lp) delete _lp.levelUpDue; }
     syncProfileFromGame(); saveProfiles();
     ov.style.display='none';
     onDone();
@@ -8769,7 +8781,10 @@ function showTutorialOffer(){
 // What the title screen's start button does once the offer is out of the way
 function enterFromTitle(){
   if(hasRunSave()) restoreRun();
-  else if(getActiveProfile()&&getActiveProfile().atMerchant) openShop();
+  else if(getActiveProfile()&&getActiveProfile().atMerchant){
+    shopPendingRestore();
+    if(getActiveProfile().levelUpDue) openLevelUp(()=>openShop()); else openShop();
+  }
   else initGame();
 }
 // The map. Rects are [r0,c0,r1,c1] inclusive; gates are wall cells that open as lessons are done.
@@ -11581,7 +11596,7 @@ function initGame(){
   _runGoldEarned=0;_runEnteredVault=false;_runMaxStillMs=0;_runCarriedNoisemaker=false;_contractReport=[];_runTrapClears=0;_runTrapLight=0;_runTrapClean=0;_runTrapLog=[];_loudAcc=0;_loudX=null;_loudY=null;
   _runStartTs=performance.now();
   clearRunSave(); // a fresh run invalidates any suspended one
-  try{const _bp=getActiveProfile();if(_bp&&_bp.atMerchant){_bp.atMerchant=false;saveProfiles();}}catch(e){}
+  try{const _bp=getActiveProfile();if(_bp&&(_bp.atMerchant||_bp.shopPending||_bp.levelUpDue)){_bp.atMerchant=false;delete _bp.shopPending;delete _bp.levelUpDue;saveProfiles();}}catch(e){}
   pauseOpen=false; try{document.getElementById('pauseOv').style.display='none';}catch(e){}
   // Quit-to-title disables the touch controls (setGameControlsActive(false) in
   // pbQuit) and only the profile-select path re-enabled them — every run start
@@ -14046,6 +14061,7 @@ function openShop(preserveScroll){
   setupReplayUI();
   ov.style.display='flex';
   ov.scrollTop=keep;
+  shopPendingStore(); try{ saveProfiles(); }catch(e){} // what is bought stays bought, even if the page is closed here
 }
 
 // ── Merchant Contracts (shop UI) ───────────────────────────────────────
@@ -16635,6 +16651,36 @@ function quitToTitleAfterRun(){
   buildTitleScreen();
   document.getElementById('ov').style.display='flex';
 }
+// QUIT TO TITLE from the merchant or the level up before it. Saves first, so CONTINUE comes back to the same window:
+// the purse, the perks bought for the next run and the stash picks (they are not in the run save), and a level up not yet taken.
+function shopPendingStore(){
+  try{ const p=getActiveProfile(); if(!p) return; p.shopPending={perks:Object.assign({},pendingPerks),loadout:pendingLoadout.slice()}; }catch(e){}
+}
+function shopPendingRestore(){
+  try{
+    const p=getActiveProfile(), sp=p&&p.shopPending; if(!sp||typeof sp!=='object') return;
+    pendingPerks={};
+    if(sp.perks&&typeof sp.perks==='object') for(const k of Object.keys(sp.perks)){ if(sp.perks[k]&&SHOP_ITEMS.some(i=>i.id===k)) pendingPerks[k]=true; }
+    const n=(p.stash||[]).length;
+    pendingLoadout=Array.isArray(sp.loadout)?sp.loadout.filter(i=>Number.isInteger(i)&&i>=0&&i<n).slice(0,2):[];
+  }catch(e){}
+}
+function quitToTitleFromMerchant(atLevelUp){
+  try{ stopReplay(); const rc=document.getElementById('replayChk'); if(rc) rc.checked=false; }catch(e){}
+  try{
+    const p=getActiveProfile();
+    if(p){
+      if(atLevelUp) p.levelUpDue=true;
+      shopPendingStore();
+      p.atMerchant=true;
+      syncProfileFromGame(); saveProfiles();
+    }
+  }catch(e){}
+  pendingPerks={}; pendingLoadout=[]; pendingContracts=[]; // they live on the profile now, and must not leak into another profile
+  document.getElementById('shopOv').style.display='none';
+  document.getElementById('levelUpOv').style.display='none';
+  quitToTitleAfterRun();
+}
 function buildTitleScreen(){
   const ov=document.getElementById('ov');
   const tierCfg=getTier();
@@ -17486,6 +17532,8 @@ function gpStart(){ if(GP._raf||typeof requestAnimationFrame!=='function') retur
   document.getElementById('shopEnter').addEventListener('touchend',e=>{e.preventDefault();closeShop();});
   document.getElementById('shopSkip').addEventListener('click',()=>{pendingPerks={};pendingLoadout=[];pendingContracts=[];closeShop();});
   document.getElementById('shopSkip').addEventListener('touchend',e=>{e.preventDefault();pendingPerks={};pendingLoadout=[];pendingContracts=[];closeShop();});
+  { const _sq=document.getElementById('shopQuit'); _sq.addEventListener('click',()=>quitToTitleFromMerchant(false)); _sq.addEventListener('touchend',e=>{e.preventDefault();quitToTitleFromMerchant(false);},{passive:false});
+    const _lq=document.getElementById('levelUpQuit'); _lq.addEventListener('click',()=>quitToTitleFromMerchant(true)); _lq.addEventListener('touchend',e=>{e.preventDefault();quitToTitleFromMerchant(true);},{passive:false}); }
 })();
 
 try{
