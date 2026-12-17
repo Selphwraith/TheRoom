@@ -5791,6 +5791,7 @@ let pendingLoadout=[]; // stash indices selected to bring into the next run
 let pendingContracts=[];      // contract ids accepted at the merchant
 let runContracts=[];          // contracts active for the current run (evaluated on win)
 let _offeredContracts=[];     // the 2 ids the current shop visit is offering
+let _resumeOffers=false;       // set when CONTINUE restored a saved offer: the next shop draw keeps it instead of rolling
 let _runGoldEarned=0;         // gold picked up THIS run — multiplier contracts scale this
 let _runEnteredVault=false;   // Tomb Raider
 let _runMaxStillMs=0;         // Loud — longest motionless streak
@@ -14072,7 +14073,9 @@ function setupContractsUI(preserveScroll){
   if(dailyMode){ sec.style.display='none'; return; } // dailies take no contracts (G15)
   // Re-roll the 2 offered contracts only on a FRESH shop open — keep them across
   // buy/sell re-renders (openShop(true)) so acceptances and the offer stay put.
-  if(!preserveScroll || _offeredContracts.length!==2){
+  if(_resumeOffers&&_offeredContracts.length===2){ _resumeOffers=false; } // CONTINUE: the offer and what was accepted come back as they were
+  else if(!preserveScroll || _offeredContracts.length!==2){
+    _resumeOffers=false;
     let trapsOpen=false; try{ trapsOpen=Object.keys(trapKindsOpen()).length>0; }catch(e){}
     const pool=CONTRACTS.filter(c=>c.needs!=='traps'||trapsOpen).map(c=>c.id);
     for(let i=pool.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [pool[i],pool[j]]=[pool[j],pool[i]]; }
@@ -14100,6 +14103,7 @@ function setupContractsUI(preserveScroll){
       const i=pendingContracts.indexOf(id);
       if(i>=0) pendingContracts.splice(i,1); else pendingContracts.push(id);
       setupContractsUI(true); // re-render state, keep the offered set
+      shopPendingStore(); try{ saveProfiles(); }catch(_e){} // an accepted contract is saved at once
     };
     card.addEventListener('click',toggle);
     let _sx=0,_sy=0;
@@ -16654,7 +16658,7 @@ function quitToTitleAfterRun(){
 // QUIT TO TITLE from the merchant or the level up before it. Saves first, so CONTINUE comes back to the same window:
 // the purse, the perks bought for the next run and the stash picks (they are not in the run save), and a level up not yet taken.
 function shopPendingStore(){
-  try{ const p=getActiveProfile(); if(!p) return; p.shopPending={perks:Object.assign({},pendingPerks),loadout:pendingLoadout.slice()}; }catch(e){}
+  try{ const p=getActiveProfile(); if(!p) return; p.shopPending={perks:Object.assign({},pendingPerks),loadout:pendingLoadout.slice(),offers:_offeredContracts.slice(),contracts:pendingContracts.slice()}; }catch(e){}
 }
 function shopPendingRestore(){
   try{
@@ -16663,6 +16667,13 @@ function shopPendingRestore(){
     if(sp.perks&&typeof sp.perks==='object') for(const k of Object.keys(sp.perks)){ if(sp.perks[k]&&SHOP_ITEMS.some(i=>i.id===k)) pendingPerks[k]=true; }
     const n=(p.stash||[]).length;
     pendingLoadout=Array.isArray(sp.loadout)?sp.loadout.filter(i=>Number.isInteger(i)&&i>=0&&i<n).slice(0,2):[];
+    // the two contracts offered and the ones accepted: the same offer comes back, nothing is rolled again
+    const ok=id=>typeof id==='string'&&!!contractById(id);
+    if(Array.isArray(sp.offers)&&sp.offers.length===2&&sp.offers.every(ok)&&sp.offers[0]!==sp.offers[1]){
+      _offeredContracts=sp.offers.slice();
+      pendingContracts=(Array.isArray(sp.contracts)?sp.contracts:[]).filter(id=>ok(id)&&_offeredContracts.includes(id));
+      _resumeOffers=true;
+    }
   }catch(e){}
 }
 function quitToTitleFromMerchant(atLevelUp){
@@ -16672,11 +16683,12 @@ function quitToTitleFromMerchant(atLevelUp){
     if(p){
       if(atLevelUp) p.levelUpDue=true;
       shopPendingStore();
+      if(atLevelUp&&p.shopPending){ delete p.shopPending.offers; delete p.shopPending.contracts; } // the merchant has not been seen yet: its offer is rolled when it opens
       p.atMerchant=true;
       syncProfileFromGame(); saveProfiles();
     }
   }catch(e){}
-  pendingPerks={}; pendingLoadout=[]; pendingContracts=[]; // they live on the profile now, and must not leak into another profile
+  pendingPerks={}; pendingLoadout=[]; pendingContracts=[]; _offeredContracts=[]; _resumeOffers=false; // they live on the profile now, and must not leak into another profile
   document.getElementById('shopOv').style.display='none';
   document.getElementById('levelUpOv').style.display='none';
   quitToTitleAfterRun();
