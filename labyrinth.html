@@ -3572,6 +3572,7 @@ const VS_ROUNDS=4, VS_CLOCK_MS=360000, VS_GOLD_START=400, VS_GOLD_STOP=150, VS_G
 const VS_PTS={escape:100,first:20,close:60,capture:15,rescue:15,minoCapture:20};
 const VS_RESCUE_MS=3000, VS_LOST_MS=90000, VS_CRY_MS=6000;
 const VS_WEARY_MS=25000, VS_WEARY_R=6, VS_WEARY_RATE=0.7;
+const VS_MINO_FINDS=false; // the Minotaurs never find the exit, not even standing on it: they have the hint disc and nothing more (Alex, 16 Dec 2026: a known exit is too easy to hold)
 const VS_DISC_FRAC=0.25, VS_DISC_SHRINK=0.65, VS_GUESS_MS=30000;
 const VS_RUSH_MS=3000, VS_RUSH_CD=20000, VS_RUSH_RATE=1.5, VS_STONE_MS=10000, VS_PING_MS=3000;
 const VS_BOT_HEAR=9, VS_BOT_SKILL=0.8, VS_HEAD_MS=10000; // how sharp a bot adventurer is; how long the Minotaurs wait at the start
@@ -4012,7 +4013,7 @@ function vsTick(dt){
     if(!E.alive) continue;
     if(!E._wA||md(E.r,E.c,E._wA.r,E._wA.c)>VS_WEARY_R){ E._wA={r:E.r,c:E.c}; E._wT=0; E._weary=false; }
     else if(!E.stunned){ E._wT+=dt; if(E._wT>=VS_WEARY_MS&&!E._weary){ E._weary=true; try{ minoVoice(E,'growl'); }catch(e){} if(E===myE) try{ showToast('WEARY: MOVE ON OR STAY SLOW',2000); }catch(e){} } }
-    if(md(E.r,E.c,EXIT.r,EXIT.c)<=3&&!VS.minoKnows){ VS.minoKnows=true; _exitPathGen++; if(myE) try{ showToast('THE EXIT IS FOUND. GUARD IT IF YOU DARE',2600); }catch(e){} }
+    if(VS_MINO_FINDS&&md(E.r,E.c,EXIT.r,EXIT.c)<=3&&!VS.minoKnows){ VS.minoKnows=true; _exitPathGen++; if(myE) try{ showToast('THE EXIT IS FOUND. GUARD IT IF YOU DARE',2600); }catch(e){} }
     if(!E._human&&!E.stunned&&!E.moving&&E.state!=='LANE'&&E.vDef&&!E.vDef.wallBreaker&&VS.t>=VS_HEAD_MS&&minoChargeReady(E)){ const q=E._prey, lv=q&&playerIn(q)?vsLaneTo(E,q):null; if(lv){ faceEnemy(E,E.r+lv[0],E.c+lv[1]); laneCharge(E); } }
     if(!E._human&&E.abil&&E.abil.rush&&E.scentR>=0&&(E._rushReady||0)<=VS.t){ const q=E._prey; if(q&&playerIn(q)&&md(E.r,E.c,q.r,q.c)<=8) vsRush(E); }
   }
