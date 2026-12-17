@@ -311,7 +311,7 @@ test('priorities: once fleeing he keeps fleeing a little past the distance that 
 });
 
 test('stuck: a bot that pushes at a square for over a second without moving marks it shut and takes another way', () => {
-  const g = versus(770);
+  const g = versus(772);
   g.eval('var B=players[1]; ' + PLACE + '(B,6)');
   g.eval('usePlayer(B); B.wits=null; _preyThreatened=false; _preyExploreGoal=[B.r,B.c+5]; _preyExploreAt=performance.now()+1e6; _preyPath=[[B.r,B.c],[B.r,B.c+1],[B.r,B.c+2]]; _preyPathIdx=0; var _v=huntPreyInput();');
   assert(g.eval('_v.x>0.9'), 'he heads for the next square');
