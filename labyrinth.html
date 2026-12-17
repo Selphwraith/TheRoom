@@ -4399,6 +4399,50 @@ function minoStrike(E){
   }
   return null;
 }
+// ── A person's Minotaur with a crossbow (the Scout): where the bolt will go ──
+// It flies the way he faces, one of eight. If an adventurer he can see stands within MINO_AIM.CONE of that way, in reach and
+// with nothing between, the bolt is turned onto him (aim assist). The dotted line shows exactly what the button will do.
+const MINO_AIM={CONE:Math.PI*0.22, FROM:1.25, STEP:0.25}; // 40 degrees either side of the way he faces
+function minoRanged(E){ return !!(E&&E.weapon&&E.weapon.def&&E.weapon.def.proj); }
+function minoAimTargets(E){
+  if(hunterMode) return (P&&P.alive)?[P]:[];
+  const all=players.length>1?players:[P];
+  return all.filter(pl=>pl&&!pl.ghost&&playerIn(pl)&&!(vsMode&&VS&&VS.myMino===E&&!vsMinoSees(pl)));
+}
+function minoShotClear(sx,sy,ex,ey){
+  const d=Math.hypot(ex-sx,ey-sy), n=Math.max(1,Math.ceil(d/(T*MINO_AIM.STEP)));
+  for(let i=1;i<n;i++){ const x=sx+(ex-sx)*i/n, y=sy+(ey-sy)*i/n; if(!wk(Math.floor(y/T),Math.floor(x/T))) return false; }
+  return true;
+}
+function minoAim(E){
+  const dir=getDir8Enemy(E); let i=DIR8_NAMES.indexOf(dir); if(i<0) i=({right:0,down:2,left:4,up:6})[dir]||0;
+  const base=i*Math.PI/4, def=E.weapon.def, sx=E.rx-T*0.5, sy=E.ry-T*0.5, max=def.range*T*1.3; // from the middle of his body (as minoStrike)
+  let ang=base, lock=null, best=MINO_AIM.CONE;
+  for(const pl of minoAimTargets(E)){
+    const dx=pl.rx-sx, dy=pl.ry-sy, d=Math.hypot(dx,dy); if(d>max||d<T*0.3) continue;
+    let da=Math.atan2(dy,dx)-base; da=Math.atan2(Math.sin(da),Math.cos(da));
+    if(Math.abs(da)>best||!minoShotClear(sx,sy,pl.rx,pl.ry)) continue;
+    best=Math.abs(da); ang=base+da; lock=pl;
+  }
+  let x=sx, y=sy, wall=false; const cs=Math.cos(ang), sn=Math.sin(ang), step=T*MINO_AIM.STEP;
+  if(lock){ x=lock.rx; y=lock.ry; }
+  else for(let n=0;n<600;n++){ const nx=x+cs*step, ny=y+sn*step; if(!wk(Math.floor(ny/T),Math.floor(nx/T))){ wall=true; break; } x=nx; y=ny; if(Math.hypot(x-sx,y-sy)>max) break; }
+  return {ang:ang,lock:lock,x:x,y:y,wall:wall,sx:sx,sy:sy};
+}
+function drawMinoAimLine(){
+  if(!aimLineOn()||phase!=='PLAY') return;
+  const E=minoSideE(); if(!E||!E._human||E.alive===false||E.stunned||!minoRanged(E)) return;
+  const a=minoAim(E), len=Math.hypot(a.x-a.sx,a.y-a.sy), from=T*MINO_AIM.FROM; if(len<=from) return;
+  const cs=Math.cos(a.ang), sn=Math.sin(a.ang), wound=!(E.shootCooldown>0);
+  ctx.save(); ctx.lineCap='round';
+  ctx.strokeStyle='rgba('+(a.lock?'255,72,60':'255,236,170')+','+((a.lock?0.95:0.6)*(wound?1:0.4))+')'; ctx.fillStyle=ctx.strokeStyle;
+  ctx.lineWidth=Math.max(1.5,T*0.07)/viewZ*(a.lock?1.4:1);
+  ctx.setLineDash([T*0.16,T*0.2]); ctx.lineDashOffset=-(performance.now()/40)%(T*0.36);
+  ctx.beginPath(); ctx.moveTo(a.sx+cs*from,a.sy+sn*from); ctx.lineTo(a.x,a.y); ctx.stroke(); ctx.setLineDash([]);
+  if(a.lock){ ctx.lineWidth=Math.max(2,T*0.09)/viewZ; ctx.beginPath(); ctx.arc(a.lock.rx,a.lock.ry,T*(0.6+0.05*Math.sin(performance.now()/120)),0,Math.PI*2); ctx.stroke(); } // a ring on the adventurer it would hit
+  else { ctx.beginPath(); ctx.arc(a.x,a.y,T*0.11,0,Math.PI*2); if(a.wall) ctx.fill(); else ctx.stroke(); }
+  ctx.restore();
+}
 function minoSwing(E){
   if(!E||!E.alive||E.stunned||phase!=='PLAY') return false;
   const now=performance.now(); if((E._swingAt||-1e9)+MINO_SWING_MS/SETTINGS.pace>now) return false;
@@ -4408,11 +4452,9 @@ function minoSwing(E){
     if(id){ const row=(!E.weapon&&PX.frames(id,'punch'))?'punch':(PX.frames(id,'attack')?'attack':'punch'); pxEnemyAct(E,id,row,{rate:PX_E_ATTACK_RATE,dir:DIR8_NAMES.indexOf(dir)>=0?dir:null}); } }catch(e){}
   if(ranged){
     if(E.shootCooldown>0) return true; // the motion, but the crossbow is not wound yet
-    let i=DIR8_NAMES.indexOf(dir); if(i<0) i=({right:0,down:2,left:4,up:6})[dir]||0;
-    const ang=i*Math.PI/4;
+    const a=minoAim(E);
     try{ playSoundAt('bow_fire',0.7,0.08,E.r,E.c); }catch(e){}
-    fireProjectile(E.r,E.c,E.r+Math.round(Math.sin(ang)*8),E.c+Math.round(Math.cos(ang)*8),'enemy',E.weapon.def,(E.vDef&&E.vDef.dmg)||1);
-    projectiles[projectiles.length-1].byHand=true;
+    projectiles.push({x:a.sx,y:a.sy,ox:a.sx,oy:a.sy,angle:a.ang,speed:T*0.32,owner:'enemy',def:E.weapon.def,rangeMult:1,dmg:(E.vDef&&E.vDef.dmg)||1,byHand:true,assist:!!a.lock});
     E.shootCooldown=2000;
   } else {
     try{ playSoundAt('melee_swing',0.7,0.08,E.r,E.c); }catch(e){}
@@ -14684,7 +14726,7 @@ function update(dt){
 
     // ── Ranged shoot — blocked during shadow powerup ──
     const shadowActive=activePowerups.some(a=>a.type==='shadow');
-    if((!E._human||vsMode)&&(!vsMode||playerIn(P))&&!E.stunned&&!shadowActive&&E.weapon&&E.weapon.def.proj&&E.shootCooldown<=0){
+    if(!E._human&&(!vsMode||playerIn(P))&&!E.stunned&&!shadowActive&&E.weapon&&E.weapon.def.proj&&E.shootCooldown<=0){ // never a Minotaur a person steers, in any mode: his shot is the attack button (minoSwing)
       const dToP=md(E.r,E.c,P.r,P.c);
       if(dToP<=E.weapon.def.range&&hasLOS(E.r,E.c,P.r,P.c)){
         playSoundAt('bow_fire',0.7,0.08,E.r,E.c);
@@ -15085,6 +15127,7 @@ function drawAll(){
   for(const E of enemies) if(E.alive&&onScreen(E.rx,E.ry,T*4)&&_seeE(E)){ drawMinotaur(E); trickDrawIcons(E); }
   decoyDraw(_seeE);
   drawAimLine();
+  drawMinoAimLine();
   if(multiOn()) drawOthers();
   if((P.alive||P.pxOver)&&!P.ghost&&!(vsMode&&P.out)) drawPlayer(); // dead with a death animation: he is drawn falling, then lying there
   ctx.restore();
