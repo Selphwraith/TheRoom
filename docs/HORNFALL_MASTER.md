@@ -238,7 +238,7 @@ weapon, LOS (`hasLOS :4203`), range, and cooldown fires, in practice only the Sc
 
 | Key | What | Written |
 |---|---|---|
-| `labyrinth_profiles` | per-profile: score, gold, totalRuns, tier, highScore, permPerks, stash, atMerchant | `saveProfiles()` on most transactions |
+| `labyrinth_profiles` | per-profile: score, gold, totalRuns, tier, highScore, permPerks, stash, atMerchant, shopPending (perks and stash picks bought at the merchant, not yet used), levelUpDue | `saveProfiles()` on most transactions |
 | `labyrinth_active_profile` | active id | profile switch |
 | `labyrinth_achievements` | **global** counters + unlocks (shared across profiles) | every unlock/`saveAchievements` |
 | `labyrinth_save` | legacy meta mirror (score/runs/tier/perks) | `saveProgress()` on win; read for title CONTINUE + one-time migration |
@@ -519,6 +519,7 @@ enemies) · Aegis rare (30%/run): +1 HP + haste ✅.
 | A person's Scout: aim line, aim assist, no automatic shot | `MINO_AIM`, `minoRanged`, `minoAimTargets`, `minoShotClear`, `minoAim`, `drawMinoAimLine`, the ranged part of `minoSwing`, the shot rule in the enemy loop (`!E._human`) | `tests/mino_aim.test.js` (8); a phone size screenshot; not played by a person |
 | Versus: the Minotaurs never find the exit | `VS_MINO_FINDS` (false), the find rule in the versus tick | `tests/versus.test.js` (the Minotaur sight test); not played by a person |
 | Versus: the key's room | `VS_ROOM`, `vsKeyRoomPick`, `vsKeyIntoRoom`, `vsRoomShut`, `vsRoomErrand`, `vsRoomEntry`, `vsRoomKeyTile`, `vsRoomHasKey`, `trapRoomsTickMulti`, `st.way` in the three builders, `st.fall.who`, the versus rules in `trapKindsOpen`, `trapRoomCount`, `trapWallLocked`, `lockTrapDoors`, `drawItems`, `Wits.of`, `Wits.value`, `Wits.look` | `tests/vs_rooms.test.js` (16); measured with bots (see MULTIPLAYER_DESIGN); a phone size screenshot; not played by a person |
+| Quit to title in the in-between windows | `quitToTitleFromMerchant`, `shopPendingStore`, `shopPendingRestore`, `enterFromTitle`, `p.shopPending`, `p.levelUpDue`, the `shopQuit`, `levelUpQuit` and `btnBoonQuit` buttons, `.savedNote` | `tests/quit_title.test.js` (8); phone size screenshots; not played by a person |
 | Minotaur tricks: upgrades (step 4 of 5) | `trickLv`, `TRICK_MAX_LV`, `TRICK_COST`, `TRICK_UP`, `hunterTrickLv`, `hunterTrickOffer`, boon ids `up_stalk`, `up_roar`, `up_rubble`, `up_decoy`, `vsBuy` | ✅ tests/mino_upgrades.test.js; not yet played by a person |
 | Minotaur tricks: decoy (step 3 of 5) | `MINO_TRICKS.decoy`, `DECOY`, `decoyLive`, `decoySend`, `decoyNext`, `decoyTick`, `decoyDraw`, `decoyAlpha`, `decoyFools`, `E._drawA` | ✅ tests/mino_decoy.test.js; seen in a browser, not yet played by a person |
 | Minotaur tricks: rubble (step 2 of 5) | `MINO_TRICKS.rubble`, `RUBBLE`, `rubbleCells`, `rubbleWhyNot`, `rubbleFall`, `rubbleChanged`, `rubbleClear`, `rubbleAt`, `rubbleDraw`, `grid._rubble`, `_digHand` | ✅ tests/mino_rubble.test.js; seen in a browser, not yet played by a person |
@@ -4314,6 +4315,13 @@ The machinery for dungeon trap rooms is in (`registerTrapKind`, `stampTrapRooms`
 - **CREDITS** button on the main menu (beside SETTINGS) and in SETTINGS, INFO: a screen listing every third party asset with author, source link, licence link, what it is used for and what was changed. The list is `CREDITS` in `labyrinth.html`; chapter `CREDITS_ATTRIBUTIONS` is the master list.
 - The ten Minotaur voice files are now real recordings, cut from "Monster Growls and Grunt" by LaurenPonder (CC BY 4.0). Tests: `tests/credits.test.js`.
 - The CREDITS screen now also credits the fonts (Cinzel and Cinzel Decorative, Natanael Gama, SIL OFL), under SOUND and FONT headings.
+
+#### Quit to title between rounds (17 Dec 2026)
+- **Where.** The merchant, the level up before it, and the Hunter boon pick each have a small **QUIT TO TITLE** button under the others, with a small note that says what is saved. The screens after a run (Escaped, Devoured) and Hunter's Prey caught screen already had one; Prey caught now carries the note too. Versus keeps LEAVE THE MATCH.
+- **Merchant and level up.** Quitting parks the profile at the merchant (`atMerchant`), so CONTINUE comes back to it. A level up not yet taken is kept (`p.levelUpDue`, set when you quit from it, cleared when you confirm or a run starts), so CONTINUE shows it before the merchant. Before this, quitting after a win lost the level up.
+- **What was bought is kept.** The gold spent was always saved, but the perks bought for the next run and the stash picks lived only in memory, so a quit or a closed page lost them. They are now on the profile (`p.shopPending`: `perks`, `loadout`), written each time the merchant draws and on quit, restored by `enterFromTitle` (unknown perk ids and stash picks that no longer exist are dropped) and cleared when a run starts or a new game wipes the save. Memory is emptied on quit, so they cannot leak into another profile. Accepted contracts are still re-offered on each visit and are free.
+- **Hunter boon.** The hunt is not saved between depths. What is saved is the score, which went to the class board when the prey was caught, and the note says so: "SCORE SAVED TO THE CLASS BOARD. QUITTING ENDS THIS HUNT."
+- Test: `tests/quit_title.test.js`.
 
 ### GAME_MODES
 
