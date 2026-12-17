@@ -90,6 +90,51 @@ test('quit: the Hunter caught screen also says the score is saved', () => {
   assert(/savedNote">SCORE SAVED TO THE CLASS BOARD/.test(caught));
 });
 
+test('quit: the two contracts offered and the ones accepted come back as they were, nothing is rolled again', () => {
+  for (const seed of [401, 402, 403, 404, 405, 406]) {
+    const g = createGame({ seed });
+    g.eval('openShop()');
+    const offers = g.eval('JSON.stringify(_offeredContracts)');
+    const first = JSON.parse(offers)[0];
+    // none accepted
+    click(g, 'shopQuit');
+    g.eval('enterFromTitle()');
+    assertEq(g.eval('JSON.stringify(_offeredContracts)'), offers, 'same offer, none accepted (seed ' + seed + ')');
+    assertEq(g.eval('pendingContracts.length'), 0);
+    // one accepted, then quit and continue twice
+    g.eval(`pendingContracts.push('${first}'); setupContractsUI(true); shopPendingStore();`);
+    for (let k = 0; k < 2; k++) {
+      click(g, 'shopQuit');
+      assertEq(g.eval('pendingContracts.length'), 0, 'memory is emptied on quit');
+      g.eval('enterFromTitle()');
+      assertEq(g.eval('JSON.stringify(_offeredContracts)'), offers, 'same offer again');
+      assertEq(g.eval('JSON.stringify(pendingContracts)'), JSON.stringify([first]), 'and it is still accepted');
+    }
+    assert(g.eval(`Array.from(document.getElementById('contractGrid').children).some(c=>/✓/.test(c.innerHTML||''))`), 'drawn as accepted');
+    g.eval('closeShop()');
+    assertEq(g.eval('JSON.stringify(runContracts.map(c=>c.id))'), JSON.stringify([first]), 'the run takes the accepted contract');
+  }
+});
+
+test('quit: accepting a contract is saved at once, and a bad saved offer is rolled fresh', () => {
+  const g = createGame({ seed: 410 });
+  g.eval('openShop()');
+  const id = g.eval('_offeredContracts[1]');
+  g.eval(`document.getElementById('contractGrid').children[1].dispatch('click')`);
+  assertEq(g.eval('JSON.stringify(getActiveProfile().shopPending.contracts)'), JSON.stringify([id]), 'saved when tapped');
+  g.eval(`getActiveProfile().shopPending.offers=['nope','nada']; quitToTitleFromMerchant(false); enterFromTitle();`);
+  assertEq(g.eval('_offeredContracts.length'), 2, 'rolled a fresh pair');
+  assert(g.eval('_offeredContracts.every(i=>!!contractById(i))'), 'real contracts');
+});
+
+test('quit: quitting from the level up stores no offer, so the merchant rolls when it first opens', () => {
+  const g = createGame({ seed: 411 });
+  g.eval(`_offeredContracts=['loud','dark']; openLevelUp(()=>openShop())`);
+  click(g, 'levelUpQuit');
+  assertEq(g.eval('getActiveProfile().shopPending.offers===undefined'), true);
+  assertEq(g.eval('_offeredContracts.length'), 0, 'memory is empty too');
+});
+
 test('quit: nothing new that is written has an em or en dash', () => {
   const block = src.slice(src.indexOf('function shopPendingStore'), src.indexOf('function buildTitleScreen'));
   assert(!/[\u2013\u2014]/.test(block), 'helpers');
