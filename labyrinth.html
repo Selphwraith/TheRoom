@@ -2877,7 +2877,7 @@ const Wits={
     for(const [ref,e] of w.seen){
       const gone=(e.kind==='pu'?powerupItems:items).indexOf(ref)<0;
       const inView=Math.abs(e.r-pl.r)<=R&&Math.abs(e.c-pl.c)<=R&&hasLOS(pl.r,pl.c,e.r,e.c);
-      if((gone&&inView)||now-e.t>keep) w.seen.delete(ref); // he sees it is gone, or he has forgotten it
+      if((gone&&inView)||(now-e.t>keep&&e.type!=='exitkey')) w.seen.delete(ref); // he sees it is gone, or he has forgotten it
     }
   },
   // What a thing is worth to this adventurer (0: leave it)
@@ -2898,6 +2898,11 @@ const Wits={
     const there=e=>(e.kind==='pu'?powerupItems:items).indexOf(e.ref)>=0;
     if(w.loot&&w.seen.has(w.loot.ref)&&there(w.loot)&&safe(w.loot)&&Wits.value(pl,w.loot)>0) return w.loot;
     w.loot=null;
+    if(vsMode&&exitLocked&&!doorOpen()){ // the key: the whole team knows of it once one of them has seen it, and the nearest free one fetches it however far
+      let ke=null; for(const q of players){ if(!q.wits||!q.wits.seen) continue; for(const e of q.wits.seen.values()) if(e.type==='exitkey'&&items.indexOf(e.ref)>=0) ke=e; }
+      if(ke&&safe(ke)){ const mine=Math.abs(ke.r-pl.r)+Math.abs(ke.c-pl.c);
+        if(!players.some(q=>q!==pl&&q.bot&&playerIn(q)&&Math.abs(ke.r-q.r)+Math.abs(ke.c-q.c)<mine)){ const pth=astar(pl.r,pl.c,ke.r,ke.c,null,false,1); if(pth&&pth.length>=2){ if(!w.seen.has(ke.ref)) w.seen.set(ke.ref,ke); w.loot=ke; return ke; } } }
+    }
     let maxSteps=WITS.LOOT_STEPS+preySkill()*WITS.LOOT_STEPS_SKILL; if(exitKnown) maxSteps*=WITS.LOOT_EXIT_FRAC;
     let best=null,bs=0;
     for(const e of w.seen.values()){
@@ -3175,7 +3180,7 @@ const Wits={
       } else if(it.type==='pickaxe'){
         if(!(pl.perks&&pl.perks.pickaxe)){ items.splice(idx,1); pl.perks=pl.perks||{}; pl.perks.pickaxe=true; w.taken.push('pickaxe'); Wits.say('THE PREY TOOK A PICKAXE'); try{ playSoundAt('pickup',0.6,0,pl.r,pl.c,12); }catch(e){} }
       } else if(it.type==='exitkey'){
-        if(!hunterMode){ items.splice(idx,1); pl.hasExitKey=true; w.taken.push('exitkey'); try{ playSoundAt('pickup',0.8,0,pl.r,pl.c,12); exitDoorUnlockSound(); }catch(e){} }
+        if(!hunterMode){ items.splice(idx,1); pl.hasExitKey=true; vsKeyTaken(pl); w.taken.push('exitkey'); try{ playSoundAt('pickup',0.8,0,pl.r,pl.c,12); exitDoorUnlockSound(); }catch(e){} }
       } else if(WEAPONS[it.type]&&pl.weapons.length<WITS.MAX_WEAPONS){
         const nw={...it}; items.splice(idx,1); pl.weapons.push(nw);
         for(let i=0;i<5;i++){ if(!pl.hotbar[i]){ pl.hotbar[i]=nw; break; } }
@@ -3256,7 +3261,8 @@ function huntPreyInput(){
   const _thr=5+Math.round(skill*4);
   const threatened=(knownDist<=_thr||(P._fleeing&&knownDist<=_thr+WITS.FLEE_STICK))&&!(E&&E.stunned&&E.stunTimer>1200); // he has put it down: he walks, he does not flee
   P._fleeing=threatened;
-  P._wantRun=threatened||(_preyFoundExit&&Math.abs(P.r-EXIT.r)+Math.abs(P.c-EXIT.c)<=RUN.BOT_EXIT); // he runs for his life, and for the last squares to the exit
+  const _exitGo=_preyFoundExit&&(!vsMode||doorOpen()); // versus: the exit is worth walking to only once the team holds the key
+  P._wantRun=threatened||(_exitGo&&Math.abs(P.r-EXIT.r)+Math.abs(P.c-EXIT.c)<=RUN.BOT_EXIT); // he runs for his life, and for the last squares to the exit
   // every walk that is not a flight still goes around the Minotaurs he knows of (versus)
   const _avoid=(vsMode&&_kn&&_kn.length)?((nr,nc)=>{ let c=0; for(const m of _kn){ const dd=Math.abs(nr-m.r)+Math.abs(nc-m.c); if(dd<7) c+=(7-dd)*9; } return c; }):null;
   if(vsMode&&VS&&VS.exitFound&&!_preyFoundExit){ _preyFoundExit=true; _preyPath=[]; _preyPlanAt=0; } // the team shares the find
@@ -3271,7 +3277,7 @@ function huntPreyInput(){
   const _known=vsMode?(_kn||[]).map(m=>[m.r,m.c]):(recentlySeen?[[_preyKnownER,_preyKnownEC]]:[]);
   if(!Wits.of(P).map[P.r*COLS+P.c]) Wits.look(P); // his first look about
   Wits.pickup(P); // whatever lies under his feet is his (a bot can start on a prize, and pickup only runs when he steps)
-  const _loot=(!threatened&&!_resc)?Wits.loot(P,_preyFoundExit,_known):null;
+  const _loot=(!threatened&&!_resc)?Wits.loot(P,_exitGo,_known):null;
   if(threatened){
     // Flee — routes to exit preferring gaps the 2×2 hunter can't follow
     if(now-_preyPlanAt>400||!_preyPath.length||_preyThreatened!==true){
@@ -3293,7 +3299,7 @@ function huntPreyInput(){
       _preyPlanAt=now; _preyPathIdx=0; _preyThreatened='l'; P._lootRef=_loot.ref;
       if(_preyPath.length<2){ const _w=Wits.of(P); _w.seen.delete(_loot.ref); _w.loot=null; P._lootRef=null; _preyPath=[]; _preyThreatened=null; } // no way to it (or it is under his feet): forget it and go on, never stand still on it
     }
-  } else if(_preyFoundExit){
+  } else if(_exitGo){
     // Knows where exit is — route there with occasional pause
     if(now-_preyPlanAt>600||!_preyPath.length||_preyThreatened!==false){
       if(Math.random()<0.06*skill){
@@ -3569,6 +3575,11 @@ const VS_WEARY_MS=25000, VS_WEARY_R=6, VS_WEARY_RATE=0.7;
 const VS_DISC_FRAC=0.25, VS_DISC_SHRINK=0.65, VS_GUESS_MS=30000;
 const VS_RUSH_MS=3000, VS_RUSH_CD=20000, VS_RUSH_RATE=1.5, VS_STONE_MS=10000, VS_PING_MS=3000;
 const VS_BOT_HEAR=9, VS_BOT_SKILL=0.8, VS_HEAD_MS=10000; // how sharp a bot adventurer is; how long the Minotaurs wait at the start
+// A fair start (16 Dec 2026): the adventurers start VS_EXIT_MIN to VS_EXIT_MAX steps from the exit (further, and the only
+// floor as far away as that is beside them), and every Minotaur starts as
+// many steps from it as they do, give or take VS_EXIT_TOL of the way (never less than VS_EXIT_TOL_MIN steps of leeway)
+const VS_KEY_FAR=60, VS_KEY_MINO=10; // the key: at least this long a walk from the adventurers' start and from the exit, and this far from a Minotaur's start
+const VS_EXIT_MIN=110, VS_EXIT_MAX=175, VS_EXIT_TRIES=14, VS_EXIT_TOL=0.08, VS_EXIT_TOL_MIN=6, VS_MINO_GAP=16;
 const VS_TIER=3, VS_RUNS=10; // the maze every round is built for: Tier III pace, the 71 by 55 maze
 const VS_KIND_ROUND={classic:1,tactician:2,bruiser:3,scout:4,blind:4}; // the round a Minotaur kind opens in
 const VS_ABIL=[
@@ -3623,17 +3634,44 @@ function vsDistMap(r0,c0){
     for(const v of [[0,1],[0,-1],[1,0],[-1,0]]){ const nr=r+v[0],nc=c+v[1]; if(inB(nr,nc)&&D[nr][nc]<0&&pwk(nr,nc)){ D[nr][nc]=dd+1; q.push([nr,nc]); } } }
   return D;
 }
+// A Minotaur's walk from the exit to every corner he can stand on (-1 where he cannot): the same count as vsDistMap, for a 2 by 2 body
+function vsDistMap2(r0,c0){
+  const D=Array.from({length:ROWS},()=>new Int16Array(COLS).fill(-1)), q=[];
+  for(let r=r0-3;r<=r0+3;r++) for(let c=c0-3;c<=c0+3;c++){ if(inB(r,c)&&md(r,c,r0,c0)<=3&&_wk2x2E(r,c)){ D[r][c]=md(r,c,r0,c0); q.push([r,c]); } }
+  q.sort((a,b)=>D[a[0]][a[1]]-D[b[0]][b[1]]);
+  for(let i=0;i<q.length;i++){ const r=q[i][0],c=q[i][1],dd=D[r][c];
+    for(const v of [[0,1],[0,-1],[1,0],[-1,0]]){ const nr=r+v[0],nc=c+v[1]; if(inB(nr,nc)&&D[nr][nc]<0&&_wk2x2E(nr,nc)){ D[nr][nc]=dd+1; q.push([nr,nc]); } } }
+  return D;
+}
+// Four places for the Minotaurs: each within the leeway of the adventurers' own walk to the exit (dA), VS_MINO_GAP from where the
+// adventurers start, and apart from each other. `fair` says whether all four met the rule (a maze that cannot is drawn again).
+function vsMinoSeats(spawn,dA){
+  const dom=dominantComp2x2(), D2=vsDistMap2(EXIT.r,EXIT.c), tol=Math.max(VS_EXIT_TOL_MIN,dA*VS_EXIT_TOL), off=t=>Math.abs(D2[t[0]][t[1]]-dA);
+  let cand=floorTiles2x2().filter(t=>(dom<0||comp2x2(t[0],t[1])===dom)&&D2[t[0]][t[1]]>0&&md(t[0],t[1],spawn[0],spawn[1])>=VS_MINO_GAP);
+  if(cand.length<4) cand=floorTiles2x2().filter(t=>md(t[0],t[1],spawn[0],spawn[1])>=8);
+  cand.sort((a,b)=>off(a)-off(b)||a[0]-b[0]||a[1]-b[1]);
+  const pool=cand.filter(t=>D2[t[0]][t[1]]>0&&off(t)<=tol), seats=[];
+  for(const gap of [24,16,10,8]){ // as far apart as the maze allows
+    for(let a=0;a<60&&seats.length<4&&pool.length;a++){ const t=pool[ri(0,pool.length-1)]; if(!seats.some(o=>md(o[0],o[1],t[0],t[1])<gap)) seats.push(t); }
+    if(seats.length>=4) break;
+  }
+  const fair=seats.length>=4;
+  for(const t of cand){ if(seats.length>=4) break; if(!seats.some(o=>md(o[0],o[1],t[0],t[1])<4)) seats.push(t); } // a maze with no such four: the nearest to it
+  return {seats:seats,fair:fair,D2:D2};
+}
 function vsStartRound(){
   VS.round++;
   VS.advTeam=(VS.round%2===1)?0:1; // my team are the adventurers in rounds 1 and 3
   const me=VS.teams[0].m[0], advT=VS.teams[VS.advTeam], minoT=VS.teams[1-VS.advTeam], iAmAdv=VS.advTeam===0;
   score=0;tier=VS_TIER;totalRuns=VS_RUNS;runs=0;gold=me.gold;
-  pendingPerks=iAmAdv?Object.assign({},me.perks):Object.assign({},advT.m[0].perks);
-  pendingLoadout=[];pendingContracts=[];runContracts=[];
+  const deal=()=>{ pendingPerks=iAmAdv?Object.assign({},me.perks):Object.assign({},advT.m[0].perks); pendingLoadout=[];pendingContracts=[];runContracts=[]; initGame(); }; // initGame uses the perks up: each maze drawn is dealt them again
   try{document.getElementById('ov').style.display='none';}catch(e){}
-  initGame();
-  exitLocked=false; items=items.filter(it=>it.type!=='exitkey');
+  deal();
+  let seat=null;
+  for(let a=1;;a++){ const d=vsDistMap(EXIT.r,EXIT.c)[P.r][P.c]; seat=vsMinoSeats([P.r,P.c],d>0?d:1); if((d>=VS_EXIT_MIN&&d<=VS_EXIT_MAX&&seat.fair)||a>=VS_EXIT_TRIES) break; deal(); } // a maze whose exit is too short or too long a walk, or that cannot seat four Minotaurs fairly, is drawn again
   const spawn=[P.r,P.c];
+  for(const pl of players) pl.hasExitKey=false;
+  VS.keyAt=vsPlaceKey(spawn,seat.seats); VS.keyBy='';
   // ── the four adventurers ──
   P.vs=advT.m[0]; P.name=advT.m[0].name; P.seat=0; P.bot=!iAmAdv||VS.auto;
   const near=[]; { const D=vsDistMap(spawn[0],spawn[1]);
@@ -3650,17 +3688,11 @@ function vsStartRound(){
   }
   VS.exitDist=vsDistMap(EXIT.r,EXIT.c);
   for(const pl of players){ const dd=VS.exitDist[pl.r][pl.c]; pl.startD=dd>0?dd:1; pl.minD=pl.startD; pl.pts=0; pl.trail=[]; }
-  // ── the four Minotaurs, spread about the middle of the maze ──
+  // ── the four Minotaurs: each as long a walk from the exit as the adventurers are, apart from each other and from them ──
   enemies=[]; VS.myMino=null;
-  const dom=dominantComp2x2(), mid=[ROWS/2,COLS/2];
-  let cand=floorTiles2x2().filter(t=>(dom<0||comp2x2(t[0],t[1])===dom)&&md(t[0],t[1],spawn[0],spawn[1])>=16&&md(t[0],t[1],EXIT.r,EXIT.c)>=6);
-  if(cand.length<4) cand=floorTiles2x2().filter(t=>md(t[0],t[1],spawn[0],spawn[1])>=8);
-  cand.sort((a,b)=>md(a[0],a[1],mid[0],mid[1])-md(b[0],b[1],mid[0],mid[1]));
+  VS.minoD=seat.D2; VS.advD=players[0].startD; VS.fairStart=seat.fair;
   for(let i=0;i<4;i++){
-    const mem=minoT.m[i];
-    let pick=null; const pool=cand.slice(0,Math.max(4,Math.floor(cand.length*0.4)));
-    for(let a=0;a<60&&!pick;a++){ const t=pool[ri(0,pool.length-1)]; if(t&&!enemies.some(e=>md(e.r,e.c,t[0],t[1])<8)) pick=t; }
-    if(!pick) pick=cand.find(t=>!enemies.some(e=>e.r===t[0]&&e.c===t[1]))||cand[0];
+    const mem=minoT.m[i], pick=seat.seats[i];
     if(!pick) break;
     const E=makeEnemy(pick[0],pick[1],VS_KIND_ROUND[mem.kind]<=VS.round?mem.kind:'classic');
     E.vs=mem; E.seat=i; E.abil=Object.assign({},mem.abil);
@@ -3830,6 +3862,33 @@ function vsEscaped(pl){
   if(pl.vs) pl.vs.escapes++;
   try{ showToast((pl===ME?'YOU ARE':pl.name+' IS')+' OUT'+(pl.first?' FIRST':''),2000); if(pl===ME) playSound('escape_win',0.7); }catch(e){}
 }
+// Versus: the exit is always sealed, and one key lies in the maze. Whoever takes it opens the door for the whole team, and it
+// stays open if he is caught afterwards (VERSUS_KEY_DESIGN).
+function doorOpen(){ return !exitLocked||players.some(q=>q.hasExitKey)||!!(P&&P.hasExitKey); }
+function vsKeyTaken(pl){
+  if(!vsMode||!VS) return; VS.keyBy=pl.name||'';
+  for(const q of players){ if(q.wits) q.wits.loot=null; }
+  try{ showToast(VS.myMino?'🗝️ THEY HAVE THE KEY. THE EXIT IS OPEN':(pl===ME?'🗝️ YOU HAVE THE KEY. THE EXIT IS OPEN TO YOUR TEAM':'🗝️ '+pl.name+' HAS THE KEY. THE EXIT IS OPEN'),2600); }catch(e){}
+}
+// Where the key is laid: floor the adventurers can walk to, a long walk from where they start and from the exit, in no
+// treasure room, on nothing else, and not beside a Minotaur's start
+function vsPlaceKey(spawn,seats){
+  const dS=vsDistMap(spawn[0],spawn[1]), dE=vsDistMap(EXIT.r,EXIT.c), ok=[], any=[];
+  for(let r=1;r<ROWS-1;r++) for(let c=1;c<COLS-1;c++){
+    if(!(dS[r][c]>0)||!(dE[r][c]>0)) continue;
+    if(vaultRect&&r>=vaultRect.r0-1&&r<=vaultRect.r1+1&&c>=vaultRect.c0-1&&c<=vaultRect.c1+1) continue;
+    const on=o=>o.r===r&&o.c===c; if(items.some(on)||powerupItems.some(on)||traps.some(on)) continue;
+    if(seats.some(t=>md(t[0],t[1],r,c)<VS_KEY_MINO)) continue;
+    any.push([Math.min(dS[r][c],dE[r][c]),r,c]);
+    if(dS[r][c]>=VS_KEY_FAR&&dE[r][c]>=VS_KEY_FAR) ok.push([r,c]);
+  }
+  let spot=ok.length?ok[ri(0,ok.length-1)]:null;
+  if(!spot&&any.length){ any.sort((a,b)=>b[0]-a[0]||a[1]-b[1]||a[2]-b[2]); spot=[any[0][1],any[0][2]]; }
+  items=items.filter(it=>it.type!=='exitkey'); exitLocked=false;
+  if(!spot) return null;
+  items.push({r:spot[0],c:spot[1],type:'exitkey',def:EXIT_KEY_DEF}); exitLocked=true;
+  return spot;
+}
 function vsTeamFoundExit(pl){
   if(VS.exitFound) return; VS.exitFound=true;
   if(!VS.myMino&&pl!==ME){
@@ -3845,7 +3904,7 @@ function vsBotPath(threatened){
   const cost=near.length?((nr,nc)=>{ let c=0; for(const e of near){ const dd=Math.abs(nr-e.r)+Math.abs(nc-e.c); if(dd<7) c+=(7-dd)*9; }
     if(threatened&&_minoAccess&&_minoAccess[nr]&&_minoAccess[nr][nc]) c+=3; return c; }):null;
   let goal=null;
-  if(_preyFoundExit) goal=[EXIT.r,EXIT.c];
+  if(_preyFoundExit&&doorOpen()) goal=[EXIT.r,EXIT.c];
   else if(threatened&&near.length){
     const now=performance.now(), fg=P._fleeGoal;
     if(fg&&now<P._fleeUntil&&md(P.r,P.c,fg[0],fg[1])>3&&!near.some(e=>md(e.r,e.c,fg[0],fg[1])<8)) goal=fg; // keep running the same way: no dithering between two hunters
@@ -4512,7 +4571,7 @@ function vsStatus(){
   const left=Math.max(0,VS_CLOCK_MS-VS.t), m=Math.floor(left/60000), s=Math.floor(left%60000/1000);
   const inMaze=players.filter(playerIn).length, held=players.filter(q=>q.captive).length, out=players.filter(q=>q.escaped).length;
   const head=VS.t<VS_HEAD_MS?' · '+(VS.myMino?'YOU MOVE IN ':'HEAD START ')+Math.ceil((VS_HEAD_MS-VS.t)/1000)+'s':'';
-  return 'R'+VS.round+' '+m+':'+(s<10?'0':'')+s+head+' · '+inMaze+' IN'+(held?' · '+held+' HELD':'')+(out?' · '+out+' OUT':'')+(vsWatching()?' · WATCHING':'');
+  return 'R'+VS.round+' '+m+':'+(s<10?'0':'')+s+head+(exitLocked?(doorOpen()?' · 🗝️ OPEN':' · 🗝️ SEALED'):'')+' · '+inMaze+' IN'+(held?' · '+held+' HELD':'')+(out?' · '+out+' OUT':'')+(vsWatching()?' · WATCHING':'');
 }
 function vsScoreRound(){
   const advT=VS.advTeam, minoT=1-advT; let adv=0, mino=0; const rows=[];
@@ -4699,7 +4758,7 @@ function vsDrawWorld(){
     ctx.setLineDash([T*0.5,T*0.5]); ctx.lineWidth=2; ctx.strokeStyle='rgba(100,255,80,0.45)'; ctx.stroke(); ctx.setLineDash([]); }
   if(myE){
     const keep=myE.abil&&myE.abil.scent?12000:4000;
-    for(const pl of players){ for(const k of pl.trail){ if(!k.n||now-k.t>keep) continue;
+    for(const pl of players){ for(const k of (pl.trail||[])){ if(!k.n||now-k.t>keep) continue;
       ctx.globalAlpha=(1-(now-k.t)/keep)*0.6; ctx.fillStyle='rgba(220,60,60,0.9)'; ctx.beginPath(); ctx.arc(tx(k.c),ty(k.r),T*0.18,0,Math.PI*2); ctx.fill(); } } // Hunter Mode's red footprints
     ctx.globalAlpha=1;
     for(const pl of players){ // and its pulsing red halo on an adventurer I have noticed, fading over 4 s once he slips away
@@ -7904,7 +7963,7 @@ function bfsDist(sr,sc,maxD){
 // ── NO CAMPING ── a hunter's POST (a place he goes to wait, not the player himself) is
 // never on or near the exit, or the key while it lies on the floor. Passing by is fine.
 const POST_CLEAR=6;
-function exitKeyItem(){ return (exitLocked&&P&&!P.hasExitKey)?(items.find(it=>it.type==='exitkey')||null):null; }
+function exitKeyItem(){ return (exitLocked&&P&&!(vsMode?doorOpen():P.hasExitKey))?(items.find(it=>it.type==='exitkey')||null):null; }
 function postAllowed(r,c){
   if(md(r,c,EXIT.r,EXIT.c)<POST_CLEAR) return false;
   const k=items.find(it=>it.type==='exitkey');
@@ -12944,7 +13003,7 @@ function movePlayer(dt){
     if(!endlessMode&&P.r===EXIT.r&&P.c===EXIT.c){
       if(hunterMode){ phase='MENU'; endHunter(false,'THE PREY SLIPPED AWAY'); return; } // prey escaped → you lose
       if(!isMe()){ if(!exitLocked||P.hasExitKey||players.some(q=>q.hasExitKey)) playerEscaped(); return; } // another adventurer walks out: the run goes on
-      if(vsMode){ playerEscaped(); return; } // out of the round, and safe
+      if(vsMode){ if(doorOpen()) playerEscaped(); else if(performance.now()-(P._sealSaid||0)>2500){ P._sealSaid=performance.now(); showToast('🚪 THE EXIT IS SEALED. YOUR TEAM NEEDS THE KEY',2000); } return; } // out of the round, and safe
       if(exitLocked&&!P.hasExitKey){
         showToast('🚪 THIS DOOR IS SEALED AND REQUIRES A KEY',2000);
       } else {
@@ -12980,7 +13039,7 @@ function movePlayer(dt){
       if(it.type==='exitkey'){
         P.hasExitKey=true;
         items.splice(idx,1);
-        showToast('🗝️ THE EXIT KEY — THE DOOR WILL OPEN',1800);
+        if(vsMode) vsKeyTaken(P); else showToast('🗝️ THE EXIT KEY: THE DOOR WILL OPEN',1800);
         pxPickup(); playSoundAt('pickup',0.95,0,P.r,P.c);
         exitDoorUnlockSound();
         { const mx=pressureGet('movexit'); if(mx&&mx.st.moves===0) exitMove(mx); } // pressure MOVING EXIT
@@ -14960,7 +15019,7 @@ function update(dt){
     nearTiles<=DANGER_TILES?'DANGER NEARBY':
     hasMineOnPath?'⚠ PATH MINED':
     (tutorialMode&&_tut&&_tut.room<4)?'🎓 TUTORIAL':
-    (exitLocked&&!P.hasExitKey)?'FIND THE KEY 🗝️':
+    (exitLocked&&!(vsMode?doorOpen():P.hasExitKey))?'FIND THE KEY 🗝️':
     endlessMode?('⏳ SURVIVE — '+Math.max(0,Math.round((performance.now()-_runStartTs)/1000))+'s'):
     'FIND THE EXIT';
   if(vsMode&&VS) document.getElementById('sStatus').textContent=vsStatus();
@@ -15099,7 +15158,7 @@ function drawExit(){
   const innerVis=fogInnerTiles()+fogBonus();
   const revealed=hunterMode||(distToExit<=innerVis&&losSees(x,y));
   // Glow is always present (dim hint even in fog); amber while sealed
-  const sealed=exitLocked&&!P.hasExitKey;
+  const sealed=exitLocked&&!(vsMode?doorOpen():P.hasExitKey);
   const glowAlpha=revealed?0.65*p:0.18*p;
   const g=ctx.createRadialGradient(x,y,0,x,y,T*1.8);
   g.addColorStop(0,(sealed?'rgba(240,190,60,':'rgba(100,255,80,')+glowAlpha+')');

@@ -515,6 +515,7 @@ enemies) · Aegis rare (30%/run): +1 HP + haste ✅.
 | Hunter Mode pace and hidden exit | `HUNTER_START_MULT` 0.65, `HUNT_EXIT`, `hunterExitHidden`, `hunterExitSetup`, `hunterExitTick`, `hunterDrawDisc` | ✅ tests/hunter_balance.test.js; not yet played by a person |
 | Minotaur tricks: stalk and roar (step 1 of 5) | `MINO_TRICKS`, `TRICK_ORDER`, `trickUse(E,id)`, `trickRoar`, `trickStalking`, `minoSideE`, `trkNow`, `E._trk`, `pl._stumbleMs`, `vsSlots`, chapter `MINOTAUR_TRICKS_DESIGN` | ✅ tests/mino_tricks.test.js; seen in a browser, not yet played by a person |
 | Minotaur tricks: the game's own Minotaurs (step 5 of 5) | `MINO_AI_TRICKS`, `TRICK_AI`, `trickTierPlan`, `trickDeal`, `trickGive`, `trickList`, `trickSayLine`, `trickPrey`, `trickAI`, `trickAITick`, `trickRubbleWorth`, `trickDrawIcons`, `VS_BOT_ABIL`, save fields `en[].tk` and `rub` | ✅ tests/mino_trick_ai.test.js; measured with a bot (see the chapter); not yet played by a person |
+| Versus: a fair start and a sealed exit | `VS_EXIT_MIN`, `VS_EXIT_MAX`, `VS_EXIT_TOL`, `VS_MINO_GAP`, `VS_KEY_FAR`, `VS_KEY_MINO`, `vsDistMap2`, `vsMinoSeats`, `vsPlaceKey`, `doorOpen`, `vsKeyTaken`, the key rule in `Wits.loot` | `tests/versus.test.js` (5 new); measured with bots (see MULTIPLAYER_DESIGN); not played by a person. The key is not in a trap room yet (versus has none) |
 | Minotaur tricks: upgrades (step 4 of 5) | `trickLv`, `TRICK_MAX_LV`, `TRICK_COST`, `TRICK_UP`, `hunterTrickLv`, `hunterTrickOffer`, boon ids `up_stalk`, `up_roar`, `up_rubble`, `up_decoy`, `vsBuy` | ✅ tests/mino_upgrades.test.js; not yet played by a person |
 | Minotaur tricks: decoy (step 3 of 5) | `MINO_TRICKS.decoy`, `DECOY`, `decoyLive`, `decoySend`, `decoyNext`, `decoyTick`, `decoyDraw`, `decoyAlpha`, `decoyFools`, `E._drawA` | ✅ tests/mino_decoy.test.js; seen in a browser, not yet played by a person |
 | Minotaur tricks: rubble (step 2 of 5) | `MINO_TRICKS.rubble`, `RUBBLE`, `rubbleCells`, `rubbleWhyNot`, `rubbleFall`, `rubbleChanged`, `rubbleClear`, `rubbleAt`, `rubbleDraw`, `grid._rubble`, `_digHand` | ✅ tests/mino_rubble.test.js; seen in a browser, not yet played by a person |
@@ -2729,7 +2730,7 @@ Tests: `tests/players_list.test.js` (10).
 Tests: `tests/versus.test.js` (15). Title screen: **VERSUS (4 v 4, BOTS)**. Everything is in `labyrinth.html` between the `VERSUS` banner and `hunterBtnHTML`.
 
 - **The match.** `vsStart()`: team 0 is this device's player and three bots, team 1 is four bots. Four rounds, the sides swap every round (I am an adventurer in rounds 1 and 3). It opens on the merchant. The profile's numbers are put back when the match ends or is left (`_vsSnap`, `vsRestore`); a match is never saved or resumed.
-- **A round** (`vsStartRound`): a 71 by 55 maze at Tier III pace, no key, no trap rooms, no pressures. Four adventurers start together; four Minotaurs start about the middle, at least 16 tiles away, and **wait 10 seconds** (`VS_HEAD_MS`, new: without it the bots were caught at the start). Six minute clock.
+- **A round** (`vsStartRound`): a 71 by 55 maze at Tier III pace, a sealed exit with one key (see "As built: a fair start and a sealed exit" below), no trap rooms, no pressures. Four adventurers start together; four Minotaurs start as long a walk from the exit as they do, at least 16 tiles away, and **wait 10 seconds** (`VS_HEAD_MS`, new: without it the bots were caught at the start). Six minute clock.
 - **Caught** (`vsCapture`): by the ordinary HP rules. He is put in a cell: the treasure room if an adventurer can walk into it, otherwise one of up to ten closed-in nooks, spread apart and away from the exit. A teammate within about a tile and a half for 3 s frees him with 1 HP (`vsFree`); 90 s unfreed and he is lost. He cries every 6 s (a sound with direction). If I am taken I watch a teammate, and the game runs at the same speed as when I played (it ran three times as fast until 15 Dec 2026; Alex found the bots too fast to follow, so the spectator fast-forward was removed).
 - **Points** (`vsScoreRound`): as designed. Escape 100, first out 20 more, closeness up to 60 (by the least walking distance to the exit he reached), capture minus 15, rescue plus 15; Minotaurs 20 a capture plus the denial.
 - **The exit.** Adventurers must find it (a bot by coming within its sight; the find is shared, and I am told the direction). **A Minotaur is not shown it**: instead the hint disc (radius a quarter of the shorter side, the exit anywhere in it by area), which shrinks to 65 percent inside itself at 2 and 4 minutes. **A bot Minotaur runs the NPC's own AI with the exit swapped for a guess inside the disc** (`vsAI`, `vsGuess`), so it patrols the disc and cannot guard what it does not know. A Minotaur that comes within 3 tiles of the real exit finds it for the pack.
@@ -2756,6 +2757,36 @@ Tests: `tests/versus.test.js` (15). Title screen: **VERSUS (4 v 4, BOTS)**. Ever
 - No pre-game choice of side or number of rounds, no blocks of 2 rounds, no spectating a chosen teammate.
 - The Minotaur's hearing without the Horn is only the ordinary positional step sounds.
 - Not checked by a person at all: how it plays, the balance, the sounds, the screens on a real phone. A browser at phone size was played through all four rounds with no script error.
+
+#### As built: a fair start and a sealed exit (branch `vs-fair-start`, 16 Dec 2026)
+
+Alex played a round where the adventurer bots were out about 20 seconds in (10 of them his own head start wait). He asked for three things: the exit always key locked, the key always in a trap room, and the exit the same distance from both sides. A count over 24 old starts showed why: the adventurers began 62 to 240 steps from the exit, and the Minotaurs 18 to 182, with no link between the two.
+
+**Built:**
+
+- **The same walk for both sides.** The adventurers start `VS_EXIT_MIN` (110) to `VS_EXIT_MAX` (175) steps from the exit, counted as a walk, not a straight line. Every Minotaur starts as long a walk from the exit as they do, give or take `VS_EXIT_TOL` (8 percent, never less than 6 steps), counted for his own 2 by 2 body (`vsDistMap2`). He also starts `VS_MINO_GAP` (16) tiles from the adventurers and apart from the other three (`vsMinoSeats`). The Minotaurs no longer start about the middle.
+- **A maze that cannot do this is drawn again**, up to `VS_EXIT_TRIES` (14) times (`deal` in `vsStartRound`, which gives the perks again each time because `initGame` uses them up). Measured over 60 rounds: 2 mazes drawn on average, 10 at most. The upper limit of 175 is there because past it the only floor as far from the exit as the adventurers are is the floor beside them.
+- **The exit is always sealed.** One key lies in the maze (`vsPlaceKey`): at least `VS_KEY_FAR` (60) steps of walking from the adventurers' start and from the exit, not in the treasure room, and at least `VS_KEY_MINO` (10) tiles from a Minotaur's start.
+- **One key opens the exit for the team** (`doorOpen`, `vsKeyTaken`). Whoever takes it, everyone is told, and the exit stays open if he is caught afterwards. The status line reads SEALED or OPEN. A person on the sealed exit is told the team needs the key.
+- **Bots.** A bot adventurer no longer walks to a sealed exit: it goes on exploring. Once one of them has seen the key the whole team knows where it is, none of them forgets it, and the nearest free bot fetches it however far (in `Wits.loot`). It still will not go while a Minotaur it knows of is beside the key.
+
+**Measured, bots in every seat, 5 matches of 4 rounds (80 adventurers):**
+
+| | Old start, open exit | Fair start, open exit | Fair start, sealed exit |
+|---|---|---|---|
+| Escapes | 31 | 63 | 28 |
+| Captures | 62 | 23 | 73 |
+| Rescues | 13 | 6 | 21 |
+
+The fair start by itself hands the round to the adventurers, because the Minotaurs no longer stand between them and the exit. The sealed exit brings it back to about where it was. The key was taken in 12 of 20 rounds; a round lasted 56 seconds to the full six minutes, about 2 minutes 15 in the middle.
+
+**Not built: the key inside a trap room.** Versus has no trap rooms. All twelve kinds are written for one adventurer (the room seals on `P`, the puzzle state is his, and no bot can solve one), so this is its own build and a Fable job. Open questions for Alex before it is designed:
+
+1. Which rooms? Proposed: the three walk-through kinds only (Arrow Wall, Pitfall, Fire Vents). The six sealed puzzle rooms would hold one adventurer for a long time with a Minotaur outside the door.
+2. May a Minotaur walk into the key's room? Proposed: no, as in the main game, so the room is a short safe place and the hall outside is where he waits.
+3. Is the room marked for the adventurers, or do they have to find it? Proposed: found, like the exit, and shared with the team once one of them sees it.
+
+**Not checked by a person:** how the new start and the sealed exit play. The Minotaurs do not look for the key or guard it.
 
 #### Next
 
@@ -4185,6 +4216,7 @@ The machinery for dungeon trap rooms is in (`registerTrapKind`, `stampTrapRooms`
 #### Four tricks for a person's Minotaur (design only, 16 Dec 2026)
 - Planned, for Hunter Mode and versus (bought at the merchant there), and for the main game's own Minotaurs from Tier III: a decoy (a false Minotaur that bots flee and people cannot tell apart), rubble (the hall ahead falls in for good, 3 a map, 60 s between, never shutting anyone in, dug by hand in 8 s a tile) and the two below. Each can be upgraded for uses and power. chapter MINOTAUR_TRICKS_DESIGN.
 - **Built (step 5, 16 Dec 2026): the game's own Minotaurs use the tricks.** Main game: none in Tiers I and II; Tier III one Minotaur of the maze has one trick, Tier IV each has one, Tier V each has two at level 2, by chance. A line at the start names what is abroad and their pictures show over their heads. Versus bot Minotaurs buy and use them too. Measured with a bot adventurer over 28 mazes a tier: escapes did not fall (6 to 8, 3 to 4, 0 to 1), runs in Tiers III and IV end about 15 percent sooner.
+- **Versus: a fair start and a sealed exit (16 Dec 2026).** The adventurers start 110 to 175 steps of walking from the exit, and every Minotaur starts as long a walk from it as they do (within 8 percent), no longer about the middle. A maze that cannot do this is drawn again. The exit is always sealed: one key lies a long walk from the start and from the exit, whoever takes it opens the exit for the whole team, and it stays open if he is caught. Bot adventurers no longer walk to a sealed exit, share the key once one has seen it, and send the nearest to fetch it. Bots only, 80 adventurers: 28 escapes and 73 captures (31 and 62 before). Not built: the key inside a trap room, because versus has no trap rooms. Not played by a person.
 - **Built (step 4, 16 Dec 2026): upgrades.** Each trick has three levels. Hunter Mode: the boon screen after a catch offers one trick upgrade beside the three boons. Versus: the same trick bought again (150 gold) is its next level. Level 2 and 3: stalk 8 s then twice a map; roar 8 tiles and 1.5 s then twice a map; rubble 4 a map then 5 with 45 s between; decoy 9 s then two at once every 18 s.
 - **Built (step 3, 16 Dec 2026): decoy.** A false Minotaur of his kind steps out and walks the hall the way he faces for 6 s, with footsteps; 25 s between, no limit a map. Bots and the Hunter Mode prey take it for a real one and run from it. It can catch no one and sets off nothing; it fades at an adventurer's touch. Its sender sees it faint.
 - **Built (step 2, 16 Dec 2026): rubble.** The two tiles in front of the Minotaur fall in for good, closing a hall two wide: 3 a map, 60 s apart. Refused (nothing spent) where there is no hall to close, within 2 tiles of an adventurer, on the exit, a trap room, the vault or anything lying there, and wherever it would cut an adventurer or a Minotaur off from the exit, the key or each other. An adventurer clears a fallen tile by hand in 8 s (a pickaxe in 2.5 s). Bots walk round it.

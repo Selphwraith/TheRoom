@@ -16,13 +16,13 @@ test('versus: it opens on the merchant, with the same allowance for everyone and
   assert(/THE MERCHANT/.test(t) && /YOU PLAY AN ADVENTURER/.test(t), 'the stop names my side');
 });
 
-test('versus: round 1 is four adventurers (me and three bots) against four red Minotaurs; no key, no trap rooms', () => {
+test('versus: round 1 is four adventurers (me and three bots) against four red Minotaurs; a sealed exit, no trap rooms', () => {
   const g = match(601); g.eval('vsNextRound()');
   assertEq(g.eval('phase'), 'PLAY'); assertEq(g.eval('VS.round'), 1);
   assertEq(g.eval('players.length'), 4); assertEq(g.eval('enemies.length'), 4);
   assert(g.eval('ME===players[0]&&!ME.bot&&players.slice(1).every(p=>p.bot)'), 'I am seat 0');
   assert(g.eval('enemies.every(e=>e.variant==="classic"&&!e._human)'), 'everyone starts as the Classic');
-  assert(g.eval('!exitLocked&&!items.some(i=>i.type==="exitkey")&&trapRooms.length===0'), 'open exit, no rooms');
+  assert(g.eval('exitLocked&&items.filter(i=>i.type==="exitkey").length===1&&trapRooms.length===0'), 'a sealed exit, one key, no trap rooms');
   assert(g.eval('enemies.every(e=>md(e.r,e.c,ME.r,ME.c)>=8)'), 'no Minotaur starts on top of us');
 });
 
@@ -359,4 +359,70 @@ test('an adventurer found inside stone is set on the nearest floor', () => {
   assert(g.eval('pwk(P.r,P.c)'), 'he stands on floor again');
   assert(g.eval('Math.abs(P.r-_wr)+Math.abs(P.c-_wc)<=2'), 'and close to where he was');
   assert(g.eval('Math.abs(P.rx-tx(P.c))<T&&Math.abs(P.ry-ty(P.r))<T'), 'drawn on that square, not still in the wall');
+});
+
+test('versus: a fair start. The adventurers start 110 to 175 steps from the exit, and every Minotaur as far from it as they do', () => {
+  for (const seed of [640, 641, 642, 643, 644, 645]) {
+    const g = match(seed, { auto: true });
+    for (let round = 1; round <= 2; round++) { // both sides of the swap
+      g.eval('vsNextRound()');
+      assert(g.eval('VS.fairStart'), 'seed ' + seed + ' round ' + round + ': a fair maze was found');
+      const dA = g.eval('vsDistMap(EXIT.r,EXIT.c)[players[0].r][players[0].c]');
+      assert(dA >= g.eval('VS_EXIT_MIN') && dA <= g.eval('VS_EXIT_MAX'), 'seed ' + seed + ': the adventurers walk ' + dA);
+      const tol = Math.max(g.eval('VS_EXIT_TOL_MIN'), dA * g.eval('VS_EXIT_TOL'));
+      const dM = JSON.parse(g.eval('JSON.stringify(enemies.map(e=>vsDistMap2(EXIT.r,EXIT.c)[e.r][e.c]))'));
+      assertEq(dM.length, 4);
+      for (const d of dM) assert(d > 0 && Math.abs(d - dA) <= tol + 0.001, 'seed ' + seed + ': a Minotaur walks ' + d + ' against ' + dA);
+      assert(g.eval('enemies.every(e=>md(e.r,e.c,players[0].r,players[0].c)>=VS_MINO_GAP)'), 'none starts beside the adventurers');
+      assert(g.eval('enemies.every(a=>enemies.every(b=>a===b||md(a.r,a.c,b.r,b.c)>=8))'), 'and they start apart');
+      g.eval('VS.over=true; phase="VS"');
+    }
+  }
+});
+
+test('versus: the Minotaur walk count is his own (a 2 by 2 body), and grows with the way', () => {
+  const g = match(646, { auto: true }); g.eval('vsNextRound()');
+  assert(g.eval('(function(){ const D=vsDistMap2(EXIT.r,EXIT.c); let ok=true,n=0; for(let r=1;r<ROWS-1;r++) for(let c=1;c<COLS-1;c++){ if(D[r][c]<0) continue; n++; if(!_wk2x2E(r,c)) ok=false; if(D[r][c]>3){ let low=false; for(const v of [[0,1],[0,-1],[1,0],[-1,0]]) if(D[r+v[0]][c+v[1]]===D[r][c]-1) low=true; if(!low) ok=false; } } return ok&&n>200; })()'), 'every counted corner is one he can stand on, one step past a nearer one');
+});
+
+test('versus: the exit is always sealed, and the one key lies a long walk from the start and from the exit', () => {
+  for (const seed of [650, 651, 652, 653]) {
+    const g = match(seed, { auto: true });
+    for (let round = 1; round <= 2; round++) {
+      g.eval('vsNextRound()');
+      assert(g.eval('exitLocked&&!doorOpen()'), 'sealed at the start');
+      const k = JSON.parse(g.eval('JSON.stringify((function(){ const k=items.find(i=>i.type==="exitkey"); return {dS:vsDistMap(players[0].r,players[0].c)[k.r][k.c],dE:vsDistMap(EXIT.r,EXIT.c)[k.r][k.c],m:Math.min.apply(null,enemies.map(e=>md(e.r,e.c,k.r,k.c))),n:items.filter(i=>i.type==="exitkey").length}; })())'));
+      assertEq(k.n, 1);
+      assert(k.dS >= g.eval('VS_KEY_FAR') && k.dE >= g.eval('VS_KEY_FAR'), 'seed ' + seed + ': the key is ' + k.dS + ' from the start and ' + k.dE + ' from the exit');
+      assert(k.m >= g.eval('VS_KEY_MINO') - 1, 'and not at a Minotaur\'s feet');
+      g.eval('VS.over=true; phase="VS"');
+    }
+  }
+});
+
+test('versus: without the key nobody leaves; one adventurer taking it opens the exit for the team, caught or not', () => {
+  const g = match(654); g.eval('vsNextRound()');
+  g.eval('for(const e of enemies){ e.stunned=true; e.stunTimer=9e9; }');
+  g.eval('ME.r=EXIT.r; ME.c=EXIT.c-1; ME.rx=ME.c; ME.ry=ME.r; usePlayer(ME); movePlayer(0,1)');
+  for (let i = 0; i < 40; i++) g.tick(16);
+  assert(!g.eval('ME.escaped'), 'the sealed exit holds me');
+  assert(/SEALED/.test(g.eval('vsStatus()')), 'the status line says so');
+  // a bot takes the key
+  g.eval('(function(){ const k=items.find(i=>i.type==="exitkey"), b=players[1]; b.r=k.r; b.c=k.c; b.rx=k.c; b.ry=k.r; })()');
+  for (let i = 0; i < 120 && !g.eval('doorOpen()'); i++) g.tick(16);
+  assert(g.eval('doorOpen()&&players[1].hasExitKey&&!items.some(i=>i.type==="exitkey")'), 'the bot took it and the door is open');
+  assertEq(g.eval('VS.keyBy'), g.eval('players[1].name'));
+  assert(/OPEN/.test(g.eval('vsStatus()')), 'the status line says open');
+  g.eval('players[1].captive=true'); assert(g.eval('doorOpen()'), 'it stays open when he is caught');
+});
+
+test('versus: a bot that knows the exit does not walk to a sealed door, and fetches a key a teammate has seen', () => {
+  const g = match(655, { auto: true }); g.eval('vsNextRound()');
+  g.eval('for(const e of enemies){ e.stunned=true; e.stunTimer=9e9; } VS.exitFound=true;');
+  for (let i = 0; i < 1500; i++) g.tick(16); // 24 s
+  assert(g.eval('doorOpen()||players.every(p=>!p.escaped&&md(p.r,p.c,EXIT.r,EXIT.c)>2)'), 'nobody stands waiting at the sealed exit');
+  // one of them is shown the key: the team goes for it
+  g.eval('(function(){ const k=items.find(i=>i.type==="exitkey"); if(k) Wits.of(players[2]).seen.set(k,{ref:k,kind:"item",type:"exitkey",r:k.r,c:k.c,amount:0,t:performance.now()}); })()');
+  let open = false; for (let i = 0; i < 9000 && !open; i++) { g.tick(16); open = g.eval('doorOpen()'); }
+  assert(open, 'the key is fetched');
 });

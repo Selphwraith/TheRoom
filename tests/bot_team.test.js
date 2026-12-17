@@ -46,7 +46,8 @@ test('team: while one Minotaur has an adventurer, the nearest free one goes to c
   const g = vs(8805);
   g.eval(`var A=players.find(p=>playerIn(p)); VS.minoKnows=true;
     (function(){ let best=null; for(const [r,c] of FT){ const d=VS.exitDist[r][c]; if(d>=30&&d<=60){ best=[r,c]; break; } } A.r=best[0]; A.c=best[1]; A.rx=tx(A.c); A.ry=ty(A.r); })();
-    var C=M[0], F=M[1]; C._prey=A; C.scentR=A.r; C.scentC=A.c; C.r=A.r; C.c=A.c; M.forEach(o=>{ if(o!==C){ o.scentR=-1; } });`);
+    var C=M[0], F=M[1]; C._prey=A; C.scentR=A.r; C.scentC=A.c; C.r=A.r; C.c=A.c; M.forEach(o=>{ if(o!==C){ o.scentR=-1; } });
+    (function(){ for(const [r,c] of FT){ const d=md(r,c,A.r,A.c); if(d>=10&&d<=TEAM.FLANK_MAX-4){ F.r=r; F.c=c; F.rx=tx(c); F.ry=ty(r); if(teamCutOff(F,A)) break; } } })(); // the Minotaurs start further apart now: the free one is set near enough to be sent`);
   const cut = g.eval('teamCutOff(F,A)');
   assert(cut, 'a place to wait');
   const dA = g.eval('VS.exitDist[A.r][A.c]'), dC = g.eval('(function(){ const q=teamCutOff(F,A); let m=1e9; for(const [r,c] of [[q[0],q[1]],[q[0]-1,q[1]],[q[0],q[1]-1],[q[0]-1,q[1]-1]]) if(VS.exitDist[r]&&VS.exitDist[r][c]>=0) m=Math.min(m,VS.exitDist[r][c]); return m; })()');
