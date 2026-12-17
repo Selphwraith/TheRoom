@@ -2812,7 +2812,7 @@ const WITS={
 };
 const Wits={
   of(pl){
-    if(!pl.wits||pl.wits.n!==ROWS*COLS||pl.wits.grid!==grid) pl.wits={n:ROWS*COLS,grid:grid,bornAt:performance.now(),aim:null,lastHit:-1e9,hits:0,map:new Uint8Array(ROWS*COLS),seen:new Map(),loot:null,explore:null,gold:(pl.wits&&pl.wits.grid===grid)?pl.wits.gold:0,taken:[]};
+    if(!pl.wits||pl.wits.n!==ROWS*COLS||pl.wits.grid!==grid) pl.wits={n:ROWS*COLS,grid:grid,blocked:(vsMode&&trapRooms.length)?vsRoomShut():undefined,bornAt:performance.now(),aim:null,lastHit:-1e9,hits:0,map:new Uint8Array(ROWS*COLS),seen:new Map(),loot:null,explore:null,gold:(pl.wits&&pl.wits.grid===grid)?pl.wits.gold:0,taken:[]};
     return pl.wits;
   },
   sight(){ return WITS.SEE+Math.round(preySkill()*WITS.SEE_SKILL); },
@@ -2871,6 +2871,7 @@ const Wits={
     }
     const see=(it,kind)=>{ if(Math.abs(it.r-pl.r)>R||Math.abs(it.c-pl.c)>R||!hasLOS(pl.r,pl.c,it.r,it.c)) return;
       w.seen.set(it,{ref:it,kind:kind,type:it.type,r:it.r,c:it.c,amount:it.amount||0,t:now}); };
+    if(vsMode&&trapRooms.length) for(const t of trapRooms){ if(t.vsSeen) continue; const d=t.doors[0], o=d.out; if(w.map[o[0]*COLS+o[1]]||w.map[d.cells[0][0]*COLS+d.cells[0][1]]) t.vsSeen=true; } // a room whose door he has seen is known to the team
     for(const it of items) see(it,'item');
     for(const pu of powerupItems) see(pu,'pu');
     const keep=WITS.MEMORY_MS+preySkill()*WITS.MEMORY_SKILL_MS;
@@ -2882,6 +2883,7 @@ const Wits={
   },
   // What a thing is worth to this adventurer (0: leave it)
   value(pl,e){
+    if(vsMode&&trapRooms.length&&trapRoomAt(e.r,e.c)) return 0; // what lies in a trap room is not walked to: the key there is fetched by vsRoomErrand, the gold is left
     if(e.kind==='pu') return (hunterMode&&e.type==='shield')?0:WITS.VAL_POWERUP; // a ward does nothing for the prey: a catch ends the hunt
     if(e.type==='gold') return Math.min(WITS.VAL_GOLD_MAX,WITS.VAL_GOLD_BASE+e.amount/WITS.GOLD_PER);
     if(e.type==='pickaxe') return (pl.perks&&pl.perks.pickaxe)?0:WITS.VAL_PICKAXE;
@@ -2899,7 +2901,7 @@ const Wits={
     if(w.loot&&w.seen.has(w.loot.ref)&&there(w.loot)&&safe(w.loot)&&Wits.value(pl,w.loot)>0) return w.loot;
     w.loot=null;
     if(vsMode&&exitLocked&&!doorOpen()){ // the key: the whole team knows of it once one of them has seen it, and the nearest free one fetches it however far
-      let ke=null; for(const q of players){ if(!q.wits||!q.wits.seen) continue; for(const e of q.wits.seen.values()) if(e.type==='exitkey'&&items.indexOf(e.ref)>=0) ke=e; }
+      let ke=null; for(const q of players){ if(!q.wits||!q.wits.seen) continue; for(const e of q.wits.seen.values()) if(e.type==='exitkey'&&items.indexOf(e.ref)>=0&&!trapRoomAt(e.r,e.c)) ke=e; }
       if(ke&&safe(ke)){ const mine=Math.abs(ke.r-pl.r)+Math.abs(ke.c-pl.c);
         if(!players.some(q=>q!==pl&&q.bot&&playerIn(q)&&Math.abs(ke.r-q.r)+Math.abs(ke.c-q.c)<mine)){ const pth=astar(pl.r,pl.c,ke.r,ke.c,null,false,1); if(pth&&pth.length>=2){ if(!w.seen.has(ke.ref)) w.seen.set(ke.ref,ke); w.loot=ke; return ke; } } }
     }
@@ -3277,8 +3279,12 @@ function huntPreyInput(){
   const _known=vsMode?(_kn||[]).map(m=>[m.r,m.c]):(recentlySeen?[[_preyKnownER,_preyKnownEC]]:[]);
   if(!Wits.of(P).map[P.r*COLS+P.c]) Wits.look(P); // his first look about
   Wits.pickup(P); // whatever lies under his feet is his (a bot can start on a prize, and pickup only runs when he steps)
-  const _loot=(!threatened&&!_resc)?Wits.loot(P,_exitGo,_known):null;
-  if(threatened){
+  const _err=vsMode?vsRoomErrand(P,threatened,_kn,_resc,_shut,_avoid):null; // fetching the key from its room comes before everything while he is inside it
+  const _loot=(!threatened&&!_resc&&!_err)?Wits.loot(P,_exitGo,_known):null;
+  if(_err){
+    if(_err.wait) return {x:0,y:0};
+    if(_preyThreatened!=='k'||P._errGen!==_err.gen){ _preyPath=_err.path.slice(); _preyPathIdx=0; _preyThreatened='k'; P._errGen=_err.gen; _preyPlanAt=now; }
+  } else if(threatened){
     // Flee — routes to exit preferring gaps the 2×2 hunter can't follow
     if(now-_preyPlanAt>400||!_preyPath.length||_preyThreatened!==true){
       _preyPath=planPreyPath(E,skill,true);
@@ -3579,8 +3585,13 @@ const VS_BOT_HEAR=9, VS_BOT_SKILL=0.8, VS_HEAD_MS=10000; // how sharp a bot adve
 // A fair start (16 Dec 2026): the adventurers start VS_EXIT_MIN to VS_EXIT_MAX steps from the exit (further, and the only
 // floor as far away as that is beside them), and every Minotaur starts as
 // many steps from it as they do, give or take VS_EXIT_TOL of the way (never less than VS_EXIT_TOL_MIN steps of leeway)
+// The key's room (16 Dec 2026): a versus maze holds two trap rooms (now and then a third), the key in one of them
+const VS_ROOM={KINDS:['arrow_wall','pitfall','fire_vents'], THIRD:0.25, // which rooms, and how often a third
+  SLIP:0.15,            // how often a bot fetching the key makes the room's mistake (and pays as a person does)
+  VENT_NEED:750,        // a bot steps onto a grate only with this many ms of dark left
+  DOOR_DANGER:6, WAIT_MS:20000}; // a bot with the key waits inside while a Minotaur it knows of is this near the door, this long at most
 const VS_KEY_FAR=60, VS_KEY_MINO=10; // the key: at least this long a walk from the adventurers' start and from the exit, and this far from a Minotaur's start
-const VS_EXIT_MIN=110, VS_EXIT_MAX=175, VS_EXIT_TRIES=14, VS_EXIT_TOL=0.08, VS_EXIT_TOL_MIN=6, VS_MINO_GAP=16;
+const VS_EXIT_MIN=110, VS_EXIT_MAX=175, VS_EXIT_TRIES=30, VS_EXIT_TOL=0.08, VS_EXIT_TOL_MIN=6, VS_MINO_GAP=16;
 const VS_TIER=3, VS_RUNS=10; // the maze every round is built for: Tier III pace, the 71 by 55 maze
 const VS_KIND_ROUND={classic:1,tactician:2,bruiser:3,scout:4,blind:4}; // the round a Minotaur kind opens in
 const VS_ABIL=[
@@ -3668,11 +3679,12 @@ function vsStartRound(){
   const deal=()=>{ pendingPerks=iAmAdv?Object.assign({},me.perks):Object.assign({},advT.m[0].perks); pendingLoadout=[];pendingContracts=[];runContracts=[]; initGame(); }; // initGame uses the perks up: each maze drawn is dealt them again
   try{document.getElementById('ov').style.display='none';}catch(e){}
   deal();
-  let seat=null;
-  for(let a=1;;a++){ const d=vsDistMap(EXIT.r,EXIT.c)[P.r][P.c]; seat=vsMinoSeats([P.r,P.c],d>0?d:1); if((d>=VS_EXIT_MIN&&d<=VS_EXIT_MAX&&seat.fair)||a>=VS_EXIT_TRIES) break; deal(); } // a maze whose exit is too short or too long a walk, or that cannot seat four Minotaurs fairly, is drawn again
+  let seat=null, keyRoom=null;
+  for(let a=1;;a++){ const d=vsDistMap(EXIT.r,EXIT.c)[P.r][P.c]; seat=vsMinoSeats([P.r,P.c],d>0?d:1); keyRoom=vsKeyRoomPick([P.r,P.c],seat.seats); if((d>=VS_EXIT_MIN&&d<=VS_EXIT_MAX&&seat.fair&&keyRoom)||a>=VS_EXIT_TRIES) break; deal(); } // a maze whose exit is too short or too long a walk, or that cannot seat four Minotaurs fairly, is drawn again
   const spawn=[P.r,P.c];
   for(const pl of players) pl.hasExitKey=false;
-  VS.keyAt=vsPlaceKey(spawn,seat.seats); VS.keyBy='';
+  VS.keyRoom=keyRoom; VS.keyBot=null;
+  VS.keyAt=keyRoom?vsKeyIntoRoom(keyRoom):vsPlaceKey(spawn,seat.seats); VS.keyBy=''; // (a maze with no room that fits, after every try: the key lies in the open, as before)
   // ── the four adventurers ──
   P.vs=advT.m[0]; P.name=advT.m[0].name; P.seat=0; P.bot=!iAmAdv||VS.auto;
   const near=[]; { const D=vsDistMap(spawn[0],spawn[1]);
@@ -3717,7 +3729,7 @@ function vsCells(spawn){
   const D=vsDistMap(spawn[0],spawn[1]), out=[], cand=[];
   if(vaultRect){ const r=Math.round((vaultRect.r0+vaultRect.r1)/2), c=Math.round((vaultRect.c0+vaultRect.c1)/2); if(inB(r,c)&&D[r][c]>0) out.push({r:r,c:c,vault:true}); }
   for(let r=2;r<ROWS-2;r++) for(let c=2;c<COLS-2;c++){
-    if(D[r][c]<=0||md(r,c,EXIT.r,EXIT.c)<12||md(r,c,spawn[0],spawn[1])<8) continue;
+    if(D[r][c]<=0||md(r,c,EXIT.r,EXIT.c)<12||md(r,c,spawn[0],spawn[1])<8||trapRoomNear(r,c,1)) continue; // (never in or at a trap room)
     let open=0; for(let a=-2;a<=2;a++) for(let b=-2;b<=2;b++) if(pwk(r+a,c+b)) open++;
     cand.push([open,r,c]);
   }
@@ -3889,6 +3901,94 @@ function vsPlaceKey(spawn,seats){
   if(!spot) return null;
   items.push({r:spot[0],c:spot[1],type:'exitkey',def:EXIT_KEY_DEF}); exitLocked=true;
   return spot;
+}
+function vsRoomDoorOut(t){ return t.doors[0].out; }
+function vsRoomEntry(t){ const d=t.doors[0], v={n:[1,0],s:[-1,0],w:[0,1],e:[0,-1]}[d.side]; return [d.cells[0][0]+v[0],d.cells[0][1]+v[1]]; }
+function vsRoomKeyTile(t){ const pz=t.st&&t.st.prize; return pz?(pz[1]||pz[0]):null; }
+function vsRoomHasKey(t){ const k=vsRoomKeyTile(t); return !!k&&items.some(it=>it.type==='exitkey'&&it.r===k[0]&&it.c===k[1]); }
+// Which room may hold the key: its door a long walk from the adventurers' start and from the exit, and not beside a Minotaur's start
+function vsKeyRoomPick(spawn,seats){
+  if(trapRooms.length<2) return null;
+  const dS=vsDistMap(spawn[0],spawn[1]), dE=vsDistMap(EXIT.r,EXIT.c), ok=[];
+  for(const t of trapRooms){ if(t.job!=='treasure'||t.guard||t.doors.length!==1||!vsRoomKeyTile(t)) continue;
+    const o=vsRoomDoorOut(t); if(!(dS[o[0]][o[1]]>=VS_KEY_FAR)||!(dE[o[0]][o[1]]>=VS_KEY_FAR)) continue;
+    if(seats.some(q=>md(q[0],q[1],o[0],o[1])<VS_KEY_MINO)) continue;
+    ok.push(t); }
+  return ok.length?ok[ri(0,ok.length-1)]:null;
+}
+// The key is laid where the room's prize would lie, and the room's own prize is taken away (the key is the prize)
+function vsKeyIntoRoom(t){
+  const pz=t.st.prize, on=o=>pz.some(q=>q[0]===o.r&&q[1]===o.c), k=vsRoomKeyTile(t);
+  items=items.filter(it=>it.type!=='exitkey'&&!on(it)); powerupItems=powerupItems.filter(pu=>!on(pu));
+  items.push({r:k[0],c:k[1],type:'exitkey',def:EXIT_KEY_DEF}); exitLocked=true; t.vsKey=true;
+  return k;
+}
+// The squares of every trap room, its doorway too: a bot does not walk there unless it is fetching the key (vsRoomErrand)
+function vsRoomShut(){
+  const out=new Set(); if(!vsMode||!trapRooms.length) return out;
+  for(const t of trapRooms){ for(let r=t.r0;r<=t.r1;r++) for(let c=t.c0;c<=t.c1;c++) out.add(r*COLS+c); for(const d of t.doors) for(const k of d.cells) out.add(k[0]*COLS+k[1]); }
+  return out;
+}
+function vsRoomWay(t){ return (t.st&&t.st.way)||[]; }
+// A bot fetching the key. One bot at a time (VS.keyBot) goes to the nearest room the team has seen and not looked into, steps in,
+// and if the key is there walks the safe way to it and back. Returns null (no errand), {wait:true} or {path,gen}.
+function vsRoomErrand(pl,threatened,kn,resc,shut,avoid){
+  if(!vsMode||!VS||!trapRooms.length||!pl.bot) return null;
+  const now=VS.t, at=(r,c)=>pl.r===r&&pl.c===c;
+  const drop=()=>{ pl._err=null; if(VS.keyBot===pl) VS.keyBot=null; return null; };
+  let e=pl._err;
+  if(!e){
+    if(threatened||resc||doorOpen()) return null;
+    if(VS.keyBot&&VS.keyBot!==pl&&playerIn(VS.keyBot)&&VS.keyBot._err) return null; // someone is on it
+    const want=trapRooms.filter(t=>t.vsSeen&&!t.vsBad&&(!t.vsChecked||vsRoomHasKey(t))); if(!want.length) return null;
+    const far=(q,t)=>{ const o=vsRoomDoorOut(t); return md(q.r,q.c,o[0],o[1]); };
+    let room=null,bd=Infinity; for(const t of want){ const d=far(pl,t); if(d<bd){ bd=d; room=t; } }
+    if(players.some(q=>q!==pl&&q.bot&&playerIn(q)&&!q._fleeing&&far(q,room)<bd)) return null; // a teammate is nearer: it is his to fetch
+    const o=vsRoomDoorOut(room); if(kn&&kn.some(m=>md(m.r,m.c,o[0],o[1])<=WITS.DANGER)) return null; // a Minotaur he knows of is at the door: not now
+    e=pl._err={room:room,stage:'go',gen:1,planAt:-1e9,path:null,slip:-1,wait:0,waitAt:0}; VS.keyBot=pl;
+  }
+  const t=e.room, d=t.doors[0], o=d.out, dc=d.cells[0], en=vsRoomEntry(t), way=vsRoomWay(t);
+  const inside=trapInside(t,pl.r,pl.c)||at(dc[0],dc[1]);
+  if(!inside&&e.stage!=='go') return drop(); // back in the hall: done
+  if(e.stage==='go'){
+    if(!inside&&(threatened||resc||doorOpen())) return drop();
+    if(at(en[0],en[1])){ // he looks in
+      t.vsChecked=true;
+      if(vsRoomHasKey(t)&&!doorOpen()){ e.stage='in'; e.slip=(Math.random()<VS_ROOM.SLIP&&way.length>3)?1+Math.floor(Math.random()*(way.length-2)):-1; }
+      else e.stage='out';
+      e.gen++; e.path=null;
+    } else if(!e.path||now-e.planAt>900){
+      let pth=(avoid&&astar(pl.r,pl.c,o[0],o[1],shut,false,1,avoid))||astar(pl.r,pl.c,o[0],o[1],shut,false,1);
+      if(at(o[0],o[1])||inside) pth=[[pl.r,pl.c]];
+      if(!pth||!pth.length){ t.vsBad=true; return drop(); } // no way to that door
+      e.path=pth.concat(inside?[]:[[dc[0],dc[1]]],[[en[0],en[1]]]); e.planAt=now; e.gen++;
+    }
+  }
+  if(e.stage==='in'||e.stage==='out'){
+    let i=-1; for(let k=0;k<way.length;k++) if(at(way[k][0],way[k][1])) i=k;
+    if(e.stage==='in'){
+      if(!vsRoomHasKey(t)||doorOpen()){ e.stage='out'; e.gen++; e.path=null; }
+      else if(i>=0&&i===e.slip){ e.slip=-1; // the room's mistake, made here
+        const back=P; usePlayer(pl); try{ trapNoise(t,pl.r,pl.c,0.8); trapHurt(t,({arrow_wall:'SHOT BY AN ARROW TRAP',pitfall:'FELL INTO A PIT',fire_vents:'BURNED BY A FIRE VENT'})[t.kind]||'CAUGHT BY A TRAP'); } finally { usePlayer(back); }
+        if(!playerIn(pl)) return drop(); }
+    }
+    if(!e.path){
+      if(e.stage==='in') e.path=(i>=0?way.slice(i):[[pl.r,pl.c]].concat(way));
+      else e.path=(i>=0?way.slice(0,i+1).reverse():[[pl.r,pl.c],[en[0],en[1]]]).concat([[dc[0],dc[1]],[o[0],o[1]]]);
+      e.gen++;
+    }
+    // with the key, at the first tile inside: he does not step out onto a Minotaur he knows of
+    if(e.stage==='out'&&at(en[0],en[1])&&kn&&kn.some(m=>md(m.r,m.c,o[0],o[1])<=VS_ROOM.DOOR_DANGER)&&e.wait<VS_ROOM.WAIT_MS){ e.wait+=Math.min(200,now-(e.waitAt||now)); e.waitAt=now; return {wait:true}; }
+    e.waitAt=now;
+    // the Fire Vents: he steps onto a grate only while it is dark, with time to cross
+    if(t.kind==='fire_vents'&&t.st&&t.st.vents){
+      let j=-1; for(let k=0;k<e.path.length;k++) if(at(e.path[k][0],e.path[k][1])) j=k;
+      const nx=j>=0?e.path[j+1]:e.path[0], on=t.st.vents.some(v=>v.r===pl.r&&v.c===pl.c);
+      if(nx&&!on){ const v=t.st.vents.find(q=>q.r===nx[0]&&q.c===nx[1]);
+        if(v&&!(v.t<t.st.dark-VS_ROOM.VENT_NEED)) return {wait:true}; }
+    }
+  }
+  return {path:e.path,gen:e.gen};
 }
 function vsTeamFoundExit(pl){
   if(VS.exitFound) return; VS.exitFound=true;
@@ -8958,7 +9058,8 @@ function registerTrapKind(def){
 // (no exit to route around), Hunter Mode or the tutorial.
 function trapKindsOpen(){
   const o={};
-  if(endlessMode||hunterMode||vsMode||tutorialMode) return o;
+  if(vsMode){ for(const k of VS_ROOM.KINDS) if(TRAP_KINDS[k]) o[k]=1; return o; } // versus: only the three rooms an adventurer walks through (VERSUS key's room)
+  if(endlessMode||hunterMode||tutorialMode) return o;
   const t=dailyMode?3:Math.min(tier,5);
   for(const k of Object.keys(TRAP_KINDS)){
     const d=TRAP_KINDS[k];
@@ -8973,6 +9074,7 @@ function trapKindsOpen(){
 }
 // How many rooms a maze gets: none on Tier I, one on II and III, two from IV, one more on the biggest mazes.
 function trapRoomCount(){
+  if(vsMode) return 2+(_rand()<VS_ROOM.THIRD?1:0); // the key's room and one with gold; now and then a third
   if(_trapDemo&&!dailyMode) return 2;
   const t=dailyMode?3:Math.min(tier,5);
   if(t<2) return 0;
@@ -9235,13 +9337,12 @@ function stampVaultGuard(open,pSpawn,exitR,exitC){
 // draw at all, so a maze without trap rooms is exactly the maze it was before this framework.
 function stampTrapRooms(pSpawn,exitR,exitC){
   trapRooms=[]; _trapCell=null; _trapPlayerRoom=null;_trapLockMs=0;
-  if(vsMode) return false; // the rooms are built around one adventurer: not in versus yet
   const open=trapKindsOpen();
   let ids=Object.keys(open).sort();
   if(!ids.length) return false;
   const want=trapRoomCount();
   if(!want) return false;
-  stampVaultGuard(open,pSpawn,exitR,exitC); // first, and on top of the count: the vault's guard chamber
+  if(!vsMode) stampVaultGuard(open,pSpawn,exitR,exitC); // first, and on top of the count: the vault's guard chamber (never in versus)
   for(let n=0;n<want;n++){
     // weighted draw; a kind already in this maze is a quarter as likely, so a maze shows variety
     const w=ids.map(k=>Math.max(0.33,open[k])*(TRAP_KINDS[k].weight||1)*(trapRooms.some(t=>t.kind===k)?0.25:1));
@@ -9282,7 +9383,7 @@ function trapRoomSeal(room,closed){
 function trapWallLocked(r,c){
   for(const t of trapRooms){
     if(r<t.r0-1||r>t.r1+1||c<t.c0-1||c>t.c1+1) continue;
-    const k=trapKind(t); if(k&&k.fortress) return true;
+    const k=trapKind(t); if(vsMode||(k&&k.fortress)) return true; // versus: no Minotaur walks into a room, so no charge and no pick breaks one open
   }
   return false;
 }
@@ -9304,7 +9405,7 @@ function drawTrapHud(){
 // A trap went off: it is loud (the one way a room makes noise), and the room remembers it.
 function trapNoise(room,r,c,scale){
   if(room) room.sprung=(room.sprung||0)+1;
-  musicDangerTrap();
+  if(isMe()&&!(P&&P.ghost)) musicDangerTrap(); // (versus: a room another adventurer springs does not turn this screen's music)
   try{ loudNoise(r,c,Math.round(NOISE_RANGE.trap*(scale||1))); }catch(e){}
 }
 // A trap hit the player: one hit point, like a mine (docs/HORNFALL_MASTER.md (TRAP_ROOMS_DESIGN), question 1).
@@ -9328,6 +9429,7 @@ function trapDoorShut(d){ return !!(d&&d.lock&&d.shut); }
 function lockTrapDoors(){
   if(!trapRooms.length) return;
   if(_trapDemo&&!_trapDemoDoors) return;
+  if(vsMode) return; // versus: no heavy doors (a bot cannot hold one open)
   for(const t of trapRooms){
     if(t.job!=='treasure'||(t.doors.length!==1&&!t.guard)) continue; // a guard chamber's front door can be heavy too (never the vault's)
     if(ri(0,99)>=HEAVY_DOOR_CHANCE) continue;
@@ -9405,8 +9507,32 @@ function trapFirstMeet(kind){
   }catch(e){}
 }
 // Every frame of play: who is inside which room, then each kind's own clockwork.
+// Versus: several adventurers. Each one's coming and going is his own (pl._trapRoom); a room's clock runs once a frame,
+// and the room then looks at each further adventurer with no time passing (dt 0), so a plate, a hollow tile or a flame
+// acts on whoever stands there and hurts only him.
+function trapRoomsTickMulti(dt){
+  trapDoorsSync();
+  const list=players.filter(pl=>playerIn(pl)&&!pl.ghost&&!pl.captive), back=P;
+  try{
+    for(const pl of list){
+      const at=trapRoomAt(pl.r,pl.c), cur=(at&&trapInside(at,pl.r,pl.c))?at:null;
+      if(cur===(pl._trapRoom||null)) continue;
+      const was=pl._trapRoom||null; pl._trapRoom=cur; usePlayer(pl);
+      if(was){ const k=trapKind(was); try{ if(k&&k.onLeave) k.onLeave(was); }catch(e){} }
+      if(cur){ const k=trapKind(cur); cur.entered=true; cur.vsSeen=true; if(pl===ME) trapFirstMeet(k); try{ if(k&&k.onEnter) k.onEnter(cur); }catch(e){} }
+    }
+    for(const pl of players) if(pl._trapRoom&&list.indexOf(pl)<0) pl._trapRoom=null;
+    for(const t of trapRooms){
+      const k=trapKind(t); if(!k||!k.update) continue;
+      const here=list.filter(pl=>_trapRectDist(pl.r,pl.c,t.r0,t.c0,t.r1,t.c1)<=1);
+      if(!here.length){ if(list.length) usePlayer(list[0]); try{ k.update(t,dt); }catch(e){} continue; }
+      here.forEach((pl,i)=>{ usePlayer(pl); try{ k.update(t,i?0:dt); }catch(e){} });
+    }
+  } finally { if(back&&back!==P) usePlayer(back); }
+}
 function trapRoomsTick(dt){
   if(!trapRooms.length||!P) return;
+  if(vsMode&&VS){ trapRoomsTickMulti(dt); return; }
   trapDoorsSync();
   if(_runEnteredVault) for(const t of trapRooms) if(t.guard&&!t.cleared) t.cleared=true; // a guard chamber is done with once he stands in the vault
   const at=P.alive?trapRoomAt(P.r,P.c):null;
@@ -9457,7 +9583,7 @@ function trapRoomClean(room){
 // A room has just been cleared (prize taken, puzzle solved, the vault reached) or crossed (a shortcut): once a room.
 // Counts for the contracts and the achievements. Not in the tutorial, not in the look-at modes.
 function trapRoomDone(room){
-  if(tutorialMode||_trapDemo) return;
+  if(tutorialMode||_trapDemo||vsMode) return;
   _runTrapClears++;
   if(!room.hurt) _runTrapLight++;
   if(trapRoomClean(room)) _runTrapClean++;
@@ -9578,11 +9704,11 @@ function arrowWallBuild(room){
   // the safe path: a random staircase from the entry tile to the middle prize tile
   const safe=new Set(prize.map(p=>p[0]*COLS+p[1]));
   let r=er,c=ec; const tr=(prize[1]||prize[0])[0],tc=(prize[1]||prize[0])[1];
-  safe.add(r*COLS+c);
+  safe.add(r*COLS+c); const way=[[r,c]]; // (the way, in order: a bot fetching the key in versus walks it)
   while(r!==tr||c!==tc){
     const dr=Math.sign(tr-r), dc=Math.sign(tc-c);
     if(dr&&dc){ if(_rand()<0.5) r+=dr; else c+=dc; } else if(dr) r+=dr; else c+=dc;
-    safe.add(r*COLS+c);
+    safe.add(r*COLS+c); way.push([r,c]);
   }
   // every other tile is a plate, or bare floor
   const plates=[];
@@ -9603,7 +9729,7 @@ function arrowWallBuild(room){
     }
     plates.push({r:rr,c:cc,sr,sc,dr,dc,t:-1,cd:0});
   }
-  room.st={plates,arrows:[],prize,tell:0};
+  room.st={plates,arrows:[],prize,tell:0,way};
   room.objs=[];
 }
 function arrowWallUpdate(room,dt){
@@ -9903,11 +10029,11 @@ function pitfallBuild(room){
   if(room.guard) prize=[room.guard.cell.slice()]; // a guard chamber: the safe way leads to the vault's door, and there is no prize
   const safe=new Set(prize.map(p=>p[0]*COLS+p[1]));
   let r=er,c=ec; const tr=(prize[1]||prize[0])[0],tc=(prize[1]||prize[0])[1];
-  safe.add(r*COLS+c);
+  safe.add(r*COLS+c); const way=[[r,c]]; // (the way, in order: a bot fetching the key in versus walks it)
   while(r!==tr||c!==tc){
     const dr=Math.sign(tr-r), dc=Math.sign(tc-c);
     if(dr&&dc){ if(_rand()<0.5) r+=dr; else c+=dc; } else if(dr) r+=dr; else c+=dc;
-    safe.add(r*COLS+c);
+    safe.add(r*COLS+c); way.push([r,c]);
   }
   // every tile off the path: plain flagstone, cracked and solid, or cracked and hollow. k: 0 plain, 1 cracked, 2 hollow, 3 crumbling, 4 hole
   const tiles=[];
@@ -9922,7 +10048,7 @@ function pitfallBuild(room){
     if(prize.some(p=>p[0]===rr&&p[1]===cc)||(rr===er&&cc===ec)) continue;
     if(_rand()<0.4) tiles.push({r:rr,c:cc,k:1,t:0,ph:0});
   }
-  room.st={tiles,prize,start:[er,ec],fall:null};
+  room.st={tiles,prize,start:[er,ec],fall:null,way};
   room.objs=[];
 }
 function pitTile(room,r,c){
@@ -9936,8 +10062,8 @@ function pitfallUpdate(room,dt){
   if(st.fall){
     st.fall.t-=dt; _trapLockMs=Math.max(0,st.fall.t);
     if(st.fall.t<=0){
-      st.fall=null; _trapLockMs=0;
-      if(P&&P.alive&&trapInside(room,P.r,P.c)){ P.r=st.start[0];P.c=st.start[1];P.rx=tx(P.c);P.ry=ty(P.r); } // out at the first solid tile inside the door (only if he is still in the room: a blink can take him out mid climb)
+      const who=(multiOn()&&st.fall.who)||P; st.fall=null; _trapLockMs=0;
+      if(who&&who.alive&&trapInside(room,who.r,who.c)){ who.r=st.start[0];who.c=st.start[1];who.rx=tx(who.c);who.ry=ty(who.r); } // out at the first solid tile inside the door (only if he is still in the room: a blink can take him out mid climb)
     }
   }
   // crumbling tiles become holes
@@ -9955,10 +10081,10 @@ function pitfallUpdate(room,dt){
     } else if(t&&t.k===4){
       trapHurt(room,'FELL INTO A PIT');
       if(P.alive){ // a spare hit point: you climb out, slowly and loudly
-        st.fall={t:PIT_CLIMB_MS}; _trapLockMs=PIT_CLIMB_MS;
+        st.fall={t:PIT_CLIMB_MS,who:P}; _trapLockMs=PIT_CLIMB_MS;
         try{ playSoundAt('pit_fall',1,0.03,P.r,P.c,22); }catch(e){}
         trapNoise(room,P.r,P.c,0.8);
-        try{ showToast('CLIMBING OUT...',PIT_CLIMB_MS-300); }catch(e){}
+        if(isMe()) try{ showToast('CLIMBING OUT...',PIT_CLIMB_MS-300); }catch(e){}
       }
     }
   }
@@ -10325,7 +10451,7 @@ function ventsBuild(room){
   }
   const key=(a,b)=>a*COLS+b, bare=new Set(prize.map(p=>key(p[0],p[1]))), onPath=new Set();
   path.forEach((p,i)=>{ onPath.add(key(p[0],p[1])); if(i%2===0) bare.add(key(p[0],p[1])); }); // every second tile is an island
-  const st=Object.assign({vents:[],prize,path,gcd:[0,0,0],gfx:[0,0,0],noiseCd:0},ventTimes());
+  const st=Object.assign({vents:[],prize,path,way:path,gcd:[0,0,0],gfx:[0,0,0],noiseCd:0},ventTimes());
   const cyc=ventCycle(st), off=ri(0,3)*cyc/4;
   for(let rr=room.r0;rr<=room.r1;rr++) for(let cc=room.c0;cc<=room.c1;cc++){
     const k=key(rr,cc); if(bare.has(k)) continue;
@@ -12920,7 +13046,7 @@ function movePlayer(dt){
   if(P.ghost||(vsMode&&P.out)) return; // steering a Minotaur, or out of the round
   if(P._stumbleMs>0){ P._stumbleMs=Math.max(0,P._stumbleMs-dt); P._running=false; stamTick(P,dt); return; } // a roar: he cannot move, and stops running
   stamTick(P,dt);
-  if(_trapLockMs>0) return; // climbing out of a pit
+  if(_trapLockMs>0&&(!multiOn()||trapRooms.some(t=>t.st&&t.st.fall&&t.st.fall.who===P))) return; // climbing out of a pit (versus: only the one who fell)
 
   // ── Build input vector ──
   // Keyboard
@@ -15227,9 +15353,10 @@ function drawExit(){
 
 function drawItems(){
   // Weapons
+  const _hid=vsMinoSide()&&trapRooms.length; // a person's Minotaur is not shown what lies in a trap room: nothing tells him which one holds the key
   for(const it of items){
     const x=tx(it.c),y=ty(it.r);
-    if(!onScreen(x,y,T*2)) continue;
+    if(!onScreen(x,y,T*2)||(_hid&&trapRoomAt(it.r,it.c))) continue;
     const g=ctx.createRadialGradient(x,y,0,x,y,T*.7);
     g.addColorStop(0,`rgba(${hexRgb(it.def.color)},0.5)`);g.addColorStop(1,'rgba(0,0,0,0)');
     ctx.fillStyle=g;ctx.fillRect(x-T*.8,y-T*.8,T*1.6,T*1.6);
@@ -15247,7 +15374,7 @@ function drawItems(){
   const pulse=0.6+0.4*Math.sin(Date.now()/300);
   for(const pu of powerupItems){
     const x=tx(pu.c),y=ty(pu.r);
-    if(!onScreen(x,y,T*2)) continue;
+    if(!onScreen(x,y,T*2)||(_hid&&trapRoomAt(pu.r,pu.c))) continue;
     const def=pu.type==='aegis'?RARE_POWERUP:POWERUPS[pu.type];
     const g=ctx.createRadialGradient(x,y,0,x,y,T*1.0);
     g.addColorStop(0,`rgba(${hexRgb(def.color)},${0.55*pulse})`);

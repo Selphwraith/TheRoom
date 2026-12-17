@@ -16,13 +16,13 @@ test('versus: it opens on the merchant, with the same allowance for everyone and
   assert(/THE MERCHANT/.test(t) && /YOU PLAY AN ADVENTURER/.test(t), 'the stop names my side');
 });
 
-test('versus: round 1 is four adventurers (me and three bots) against four red Minotaurs; a sealed exit, no trap rooms', () => {
+test('versus: round 1 is four adventurers (me and three bots) against four red Minotaurs; a sealed exit, the trap rooms', () => {
   const g = match(601); g.eval('vsNextRound()');
   assertEq(g.eval('phase'), 'PLAY'); assertEq(g.eval('VS.round'), 1);
   assertEq(g.eval('players.length'), 4); assertEq(g.eval('enemies.length'), 4);
   assert(g.eval('ME===players[0]&&!ME.bot&&players.slice(1).every(p=>p.bot)'), 'I am seat 0');
   assert(g.eval('enemies.every(e=>e.variant==="classic"&&!e._human)'), 'everyone starts as the Classic');
-  assert(g.eval('exitLocked&&items.filter(i=>i.type==="exitkey").length===1&&trapRooms.length===0'), 'a sealed exit, one key, no trap rooms');
+  assert(g.eval('exitLocked&&items.filter(i=>i.type==="exitkey").length===1&&trapRooms.length>=2'), 'a sealed exit, one key, two trap rooms or three');
   assert(g.eval('enemies.every(e=>md(e.r,e.c,ME.r,ME.c)>=8)'), 'no Minotaur starts on top of us');
 });
 
@@ -408,9 +408,9 @@ test('versus: the exit is always sealed, and the one key lies a long walk from t
 test('versus: without the key nobody leaves; one adventurer taking it opens the exit for the team, caught or not', () => {
   const g = match(654); g.eval('vsNextRound()');
   g.eval('for(const e of enemies){ e.stunned=true; e.stunTimer=9e9; }');
-  g.eval('ME.r=EXIT.r; ME.c=EXIT.c-1; ME.rx=ME.c; ME.ry=ME.r; usePlayer(ME); movePlayer(0,1)');
-  for (let i = 0; i < 40; i++) g.tick(16);
-  assert(!g.eval('ME.escaped'), 'the sealed exit holds me');
+  g.eval('usePlayer(ME); var N=[[0,1],[0,-1],[1,0],[-1,0]].find(v=>pwk(EXIT.r+v[0],EXIT.c+v[1])); ME.r=EXIT.r+N[0]; ME.c=EXIT.c+N[1]; ME.rx=tx(ME.c); ME.ry=ty(ME.r); JOY.active=true; JOY.dx=-N[1]; JOY.dy=-N[0]; for(let i=0;i<80;i++) movePlayer(16); JOY.active=false;');
+  assert(g.eval('ME.r===EXIT.r&&ME.c===EXIT.c'), 'I stand on the exit');
+  assert(!g.eval('ME.escaped')&&g.eval('playerIn(ME)'), 'the sealed exit holds me');
   assert(/SEALED/.test(g.eval('vsStatus()')), 'the status line says so');
   // a bot takes the key
   g.eval('(function(){ const k=items.find(i=>i.type==="exitkey"), b=players[1]; b.r=k.r; b.c=k.c; b.rx=k.c; b.ry=k.r; })()');
@@ -419,6 +419,8 @@ test('versus: without the key nobody leaves; one adventurer taking it opens the 
   assertEq(g.eval('VS.keyBy'), g.eval('players[1].name'));
   assert(/OPEN/.test(g.eval('vsStatus()')), 'the status line says open');
   g.eval('players[1].captive=true'); assert(g.eval('doorOpen()'), 'it stays open when he is caught');
+  g.eval('usePlayer(ME); ME.r=EXIT.r+N[0]; ME.c=EXIT.c+N[1]; ME.rx=tx(ME.c); ME.ry=ty(ME.r); JOY.active=true; JOY.dx=-N[1]; JOY.dy=-N[0]; for(let i=0;i<80&&playerIn(ME);i++) movePlayer(16); JOY.active=false;');
+  assert(g.eval('ME.escaped'), 'and now I walk out');
 });
 
 test('versus: a bot that knows the exit does not walk to a sealed door, and fetches a key a teammate has seen', () => {
