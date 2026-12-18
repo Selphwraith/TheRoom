@@ -522,6 +522,7 @@ enemies) · Aegis rare (30%/run): +1 HP + haste ✅.
 | Versus: the key's room | `VS_ROOM`, `vsKeyRoomPick`, `vsKeyIntoRoom`, `vsRoomShut`, `vsRoomErrand`, `vsRoomEntry`, `vsRoomKeyTile`, `vsRoomHasKey`, `trapRoomsTickMulti`, `st.way` in the three builders, `st.fall.who`, the versus rules in `trapKindsOpen`, `trapRoomCount`, `trapWallLocked`, `lockTrapDoors`, `drawItems`, `Wits.of`, `Wits.value`, `Wits.look` | `tests/vs_rooms.test.js` (16); measured with bots (see MULTIPLAYER_DESIGN); a phone size screenshot; not played by a person |
 | Quit to title in the in-between windows | `quitToTitleFromMerchant`, `shopPendingStore`, `shopPendingRestore`, `enterFromTitle`, `p.shopPending` (perks, loadout, offers, contracts), `_resumeOffers`, `p.levelUpDue`, the `shopQuit`, `levelUpQuit` and `btnBoonQuit` buttons, `.savedNote` | `tests/quit_title.test.js` (11); phone size screenshots; not played by a person |
 | Retry: a fee, what was bought is kept, the next maze holds the leftovers | `RETRY_FEE`, `retryMode`, `retryFee`, `retryDue`, `retryKitSnap`, `retryOnDeath`, `retryDeal`, `retryWhere`, `_runKit`, `_resuming`, `p.retry`, `_kit` on carried weapons, `shopSkipNow`, `kit` in the run save | `tests/retry.test.js` (16); phone size screenshots; not played by a person |
+| Richer mazes at higher tiers | `GOLD_TIER_STEP`, `VAULT_PRIZE_STEP`, `ITEM_BETTER`, `lootTier`, `goldTierMult`, `itemPool`, `vaultGoldChance`, `goldAmount` | `tests/tier_gold.test.js` (5); measured over 150 mazes a tier; not played by a person |
 | Minotaur tricks: upgrades (step 4 of 5) | `trickLv`, `TRICK_MAX_LV`, `TRICK_COST`, `TRICK_UP`, `hunterTrickLv`, `hunterTrickOffer`, boon ids `up_stalk`, `up_roar`, `up_rubble`, `up_decoy`, `vsBuy` | ✅ tests/mino_upgrades.test.js; not yet played by a person |
 | Minotaur tricks: decoy (step 3 of 5) | `MINO_TRICKS.decoy`, `DECOY`, `decoyLive`, `decoySend`, `decoyNext`, `decoyTick`, `decoyDraw`, `decoyAlpha`, `decoyFools`, `E._drawA` | ✅ tests/mino_decoy.test.js; seen in a browser, not yet played by a person |
 | Minotaur tricks: rubble (step 2 of 5) | `MINO_TRICKS.rubble`, `RUBBLE`, `rubbleCells`, `rubbleWhyNot`, `rubbleFall`, `rubbleChanged`, `rubbleClear`, `rubbleAt`, `rubbleDraw`, `grid._rubble`, `_digHand` | ✅ tests/mino_rubble.test.js; seen in a browser, not yet played by a person |
@@ -593,6 +594,7 @@ Gold is the shop currency. It is kept small on purpose so every purchase is a ch
 
 - **Piles on the floor and in the vault:** `goldAmount(vault)` picks one of 20 fixed amounts, 5 to 150 (it was 10 to 500). Most piles are small; vault piles skew richer. A map holds about 6 or 7 piles, so about 210 gold a map on average (it was about 700).
 - **Winning a map pays points (score), not gold.** The only gold tied to winning is the Merchant Contract payouts: flat contracts pay Bomb Disposal 60, Tomb Raider 80, Loud 50 (were 120, 150, 100). Multiplier contracts scale the gold earned that run, so they shrank with the piles.
+- **Richer at higher tiers (18 Dec 2026).** Piles pay 25 percent more a tier (`GOLD_TIER_STEP`, `goldTierMult()`: x1, 1.25, 1.5, 1.75, 2), rounded to 5, in the open maze, the vault and trap rooms. Measured over 150 mazes a tier: about 208, 273, 331, 391 and 490 gold a map (a higher tier also places a little more). The open maze's weapons lean to the better ones (`itemPool()`: the plain list plus one more bow, crossbow and dynamite for each tier above I, so a knife falls from 1 in 8 to 1 in 20 at Tier V) and the vault holds a rare prize more often (`vaultGoldChance()`: gold 75 percent of the time at Tier I, 55 at Tier V). Tier I is exactly as before. Not in the Daily, Hunter, versus or the tutorial (`lootTier()` is 1 there). It was asked for with the retry fee (chapter RETRY_DESIGN), which is 50 a tier: the fee stays about a quarter to a half of a map. Test: `tests/tier_gold.test.js`.
 - **Not changed:** shop prices, sell values, the Gold Magnet perk, points for escaping (`SCORE_WIN`; the Hunter unlock ladder and leaderboard run on points).
 - Tests: `tests/core_unit.test.js` (the amount steps), `tests/contracts_test.js` (payouts).
 
@@ -4372,6 +4374,9 @@ The machinery for dungeon trap rooms is in (`registerTrapKind`, `stampTrapRooms`
 - A death in the normal game costs 50 gold times the tier when you try again, never more than you have. You keep the perks you bought, your accepted challenges and your stash picks until you win, and weapons you found go to the stash.
 - The retry is a new maze, but its loot is only what you left lying on the last one, shuffled. What you took is gone, so each death leaves less to find.
 - Chapter `RETRY_DESIGN`. Test: `tests/retry.test.js`.
+
+#### Richer mazes at higher tiers (18 Dec 2026)
+- Gold piles pay 25 percent more for each tier above the first (double at Tier V), better weapons turn up more often, and the vault holds a rare prize more often. Shop prices and sell values are the same. Chapter `GOLD`. Test: `tests/tier_gold.test.js`.
 
 ### GAME_MODES
 

@@ -1273,11 +1273,20 @@ function headHTML(kind,px){
   const sz=px||14;
   return '<img class="mhead" src="'+HEAD_FILES[k]+'" alt="'+HEAD_FALLBACK[k]+'" width="'+sz+'" height="'+sz+'" style="width:'+sz+'px;height:'+sz+'px;image-rendering:pixelated;vertical-align:-3px;margin:0 1px" draggable="false">';
 }
+// Richer mazes at higher tiers (docs/HORNFALL_MASTER.md (GOLD), 18 Dec 2026): piles pay 25 percent more a tier (Tier V: double),
+// the open maze's weapons lean to the better ones and the vault holds a rare prize more often. Tier I is unchanged.
+// The tier only counts where it is the player's real one: not the Daily (the same for everyone), Hunter, versus or the tutorial.
+const GOLD_TIER_STEP=0.25, VAULT_PRIZE_STEP=0.05, ITEM_BETTER=['bow','xbow','dynamite'];
+function lootTier(){ return (dailyMode||hunterMode||vsMode||tutorialMode)?1:Math.min(5,Math.max(1,tier|0)); }
+function goldTierMult(){ return 1+GOLD_TIER_STEP*(lootTier()-1); }
+function itemPool(){ const t=lootTier(); if(t<=1) return ITEM_TYPES; let p=ITEM_TYPES.slice(); for(let i=1;i<t;i++) p=p.concat(ITEM_BETTER); return p; }
+function vaultGoldChance(){ return 0.75-VAULT_PRIZE_STEP*(lootTier()-1); }
 function goldAmount(vault){
   // 20 fixed amounts, 5 to 150, weighted toward the lower-middle (a pile used to be 10 to 500: far too rich, docs/HORNFALL_MASTER.md (GOLD))
   const steps=[5,5,10,10,10,15,15,20,20,25,25,30,35,40,50,60,75,90,120,150];
   const t=Math.pow(_rand(),vault?1.15:1.8); // vault gold skews richer
-  return steps[Math.min(steps.length-1,Math.floor(t*steps.length))];
+  const base=steps[Math.min(steps.length-1,Math.floor(t*steps.length))], m=goldTierMult();
+  return m===1?base:Math.round(base*m/5)*5;
 }
 
 // ─── Power-ups ────────────────────────
@@ -11908,7 +11917,7 @@ function initGame(){
     if(_rand()<0.30){
       items.push({r,c,type:'gold',def:GOLD_DEF,amount:goldAmount(false)});
     } else {
-      const wtype=ITEM_TYPES[ri(0,ITEM_TYPES.length-1)];
+      const _ip=itemPool(), wtype=_ip[ri(0,_ip.length-1)];
       items.push({r,c,type:wtype,def:WEAPONS[wtype]});
     }
     usedCells.add(r*COLS+c);placed++;
@@ -11919,7 +11928,7 @@ function initGame(){
     if(usedCells.has(r*COLS+c)) continue;
     if(md(r,c,...pSpawn)<2) continue;
     if(md(r,c,exitR,exitC)<4) continue;
-    const wtype=ITEM_TYPES[ri(0,ITEM_TYPES.length-1)];
+    const _ip=itemPool(), wtype=_ip[ri(0,_ip.length-1)];
     items.push({r,c,type:wtype,def:WEAPONS[wtype]});
     usedCells.add(r*COLS+c);placed++;
   }
@@ -11935,7 +11944,7 @@ function initGame(){
     for(let li=0;li<lootCount&&vTiles.length;li++){
       const vi=ri(0,vTiles.length-1);
       const[lr2,lc2]=vTiles.splice(vi,1)[0];
-      if(_rand()<0.75){
+      if(_rand()<vaultGoldChance()){
         // Vault gold: richer than floor piles
         items.push({r:lr2,c:lc2,type:'gold',def:GOLD_DEF,amount:goldAmount(true)});
       } else {
