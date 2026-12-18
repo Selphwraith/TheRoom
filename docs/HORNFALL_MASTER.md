@@ -28,6 +28,7 @@ The whole design, in one file. Every system has one chapter. To work on a system
   - [BLIND_SIGHT_DESIGN](#blind_sight_design)
   - [MAGIC_MIRROR_DESIGN](#magic_mirror_design)
   - [RETRY_DESIGN](#retry_design)
+  - [FOOTSTEPS_DESIGN](#footsteps_design)
   - [MINOTAUR_MOVE_DESIGN](#minotaur_move_design)
   - [MINOTAUR_VOICES_DESIGN](#minotaur_voices_design)
   - [MULTIPLAYER_DESIGN](#multiplayer_design)
@@ -494,6 +495,7 @@ enemies) · Aegis rare (30%/run): +1 HP + haste ✅.
 | Free movement for a person's Minotaur | `minoFree`, `minoFreeMove`, `minoFreeFits`, `minoFreeAnchor`, `minoFreeStep`, `MINO_FREE_BODY`, `E._freeWalk`, chapter `MINOTAUR_MOVE_DESIGN` | ✅ tests/mino_free.test.js; seen in a browser, not yet played by a person |
 | The game's Minotaurs: diagonals and soft turns | `minoDiag`, `minoStepDur`, `MINO_DIAG`, `MINO_DIAG_K`, `MINO_DIAG_CLEAR`, `minoSoftTick`, `MINO_SOFT_MS`, `E._diag`, `E.vx`, `E.vy` | ✅ tests/mino_ai_move.test.js; bot sim before and after; not yet seen by a person |
 | Loading veil | `VEIL`, `LOAD_ART`, `veilPickArt`, `veilFrozen(now)`, `veilSkip()`, `veilAlpha(now)`, `veilTick(now)`, `#loadVeil`, `sprites/loading/` | ✅ tests/load_veil.test.js; seen in a browser, not yet on a phone |
+| Footsteps on the feet | `PX_FOOT`, `pxFootTick`, `pxPlayerFoot`, `pxEnemyFoot`, `pxWalkRate`, `PX_STEP_FRAC`, `PX_FOOT_GAP_MIN`, `otherStep`, `scripts/gen_foot_frames.py` | `tests/foot_sync.test.js` (10); not heard or watched by a person |
 | Minotaur footsteps | `MINO_STEP_KEYS`, `MINO_STEP_RATE`, `step_mino1` to `step_mino4`, `playMinoStep`, `playMinoStepFar` | ✅ tests/player_steps.test.js; not yet heard by a person |
 | Phone view size | `phoneView(mw,mh)`, `phoneRoom`, `PH_VIEW_ROWS`, `VIEW_TILES_H`, `calcTile`, `resizeCanvas` | ✅ tests/phone_view.test.js; seen in a browser at 360 wide, not yet on Alex's phone |
 | Never left in a wall | `rescaleWorld(k)` in `resizeCanvas`, `soloUnstick()`, `vsUnstick(pl)` | ✅ tests/resume_unstick.test.js; not yet seen on Alex's phone |
@@ -2455,6 +2457,47 @@ Alex's rule: a death costs a set fee and nothing else that was paid for. What wa
 - Trap rooms cleared on the old map are not remembered: the new maze's rooms are live again, but pay only from the leftovers.
 - The first fee number has not been played.
 
+### FOOTSTEPS_DESIGN
+
+*HORNFALL: the step sounds land on the feet*
+
+Status: **built 18 Dec 2026** (branch foot-sync, `tests/foot_sync.test.js`). Not yet heard by a person. Asked for by Alex on 18 Dec 2026: check the foot movement of the human and Minotaur sprites, make the sound match it, slow the animation if the sound is too quick, do not change speed, and do not let the feet look like they slide.
+
+#### What it is and why
+- Every step sound is now played on a frame where a foot lands in the walk art, instead of once a tile. Before, the adventurer's steps came every tile (238 ms apart) while his legs landed every 350 ms, and a Minotaur thudded once a tile (660 ms at Tier I) while his legs landed every 350 ms, so the thuds came at about half the rate of the feet.
+- Movement speed is untouched. Only when a sound plays, and how fast the Minotaur's walk clock runs, changed.
+
+#### As built
+- **The art.** Every walk row of every Pixellab sheet is 8 frames at 0.7 s a cycle at rate 1, and the feet land twice in it. A foot lands when the walker is lowest, so the head dip finds it (the lowest pixel is fooled by clubs and bows). `scripts/gen_foot_frames.py` prints `PX_FOOT`, the first landing frame of each row; the other foot lands half a cycle on. Paste its output into `labyrinth.html` after an import of new sheets.
+- **`pxFootTick(a,id,dir,onFoot)`** runs after `pxTick`, reads the frame being drawn, and calls `onFoot` once when a landing frame has been passed since the last call. Setting off plays the frame he starts on, so a tap is one foot.
+- **The adventurer** (`pxPlayerFoot`, from `tickAnims` and `othersTick`): steps on the landings of the weapon sheet he is drawn in. 350 ms apart at the base pace, 241 ms running (the legs run at 1.45), about 194 ms boosted (the legs top out at 1.8). While an action row is on screen, or on the old sheets, the old distance beat (`walkBeat`) keeps time (`P._footOwn` says who owns the steps). Another adventurer's steps work the same (`otherStep`), quieter and heard 12 tiles.
+- **The Minotaur** (`pxEnemyFoot`): a thud on each landing. The old once-a-tile thud stays silent while his feet keep time (`E._footOwn`), and sounds again when they do not (old sprites, a charge, an attack row). `playMinoStep(r,c,E,true)` is the landing's call. Decoys do the same.
+- **His walk clock** (`pxWalkRate`): the art takes a step of about a quarter of the figure (`PX_STEP_FRAC` 0.27: 28 px of the Classic's 103), so the rate that puts the planted foot's slide-back equal to the floor he covers is `350 / (step tiles x ms per tile)`. At Tier I the Classic runs at 0.73 (a landing every 481 ms), at Tier V 1.68 (208 ms). The old clock ran about 1.4 times too fast at Tier I: it is now slower at every tier. A versus Minotaur that is wearied or rushing follows his real pace (`vsMinoRate`). A charge keeps the old clock, its sheet has its own stride.
+- **Limits.** The legs never run faster than 2.3 (`PX_WALK_RATE_MAX`, as before) or slower than 0.5. The thud recording is 650 ms long, so where landings come closer than `PX_FOOT_GAP_MIN` (190 ms) a thud sounds on every second landing only (a Scout from Tier III, a Blind One at Tier V); the feet still keep time.
+
+| Walker | Landing to landing at Tier I to V (ms) | Feet against the floor |
+|---|---|---|
+| Classic | 481, 385, 313, 257, 208 | even at every tier (was 1.4 times too fast) |
+| Bruiser | about 650, 533, 433, 355, 289 | even |
+| Tactician | 563, 450, 366, 300, 244 | even |
+| Blind One | 374, 299, 243, 199, 162 | even |
+| Scout | 262, 210, 171, 152, 152 | even to Tier III, then the legs top out (floor up to 1.35 times faster than the feet at Tier V) |
+| Adventurer | 350 | feet cover about a fifth of the floor at any speed: the art's step is 0.31 tile and he moves 4.2 tiles a second. Not made worse: his legs were not changed |
+
+#### Rules to remember
+- A new walk sheet needs its row in `PX_FOOT` (run the script). A new place that makes a Minotaur or an adventurer step must go through `pxFootTick`, or its sound will double with the landings.
+- Do not call `pxPlayerPose` from the tick: it tidies finished actions away, and that belongs to the draw.
+- No dashes in anything written. Test: `tests/foot_sync.test.js`.
+
+#### Decisions (Alex, 18 Dec 2026)
+- Sound follows the feet; slow the animation if the sound is too quick; speed unchanged; no sliding.
+- Made on that brief: the adventurer's legs were left as they were (slowing them would make the glide worse, and the sound is now as slow as the legs), the Minotaur's were slowed to his ground speed.
+
+#### Not built or open
+- The adventurer's feet slide against the floor at any speed. Fixing it would need a faster walk cycle or a new art pass, which is not on the table.
+- The stride (`PX_STEP_FRAC`) was measured from the Classic's east view and applied to the other kinds. If one looks off, give it its own number.
+- Not heard or watched by a person yet.
+
 ### MINOTAUR_MOVE_DESIGN
 
 *HORNFALL: the Minotaur a person steers moves freely, like the adventurer*
@@ -4340,6 +4383,9 @@ The machinery for dungeon trap rooms is in (`registerTrapKind`, `stampTrapRooms`
 - **Built (step 3, 16 Dec 2026): decoy.** A false Minotaur of his kind steps out and walks the hall the way he faces for 6 s, with footsteps; 25 s between, no limit a map. Bots and the Hunter Mode prey take it for a real one and run from it. It can catch no one and sets off nothing; it fades at an adventurer's touch. Its sender sees it faint.
 - **Built (step 2, 16 Dec 2026): rubble.** The two tiles in front of the Minotaur fall in for good, closing a hall two wide: 3 a map, 60 s apart. Refused (nothing spent) where there is no hall to close, within 2 tiles of an adventurer, on the exit, a trap room, the vault or anything lying there, and wherever it would cut an adventurer or a Minotaur off from the exit, the key or each other. An adventurer clears a fallen tile by hand in 8 s (a pickaxe in 2.5 s). Bots walk round it.
 - **Built (step 1, 16 Dec 2026): stalk and roar.** Stalk: 5 s with no step, growl or horn dot, and no bot hears it (in Hunter Mode the prey notices it at 60 percent of its sight range); roar: adventurers within 6 tiles cannot move or run for 1 s and every bot hears it. Each once a map. Free in Hunter Mode (which now has a slot bar for the Minotaur), 150 gold each at the versus merchant. chapter MINOTAUR_TRICKS_DESIGN. All five steps are built; none is played by a person yet.
+
+#### Footsteps on the feet (18 Dec 2026)
+- Every step sound now lands on a foot in the walk art: the adventurer about every 350 ms (was 238), a Minotaur on each landing, and his legs run at his real ground speed so they stop skating. Speed is unchanged. Chapter `FOOTSTEPS_DESIGN`. Test: `tests/foot_sync.test.js`.
 
 #### Minotaur footsteps (15 Dec 2026)
 - The Minotaur walks on a giant's footsteps: four single steps cut from Alex's Pixabay recording (`step_mino1` to `step_mino4`, `MINO_STEP_KEYS`), played as recorded (`MINO_STEP_RATE` 1) in turn, near and through the Listening Horn. The older stone steps stay only as the preview of the steps slider. Not yet heard by a person in the game.

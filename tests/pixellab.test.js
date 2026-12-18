@@ -707,17 +707,17 @@ test('the imported Minotaur sheets: all five and both state sheets, with the row
 test('pace: a Minotaur\'s walk clock runs with his ground speed, capped at both ends', () => {
   const m = minoSet(), g = m.g; m.as('classic');
   const rate = md => g.eval(`(function(){ const E=enemies[0]; E._savedMoveDur=null; E.moveDur=${md}; return pxWalkRate(E); })()`);
-  assert(Math.abs(rate(660) - 1) < 1e-9, 'Tier I Classic: the sheet\'s own pace');
+  assert(rate(660) > 0.65 && rate(660) < 0.8, 'Tier I Classic: feet at his ground speed, slower than the sheet\'s own pace (foot_sync.test.js has the sums): ' + rate(660));
   assert(rate(480 * 1.1) > rate(660) && rate(390 * 1.1) > rate(480 * 1.1) && rate(320 * 1.1) > rate(390 * 1.1), 'faster every tier');
   assert(rate(891) < 1, 'the Bruiser lumbers');
   assertEq(rate(187), g.eval('PX_WALK_RATE_MAX'), 'a Tier V Scout is capped'); assertEq(rate(5000), g.eval('PX_WALK_RATE_MIN'));
   // the clock really advances at that rate while he walks, and at 1 while he stands
   g.eval(`(function(){ const E=enemies[0]; E.moveDur=330; E.moving=true; E.moveT=0; tickAnims(16); E.anim.pxT=0; tickAnims(100); })()`);
-  assert(Math.abs(g.eval('enemies[0].anim.pxT') - 0.2) < 1e-6, 'twice the pace at half the step time: ' + g.eval('enemies[0].anim.pxT'));
+  assert(Math.abs(g.eval('enemies[0].anim.pxT') - 0.1 * g.eval('pxWalkRate(enemies[0])')) < 1e-6, 'the clock runs at the walk rate: ' + g.eval('enemies[0].anim.pxT'));
   g.eval(`(function(){ const E=enemies[0]; E.moving=false; tickAnims(16); E.anim.pxT=0; tickAnims(100); })()`);
   assert(Math.abs(g.eval('enemies[0].anim.pxT') - 0.1) < 1e-6, 'idle is not sped up');
   // a mine defuse borrows moveDur for its timer: the pace comes from his real speed
-  g.eval(`(function(){ const E=enemies[0]; E._savedMoveDur=660; E.moveDur=2400; })()`); assertEq(g.eval('pxWalkRate(enemies[0])'), 1);
+  g.eval(`(function(){ const E=enemies[0]; E._savedMoveDur=660; E.moveDur=2400; })()`); assertEq(g.eval('pxWalkRate(enemies[0])'), rate(660));
 });
 
 test('pace: the player\'s feet speed up with a speed boost', () => {
