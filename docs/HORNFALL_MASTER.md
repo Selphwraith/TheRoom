@@ -496,6 +496,7 @@ enemies) · Aegis rare (30%/run): +1 HP + haste ✅.
 | Free movement for a person's Minotaur | `minoFree`, `minoFreeMove`, `minoFreeFits`, `minoFreeAnchor`, `minoFreeStep`, `MINO_FREE_BODY`, `E._freeWalk`, chapter `MINOTAUR_MOVE_DESIGN` | ✅ tests/mino_free.test.js; seen in a browser, not yet played by a person |
 | The game's Minotaurs: diagonals and soft turns | `minoDiag`, `minoStepDur`, `MINO_DIAG`, `MINO_DIAG_K`, `MINO_DIAG_CLEAR`, `minoSoftTick`, `MINO_SOFT_MS`, `E._diag`, `E.vx`, `E.vy` | ✅ tests/mino_ai_move.test.js; bot sim before and after; not yet seen by a person |
 | Loading veil | `VEIL`, `LOAD_ART`, `veilPickArt`, `veilFrozen(now)`, `veilSkip()`, `veilAlpha(now)`, `veilTick(now)`, `#loadVeil`, `sprites/loading/` | ✅ tests/load_veil.test.js; seen in a browser, not yet on a phone |
+| Escape pay | `ESCAPE_FEE`, `PILE_SHARE`, `escapePayOn`, `escapeFee`, `goldAmount`, `_escFee` in `showOverlay` | ✅ tests/escape_pay.test.js; not yet played by a person |
 | Footsteps on the feet | `PX_FOOT`, `pxFootTick`, `pxPlayerFoot`, `pxEnemyFoot`, `pxWalkRate`, `PX_STEP_FRAC`, `PX_FOOT_GAP_MIN`, `otherStep`, `scripts/gen_foot_frames.py` | `tests/foot_sync.test.js` (10); not heard or watched by a person |
 | Explosions | `boomAt`, `drawBooms`, `booms`, `BOOM_SPRITE`, `BOOM_MS`, `BOOM_MAX`, `fsShown`, `fsApi`, `fsActive` | ✅ tests/explosions_fullscreen.test.js; not yet seen on a phone |
 | Minotaur footsteps | `MINO_STEP_KEYS`, `MINO_STEP_RATE`, `step_mino1` to `step_mino4`, `playMinoStep`, `playMinoStepFar` | ✅ tests/player_steps.test.js; not yet heard by a person |
@@ -600,13 +601,14 @@ Gold is the shop currency. It is kept small on purpose so every purchase is a ch
 - **Piles on the floor and in the vault:** `goldAmount(vault)` picks one of 20 fixed amounts, 5 to 150 (it was 10 to 500). Most piles are small; vault piles skew richer. A map holds about 6 or 7 piles, so about 210 gold a map on average (it was about 700).
 - **Winning a map pays points (score), not gold.** The only gold tied to winning is the Merchant Contract payouts: flat contracts pay Bomb Disposal 60, Tomb Raider 80, Loud 50 (were 120, 150, 100). Multiplier contracts scale the gold earned that run, so they shrank with the piles.
 - **Richer at higher tiers (18 Dec 2026).** Piles pay 25 percent more a tier (`GOLD_TIER_STEP`, `goldTierMult()`: x1, 1.25, 1.5, 1.75, 2), rounded to 5, in the open maze, the vault and trap rooms. Measured over 150 mazes a tier: about 208, 273, 331, 391 and 490 gold a map (a higher tier also places a little more). The open maze's weapons lean to the better ones (`itemPool()`: the plain list plus one more bow, crossbow and dynamite for each tier above I, so a knife falls from 1 in 8 to 1 in 20 at Tier V) and the vault holds a rare prize more often (`vaultGoldChance()`: gold 75 percent of the time at Tier I, 55 at Tier V). Tier I is exactly as before. Not in the Daily, Hunter, versus or the tutorial (`lootTier()` is 1 there). It was asked for with the retry fee (chapter RETRY_DESIGN), which is 50 a tier: the fee stays about a quarter to a half of a map. Test: `tests/tier_gold.test.js`.
-- **Escape pay (design, 18 Dec 2026, NOT BUILT, waiting for Alex's go).** Found when Alex ran past everything to the exit and got 0 gold: winning pays points only, and the Sprinter contract multiplies "gold earned this run" (`_runGoldEarned`), so a runner who picks up nothing is paid 1.4 times nothing. Proposal: a win pays an escape fee, and the piles on the map shrink to make room, so the total for a full clear stays about where it is and speed and skipping loot become real choices.
-  - Escape fee: 70 gold at Tier I, scaled by `goldTierMult()` and rounded to 5: 70, 90, 105, 125, 140. Normal game only (not the Daily, Hunter, versus, tutorial or Endless, where gold is not the point).
-  - Map piles x0.7 (rounded to 5). Measured average a map today: 208, 273, 331, 391, 490 gold at Tier I to V. After: about 146, 191, 232, 274, 343, plus the fee: 216, 281, 337, 399, 483. A run that skips everything is paid the fee: 70 to 140.
-  - The fee counts as gold earned this run, so the Sprinter, Pacifist and Darkness multipliers scale it: a Tier I run past everything with Sprinter pays 70 + 28.
-  - The win screen gets an ESCAPE line above the contracts. The retry fee (50 a tier) is unchanged: it stays under a third of the fee plus a map.
+- **Escape pay (built 18 Dec 2026, branch escape-pay, `tests/escape_pay.test.js`; not yet played by a person).** Found when Alex ran past everything to the exit and got 0 gold: winning paid points only, and the Sprinter contract multiplies "gold earned this run" (`_runGoldEarned`), so a runner who picked up nothing was paid 1.4 times nothing. Now a win pays an escape fee, and the piles on the map shrink to make room, so the total for a full clear stays about where it was and speed and skipping loot are real choices. Alex agreed the split on 18 Dec 2026.
+  - **Fee:** `ESCAPE_FEE` 70 gold at Tier I, scaled by `goldTierMult()` and rounded to 5 (`escapeFee()`): 70, 90, 105, 125, 140. It is asked for before the win steps the tier up, so it is for the tier just played. Paid in the win handler (`showOverlay`), before the contracts, and set into `_runGoldEarned`, so the Sprinter, Pacifist and Darkness multipliers scale it: a Tier I run past everything with Sprinter pays 70 + 28.
+  - **Piles:** `PILE_SHARE` 0.7 in `goldAmount` (rounded to 5, never under 5), so the biggest pile is 105. Measured average a map: 140, 184, 202, 261, 339 at Tier I to V (was 208, 273, 331, 391, 490), plus the fee: 210, 274, 307, 386, 479. A run that skips everything is paid the fee: 70 to 140. Trap room prizes use the same piles.
+  - **Where:** `escapePayOn()` is false in the Daily, Hunter, versus, the tutorial, Endless and Ironman: no fee, and full piles there.
+  - **Win screen:** an ESCAPE line (`🚪 ESCAPE +70💰`) above the contracts. The how-to card for GOLD says gold is paid as an escape fee.
+  - The retry fee (50 a tier) is unchanged: it stays under a third of the fee plus a map.
 - **Not changed:** shop prices, sell values, the Gold Magnet perk, points for escaping (`SCORE_WIN`; the Hunter unlock ladder and leaderboard run on points).
-- Tests: `tests/core_unit.test.js` (the amount steps), `tests/contracts_test.js` (payouts).
+- Tests: `tests/escape_pay.test.js` (fee, piles, modes, Sprinter), `tests/core_unit.test.js` (the amount steps, in the Daily), `tests/contracts_test.js` (payouts now include the fee), `tests/tier_gold.test.js`.
 
 ### AIMING
 
@@ -4428,6 +4430,9 @@ The machinery for dungeon trap rooms is in (`registerTrapKind`, `stampTrapRooms`
 
 #### Explosions and phone fullscreen (18 Dec 2026)
 - Mines and dynamite now show a fireball, drawn in code, using the Vecteezy sheet at `sprites/fx/explosion.png` (the code art is the fallback). The fullscreen button shows in a phone browser for screen recordings. Chapter `EXPLOSIONS_DESIGN`. Test: `tests/explosions_fullscreen.test.js`.
+
+#### Escape pay (18 Dec 2026)
+- Winning now pays gold: an escape fee of 70 at Tier I (up to 140 at Tier V), and the piles on the map pay 70 percent of what they did. A run past everything is paid the fee, and Sprinter scales it. Not in the Daily, Hunter, versus, the tutorial, Endless or Ironman. Chapter `GOLD`. Test: `tests/escape_pay.test.js`.
 
 #### Footsteps on the feet (18 Dec 2026)
 - Every step sound now lands on a foot in the walk art: the adventurer about every 350 ms (was 238), a Minotaur on each landing, and his legs run at his real ground speed so they stop skating. Speed is unchanged. Chapter `FOOTSTEPS_DESIGN`. Test: `tests/foot_sync.test.js`.

@@ -6,6 +6,8 @@ const { test, assert, assertEq } = require('./t');
 test('tier gold: Tier I is unchanged, each tier adds 25 percent, Tier V is double, always a multiple of 5', () => {
   const g = createGame({ seed: 601 });
   assertEq(g.eval('[1,2,3,4,5].map(t=>{tier=t;return goldTierMult();}).join()'), '1,1.25,1.5,1.75,2');
+  g.eval('dailyMode=true'); // the tier curve alone: a normal game also pays 70 percent piles (tests/escape_pay.test.js), and the Daily ignores the tier, so the multiplier is set by hand below
+  g.eval('lootTier=function(){ return Math.min(5,Math.max(1,tier|0)); }; escapePayOn=function(){ return false; };');
   const sums = g.eval(`[1,2,3,4,5].map(t=>{ tier=t; _rand=mulberry32(7); let s=0,ok=true; for(let i=0;i<4000;i++){ const a=goldAmount(i%2===0); s+=a; if(a%5!==0||a<5) ok=false; } _rand=Math.random; return ok?s:-1; })`);
   assert(sums.every(x => x > 0), 'multiples of 5');
   for (let i = 1; i < 5; i++) {
@@ -15,10 +17,10 @@ test('tier gold: Tier I is unchanged, each tier adds 25 percent, Tier V is doubl
   assertEq(g.eval(`tier=1; _rand=mulberry32(9); const a=[]; for(let i=0;i<50;i++) a.push(goldAmount(false)); _rand=Math.random; a.every(x=>[5,10,15,20,25,30,35,40,50,60,75,90,120,150].includes(x))`), true, 'Tier I: the old steps');
 });
 
-test('tier gold: real maps hold more gold at a higher tier (about 210 at Tier I, about double at Tier V)', () => {
+test('tier gold: real maps hold more gold at a higher tier (about 140 at Tier I after the 70 percent piles, about double at Tier V)', () => {
   const g = createGame({ seed: 602 });
   const avg = g.eval(`[1,3,5].map(t=>{ tier=t; let s=0; for(let k=0;k<120;k++){ initGame(); s+=items.filter(i=>i.type==='gold').reduce((a,i)=>a+i.amount,0); } return s/120; })`);
-  assert(avg[0] > 150 && avg[0] < 270, 'Tier I ' + avg[0]);
+  assert(avg[0] > 100 && avg[0] < 190, 'Tier I ' + avg[0]);
   assert(avg[1] > avg[0] * 1.3 && avg[2] > avg[0] * 1.8, 'I ' + avg[0] + ', III ' + avg[1] + ', V ' + avg[2]);
 });
 

@@ -886,7 +886,7 @@ html.ph #defuseLabel,html.ph #hideLabel,html.ph #digLabel,html.ph #defuseCountdo
         <h3>SCORING & SAVING</h3>
         <div class="htRow"><div class="htKey">ESCAPE +150</div><div class="htDesc">Score for escaping. Grows by +25 for each run you have previously won — so run 5 pays 250, run 10 pays 375, and so on. Score is prestige: it feeds the leaderboard and your best.</div></div>
         <div class="htRow"><div class="htKey">DEATH −50</div><div class="htDesc">Score penalty for dying. Score cannot go below 0. Death does not advance your run count or difficulty tier.</div></div>
-        <div class="htRow"><div class="htKey">💰 GOLD</div><div class="htDesc">The currency. Found in piles on the floor (richest inside the treasure vault) and earned by selling stashed weapons to the Merchant. Gold buys shop items; score does not.</div></div>
+        <div class="htRow"><div class="htKey">💰 GOLD</div><div class="htDesc">The currency. Found in piles on the floor (richest inside the treasure vault), paid as an escape fee when you get out, and earned by selling stashed weapons to the Merchant. Gold buys shop items; score does not.</div></div>
         <div class="htRow"><div class="htKey">💾 Auto-Save</div><div class="htDesc">Your run autosaves as you move, and your progress saves on every escape — score, run count, tier, permanent upgrades, stash and best score. Close the app any time; CONTINUE RUN picks up where you stood.</div></div>
       </div>
       <div class="htSection">
@@ -1287,12 +1287,19 @@ function lootTier(){ return (dailyMode||hunterMode||vsMode||tutorialMode)?1:Math
 function goldTierMult(){ return 1+GOLD_TIER_STEP*(lootTier()-1); }
 function itemPool(){ const t=lootTier(); if(t<=1) return ITEM_TYPES; let p=ITEM_TYPES.slice(); for(let i=1;i<t;i++) p=p.concat(ITEM_BETTER); return p; }
 function vaultGoldChance(){ return 0.75-VAULT_PRIZE_STEP*(lootTier()-1); }
+// Escape pay (docs/HORNFALL_MASTER.md (GOLD), 18 Dec 2026): a win pays a fee, and the piles on the map pay 70 percent of what
+// they did, so a full clear is worth about what it was and a run past everything is no longer paid nothing.
+// Only the normal game: not the Daily, Hunter, versus, the tutorial, Endless or Ironman, where gold is not the point.
+const ESCAPE_FEE=70, PILE_SHARE=0.7;
+function escapePayOn(){ return !(dailyMode||hunterMode||vsMode||tutorialMode||endlessMode||ironmanMode); }
+function escapeFee(){ return escapePayOn()?Math.round(ESCAPE_FEE*goldTierMult()/5)*5:0; }
 function goldAmount(vault){
   // 20 fixed amounts, 5 to 150, weighted toward the lower-middle (a pile used to be 10 to 500: far too rich, docs/HORNFALL_MASTER.md (GOLD))
   const steps=[5,5,10,10,10,15,15,20,20,25,25,30,35,40,50,60,75,90,120,150];
   const t=Math.pow(_rand(),vault?1.15:1.8); // vault gold skews richer
   const base=steps[Math.min(steps.length-1,Math.floor(t*steps.length))], m=goldTierMult();
-  return m===1?base:Math.round(base*m/5)*5;
+  const v=escapePayOn()?PILE_SHARE:1;
+  return (m===1&&v===1)?base:Math.max(5,Math.round(base*m*v/5)*5);
 }
 
 // ─── Power-ups ────────────────────────
@@ -14380,6 +14387,7 @@ function showOverlay(type,reason=''){
     const runBonus=totalRuns*25; // bonus based on runs completed BEFORE this one
     const earned=SCORE_WIN+runBonus;
     addScore(earned);
+    const _escFee=escapeFee(); // asked now: the tier below may step up on this win, and the fee is for the tier just played
     totalRuns++; // now totalRuns = number of wins completed including this one
     if(totalRuns%5===0) tier=Math.min(tier+1,5);
     const _mile=milestoneOnEscape(); // gold, a title and an achievement at 25, 50, 75, 100 and on
@@ -14393,6 +14401,7 @@ function showOverlay(type,reason=''){
     //    leaderboard can't be inflated). Multipliers scale this run's gold income;
     //    flats pay fixed. Failed contracts pay nothing (self-limiting).
     _contractReport=[];
+    if(_escFee>0){ const _g0=_runGoldEarned; addGold(_escFee); _runGoldEarned=_g0+_escFee; } // counts as gold earned, so Sprinter and the others scale it
     for(const c of runContracts){
       const ok=!!c.check();
       const pay=ok?(c.flat?c.flat:Math.round(_runGoldEarned*(c.mult-1))):0;
@@ -14461,6 +14470,7 @@ function showOverlay(type,reason=''){
       `<br><span style="font-size:9px;color:#9fd0ff;letter-spacing:2px">⏱ ${survived}s · ⭐ ${_runWarden.stuns} STUN${_runWarden.stuns===1?'':'S'}</span>`+
       (tierUp?`<br><br><span style="color:${nextTier.color};font-size:11px;letter-spacing:3px">⬆ ${nextTier.label} — THE MINOTAUR GROWS STRONGER</span>`:'')
       +(_mile?`<br><br><span style="color:var(--gold);font-size:12px;letter-spacing:3px">🏅 ESCAPE ${_mile.at}: ${_mile.title}</span><br><span style="color:#e8d9a8;font-size:9px;letter-spacing:2px">TITLE EARNED · +${_mile.gold}💰</span>`+(_mile.at===PRESSURE_FROM?`<br><span style="color:#c9a0a0;font-size:9px;letter-spacing:2px">THE DEEP BEGINS: A NEW PRESSURE EVERY 5 ESCAPES</span>`:''):'')
+      +(_escFee>0?`<br><br><span style="color:var(--gold);font-size:10px;letter-spacing:3px">🚪 ESCAPE +${_escFee}💰</span>`:'')
       +(stashedN?`<br><span style="color:#9fd0ff;font-size:9px;letter-spacing:2px">🎒 ${stashedN} ITEM${stashedN>1?'S':''} STASHED</span>`:'')
       +(offerLevelUp?`<br><span style="color:var(--gold);font-size:9px;letter-spacing:2px">✨ LEVEL UP AVAILABLE</span>`:'')
       +(_contractReport.length?('<br><br>'+_contractReport.map(r=>
