@@ -44,10 +44,10 @@ test('milestones: every named one has its achievement, with the same id and name
 
 test('milestones: the 50th escape pays gold, gives the title, unlocks the achievement and says so', () => {
   const g = at(49);
-  const gold0 = g.eval('gold');
+  const gold0 = g.eval('gold'), fee = g.eval('escapeFee()'); // every win pays the escape fee too (chapter GOLD)
   escape(g);
   assertEq(g.eval('totalRuns'), 50);
-  assertEq(g.eval('gold') - gold0, 200, 'the milestone gold (no contract was taken)');
+  assertEq(g.eval('gold') - gold0 - fee, 200, 'the milestone gold (no contract was taken)');
   assertEq(g.eval('getActiveProfile().deepest'), 50);
   assertEq(g.eval('profileTitle(getActiveProfile())'), 'DEEPWALKER');
   assert(g.eval('!!achUnlocked.deep_50&&!!achUnlocked.deep_25'), 'the achievements, and the one below it for a profile that was already past 25');
@@ -62,10 +62,10 @@ test('milestones: the 25th escape also says the Deep begins; an ordinary escape 
   escape(g);
   const html = g.document.getElementById('ov').innerHTML;
   assert(html.includes('ESCAPE 25: DELVER') && html.includes('THE DEEP BEGINS: A NEW PRESSURE EVERY 5 ESCAPES'));
-  const h = at(30); const gold0 = h.eval('gold');
+  const h = at(30); const gold0 = h.eval('gold'), fee = h.eval('escapeFee()');
   escape(h);
   assertEq(h.eval('totalRuns'), 31);
-  assertEq(h.eval('gold'), gold0, 'no gold');
+  assertEq(h.eval('gold'), gold0 + fee, 'no milestone gold: only the escape fee');
   assert(!h.document.getElementById('ov').innerHTML.includes('TITLE EARNED'));
   assertEq(h.eval('getActiveProfile().deepest'), 31, 'the furthest climb is still kept');
 });
