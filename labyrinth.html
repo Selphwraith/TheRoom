@@ -5391,7 +5391,7 @@ function saveRunState(force){
       trooms:trapRoomsSave(),
       lock:{on:exitLocked,has:!!(P&&P.hasExitKey)},
       p:{r:P.r,c:P.c,hp:P.hp,hpf:P.hpFrac||0,dir:P.dir,
-         weapons:P.weapons.map(w=>({type:w.type,sl:(w._shotsLeft===Infinity?'inf':(w._shotsLeft??null)),rt:w._reloadTimer||0})),
+         weapons:P.weapons.map(w=>({type:w.type,sl:(w._shotsLeft===Infinity?'inf':(w._shotsLeft??null)),rt:w._reloadTimer||0,k:w._kit?1:0})),
          hotbar:P.hotbar.map(w=>w?wIdx(w):-1),
          active:P.activeWeapon?wIdx(P.activeWeapon):-1,
          perks:{...P.perks}},
@@ -5426,6 +5426,7 @@ function saveRunState(force){
       ctrap:[_runTrapClears,_runTrapLight,_runTrapClean], ctl:_runTrapLog,
       prs:pressuresSave(),
       sg:Math.round(_seeingMs),
+      kit:_runKit,
     };
     localStorage.setItem(runSaveKey(),JSON.stringify(data));
   }catch(e){warnStorageFail();}
@@ -5434,7 +5435,8 @@ function restoreRun(){
   let data=null;
   try{data=JSON.parse(localStorage.getItem(runSaveKey()));}catch(e){}
   if(!data||!data.grid){initGame();return;}
-  initGame(); // fully-wired fresh run; we overwrite the world below
+  _resuming=true; try{ initGame(); } finally { _resuming=false; } // fully-wired fresh run; we overwrite the world below
+  { const k=data.kit; _runKit=(retryMode()&&k&&typeof k==='object')?{perks:(k.perks&&typeof k.perks==='object')?k.perks:{},picks:Array.isArray(k.picks)?k.picks:[],contracts:Array.isArray(k.contracts)?k.contracts.filter(id=>!!contractById(id)):[],offers:Array.isArray(k.offers)?k.offers.filter(id=>!!contractById(id)):[]}:null; }
   runs--;     // resume, not a new run
   try{
     grid=data.grid.split('|').map(s=>s.split('').map(Number));
@@ -5500,6 +5502,7 @@ function restoreRun(){
       const def=WEAPONS[w.type];if(!def)return null;
       const o={r:-1,c:-1,type:w.type,def:def};
       if(w.sl!==null&&w.sl!==undefined){o._shotsLeft=(w.sl==='inf'?Infinity:w.sl);o._reloadTimer=w.rt||0;}
+      if(w.k) o._kit=true;
       return o;
     }).filter(Boolean);
     P.hotbar=(data.p.hotbar||[]).map(i=>i>=0?(P.weapons[i]||null):null);
@@ -5548,7 +5551,7 @@ function clearProgress(){
     const p=getActiveProfile();
     if(p){
       p.score=0;p.totalRuns=0;p.tier=1;p.highScore=0;
-      p.gold=0;p.stash=[];p.atMerchant=false;delete p.shopPending;delete p.levelUpDue;p.permPerks={};
+      p.gold=0;p.stash=[];p.atMerchant=false;delete p.shopPending;delete p.levelUpDue;delete p.retry;p.permPerks={};
       p.warden={mines:0,stuns:0,defuses:0,still:0,move:0,fast:0,n:0};
       p.ghosts={};
       saveProfiles();
@@ -11592,12 +11595,24 @@ function initGame(){
   _runWarden={mines:0,stuns:0,defuses:0};
   // Merchant Contracts: dailies take none (they skip all progression, G15); otherwise
   // accepted contracts go live for this run, then the pending list is consumed.
+  let _retryLeft=null;
+  if(!_resuming){
+    retryKitSnap(); // before the perks, the picks and the contracts are used up
+    const _rp=getActiveProfile();
+    if(retryMode()&&_rp&&_rp.retry){ // a retry: the fee, then (below) the old map's leftovers
+      _retryLeft=Array.isArray(_rp.retry.left)?_rp.retry.left:[];
+      const fee=retryFee();
+      delete _rp.retry;
+      if(fee>0){ addGold(-fee); showToast('RETRY: -'+fee+' GOLD',1600); }
+    }
+  }
+  _resumeOffers=false;
   runContracts=dailyMode?[]:pendingContracts.map(contractById).filter(Boolean);
   pendingContracts=[];
   _runGoldEarned=0;_runEnteredVault=false;_runMaxStillMs=0;_runCarriedNoisemaker=false;_contractReport=[];_runTrapClears=0;_runTrapLight=0;_runTrapClean=0;_runTrapLog=[];_loudAcc=0;_loudX=null;_loudY=null;
   _runStartTs=performance.now();
   clearRunSave(); // a fresh run invalidates any suspended one
-  try{const _bp=getActiveProfile();if(_bp&&(_bp.atMerchant||_bp.shopPending||_bp.levelUpDue)){_bp.atMerchant=false;delete _bp.shopPending;delete _bp.levelUpDue;saveProfiles();}}catch(e){}
+  try{const _bp=getActiveProfile();if(_bp&&(retryMode()||!_bp.retry)&&(_bp.atMerchant||_bp.shopPending||_bp.levelUpDue)){_bp.atMerchant=false;delete _bp.shopPending;delete _bp.levelUpDue;saveProfiles();}}catch(e){}
   pauseOpen=false; try{document.getElementById('pauseOv').style.display='none';}catch(e){}
   // Quit-to-title disables the touch controls (setGameControlsActive(false) in
   // pbQuit) and only the profile-select path re-enabled them — every run start
@@ -11755,15 +11770,15 @@ function initGame(){
     // Armorer perk: also spawn with a random non-mine weapon
     const pool=['knife','torch','bow','xbow'].filter(t=>WEAPONS[t]);
     const wtype=pool[ri(0,pool.length-1)];
-    P.weapons.push({r:-1,c:-1,type:wtype,def:WEAPONS[wtype]});
+    P.weapons.push({r:-1,c:-1,type:wtype,def:WEAPONS[wtype],_kit:true});
     hotbarAssign(P.weapons[P.weapons.length-1]);
   }
   if(P.perks.stunbow){
-    P.weapons.push({r:-1,c:-1,type:'stunbow',def:WEAPONS.stunbow,_reloadTimer:0,_shotsLeft:3});
+    P.weapons.push({r:-1,c:-1,type:'stunbow',def:WEAPONS.stunbow,_reloadTimer:0,_shotsLeft:3,_kit:true});
     hotbarAssign(P.weapons[P.weapons.length-1]);
   }
   if(P.perks.stunxbow){
-    P.weapons.push({r:-1,c:-1,type:'stunxbow',def:WEAPONS.stunxbow,_reloadTimer:0,_shotsLeft:10});
+    P.weapons.push({r:-1,c:-1,type:'stunxbow',def:WEAPONS.stunxbow,_reloadTimer:0,_shotsLeft:10,_kit:true});
     hotbarAssign(P.weapons[P.weapons.length-1]);
   }
   // ── Stash loadout: bring selected items into this run (consumed from stash) ──
@@ -11777,7 +11792,7 @@ function initGame(){
       const t=stashType(entry);
       if(!t||!WEAPONS[t]) continue;
       const savedShots=stashShots(entry);
-      const w={r:-1,c:-1,type:t,def:WEAPONS[t]};
+      const w={r:-1,c:-1,type:t,def:WEAPONS[t],_kit:true};
       if(t==='stunbow'){w._reloadTimer=0;w._shotsLeft=savedShots!==null?savedShots:3;}
       if(t==='stunxbow'){w._reloadTimer=0;w._shotsLeft=savedShots!==null?savedShots:10;}
       if(t==='slayer'){w._reloadTimer=0;w._shotsLeft=savedShots!==null?savedShots:3;}
@@ -12023,6 +12038,7 @@ function initGame(){
     }
   }
   pressureStock(); // the pressures' own placing (gates, shifting walls, famine): last, so nothing else shifts
+  if(_retryLeft) retryDeal(_retryLeft,reachArr,pSpawn); // a retry: this maze holds what was left on the last one, nothing fresh
   updateRosterDisplay();
   document.getElementById('scoreDisplay').textContent=goldHud();
   updateHUD();
@@ -14227,6 +14243,8 @@ function buyPerk(item){
   showToast(item.icon+' '+item.name+' PURCHASED',1000);
 }
 
+// SKIP SHOP throws away this visit's picks, except on a retry: there what is carried was promised (RETRY_DESIGN)
+function shopSkipNow(){ if(!retryDue()){ pendingPerks={};pendingLoadout=[];pendingContracts=[]; } closeShop(); }
 function closeShop(){
   stopReplay(); // tear down the merchant replay loop before the run starts
   const _rc=document.getElementById('replayChk'); if(_rc) _rc.checked=false;
@@ -14291,6 +14309,7 @@ function showOverlay(type,reason=''){
       _contractReport.push({icon:c.icon,name:c.name,ok,pay,why:ok?'':contractWhy(c)});
     }
     runContracts=[]; // consumed by this win
+    _runKit=null; { const _wp=getActiveProfile(); if(_wp) delete _wp.retry; } // won: nothing is carried on
     // Bank carried items into the persistent stash (a club is banked like any weapon)
     const _sp=getActiveProfile();
     _sp.stash=_sp.stash||[];
@@ -14366,6 +14385,9 @@ function showOverlay(type,reason=''){
   } else {
     // Death — don't advance run count or tier, just penalise score
     addScore(SCORE_DEATH);
+    const _rt=retryOnDeath(); // perks, picks and contracts come back; finds are banked; the map's leftovers are kept for the next maze
+    try{ syncProfileFromGame(); saveProfiles(); }catch(e){}
+    const _fee=_rt?retryFee():0;
     const survived=Math.max(1,Math.round((performance.now()-_runStartTs)/1000));
     const _ep=astar(P.r,P.c,EXIT.r,EXIT.c);
     const tilesLeft=_ep?Math.max(0,_ep.length-1):md(P.r,P.c,EXIT.r,EXIT.c);
@@ -14384,9 +14406,10 @@ function showOverlay(type,reason=''){
       `<span style="color:var(--gold)">${score} total</span>`+
       (highScore>0?`<br><span style="font-size:9px;color:rgba(201,168,76,.6);letter-spacing:2px">BEST: ${highScore} PTS</span>`:'')
       +`<br><span style="font-size:9px;color:#9fd0ff;letter-spacing:2px">⏱ ${survived}s · 🗺 ${tilesLeft} TILES FROM THE EXIT · ⭐ ${_runWarden.stuns} STUN${_runWarden.stuns===1?'':'S'}</span>`
-      +`<br><span style="font-size:9px;color:var(--dim);letter-spacing:2px">SAME RUN — NO PROGRESS LOST</span>`+
+      +(_rt?`<br><span style="font-size:9px;color:var(--dim);letter-spacing:2px">YOU KEEP YOUR PERKS, STASH AND CHALLENGES`+(_rt.banked?`<br>🎒 ${_rt.banked} FOUND ITEM${_rt.banked>1?'S':''} STASHED`:'')+`<br>A NEW MAZE HOLDS ONLY WHAT YOU LEFT BEHIND</span>`
+            :`<br><span style="font-size:9px;color:var(--dim);letter-spacing:2px">SAME RUN: NO PROGRESS LOST</span>`)+
       `</p>`+
-      `<button id="btnStart">TRY AGAIN</button>`+
+      `<button id="btnStart">TRY AGAIN${_rt?(_fee>0?` (-${_fee} 💰)`:' (FREE)'):''}</button>`+
       `<button id="btnShopDeath" style="margin-top:4px;padding:7px 20px;background:transparent;border:1px solid var(--gold);color:var(--gold);font-family:'Cinzel',serif;font-size:10px;letter-spacing:3px;cursor:pointer;">VISIT MERCHANT</button>`+
       `<button id="btnHowToDeath" style="margin-top:4px;padding:5px 16px;background:transparent;border:1px solid rgba(201,168,76,.5);color:#c9a84c;font-family:'Cinzel',serif;font-size:9px;letter-spacing:3px;cursor:pointer;">HOW TO PLAY</button>`+
       `<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;justify-content:center;">`+
@@ -16647,8 +16670,85 @@ function drawPlayerOnFogAt(x,y){
   fogCtx.restore();
 }
 // QUIT TO TITLE on the screen after a run (escaped or devoured). The run is already over and counted, so nothing is lost.
+// ═══ RETRY (docs/HORNFALL_MASTER.md (RETRY_DESIGN)) ═══
+// A death in the normal game costs a fee and nothing else that was paid for. What was bought (perks, contracts,
+// stash picks) is kept until the run is won, weapons found are banked, and the next maze is a NEW maze whose loot
+// is what was still lying on the old one, shuffled: what he took is gone.
+const RETRY_FEE=50; // gold a tier
+let _runKit=null;      // what this run was started with: {perks,picks,contracts,offers}
+let _resuming=false;   // restoreRun is rebuilding a suspended run: not a new start
+function retryMode(){ return !dailyMode&&!ironmanMode&&!endlessMode&&!hunterMode&&!vsMode&&!tutorialMode; }
+function retryFee(){ return Math.min(gold,RETRY_FEE*tier); }
+function retryDue(){ const p=getActiveProfile(); return !!(p&&p.retry); }
+// Start of a run, before the perks and picks are used up
+function retryKitSnap(){
+  if(!retryMode()){ _runKit=null; return; }
+  const p=getActiveProfile(), st=(p&&p.stash)||[];
+  _runKit={perks:Object.assign({},pendingPerks),
+    picks:pendingLoadout.map(i=>st[i]).filter(e=>e!==undefined&&e!==null).map(e=>typeof e==='object'?Object.assign({},e):e),
+    contracts:pendingContracts.slice(), offers:_offeredContracts.slice()};
+}
+// Where a thing lies: the vault, a trap room, or the open maze
+function retryWhere(r,c){
+  if(vaultRect&&r>=vaultRect.r0&&r<=vaultRect.r1&&c>=vaultRect.c0&&c<=vaultRect.c1) return 'v';
+  try{ if(trapRoomAt(r,c)) return 'r'; }catch(e){}
+  return 'o';
+}
+// A death: give back what he came with, bank what he found, remember what is left on the map. Returns {kept,banked}.
+function retryOnDeath(){
+  const p=getActiveProfile(); if(!p||!retryMode()) return null;
+  const kit=_runKit||{perks:{},picks:[],contracts:[],offers:[]};
+  p.stash=p.stash||[];
+  pendingLoadout=[];
+  for(const e of kit.picks){ p.stash.push(e); if(pendingLoadout.length<2) pendingLoadout.push(p.stash.length-1); }
+  let banked=0;
+  for(const w of P.weapons){
+    if(w._kit||p.stash.length>=10) continue;
+    const sl=(typeof w._shotsLeft==='number'&&isFinite(w._shotsLeft))?w._shotsLeft:null;
+    p.stash.push(sl!==null?{t:w.type,sl:sl}:w.type); banked++;
+  }
+  pendingPerks=Object.assign({},kit.perks);
+  pendingContracts=kit.contracts.slice();
+  if(kit.offers.length===2){ _offeredContracts=kit.offers.slice(); _resumeOffers=true; }
+  else if(pendingContracts.length){ // the offer was lost: rebuild one that holds what he accepted
+    const rest=CONTRACTS.map(c=>c.id).filter(id=>!pendingContracts.includes(id));
+    _offeredContracts=pendingContracts.concat(rest).slice(0,2); _resumeOffers=true;
+  }
+  const left=[];
+  for(const it of items){ if(it.type==='exitkey') continue; left.push({k:'i',t:it.type,a:it.amount||0,w:retryWhere(it.r,it.c)}); }
+  for(const pu of powerupItems) left.push({k:'p',t:pu.type,a:0,w:retryWhere(pu.r,pu.c)});
+  p.retry={left:left};
+  p.atMerchant=true;
+  shopPendingStore();
+  _runKit=null;
+  return {kept:Object.keys(pendingPerks).length+kit.picks.length+pendingContracts.length,banked:banked};
+}
+// The retry's new maze: its own loot is taken away and the old map's leftovers are laid in its places.
+function retryDeal(left,reach,spawn){
+  const sh=a=>{ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; };
+  const slots={v:[],r:[],o:[]};
+  const keys=items.filter(it=>it.type==='exitkey');
+  for(const it of items){ if(it.type!=='exitkey') slots[retryWhere(it.r,it.c)].push([it.r,it.c]); }
+  for(const pu of powerupItems) slots[retryWhere(pu.r,pu.c)].push([pu.r,pu.c]);
+  sh(slots.v); sh(slots.r); sh(slots.o);
+  items=keys; powerupItems=[];
+  // more leftovers than this maze rolled places for: any free tile of the open maze, not beside the start or the exit
+  const used=new Set(keys.map(k=>k.r*COLS+k.c)); for(const k of ['v','r','o']) for(const c of slots[k]) used.add(c[0]*COLS+c[1]);
+  const spare=sh((reach||[]).filter(([r,c])=>!used.has(r*COLS+c)&&grid[r][c]===FLOOR&&retryWhere(r,c)==='o'&&md(r,c,EXIT.r,EXIT.c)>=4&&(!spawn||md(r,c,spawn[0],spawn[1])>=3)));
+  for(const e of sh((left||[]).slice())){
+    const cell=(slots[e.w]&&slots[e.w].pop())||slots.o.pop()||spare.pop()||slots.r.pop()||slots.v.pop();
+    if(!cell) break; // no tile left at all
+    if(e.k==='p'){ const def=e.t==='aegis'?RARE_POWERUP:POWERUPS[e.t]; if(def) powerupItems.push({r:cell[0],c:cell[1],type:e.t,def:def}); }
+    else{
+      const def=e.t==='gold'?GOLD_DEF:e.t==='pickaxe'?PICKAXE_ITEM_DEF:WEAPONS[e.t];
+      if(def) items.push({r:cell[0],c:cell[1],type:e.t,def:def,amount:e.a||undefined});
+    }
+  }
+}
 function quitToTitleAfterRun(){
   if(dailyMode){ dailyMode=false; _dailyDate=null; }
+  if(retryDue()){ pendingPerks={};pendingLoadout=[];pendingContracts=[];_offeredContracts=[];_resumeOffers=false; } // kept on the profile; CONTINUE brings them back
+
   try{ setGameControlsActive(false); }catch(e){}
   phase='MENU';
   try{ startMusicTrack('menu'); }catch(e){}
@@ -17542,8 +17642,8 @@ function gpStart(){ if(GP._raf||typeof requestAnimationFrame!=='function') retur
   document.getElementById('bpClose').addEventListener('click',()=>toggleBackpack(false));
   document.getElementById('bpClose').addEventListener('touchend',e=>{e.preventDefault();toggleBackpack(false);});
   document.getElementById('shopEnter').addEventListener('touchend',e=>{e.preventDefault();closeShop();});
-  document.getElementById('shopSkip').addEventListener('click',()=>{pendingPerks={};pendingLoadout=[];pendingContracts=[];closeShop();});
-  document.getElementById('shopSkip').addEventListener('touchend',e=>{e.preventDefault();pendingPerks={};pendingLoadout=[];pendingContracts=[];closeShop();});
+  document.getElementById('shopSkip').addEventListener('click',()=>{shopSkipNow();});
+  document.getElementById('shopSkip').addEventListener('touchend',e=>{e.preventDefault();shopSkipNow();});
   { const _sq=document.getElementById('shopQuit'); _sq.addEventListener('click',()=>quitToTitleFromMerchant(false)); _sq.addEventListener('touchend',e=>{e.preventDefault();quitToTitleFromMerchant(false);},{passive:false});
     const _lq=document.getElementById('levelUpQuit'); _lq.addEventListener('click',()=>quitToTitleFromMerchant(true)); _lq.addEventListener('touchend',e=>{e.preventDefault();quitToTitleFromMerchant(true);},{passive:false}); }
 })();
