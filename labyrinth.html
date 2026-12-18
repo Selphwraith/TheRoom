@@ -6892,8 +6892,9 @@ function playStep(srcR,srcC){
   playSoundAt(key,0.8*SETTINGS.steps,0.08,srcR,srcC,16); // YOUR STEPS slider: only what he hears, never what the Minotaur hears
 }
 // Heavy Minotaur thud: a giant's footsteps, one of four in turn.
-function playMinoStep(srcR,srcC,E){
+function playMinoStep(srcR,srcC,E,onFoot){
   if(E&&trickStalking(E)) return; // a stalking Minotaur makes no sound
+  if(E&&E._footOwn&&!onFoot) return; // his feet are keeping time (pxEnemyFoot): the tile beat stays quiet
   const key=MINO_STEP_KEYS[minoStepIdx%MINO_STEP_KEYS.length]; minoStepIdx++;
   if(hornOn()){
     const L=getListenerPos(), sv=minoStepVol(Math.hypot(srcR-L.r,srcC-L.c),true);
@@ -7637,13 +7638,67 @@ function pxTick(a,moving,dt,rate){
 }
 
 // ── Feet keep up with the floor ──
-// A walk row is drawn for one pace. A Minotaur crosses a tile in 660 ms at Tier I and
-// 286 ms at Tier V (the Scout in 187), so the walk clock runs in step with his ground
-// speed: slower for the Bruiser, faster each tier. Capped so the legs never blur.
-const PX_WALK_REF_MS=660, PX_WALK_RATE_MIN=0.6, PX_WALK_RATE_MAX=2.3;
+// A walk row is 8 frames and the feet land twice in it (PX_FOOT). The art takes a step of about a quarter of
+// the figure's height (PX_STEP_FRAC: 28 px of the Classic's 103), so the walk clock runs at the rate that
+// puts the planted foot's slide-back equal to the ground the Minotaur really covers: his feet neither skate
+// nor tread. That is slower than the old clock at every tier a Classic, Bruiser or Tactician walks (the old
+// one ran about 1.4 times too fast at Tier I). Capped at 2.3 so the legs never blur (a Tier V Scout hits it).
+// The thuds are another matter: the recording is 650 ms long, so when landings come closer than
+// PX_FOOT_GAP_MIN a thud sounds on every second (third...) landing only. The feet still keep time.
+const PX_STEP_FRAC=0.27, PX_FOOT_GAP_MIN=190, PX_WALK_RATE_MIN=0.5, PX_WALK_RATE_MAX=2.3;
+const PX_WALK_REF_MS=660; // the old clock (a charge still runs on it): one tile in this many ms was the sheet's own pace
 function pxWalkRate(E){
   const md=(E._savedMoveDur!=null?E._savedMoveDur:E.moveDur)||PX_WALK_REF_MS;
-  return clamp(PX_WALK_REF_MS/md,PX_WALK_RATE_MIN,PX_WALK_RATE_MAX);
+  if(E.state==='CHARGING') return clamp(PX_WALK_REF_MS/md,PX_WALK_RATE_MIN,2.3); // the charge sheet has its own stride
+  const id=pxEnemyId(E)||'minotaur', sm=(E.vDef&&E.vDef.drawSizeMult)||1;
+  const step=PX_STEP_FRAC*pxEnemyFigH(id,sm)/T; // tiles one foot-fall carries him
+  const ms=md/((vsMode&&VS)?vsMinoRate(E):1); // ms he takes over one tile
+  // a footfall every 350/rate ms (the sheet's walk is 0.7 s a cycle at rate 1, two footfalls) must come once per `step` tiles of floor
+  return clamp(350/(step*ms),PX_WALK_RATE_MIN,PX_WALK_RATE_MAX);
+}
+// ── Footfalls: the sound follows the feet (docs/HORNFALL_MASTER.md, FOOTSTEPS_DESIGN) ──
+// Where the first foot lands in each walk row (the other lands half a cycle on). Measured from the art by
+// scripts/gen_foot_frames.py: a foot lands when the head is lowest. Paste its output here after an import.
+const PX_FOOT={"blind":{"south":0,"south-east":4,"east":0,"north-east":4,"north":0,"north-west":0,"west":4,"south-west":0},"bruiser":{"south":2,"south-east":1,"east":6,"north-east":4,"north":2,"north-west":4,"west":6,"south-west":1},"minotaur":{"south":0,"south-east":0,"east":0,"north-east":0,"north":0,"north-west":0,"west":3,"south-west":0},"player":{"south":0,"south-east":3,"east":0,"north-east":0,"north":2,"north-west":0,"west":0,"south-west":0},"player_bow":{"south":0,"south-east":0,"east":0,"north-east":2,"north":2,"north-west":0,"west":0,"south-west":0},"player_club":{"south":3,"south-east":0,"east":0,"north-east":2,"north":0,"north-west":0,"west":0,"south-west":0},"player_dynamite":{"south":3,"south-east":0,"east":0,"north-east":0,"north":1,"north-west":0,"west":0,"south-west":3},"player_knife":{"south":3,"south-east":0,"east":0,"north-east":0,"north":0,"north-west":0,"west":0,"south-west":0},"player_mine":{"south":0,"south-east":0,"east":0,"north-east":0,"north":2,"north-west":0,"west":0,"south-west":0},"player_noisemaker":{"south":0,"south-east":0,"east":0,"north-east":0,"north":0,"north-west":0,"west":0,"south-west":2},"player_stunbow":{"south":0,"south-east":0,"east":2,"north-east":0,"north":0,"north-west":0,"west":2,"south-west":0},"player_stunxbow":{"south":2,"south-east":2,"east":3,"north-east":0,"north":3,"north-west":0,"west":0,"south-west":0},"player_torch":{"south":3,"south-east":1,"east":3,"north-east":2,"north":1,"north-west":2,"west":1,"south-west":1},"player_xbow":{"south":0,"south-east":0,"east":0,"north-east":2,"north":1,"north-west":1,"west":2,"south-west":0},"scout":{"south":3,"south-east":4,"east":3,"north-east":2,"north":0,"north-west":2,"west":3,"south-west":3},"tactician":{"south":0,"south-east":0,"east":0,"north-east":6,"north":0,"north-west":0,"west":4,"south-west":2}};
+// One call per tick, after pxTick. `id` null = this one is not walking on a sheet with landings.
+// onFoot() runs when a foot has landed since the last call (never twice in one call).
+function pxFootTick(a,id,dir,onFoot){
+  if(!id){ a._ff=-1; return false; }
+  const mf=PX.MIRROR[id]&&PX.MIRROR[id][dir];
+  const r=PX.rect(id,'walk',mf||dir,a.pxT||0);
+  const A=r&&r.anim&&PX_FOOT[id]?PX_FOOT[id][r.dir]:null;
+  if(A==null){ a._ff=-1; return false; }
+  const B=(A+(r.n>>1))%r.n, f0=a._ff, f1=r.frame; let hit=false;
+  if(f0==null||f0<0) hit=(f1===A||f1===B); // just set off: the frame he starts on
+  else for(let f=f0,k=0;f!==f1&&k<r.n;k++){ f=(f+1)%r.n; if(f===A||f===B) hit=true; }
+  a._ff=f1;
+  if(hit){ try{ onFoot(); }catch(e){} }
+  return hit;
+}
+// The adventurer on this screen: his steps are the landings of the walk row he is drawn in.
+// While he walks in another pose (a swing under way) or on the old sheets the distance beat (walkBeat) keeps time.
+function pxPlayerFoot(moving){
+  // (no pxPlayerPose here: it tidies finished actions away, and that belongs to the draw)
+  const a=anim.player;
+  let id=null;
+  if(moving&&!a.px&&!P.pxOver&&!pxPlayerHold()){
+    const w=P.activeWeapon&&'player_'+P.activeWeapon.type;
+    id=(w&&PX.ready(w))?w:(PX.ready('player')?'player':null);
+    if(id&&!PX_FOOT[id]) id=null;
+  }
+  P._footOwn=!!id;
+  pxFootTick(a,id,id&&getDir8Player(),()=>{ if(isMe()) playStep(P.r,P.c); else otherStep(); });
+}
+// A Minotaur (or a decoy) walking in his walk row: a thud on each landing.
+function pxEnemyFoot(E){
+  const p=((E.moving||E._freeWalk)&&!E._defuseTarget&&E.alive!==false&&E.state!=='CHARGING')?pxEnemyPose(E):null;
+  const id=(p&&p.id&&p.name==='walk'&&PX_FOOT[p.id])?p.id:null;
+  E._footOwn=!!id;
+  if(!id) E._fk=0;
+  pxFootTick(E.anim,id,p&&p.dir,()=>{
+    const k=Math.max(1,Math.ceil(PX_FOOT_GAP_MIN/(350/pxWalkRate(E))-1e-9)); // landings closer than the limit: every k-th one thuds
+    if((E._fk=(E._fk||0)+1)%k===1||k===1) playMinoStep(E.r,E.c,E,true);
+  });
 }
 // ── Brief pauses ──
 // A Minotaur stops for the actions that read better standing still: the Tactician setting
@@ -7791,6 +7846,7 @@ function tickAnims(dt){
   // the player isn't fully blocked by walls. Works identically on PC and mobile.
   const playerMoving=!!P.movedThisFrame;
   pxTick(anim.player,playerMoving,dt,clamp(P._walkRate||1,PX_WALK_RATE_MIN,1.8));
+  pxPlayerFoot(playerMoving);
   if(playerMoving&&P.pxOver&&!P.pxOverKeep){ anim.player.px=null; P.pxOver=null; P.pxOverDir=null; } // walked off: cut the set animation short
   { const h=pxPlayerHold(); // a held action's own clock, from zero each time it starts
     if(h){ anim.player.holdT=(anim.player.holdId===h)?(anim.player.holdT||0)+dt/1000:0; anim.player.holdId=h; }
@@ -7813,6 +7869,7 @@ function tickAnims(dt){
     if(!e.anim) e.anim={frame:0,timer:0};
     // an in-place mine defuse is a timed "move" that goes nowhere: it stands, it doesn't walk
     pxTick(e.anim,((e.moving||e._freeWalk)&&!e._defuseTarget)||(e.state==='CHARGING'&&e._pauseMs>0),dt,pxWalkRate(e)); // (a Bruiser winding up paws the ground)
+    pxEnemyFoot(e);
     if(e.alive===false&&e._deathT!=null) e._deathT+=dt/1000*PX_E_DEATH_RATE;
     if(e._turnMs>0) e._turnMs-=dt;
     if(e.moving||e._freeWalk){
@@ -13047,6 +13104,7 @@ const STEP_MIN_GAP_MS=140;
 let _stepDist=0, _stepLastMove=-1e9;
 function walkBeat(movedPx,tilesPerSec){
   if(movedPx<=0.001) return; // pushing on a wall: no step
+  if(P._footOwn) return; // the walk row's landings are the steps (pxPlayerFoot)
   const now=performance.now();
   const stride=T*Math.max(1,tilesPerSec*STEP_MIN_GAP_MS/1000);
   if(now-_stepLastMove>200) _stepDist=stride*0.6; // setting off: first step comes soon
@@ -13861,15 +13919,18 @@ function othersTick(dt){
     const a=anim.player; // a plain walk cycle (the sheet actions belong to the one on this screen)
     if(pl.movedThisFrame){ a.timer+=dt; if(a.timer>=ANIM_FRAME_MS){ a.timer=0; const wf=a.frame<1?1:a.frame; a.frame=(wf%(SPRITE.player.cols-1))+1; } pxTick(a,true,dt,1); }
     else { a.frame=0; a.timer=0; pxTick(a,false,dt,1); }
+    pxPlayerFoot(pl.movedThisFrame);
     for(let i=activePowerups.length-1;i>=0;i--){ activePowerups[i].timeLeft-=dt; if(activePowerups[i].timeLeft<=0) activePowerups.splice(i,1); }
   }
   usePlayer(back);
 }
 // Another adventurer's footsteps: heard like any sound in the maze (by distance and side), one per tile of ground
 function otherStepBeat(dist){
+  if(P._footOwn) return; // his walk row's landings are the steps (pxPlayerFoot)
   P._stepAcc=(P._stepAcc||0)+dist;
-  if(P._stepAcc>=T){ P._stepAcc=0; try{ playSoundAt(STEP_KEYS[(P.seat||0)%STEP_KEYS.length],0.4,0.08,P.r,P.c,12); }catch(e){} }
+  if(P._stepAcc>=T){ P._stepAcc=0; otherStep(); }
 }
+function otherStep(){ try{ playSoundAt(STEP_KEYS[(P.seat||0)%STEP_KEYS.length],0.4,0.08,P.r,P.c,12); }catch(e){} }
 function killPlayer(reason,dmg=1){
   if(!P.alive) return;
   if(P.ghost) return; // the stand-in while this device steers a Minotaur
