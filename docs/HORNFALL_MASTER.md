@@ -27,6 +27,7 @@ The whole design, in one file. Every system has one chapter. To work on a system
   - [MINOTAUR_TRICKS_DESIGN](#minotaur_tricks_design)
   - [BLIND_SIGHT_DESIGN](#blind_sight_design)
   - [MAGIC_MIRROR_DESIGN](#magic_mirror_design)
+  - [RETRY_DESIGN](#retry_design)
   - [MINOTAUR_MOVE_DESIGN](#minotaur_move_design)
   - [MINOTAUR_VOICES_DESIGN](#minotaur_voices_design)
   - [MULTIPLAYER_DESIGN](#multiplayer_design)
@@ -2407,6 +2408,63 @@ Today the Minotaurs of the next maze are a surprise until he is in it, so the me
 - Stored across a save and reload at the merchant; unchanged by SKIP and by other purchases.
 - Not shown without buying; gone after the run; not in the Daily, Hunter or the tutorial.
 - Gold price taken once; the info button text; a portrait for every kind.
+
+### RETRY_DESIGN
+
+*HORNFALL: Dying costs a fee, not everything*
+
+Status: **designed 18 Dec 2026, not built.** Alex said go, then asked to wait for Fable: the same-map replay below is large and risky. No code has changed.
+
+#### What it is and why
+Today a death in the normal game throws away everything bought for that run. The perks are used up at the start of the run (`pendingPerks` is copied into the player and cleared in `initGame`), the stash picks taken along were removed from the stash at the same moment, and any weapon found on the map is banked only on a win. Gold is the one thing kept, because it goes into the purse the moment it is picked up. TRY AGAIN then builds a brand new maze. The death screen says "SAME RUN, NO PROGRESS LOST", which is true of the run count and false of the money.
+
+Alex's rule: a death should cost a set fee, and nothing else that was paid for. What was bought stays until the run is won, and the merchant still shows it green.
+
+#### What it does (Alex's answers, 18 Dec 2026)
+1. **Normal game only.** Not the Daily, Ironman, Endless, Hunter, versus or the tutorial. They never reach this path (`showOverlay` returns early for the first four; Hunter and versus have their own screens).
+2. **The fee.** TRY AGAIN costs **50 gold times the tier** (50, 100, 150, 200, 250), taken from the purse and never below zero. A fee you cannot pay does not block the retry; it takes what you have. It always applies, from the first death. Charged once per death, when the next run starts, by whichever way it starts (TRY AGAIN, or the merchant).
+3. **Kept until you win:** the perks bought, the contracts accepted and the contract offer, and the stash picks. The picks go back into the stash and stay ticked. This reuses `p.shopPending` (built 17 Dec 2026): at a death it is written again instead of being cleared, and the merchant and TRY AGAIN both restore it.
+4. **Items found on the run are kept.** Weapons picked up on the map are banked into the stash on a death as they are on a win (stash holds 10, the rest are lost, as on a win). Weapons that a perk spawned (Armorer, Stun Bow, Stun Xbow) are not banked: the perk itself is kept and spawns them again.
+5. **Gone from the map.** The retry is **the same maze**, and everything picked up on it is gone: gold piles, weapons, power-ups. Gold found stays in the purse (as today). So a map's loot can be taken once, however many times you die on it, and dying on purpose after looting is no longer free. Keeping a lot in the stash is worth more, because picks return.
+6. **It ends** when the run is won, on NEW GAME, or when the tier changes (a different tier is a different maze). A won run clears it; the next run is a new maze.
+7. **The death screen** drops "NO PROGRESS LOST". TRY AGAIN carries its price ("-100 gold, keeps your items") and a line says what was kept.
+8. **SKIP SHOP** after a death keeps what is carried (it would otherwise throw away the perks you were just told you keep).
+
+#### Why it can be built honestly (checked in the code)
+- **A retry is a new maze today.** `initGame` calls `genMaze()` and places everything from `_rand`. Nothing remembers the last map. The same-map rule needs the maze to be reproduced.
+- **All generation goes through `_rand`.** A probe counted about 6,200 `_rand` draws and zero direct `Math.random` draws in one `initGame`, so recording the draws and playing them back reproduces the maze, the items, the Minotaurs' starting places and the trap rooms. This does not change which random numbers a normal run consumes, so the 1,000 seeded tests keep their mazes. (Seeding generation from a new seed would have changed every seeded test's maze; that is why recording was chosen.)
+- **Replay.** At the start of `initGame` in the normal game, wrap `_rand` in a recorder (keeps the draws) or, on a retry, in a player (hands the saved draws back in order, then falls back to `Math.random` if they run out, so a mismatch gives a different maze and never a crash). Restore `_rand` where the code already does (`_rand=Math.random`, end of `initGame`). Draws are stored as exact doubles (about 50 KB, 66 KB as base64) on the profile as `p.retry.log`, so quitting and continuing still gives the same maze. A run resumed after a page reload has no log, so its retry is a new maze (perks and fee still apply).
+- **Taking things off the map.** Pickups already pass one place each (gold, pickaxe, key, weapon in the pickup block of `movePlayer`; power-ups elsewhere). Each records its tile in `_runTaken`; at a death the tiles join `p.retry.gone`; at the end of `initGame` on a retry, items and power-ups on those tiles are removed. The exit key is never removed (the run needs it).
+- **Checks to run before trusting it:** generate, snapshot (grid, `EXIT`, spawn, `items`, `powerupItems`, enemy starts, `trapRooms`), generate again from the log, compare, for many seeds and all five tiers, with and without perks, pressures and a vault. Anything that differs is a direct `Math.random` or a clock read inside generation, and is the first thing to fix.
+
+#### Rules to remember (for the build)
+- `initGame` is shared by every mode: gate on "normal game" (not daily, Ironman, Endless, Hunter, versus, tutorial) before recording, replaying or charging.
+- Keep `p.shopPending` for exactly this: `initGame` currently deletes it at the start of a run, so a death must write it again, and every start that is not a retry must leave it deleted.
+- Snapshot the bought perks and the stash picks **before** `initGame` consumes them (a perk can be used up during the run, for example the pickaxe breaks).
+- The fee goes through `addGold(-fee)`; it already floors the purse at zero.
+- Ids and profile fields are never renamed; new fields (`p.retry`) are added only.
+- Tell Alex plainly: the retry replays the map, so he will know where the exit is. That is the price of "the map's loot is used up", and it is his design.
+
+#### Decisions
+- Fee: 50 a tier, to be tuned after play. A map holds about 210 gold, so the fee is a quarter of a map at Tier I and more than a map at Tier V.
+- Same map on a retry, loot gone, rather than a fresh map: Alex's answer.
+- Found weapons are kept, not lost: Alex's answer ("keep them as well").
+
+#### Not built or open
+- Everything above.
+- Whether a retry should hide the exit again (it will be known). Not decided.
+- Whether the Minotaurs should be harder on a retry of the same map. Not decided.
+- A run that was suspended and resumed after a page reload has no saved log; its retry is a new maze.
+- Fable or Sonnet: **Fable.** It changes how every normal run starts and is easy to get subtly wrong (a draw out of step gives a different maze with no error).
+
+#### Tests planned
+- Replay equals the original map (grid, exit, spawn, items, Minotaur starts, trap rooms), 40 seeds, tiers I to V, with a vault, with pressures.
+- A retry removes picked-up gold, weapons and power-ups, and nothing else; the key stays.
+- Fee: 50 times the tier, capped at the purse, once per death, not charged on a win, in the Daily, Hunter, versus or Ironman.
+- Perks, contracts and stash picks come back after a death, after quit and continue, and after the merchant; gone after a win and on NEW GAME.
+- Found weapons banked on a death; perk-spawned weapons not; stash full loses the extra.
+- Replay log lost or mismatched gives a new maze and no error.
+- Existing seeded tests unchanged (a normal run consumes the same random numbers).
 
 ### MINOTAUR_MOVE_DESIGN
 
