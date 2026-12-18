@@ -239,7 +239,7 @@ weapon, LOS (`hasLOS :4203`), range, and cooldown fires, in practice only the Sc
 
 | Key | What | Written |
 |---|---|---|
-| `labyrinth_profiles` | per-profile: score, gold, totalRuns, tier, highScore, permPerks, stash, atMerchant, shopPending (perks, stash picks and the contract offer and picks of the merchant visit, not yet used), levelUpDue | `saveProfiles()` on most transactions |
+| `labyrinth_profiles` | per-profile: score, gold, totalRuns, tier, highScore, permPerks, stash, atMerchant, shopPending (perks, stash picks and the contract offer and picks of the merchant visit, not yet used), levelUpDue, retry (the leftovers of the map he died on, until the retry starts) | `saveProfiles()` on most transactions |
 | `labyrinth_active_profile` | active id | profile switch |
 | `labyrinth_achievements` | **global** counters + unlocks (shared across profiles) | every unlock/`saveAchievements` |
 | `labyrinth_save` | legacy meta mirror (score/runs/tier/perks) | `saveProgress()` on win; read for title CONTINUE + one-time migration |
@@ -521,6 +521,7 @@ enemies) · Aegis rare (30%/run): +1 HP + haste ✅.
 | Versus: the Minotaurs never find the exit | `VS_MINO_FINDS` (false), the find rule in the versus tick | `tests/versus.test.js` (the Minotaur sight test); not played by a person |
 | Versus: the key's room | `VS_ROOM`, `vsKeyRoomPick`, `vsKeyIntoRoom`, `vsRoomShut`, `vsRoomErrand`, `vsRoomEntry`, `vsRoomKeyTile`, `vsRoomHasKey`, `trapRoomsTickMulti`, `st.way` in the three builders, `st.fall.who`, the versus rules in `trapKindsOpen`, `trapRoomCount`, `trapWallLocked`, `lockTrapDoors`, `drawItems`, `Wits.of`, `Wits.value`, `Wits.look` | `tests/vs_rooms.test.js` (16); measured with bots (see MULTIPLAYER_DESIGN); a phone size screenshot; not played by a person |
 | Quit to title in the in-between windows | `quitToTitleFromMerchant`, `shopPendingStore`, `shopPendingRestore`, `enterFromTitle`, `p.shopPending` (perks, loadout, offers, contracts), `_resumeOffers`, `p.levelUpDue`, the `shopQuit`, `levelUpQuit` and `btnBoonQuit` buttons, `.savedNote` | `tests/quit_title.test.js` (11); phone size screenshots; not played by a person |
+| Retry: a fee, what was bought is kept, the next maze holds the leftovers | `RETRY_FEE`, `retryMode`, `retryFee`, `retryDue`, `retryKitSnap`, `retryOnDeath`, `retryDeal`, `retryWhere`, `_runKit`, `_resuming`, `p.retry`, `_kit` on carried weapons, `shopSkipNow`, `kit` in the run save | `tests/retry.test.js` (16); phone size screenshots; not played by a person |
 | Minotaur tricks: upgrades (step 4 of 5) | `trickLv`, `TRICK_MAX_LV`, `TRICK_COST`, `TRICK_UP`, `hunterTrickLv`, `hunterTrickOffer`, boon ids `up_stalk`, `up_roar`, `up_rubble`, `up_decoy`, `vsBuy` | ✅ tests/mino_upgrades.test.js; not yet played by a person |
 | Minotaur tricks: decoy (step 3 of 5) | `MINO_TRICKS.decoy`, `DECOY`, `decoyLive`, `decoySend`, `decoyNext`, `decoyTick`, `decoyDraw`, `decoyAlpha`, `decoyFools`, `E._drawA` | ✅ tests/mino_decoy.test.js; seen in a browser, not yet played by a person |
 | Minotaur tricks: rubble (step 2 of 5) | `MINO_TRICKS.rubble`, `RUBBLE`, `rubbleCells`, `rubbleWhyNot`, `rubbleFall`, `rubbleChanged`, `rubbleClear`, `rubbleAt`, `rubbleDraw`, `grid._rubble`, `_digHand` | ✅ tests/mino_rubble.test.js; seen in a browser, not yet played by a person |
@@ -2413,58 +2414,44 @@ Today the Minotaurs of the next maze are a surprise until he is in it, so the me
 
 *HORNFALL: Dying costs a fee, not everything*
 
-Status: **designed 18 Dec 2026, not built.** Alex said go, then asked to wait for Fable: the same-map replay below is large and risky. No code has changed.
+Status: **built 18 Dec 2026** (branch retry-shuffle, `tests/retry.test.js`). Not yet played by a person. The first design (the retry replays the same maze) was dropped the same day for Alex's second idea: a new maze that holds the old one's leftovers.
 
 #### What it is and why
-Today a death in the normal game throws away everything bought for that run. The perks are used up at the start of the run (`pendingPerks` is copied into the player and cleared in `initGame`), the stash picks taken along were removed from the stash at the same moment, and any weapon found on the map is banked only on a win. Gold is the one thing kept, because it goes into the purse the moment it is picked up. TRY AGAIN then builds a brand new maze. The death screen says "SAME RUN, NO PROGRESS LOST", which is true of the run count and false of the money.
+Before this, a death in the normal game threw away everything bought for that run: the perks were used up when the run started, the stash picks taken along had left the stash, and weapons found were banked only on a win. Gold was the one thing kept. TRY AGAIN then built a new maze full of fresh loot, and the death screen said "SAME RUN, NO PROGRESS LOST", which was false of the money.
 
-Alex's rule: a death should cost a set fee, and nothing else that was paid for. What was bought stays until the run is won, and the merchant still shows it green.
+Alex's rule: a death costs a set fee and nothing else that was paid for. What was bought stays until the run is won. Dying still has a real price, because the map's loot is used up: what was taken is gone, and each retry has less to find.
 
-#### What it does (Alex's answers, 18 Dec 2026)
-1. **Normal game only.** Not the Daily, Ironman, Endless, Hunter, versus or the tutorial. They never reach this path (`showOverlay` returns early for the first four; Hunter and versus have their own screens).
-2. **The fee.** TRY AGAIN costs **50 gold times the tier** (50, 100, 150, 200, 250), taken from the purse and never below zero. A fee you cannot pay does not block the retry; it takes what you have. It always applies, from the first death. Charged once per death, when the next run starts, by whichever way it starts (TRY AGAIN, or the merchant).
-3. **Kept until you win:** the perks bought, the contracts accepted and the contract offer, and the stash picks. The picks go back into the stash and stay ticked. This reuses `p.shopPending` (built 17 Dec 2026): at a death it is written again instead of being cleared, and the merchant and TRY AGAIN both restore it.
-4. **Items found on the run are kept.** Weapons picked up on the map are banked into the stash on a death as they are on a win (stash holds 10, the rest are lost, as on a win). Weapons that a perk spawned (Armorer, Stun Bow, Stun Xbow) are not banked: the perk itself is kept and spawns them again.
-5. **Gone from the map.** The retry is **the same maze**, and everything picked up on it is gone: gold piles, weapons, power-ups. Gold found stays in the purse (as today). So a map's loot can be taken once, however many times you die on it, and dying on purpose after looting is no longer free. Keeping a lot in the stash is worth more, because picks return.
-6. **It ends** when the run is won, on NEW GAME, or when the tier changes (a different tier is a different maze). A won run clears it; the next run is a new maze.
-7. **The death screen** drops "NO PROGRESS LOST". TRY AGAIN carries its price ("-100 gold, keeps your items") and a line says what was kept.
-8. **SKIP SHOP** after a death keeps what is carried (it would otherwise throw away the perks you were just told you keep).
+#### As built
+- **Normal game only** (`retryMode()`): not the Daily, Ironman, Endless, Hunter, versus or the tutorial.
+- **The fee** (`RETRY_FEE` 50, `retryFee()`): 50 gold times the tier (50 to 250), never more than the purse, so a retry is never blocked. Every death, from the first. Taken when the next run starts (TRY AGAIN, or by way of the merchant), with a toast. The death screen's button shows it: "TRY AGAIN (-100)" or "(FREE)".
+- **Kept until the run is won** (`_runKit`, taken by `retryKitSnap()` at the start of `initGame` before anything is used up; given back by `retryOnDeath()`): the perks bought, the contracts accepted and the pair on offer, and the stash picks. The picks go back into the stash as they were when taken (a stun bow has the shots it left with) and stay picked. All of it is written to `p.shopPending`, so the merchant draws it green and quit and continue keeps it.
+- **Weapons found are banked** into the stash on a death, as on a win (ten at most). Weapons a perk gave (Armorer, Stun Bow, Stun Xbow) and the stash picks are marked `_kit` and are not banked: they come back by the perk or the pick.
+- **The next maze is new, with the old loot.** At the death, everything still lying on the map is listed (`p.retry.left`: gold piles with their amounts, weapons, the pickaxe, power-ups; never the key), each marked as vault, trap room or open maze. The retry builds its maze as always, then `retryDeal()` takes away the loot it rolled and lays the leftovers in those places, vault loot in the vault and room prizes in rooms where there is room, shuffled. More leftovers than places go on free open tiles; nothing is lost and nothing is added. An emptied vault stays empty. The key, the exit and the Minotaurs belong to the new maze, and the Minotaurs are no harder.
+- **It ends** on a win (`p.retry` and the kit are cleared) and on NEW GAME.
+- **SKIP SHOP** on a retry keeps what is carried (`shopSkipNow`); after a win it still throws the visit away.
+- **A suspended run** keeps its kit in the run save (`kit`, and `k` on a carried weapon), and `restoreRun` charges nothing (`_resuming`).
+- **Another mode in between** (a Daily after a death) neither pays the fee nor uses the retry up; CONTINUE comes back to the merchant with it.
+- **The death screen** says "YOU KEEP YOUR PERKS, STASH AND CHALLENGES", how many finds were stashed, and "A NEW MAZE HOLDS ONLY WHAT YOU LEFT BEHIND".
 
-#### Why it can be built honestly (checked in the code)
-- **A retry is a new maze today.** `initGame` calls `genMaze()` and places everything from `_rand`. Nothing remembers the last map. The same-map rule needs the maze to be reproduced.
-- **All generation goes through `_rand`.** A probe counted about 6,200 `_rand` draws and zero direct `Math.random` draws in one `initGame`, so recording the draws and playing them back reproduces the maze, the items, the Minotaurs' starting places and the trap rooms. This does not change which random numbers a normal run consumes, so the 1,000 seeded tests keep their mazes. (Seeding generation from a new seed would have changed every seeded test's maze; that is why recording was chosen.)
-- **Replay.** At the start of `initGame` in the normal game, wrap `_rand` in a recorder (keeps the draws) or, on a retry, in a player (hands the saved draws back in order, then falls back to `Math.random` if they run out, so a mismatch gives a different maze and never a crash). Restore `_rand` where the code already does (`_rand=Math.random`, end of `initGame`). Draws are stored as exact doubles (about 50 KB, 66 KB as base64) on the profile as `p.retry.log`, so quitting and continuing still gives the same maze. A run resumed after a page reload has no log, so its retry is a new maze (perks and fee still apply).
-- **Taking things off the map.** Pickups already pass one place each (gold, pickaxe, key, weapon in the pickup block of `movePlayer`; power-ups elsewhere). Each records its tile in `_runTaken`; at a death the tiles join `p.retry.gone`; at the end of `initGame` on a retry, items and power-ups on those tiles are removed. The exit key is never removed (the run needs it).
-- **Checks to run before trusting it:** generate, snapshot (grid, `EXIT`, spawn, `items`, `powerupItems`, enemy starts, `trapRooms`), generate again from the log, compare, for many seeds and all five tiers, with and without perks, pressures and a vault. Anything that differs is a direct `Math.random` or a clock read inside generation, and is the first thing to fix.
+#### Rules to remember
+- `initGame` is shared by every mode: anything here is behind `retryMode()`.
+- `initGame` deletes `p.shopPending` at the start of a normal run; the death writes it again. Do not move the kit snapshot below the lines that use up `pendingPerks`, `pendingLoadout` or `pendingContracts`.
+- A weapon given at the start of a run must carry `_kit:true`, or a death banks it and the next run gives it again (a free copy every death).
+- `retryDeal` runs after `pressureStock()`, so Famine does not thin the leftovers a second time.
+- New profile fields only (`p.retry`); nothing renamed.
 
-#### Rules to remember (for the build)
-- `initGame` is shared by every mode: gate on "normal game" (not daily, Ironman, Endless, Hunter, versus, tutorial) before recording, replaying or charging.
-- Keep `p.shopPending` for exactly this: `initGame` currently deletes it at the start of a run, so a death must write it again, and every start that is not a retry must leave it deleted.
-- Snapshot the bought perks and the stash picks **before** `initGame` consumes them (a perk can be used up during the run, for example the pickaxe breaks).
-- The fee goes through `addGold(-fee)`; it already floors the purse at zero.
-- Ids and profile fields are never renamed; new fields (`p.retry`) are added only.
-- Tell Alex plainly: the retry replays the map, so he will know where the exit is. That is the price of "the map's loot is used up", and it is his design.
-
-#### Decisions
-- Fee: 50 a tier, to be tuned after play. A map holds about 210 gold, so the fee is a quarter of a map at Tier I and more than a map at Tier V.
-- Same map on a retry, loot gone, rather than a fresh map: Alex's answer.
-- Found weapons are kept, not lost: Alex's answer ("keep them as well").
+#### Decisions (Alex, 18 Dec 2026)
+- Fee 50 a tier, always, never below zero. To be tuned after play.
+- A new maze with the leftovers shuffled in, not the same maze: no learning the route by dying.
+- Stash picks stay. Weapons and gold found are kept and are gone from the map.
+- The exit is wherever the new maze puts it. The Minotaurs are not made harder on a retry.
+- Gold piles grow with the tier (25 percent a tier) and item prices stay: see GOLD. Built separately.
 
 #### Not built or open
-- Everything above.
-- Whether a retry should hide the exit again (it will be known). Not decided.
-- Whether the Minotaurs should be harder on a retry of the same map. Not decided.
-- A run that was suspended and resumed after a page reload has no saved log; its retry is a new maze.
-- Fable or Sonnet: **Fable.** It changes how every normal run starts and is easy to get subtly wrong (a draw out of step gives a different maze with no error).
-
-#### Tests planned
-- Replay equals the original map (grid, exit, spawn, items, Minotaur starts, trap rooms), 40 seeds, tiers I to V, with a vault, with pressures.
-- A retry removes picked-up gold, weapons and power-ups, and nothing else; the key stays.
-- Fee: 50 times the tier, capped at the purse, once per death, not charged on a win, in the Daily, Hunter, versus or Ironman.
-- Perks, contracts and stash picks come back after a death, after quit and continue, and after the merchant; gone after a win and on NEW GAME.
-- Found weapons banked on a death; perk-spawned weapons not; stash full loses the extra.
-- Replay log lost or mismatched gives a new maze and no error.
-- Existing seeded tests unchanged (a normal run consumes the same random numbers).
+- Known and accepted: a stash pick that was used up in the run (a mine laid) comes back on a death. The fee is the price.
+- Selling found weapons at the merchant after a death is allowed; that gold was his design ("items found can be sold").
+- Trap rooms cleared on the old map are not remembered: the new maze's rooms are live again, but pay only from the leftovers.
+- The first fee number has not been played.
 
 ### MINOTAUR_MOVE_DESIGN
 
@@ -4380,6 +4367,11 @@ The machinery for dungeon trap rooms is in (`registerTrapKind`, `stampTrapRooms`
 - **What was bought is kept.** The gold spent was always saved, but the perks bought for the next run and the stash picks lived only in memory, so a quit or a closed page lost them. They are now on the profile (`p.shopPending`: `perks`, `loadout`), written each time the merchant draws and on quit, restored by `enterFromTitle` (unknown perk ids and stash picks that no longer exist are dropped) and cleared when a run starts or a new game wipes the save. Memory is emptied on quit, so they cannot leak into another profile. The two contracts on offer and the ones accepted are kept too (`offers`, `contracts`; `_resumeOffers` makes the next draw keep them), so quitting and continuing neither rolls a new pair nor clears a pick. That was an exploit: quit and continue re-rolled the contracts until a good pair came up. A fresh visit after a run still rolls a new pair, and quitting from the level up stores no offer, because the merchant has not been seen yet.
 - **Hunter boon.** The hunt is not saved between depths. What is saved is the score, which went to the class board when the prey was caught, and the note says so: "SCORE SAVED TO THE CLASS BOARD. QUITTING ENDS THIS HUNT."
 - Test: `tests/quit_title.test.js`.
+
+#### Dying costs a fee, not everything (18 Dec 2026)
+- A death in the normal game costs 50 gold times the tier when you try again, never more than you have. You keep the perks you bought, your accepted challenges and your stash picks until you win, and weapons you found go to the stash.
+- The retry is a new maze, but its loot is only what you left lying on the last one, shuffled. What you took is gone, so each death leaves less to find.
+- Chapter `RETRY_DESIGN`. Test: `tests/retry.test.js`.
 
 ### GAME_MODES
 
