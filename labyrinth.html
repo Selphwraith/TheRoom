@@ -619,10 +619,16 @@ html.ph #hdr{min-height:38px;align-items:center;margin-bottom:2px;}
 html.ph #menuBtn,html.ph.uiS #menuBtn{top:var(--mbT);right:6px;width:36px;height:36px;font-size:16px;}
 html.ph.uiS #statusbar,html.ph.uiS #rmRow{zoom:min(var(--uiz),1.1);}
 @media(max-width:380px){html.ph.uiS #statusbar,html.ph.uiS #rmRow{zoom:1;}}
-html.ph #msgStrip{position:fixed;left:0;right:0;top:calc(var(--mapB,0px) + 4px);display:flex;flex-direction:column;align-items:center;gap:4px;pointer-events:none;z-index:600;}
+html.ph #msgStrip{position:fixed;left:0;right:0;top:calc(var(--mapB,0px) + 4px);display:flex;flex-direction:row;flex-wrap:wrap;justify-content:center;align-items:flex-start;gap:4px 6px;pointer-events:none;z-index:600;}
 html.ph #msgStrip>div{position:static;transform:none;left:auto;right:auto;top:auto;bottom:auto;margin:0;}
 html.ph #msgStrip>#tutBar{position:relative;}
 html.ph #defuseWrap,html.ph #hideWrap,html.ph #digWrap{padding:4px 14px 6px;min-width:150px;}
+/* The buffs (haste, shadow) sit in the same strip: a row of small chips, nowhere near the thumb buttons. Gone while there are none. */
+html.ph #powerupBar,html.ph.uiS #powerupBar,html.ph.pc #powerupBar{position:static;transform:none;left:auto;right:auto;bottom:auto;flex-direction:row;flex-wrap:wrap;justify-content:center;gap:6px;margin:0;}
+html.ph #powerupBar:empty{display:none;}
+html.ph .puSlot{flex-direction:column;padding:3px 7px 4px;gap:3px;}
+html.ph .puIcon{font-size:16px;}
+html.ph .puTimer,html.ph.uiS .puTimer{width:34px;height:5px;}
 html.ph #defuseLabel,html.ph #hideLabel,html.ph #digLabel,html.ph #defuseCountdown,html.ph #hideCountdown,html.ph #digCountdown{display:inline-block;vertical-align:middle;margin:0 6px 4px;}
 </style>
 </head>
@@ -12215,10 +12221,23 @@ function updateHealthHUD(){
   }
 }
 
+// Every timed bar shows only while its job runs, whatever ended the job (a death, a win, a quit, a pause, a new run).
+// Checked every frame: it sets a style only when it changes.
+function syncHudBars(){
+  try{
+    const on=phase==='PLAY', show=(id,v)=>{ const e=document.getElementById(id); if(e){ const d=v?'block':'none'; if(e.style.display!==d) e.style.display=d; } };
+    show('defuseWrap',on&&!!defusing); show('hideWrap',on&&!!hidingMine); show('digWrap',on&&(!!digging||!!doorOpening));
+    if(!on) show('stunWrap',false);
+    const n=on?activePowerups.length:0, pb=document.getElementById('powerupBar');
+    if(pb&&(pb.children.length!==n||(n===0&&_puShown))) updatePowerupBar();
+  }catch(e){}
+}
+var _puShown=false; // the bar has chips on it
 function updatePowerupBar(){
   const bar=document.getElementById('powerupBar');
   bar.innerHTML='';
-  for(const pu of activePowerups){
+  _puShown=phase==='PLAY'&&activePowerups.length>0;
+  for(const pu of (phase==='PLAY'?activePowerups:[])){
     const def=POWERUPS[pu.type]||RARE_POWERUP;
     const pct=Math.max(0,pu.timeLeft/pu.totalTime*100);
     const slot=document.createElement('div');
@@ -14663,7 +14682,7 @@ let _uiFit=null;
 function phoneHome(on){
   try{
     const strip=document.getElementById('msgStrip'); if(!strip||!on) return;
-    for(const id of ['tutBar','stunWrap','defuseWrap','hideWrap','digWrap','toast']){
+    for(const id of ['tutBar','stunWrap','defuseWrap','hideWrap','digWrap','toast','powerupBar']){
       const e=document.getElementById(id); if(e&&e.parentNode!==strip) strip.appendChild(e);
     }
   }catch(e){}
@@ -14857,6 +14876,7 @@ function loop(ts){
       if(shk>0) shk=Math.max(0,shk-dt*0.12); drawAll(); hbTick(ts,false); } // the world is frozen; only his death plays
     else { if(!_runSilenced){ _runSilenced=true; silenceRunSounds(false); } hbTick(ts,false); }
     if(phase==='PLAY') _runSilenced=false;
+    syncHudBars();
     veilTick(ts);
   }catch(err){
     crashLog('frame',err&&err.message,err&&err.stack); // self-deduping; never throws
@@ -15174,7 +15194,8 @@ function update(dt){
     P.activeWeapon._reloadTimer=Math.max(0,P.activeWeapon._reloadTimer-dt);
   }
 
-  if(activePowerups.length) updatePowerupBar();
+  if(activePowerups.length||_puShown) updatePowerupBar(); // (also once more when the last one has run out: the bar must empty)
+  syncHudBars();
 
   // Projectile hits
   for(let i=projectiles.length-1;i>=0;i--){
