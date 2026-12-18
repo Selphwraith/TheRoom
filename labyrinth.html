@@ -1501,7 +1501,7 @@ const easeInOutQuad=t=>t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
 // ═══════════════════════════════════════
 // GLOBALS
 // ═══════════════════════════════════════
-let grid=[],items=[],traps=[],projectiles=[];
+let grid=[],items=[],traps=[],projectiles=[],booms=[];
 let P={},enemies=[];
 // ═══ PLAYERS (docs/HORNFALL_MASTER.md (MULTIPLAYER_DESIGN), step 1a) ═══
 // The game was written for one adventurer, `P`, and almost every function reads it. That stays:
@@ -3443,7 +3443,7 @@ function minoFreeStep(E,nr,nc,ox,oy){
   E.r=nr; E.c=nc;
   for(const[fr,fc] of fp){
     const pt=traps.find(t=>t.r===fr&&t.c===fc&&t.owner==='player'&&t.def===WEAPONS.mine);
-    if(pt){traps.splice(traps.indexOf(pt),1);playSoundAt('mine_explode',0.9,0,pt.r,pt.c);stunEnemy(E,pt.def.stunMs,'MINE TRAP',pt.by);loudNoise(pt.r,pt.c,NOISE_RANGE.mine);break;}
+    if(pt){traps.splice(traps.indexOf(pt),1);playSoundAt('mine_explode',0.9,0,pt.r,pt.c);boomAt(pt.r,pt.c,2.2);stunEnemy(E,pt.def.stunMs,'MINE TRAP',pt.by);loudNoise(pt.r,pt.c,NOISE_RANGE.mine);break;}
   }
   try{ playMinoStep(E.r,E.c,E); }catch(e){}
   return true;
@@ -8923,7 +8923,7 @@ function startTutorial(){
   for(const rm of TUT_MAP.rooms) _tutCarve(rm,FLOOR);
   for(const p of TUT_MAP.pillars) _tutCarve(p,WALL);
   for(const k in TUT_MAP.gates) _tutCarve(TUT_MAP.gates[k],WALL);
-  items=[];traps=[];powerupItems=[];enemies=[];projectiles=[];
+  items=[];traps=[];powerupItems=[];enemies=[];projectiles=[];booms=[];
   secretDoors=[];_secretDoorCells=new Set();vaultRect=null;trapRooms=[];_trapCell=null;_trapPlayerRoom=null;_trapLockMs=0;
   EXIT.r=TUT_MAP.exit[0];EXIT.c=TUT_MAP.exit[1];
   exitLocked=true;
@@ -11656,7 +11656,7 @@ function initGame(){
   invalidateFloorCache();
   losReset(); // a new maze: nothing seen yet
   resizeCanvas();buildPalette();
-  projectiles=[];traps=[];items=[];powerupItems=[];activePowerups=[];
+  projectiles=[];booms=[];traps=[];items=[];powerupItems=[];activePowerups=[];
   _hornDots=[];
   trapRooms=[];_trapCell=null;_trapPlayerRoom=null;_trapLockMs=0;
   try{updatePowerupBar();}catch(e){}
@@ -12538,7 +12538,7 @@ function minotaurAI(E,dt){
         }
         invalidateFloorCache();
         for(const e of enemies){ e.pathStale = true; }
-        playSoundAt('mine_explode',0.8,0,E._tacDynR,E._tacDynC);
+        playSoundAt('mine_explode',0.8,0,E._tacDynR,E._tacDynC);boomAt(E._tacDynR,E._tacDynC,3);
         E.cachedPath = null;
         E.pathAge = 9999;
         E._tacState = (E._tacMineCount >= 15) ? "hunt" : "seal_exit";
@@ -13280,7 +13280,7 @@ function movePlayer(dt){
 
     // Enemy mine
     if(traps.some(t=>t.r===P.r&&t.c===P.c&&t.owner==='enemy')){
-      playSoundAt('mine_explode',1.0,0,P.r,P.c);
+      playSoundAt('mine_explode',1.0,0,P.r,P.c);boomAt(P.r,P.c,2.2);
       loudNoise(P.r,P.c,NOISE_RANGE.mine);
       killPlayer('STEPPED ON A MINE');return;
     }
@@ -13486,7 +13486,7 @@ function startEnemyMove(E,nr,nc){
   const footprint=[[nr-1,nc-1],[nr-1,nc],[nr,nc-1],[nr,nc]];
   for(const[fr,fc] of footprint){
     const pt=traps.find(t=>t.r===fr&&t.c===fc&&t.owner==='player'&&t.def===WEAPONS.mine);
-    if(pt){traps.splice(traps.indexOf(pt),1);playSoundAt('mine_explode',0.9,0,pt.r,pt.c);stunEnemy(E,pt.def.stunMs,'MINE TRAP',pt.by);loudNoise(pt.r,pt.c,NOISE_RANGE.mine);break;}
+    if(pt){traps.splice(traps.indexOf(pt),1);playSoundAt('mine_explode',0.9,0,pt.r,pt.c);boomAt(pt.r,pt.c,2.2);stunEnemy(E,pt.def.stunMs,'MINE TRAP',pt.by);loudNoise(pt.r,pt.c,NOISE_RANGE.mine);break;}
   }
   // Post-move catch check with 4-corner hitbox
   let caught2=false;
@@ -13777,6 +13777,8 @@ function detonateDynamite(trap){
   if(idx>=0) traps.splice(idx,1);
   for(const e of enemies){e.pathStale=true;e.cachedPath=[];}
   playSoundAt('mine_explode',1.0,0,trap.r,trap.c);
+  // a blast down the line it points: a flash at the stick, then two bursts along the 3 wide, 2 deep cut
+  boomAt(trap.r,trap.c,1.6); boomAt(trap.r+dr,trap.c+dc,2.8,70); boomAt(trap.r+dr*2,trap.c+dc*2,3.2,150);
   loudNoise(trap.r,trap.c,NOISE_RANGE.dynamite);
   showToast('💥 DYNAMITE DETONATED',1200);
   shk=Math.max(shk,10);
@@ -15391,6 +15393,7 @@ function drawAll(){
   drawMinoAimLine();
   if(multiOn()) drawOthers();
   if((P.alive||P.pxOver)&&!P.ghost&&!(vsMode&&P.out)) drawPlayer(); // dead with a death animation: he is drawn falling, then lying there
+  drawBooms();
   ctx.restore();
   drawFog();
   try{ drawTrapHud(); }catch(e){}
@@ -15608,6 +15611,77 @@ function drawTraps(){
   }
 }
 
+// ── Explosions (docs/HORNFALL_MASTER.md, EXPLOSIONS_DESIGN) ──
+// Every blast (a mine, dynamite, a Tactician's charge) calls boomAt(row,col,tiles[,delayMs]). It is drawn in code:
+// a flash, a fireball, a shock ring, sparks and smoke. To use real art instead, drop a sheet at BOOM_SPRITE.file: equal cells,
+// BOOM_SPRITE.cols across and BOOM_SPRITE.rows down, played left to right then top to bottom at BOOM_SPRITE.fps (a single
+// strip is rows 1). Use a PNG with a clear background. When the file loads it is played in place of the code; with no file nothing changes.
+const BOOM_SPRITE={file:'sprites/fx/explosion.png',cols:5,rows:2,fps:14};
+const BOOM_MS=760, BOOM_MAX=14;
+let _boomImg=null;
+try{ const _bi=new Image(); _bi.onload=()=>{ if(_bi.width>0) _boomImg=_bi; }; _bi.onerror=()=>{}; _bi.src=BOOM_SPRITE.file; }catch(e){}
+function boomAt(r,c,tiles,delayMs){
+  try{
+    const sz=(tiles||2.4)*T, rnd=()=>Math.random();
+    const sparks=[], puffs=[];
+    for(let i=0;i<16;i++) sparks.push({a:rnd()*Math.PI*2,v:0.55+rnd()*0.8,len:0.25+rnd()*0.35});
+    for(let i=0;i<7;i++) puffs.push({a:rnd()*Math.PI*2,d:0.15+rnd()*0.45,s:0.3+rnd()*0.3});
+    const dur=_boomImg?Math.round(BOOM_SPRITE.cols*BOOM_SPRITE.rows/BOOM_SPRITE.fps*1000):BOOM_MS;
+    booms.push({x:tx(c),y:ty(r),t0:performance.now()+(delayMs||0),size:sz,dur,sparks,puffs});
+    if(booms.length>BOOM_MAX) booms.shift();
+  }catch(e){}
+}
+const _boomEase=k=>1-Math.pow(1-Math.min(1,Math.max(0,k)),3);
+function drawBooms(){
+  if(!booms.length) return;
+  const now=performance.now();
+  for(let i=booms.length-1;i>=0;i--){
+    const b=booms[i], k=(now-b.t0)/b.dur;
+    if(k>=1){ booms.splice(i,1); continue; }
+    if(k<0||!onScreen(b.x,b.y,b.size*2)) continue;
+    ctx.save(); ctx.translate(b.x,b.y);
+    if(_boomImg){
+      const cols=BOOM_SPRITE.cols, rows=BOOM_SPRITE.rows, n=cols*rows, f=Math.min(n-1,Math.floor(k*n)), cw=_boomImg.width/cols, ch=_boomImg.height/rows, s=b.size*1.6;
+      ctx.drawImage(_boomImg,(f%cols)*cw,Math.floor(f/cols)*ch,cw,ch,-s/2,-s*ch/cw/2,s,s*ch/cw);
+      ctx.restore(); continue;
+    }
+    const R=b.size*0.5;
+    // smoke, last and lowest
+    if(k>0.2) for(const p of b.puffs){
+      const q=(k-0.2)/0.8, d=R*(0.3+p.d)*_boomEase(q*1.2), r=R*p.s*(0.6+0.8*q);
+      ctx.fillStyle='rgba(38,32,28,'+(0.38*(1-q)).toFixed(3)+')';
+      ctx.beginPath(); ctx.arc(Math.cos(p.a)*d,Math.sin(p.a)*d-q*R*0.45,r,0,Math.PI*2); ctx.fill();
+    }
+    ctx.globalCompositeOperation='lighter';
+    // fireball
+    const fk=_boomEase(k/0.5), fa=k<0.45?1:Math.max(0,1-(k-0.45)/0.3);
+    if(fa>0){
+      const fr=R*(0.25+0.75*fk), g=ctx.createRadialGradient(0,0,fr*0.05,0,0,fr);
+      g.addColorStop(0,'rgba(255,246,190,'+fa.toFixed(3)+')'); g.addColorStop(0.35,'rgba(255,170,50,'+(fa*0.9).toFixed(3)+')');
+      g.addColorStop(0.7,'rgba(220,60,15,'+(fa*0.6).toFixed(3)+')'); g.addColorStop(1,'rgba(90,20,10,0)');
+      ctx.fillStyle=g; ctx.beginPath(); ctx.arc(0,0,fr,0,Math.PI*2); ctx.fill();
+    }
+    // the first flash
+    if(k<0.2){
+      const fr=R*(0.5+k*4), a=1-k/0.2, g=ctx.createRadialGradient(0,0,0,0,0,fr);
+      g.addColorStop(0,'rgba(255,255,255,'+a.toFixed(3)+')'); g.addColorStop(0.5,'rgba(255,230,150,'+(a*0.6).toFixed(3)+')'); g.addColorStop(1,'rgba(255,200,80,0)');
+      ctx.fillStyle=g; ctx.beginPath(); ctx.arc(0,0,fr,0,Math.PI*2); ctx.fill();
+    }
+    // the shock ring
+    if(k<0.6){
+      const q=k/0.6; ctx.strokeStyle='rgba(255,210,140,'+(0.6*(1-q)).toFixed(3)+')'; ctx.lineWidth=Math.max(1.5,T*0.14*(1-q));
+      ctx.beginPath(); ctx.arc(0,0,R*(0.4+0.9*_boomEase(q)),0,Math.PI*2); ctx.stroke();
+    }
+    // sparks
+    ctx.lineCap='round'; ctx.lineWidth=Math.max(1.5,T*0.07);
+    for(const p of b.sparks){
+      const d=R*1.6*p.v*_boomEase(k*1.1), l=R*p.len*(1-k), ca=Math.cos(p.a), sa=Math.sin(p.a);
+      ctx.strokeStyle='rgba(255,'+Math.round(210-90*k)+',90,'+Math.max(0,1-k*1.1).toFixed(3)+')';
+      ctx.beginPath(); ctx.moveTo(ca*(d-l),sa*(d-l)); ctx.lineTo(ca*d,sa*d); ctx.stroke();
+    }
+    ctx.restore();
+  }
+}
 function drawProjectiles(){
   try{ Wits.drawAims(); vsDrawMineAim(); }catch(e){}
   for(const pr of projectiles){
@@ -17362,12 +17436,17 @@ function settingsBtnHTML(){
   const st="margin-top:4px;padding:7px 20px;background:transparent;border:1px solid rgba(201,168,76,.5);color:#c9a84c;font-family:'Cinzel',serif;font-size:10px;letter-spacing:3px;cursor:pointer;border-radius:3px;";
   return `<button id="btnSettings" style="${st}">⚙ SETTINGS</button><button id="btnCredits" style="${st}">CREDITS</button>`+(inPhoneApp()?'':`<button id="btnQuitDesktop" style="${st}border-color:rgba(255,255,255,.35);color:#ddd;">QUIT GAME</button>`);
 }
-function fsLabel(){ try{ const b=document.getElementById('setFs'); if(b){ b.textContent='FULLSCREEN: '+(_fsOn?'ON':'OFF'); b.style.display=(isTouchDevice&&!DESKTOP)?'none':''; } }catch(e){} }
+// A phone in a browser gets the button too (for screen recordings). The phone app is full screen by itself, and an iPhone's
+// browser has no fullscreen call to use, so there it is not shown.
+function fsApi(){ const el=document.documentElement; return !!(el.requestFullscreen||el.webkitRequestFullscreen); }
+function fsActive(){ return !!(document.fullscreenElement||document.webkitFullscreenElement); }
+function fsShown(){ return !!DESKTOP||(!inPhoneApp()&&fsApi()); }
+function fsLabel(){ try{ const b=document.getElementById('setFs'); if(b){ b.textContent='FULLSCREEN: '+(_fsOn?'ON':'OFF'); b.style.display=fsShown()?'':'none'; } }catch(e){} }
 function fsSet(on){
   try{
     if(DESKTOP){ DESKTOP.setFullscreen(!!on); _fsOn=!!on; }
-    else if(on){ const el=document.documentElement; if(el.requestFullscreen) el.requestFullscreen().catch(()=>{}); }
-    else if(document.fullscreenElement&&document.exitFullscreen) document.exitFullscreen().catch(()=>{});
+    else if(on){ const el=document.documentElement, f=el.requestFullscreen||el.webkitRequestFullscreen; if(f){ const r=f.call(el); if(r&&r.catch) r.catch(()=>{}); } }
+    else if(fsActive()){ const f=document.exitFullscreen||document.webkitExitFullscreen; if(f){ const r=f.call(document); if(r&&r.catch) r.catch(()=>{}); } }
   }catch(e){}
   fsLabel();
 }
@@ -17443,7 +17522,7 @@ function closeSettings(){
     if(e.key==='Escape'&&document.getElementById('creditsOv').style.display==='flex'){ e.preventDefault(); e.stopPropagation(); closeCredits(); return; }
     if(settingsOpen&&e.key==='Escape'){ e.preventDefault(); e.stopPropagation(); closeSettings(); }
   },true);
-  document.addEventListener('fullscreenchange',()=>{ if(!DESKTOP){ _fsOn=!!document.fullscreenElement; fsLabel(); } });
+  for(const ev of ['fullscreenchange','webkitfullscreenchange']) document.addEventListener(ev,()=>{ if(!DESKTOP){ _fsOn=fsActive(); fsLabel(); try{ resizeCanvas(); }catch(e){} } });
   if(DESKTOP){ try{ DESKTOP.onFullscreen(v=>{ _fsOn=!!v; fsLabel(); }); DESKTOP.isFullscreen().then(v=>{ _fsOn=!!v; fsLabel(); }); }catch(e){} }
   // Words for a mouse where the phone says TAP
   try{

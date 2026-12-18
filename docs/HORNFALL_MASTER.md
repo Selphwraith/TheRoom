@@ -29,6 +29,7 @@ The whole design, in one file. Every system has one chapter. To work on a system
   - [MAGIC_MIRROR_DESIGN](#magic_mirror_design)
   - [RETRY_DESIGN](#retry_design)
   - [FOOTSTEPS_DESIGN](#footsteps_design)
+  - [EXPLOSIONS_DESIGN](#explosions_design)
   - [MINOTAUR_MOVE_DESIGN](#minotaur_move_design)
   - [MINOTAUR_VOICES_DESIGN](#minotaur_voices_design)
   - [MULTIPLAYER_DESIGN](#multiplayer_design)
@@ -496,6 +497,7 @@ enemies) · Aegis rare (30%/run): +1 HP + haste ✅.
 | The game's Minotaurs: diagonals and soft turns | `minoDiag`, `minoStepDur`, `MINO_DIAG`, `MINO_DIAG_K`, `MINO_DIAG_CLEAR`, `minoSoftTick`, `MINO_SOFT_MS`, `E._diag`, `E.vx`, `E.vy` | ✅ tests/mino_ai_move.test.js; bot sim before and after; not yet seen by a person |
 | Loading veil | `VEIL`, `LOAD_ART`, `veilPickArt`, `veilFrozen(now)`, `veilSkip()`, `veilAlpha(now)`, `veilTick(now)`, `#loadVeil`, `sprites/loading/` | ✅ tests/load_veil.test.js; seen in a browser, not yet on a phone |
 | Footsteps on the feet | `PX_FOOT`, `pxFootTick`, `pxPlayerFoot`, `pxEnemyFoot`, `pxWalkRate`, `PX_STEP_FRAC`, `PX_FOOT_GAP_MIN`, `otherStep`, `scripts/gen_foot_frames.py` | `tests/foot_sync.test.js` (10); not heard or watched by a person |
+| Explosions | `boomAt`, `drawBooms`, `booms`, `BOOM_SPRITE`, `BOOM_MS`, `BOOM_MAX`, `fsShown`, `fsApi`, `fsActive` | ✅ tests/explosions_fullscreen.test.js; not yet seen on a phone |
 | Minotaur footsteps | `MINO_STEP_KEYS`, `MINO_STEP_RATE`, `step_mino1` to `step_mino4`, `playMinoStep`, `playMinoStepFar` | ✅ tests/player_steps.test.js; not yet heard by a person |
 | Phone view size | `phoneView(mw,mh)`, `phoneRoom`, `PH_VIEW_ROWS`, `VIEW_TILES_H`, `calcTile`, `resizeCanvas` | ✅ tests/phone_view.test.js; seen in a browser at 360 wide, not yet on Alex's phone |
 | Never left in a wall | `rescaleWorld(k)` in `resizeCanvas`, `soloUnstick()`, `vsUnstick(pl)` | ✅ tests/resume_unstick.test.js; not yet seen on Alex's phone |
@@ -2506,6 +2508,34 @@ Status: **built 18 Dec 2026** (branch foot-sync, `tests/foot_sync.test.js`). Not
 - The stride (`PX_STEP_FRAC`) was measured from the Classic's east view and applied to the other kinds. If one looks off, give it its own number.
 - Not heard or watched by a person yet.
 
+### EXPLOSIONS_DESIGN
+
+*HORNFALL: every blast is seen, and the phone browser can go fullscreen*
+
+Status: **built 18 Dec 2026** (branch explosions-fullscreen, `tests/explosions_fullscreen.test.js`). Not yet seen on a phone by a person. Asked for by Alex on 18 Dec 2026: an explosion animation drawn in code for dynamite, mines and the like, with a file name for real art later; and a fullscreen choice on a phone browser, for screen recordings, until the phone app (which will be full screen by itself) exists.
+
+#### What it is and why
+- Before, a blast was only a sound, a toast and a shake. Now each one also plays a short fireball where it went off.
+- The fullscreen button used to be hidden on a phone. It now shows in a phone browser, so Alex can record the game without the browser bars.
+
+#### As built
+- **`boomAt(r,c,tiles,delayMs)`** starts one effect (`booms`, capped at `BOOM_MAX` 14, cleared with a new run). **`drawBooms()`** draws them in `drawAll` after the characters and before the fog, so a blast shows only where the light reaches. Drawn in code over `BOOM_MS` 760 ms: a white flash, a fireball, a shock ring, 16 sparks and 7 smoke puffs.
+- **Where it is called** (each beside its `mine_explode` sound): a Minotaur stepping on a mine (two places), a player stepping on an enemy mine, the Tactician's dynamite, and `detonateDynamite` (a small flash at the stick, then two bursts down the 3 wide, 2 deep cut, 70 ms and 150 ms later). The defuse pop makes no blast.
+- **A sprite sheet later.** `BOOM_SPRITE={file:'sprites/fx/explosion.png',cols:5,rows:2,fps:14}`. Drop a PNG with a clear background there, equal cells, read left to right then top to bottom, and set `cols`, `rows`, `fps` to match. When it loads it plays in place of the code art (length = frames / fps); with no file the code art plays and nothing 404s. A single strip is `rows:1`. A third party sheet needs its row in CREDITS_ATTRIBUTIONS and the `CREDITS` list first.
+- **Fullscreen.** The GAME tab button `setFs` shows on the PC app and in any browser that has the fullscreen call (`fsShown`), phones included; it is hidden in the phone app (which will start full screen) and on an iPhone browser (no call to use). It works with `requestFullscreen` or the `webkit` form, follows `fullscreenchange` and `webkitfullscreenchange`, and re-fits the canvas on each change.
+
+#### Rules to remember
+- A new blast goes through `boomAt` beside its sound. `tests/explosions_fullscreen.test.js` fails if a `mine_explode` line (other than the 0.4 volume defuse pop) has no `boomAt` after it.
+- The phone app will need its own window mode choice (windowed, borderless, fullscreen). That is part of the app conversion, not built here.
+- No dashes in anything written.
+
+#### Decisions (Alex, 18 Dec 2026)
+- Code drawn now, with a file name for real art later. Fullscreen on phone browsers for now; the app will be full screen by itself with window choices.
+
+#### Not built or open
+- No sprite sheet is in the game yet. Alex found a ten frame sheet (5 across, 2 down, black background); it works in the slot once its licence and source are confirmed and its background is made clear.
+- Not seen on a phone by a person. A blast under the fog is hidden by it (the sound still plays).
+
 ### MINOTAUR_MOVE_DESIGN
 
 *HORNFALL: the Minotaur a person steers moves freely, like the adventurer*
@@ -3831,7 +3861,7 @@ On a PC the words, bars and menus grow with the window: `pcZoom()` is the window
   - **SOUND**: MASTER, MUSIC, EFFECTS and YOUR STEPS, each 0 to 100 in steps of 5. All start at 100, so nothing sounds different until a slider is moved. YOUR STEPS changes only what the player hears of his own footsteps; the Minotaur's steps follow EFFECTS, and what the Minotaur hears is never changed.
   - **Walking beat**: his footsteps come once per stride of ground really covered (`walkBeat`, one tile, lengthened by a speed boost so taps are never closer than 140 ms), not once per tile edge crossed. Before, diagonal walks and wobbling over a tile edge tapped in quick bunches. A step sound is a two part heel and toe recording about 0.4 s long, so a step sounds like two close taps by design.
   - **CONTROLS**: a touch list on a touch screen, then keys and controller side by side.
-  - **GAME**: UI SIZE (phones), AIM LINE (moved here from the pause menu, same ids), a DIFFICULTY line (the SIGHT switch became the difficulty choice, see chapter `DIFFICULTY`), FULLSCREEN (hidden on a phone), and SHOW THE FIRST RUN TIPS AGAIN, which clears `labyrinth_tutorial_seen`.
+  - **GAME**: UI SIZE (phones), AIM LINE (moved here from the pause menu, same ids), a DIFFICULTY line (the SIGHT switch became the difficulty choice, see chapter `DIFFICULTY`), FULLSCREEN (shown on the PC app and in a phone browser that has the fullscreen call, hidden in the phone app and on an iPhone browser, see chapter `EXPLOSIONS_DESIGN`), and SHOW THE FIRST RUN TIPS AGAIN, which clears `labyrinth_tutorial_seen`.
   - **INFO**: the name, the version (`GAME_VERSION`, kept equal to `desktop/package.json` by a test), where saves are kept, HOW TO PLAY, and DIAGNOSTICS (moved from the pause menu).
 - Kept per machine in `labyrinth_settings`, not per profile.
 - The pause menu is now CONTINUE, HOW TO PLAY, SETTINGS, QUIT TO TITLE.
@@ -4394,6 +4424,9 @@ The machinery for dungeon trap rooms is in (`registerTrapKind`, `stampTrapRooms`
 
 #### Buff and hold bars (18 Dec 2026)
 - A haste or shadow chip no longer stays up after the buff runs out, and on a phone the chips sit in the strip under the map instead of over the run button. Every timed bar now clears itself when its job ends. Chapter `UI_SCALE`. Test: `tests/buff_bars.test.js`.
+
+#### Explosions and phone fullscreen (18 Dec 2026)
+- Mines and dynamite now show a fireball, drawn in code, with a slot (`sprites/fx/explosion.png`) for a real sheet later. The fullscreen button shows in a phone browser for screen recordings. Chapter `EXPLOSIONS_DESIGN`. Test: `tests/explosions_fullscreen.test.js`.
 
 #### Footsteps on the feet (18 Dec 2026)
 - Every step sound now lands on a foot in the walk art: the adventurer about every 350 ms (was 238), a Minotaur on each landing, and his legs run at his real ground speed so they stop skating. Speed is unchanged. Chapter `FOOTSTEPS_DESIGN`. Test: `tests/foot_sync.test.js`.
