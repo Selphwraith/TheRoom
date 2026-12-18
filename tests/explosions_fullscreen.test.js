@@ -41,8 +41,8 @@ test('explosions: a sprite strip at BOOM_SPRITE.file is played in place of the c
   const g = rig(35);
   assertEq(g.eval('BOOM_SPRITE.file'), 'sprites/fx/explosion.png');
   g.eval('boomAt(8,8,2.4)'); const codeDur = g.eval('booms[0].dur'); assertEq(codeDur, g.eval('BOOM_MS'));
-  g.eval('booms.length=0; _boomImg={width:680,height:350}; boomAt(8,8,2.4)');
-  assertEq(g.eval('booms[0].dur'), Math.round(10 / 14 * 1000), 'the strip sets how long it plays');
+  g.eval('booms.length=0; _boomImg={width:2160,height:360}; boomAt(8,8,2.4)');
+  assertEq(g.eval('booms[0].dur'), Math.round(6 / 10 * 1000), 'the strip sets how long it plays');
 });
 
 test('fullscreen: a phone browser with the fullscreen call shows the button, the phone app and iPhone do not', () => {
@@ -56,4 +56,12 @@ test('fullscreen: the button asks the page for fullscreen and back, and follows 
   g.eval('globalThis._fsCalls=[]; document.documentElement=document.documentElement||{}; const el=document.documentElement; el.requestFullscreen=function(){ _fsCalls.push("on"); return Promise.resolve(); }; document.exitFullscreen=function(){ _fsCalls.push("off"); return Promise.resolve(); };');
   g.eval('fsSet(true)'); assertEq(g.eval('_fsCalls.join()'), 'on');
   g.eval('document.fullscreenElement=document.documentElement; fsSet(false)'); assertEq(g.eval('_fsCalls.join()'), 'on,off');
+});
+
+test('explosions: the real sheet is in place, six square cells, and is credited', () => {
+  const png = fs.readFileSync(path.join(__dirname, '..', 'sprites', 'fx', 'explosion.png'));
+  const w = png.readUInt32BE(16), h = png.readUInt32BE(20);
+  assertEq(h, 360); assertEq(w, 360 * 6, 'six cells in a row (BOOM_SPRITE cols 6 rows 1)');
+  assert(/BOOM_SPRITE=\{file:'sprites\/fx\/explosion\.png',cols:6,rows:1/.test(SRC), 'the table matches the sheet');
+  assert(/title:'Cartoon bomb explosion storyboard[^']*',by:'Vecteezy'/.test(SRC), 'Vecteezy is on the CREDITS screen');
 });

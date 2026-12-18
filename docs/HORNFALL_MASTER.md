@@ -2521,7 +2521,7 @@ Status: **built 18 Dec 2026** (branch explosions-fullscreen, `tests/explosions_f
 #### As built
 - **`boomAt(r,c,tiles,delayMs)`** starts one effect (`booms`, capped at `BOOM_MAX` 14, cleared with a new run). **`drawBooms()`** draws them in `drawAll` after the characters and before the fog, so a blast shows only where the light reaches. Drawn in code over `BOOM_MS` 760 ms: a white flash, a fireball, a shock ring, 16 sparks and 7 smoke puffs.
 - **Where it is called** (each beside its `mine_explode` sound): a Minotaur stepping on a mine (two places), a player stepping on an enemy mine, the Tactician's dynamite, and `detonateDynamite` (a small flash at the stick, then two bursts down the 3 wide, 2 deep cut, 70 ms and 150 ms later). The defuse pop makes no blast.
-- **A sprite sheet later.** `BOOM_SPRITE={file:'sprites/fx/explosion.png',cols:5,rows:2,fps:14}`. Drop a PNG with a clear background there, equal cells, read left to right then top to bottom, and set `cols`, `rows`, `fps` to match. When it loads it plays in place of the code art (length = frames / fps); with no file the code art plays and nothing 404s. A single strip is `rows:1`. A third party sheet needs its row in CREDITS_ATTRIBUTIONS and the `CREDITS` list first.
+- **A sprite sheet later.** `BOOM_SPRITE={file:'sprites/fx/explosion.png',cols:6,rows:1,fps:10}`, and the Vecteezy sheet is in place (six 360 px cells, 0.6 s, made by `scripts/make_explosion_sheet.py`; the code art plays only if the file is missing). To swap it, drop a PNG with a clear background there, equal cells, read left to right then top to bottom, and set `cols`, `rows`, `fps` to match. When it loads it plays in place of the code art (length = frames / fps); with no file the code art plays and nothing 404s. A single strip is `rows:1`. A third party sheet needs its row in CREDITS_ATTRIBUTIONS and the `CREDITS` list first.
 - **Fullscreen.** The GAME tab button `setFs` shows on the PC app and in any browser that has the fullscreen call (`fsShown`), phones included; it is hidden in the phone app (which will start full screen) and on an iPhone browser (no call to use). It works with `requestFullscreen` or the `webkit` form, follows `fullscreenchange` and `webkitfullscreenchange`, and re-fits the canvas on each change.
 
 #### Rules to remember
@@ -2533,7 +2533,7 @@ Status: **built 18 Dec 2026** (branch explosions-fullscreen, `tests/explosions_f
 - Code drawn now, with a file name for real art later. Fullscreen on phone browsers for now; the app will be full screen by itself with window choices.
 
 #### Not built or open
-- No sprite sheet is in the game yet. Alex found a ten frame sheet (5 across, 2 down, black background); it works in the slot once its licence and source are confirmed and its background is made clear.
+- The sheet is a cartoon style and a little bigger and brighter than the painted art. A first sheet Alex found was a Pro (paid) image and was not used; this one is the free licence, which needs the credit line.
 - Not seen on a phone by a person. A blast under the fog is hidden by it (the sound still plays).
 
 ### MINOTAUR_MOVE_DESIGN
@@ -3702,6 +3702,7 @@ The one list of every third party asset (sound, music, image, font, code) that n
 | Cinzel and Cinzel Decorative | Natanael Gama | https://fonts.google.com/specimen/Cinzel | SIL Open Font License 1.1 (https://openfontlicense.org/) | All the lettering in the game, loaded from Google Fonts | No |
 | Footstep concrete walking running scuff clean concrete dry hard 001 | freesound_community (Pixabay) | https://pixabay.com/users/freesound_community-46691455/ | Pixabay Content License (https://pixabay.com/service/license-summary/) | The adventurer's footsteps: `step_player1` to `step_player4` | Yes: four single steps cut out of a 2.5 minute recording of walking, running and scuffing on concrete, faded, made the same loudness. `scripts/cut_player_steps.py` lists each cut by time. |
 | Giant Walking | u_83ynl5kta9 (Pixabay) | https://pixabay.com/sound-effects/film-special-effects-giant-walking-149155/ | Pixabay Content License (https://pixabay.com/service/license-summary/) | The Minotaur's footsteps: `step_mino1` to `step_mino4` | Yes: four single steps cut out of the 16 s recording (0.62 s each), mono, faded, 7 dB quieter |
+| Cartoon bomb explosion storyboard, clouds boom set (Explosion Vectors) | Vecteezy | https://www.vecteezy.com/free-vector/explosion | Vecteezy Free License, credit "Vecteezy.com" with a link (https://www.vecteezy.com/licensing-agreement) | The explosion: `sprites/fx/explosion.png` | Yes: cut into six frames, centred, background made clear (`scripts/make_explosion_sheet.py`) |
 | Hornfall soundtrack | Artist: Selphwraith, Producer: Wraithbound Sounds | Alex's own | none (his own music) | All six music tracks | n/a |
 
 The sound licence asks for the author's name, a link to the source, a link to the licence and a note of any changes. The CREDITS screen shows all four. It must stay in every build (web, PC app, phone apps).
@@ -4426,7 +4427,7 @@ The machinery for dungeon trap rooms is in (`registerTrapKind`, `stampTrapRooms`
 - A haste or shadow chip no longer stays up after the buff runs out, and on a phone the chips sit in the strip under the map instead of over the run button. Every timed bar now clears itself when its job ends. Chapter `UI_SCALE`. Test: `tests/buff_bars.test.js`.
 
 #### Explosions and phone fullscreen (18 Dec 2026)
-- Mines and dynamite now show a fireball, drawn in code, with a slot (`sprites/fx/explosion.png`) for a real sheet later. The fullscreen button shows in a phone browser for screen recordings. Chapter `EXPLOSIONS_DESIGN`. Test: `tests/explosions_fullscreen.test.js`.
+- Mines and dynamite now show a fireball, drawn in code, using the Vecteezy sheet at `sprites/fx/explosion.png` (the code art is the fallback). The fullscreen button shows in a phone browser for screen recordings. Chapter `EXPLOSIONS_DESIGN`. Test: `tests/explosions_fullscreen.test.js`.
 
 #### Footsteps on the feet (18 Dec 2026)
 - Every step sound now lands on a foot in the walk art: the adventurer about every 350 ms (was 238), a Minotaur on each landing, and his legs run at his real ground speed so they stop skating. Speed is unchanged. Chapter `FOOTSTEPS_DESIGN`. Test: `tests/foot_sync.test.js`.
