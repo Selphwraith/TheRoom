@@ -505,6 +505,7 @@ enemies) · Aegis rare (30%/run): +1 HP + haste ✅.
 | Credits scroll by touch | `#creditsOv` (pan-y, touchmove guard), sticky `#creditsClose` | ✅ tests/credits_scroll.test.js |
 | Save backup and restore | `backupMake`, `backupText`, `backupRead`, `backupApply`, `backupFreeze`, `#backupOv` | ✅ tests/save_backup.test.js + a browser run; not tried on a phone |
 | Hunter exit never found | `HUNT_EXIT.FINDS` | ✅ tests/hunter_balance.test.js |
+| Weapon sounds by kind | `weaponFireSound`, `weaponSwingSound`, `crossbow_fire`, `knife_swing` | ✅ tests/weapon_sounds.test.js; not heard by me |
 | Sideways layout | `isLandscape`, `phoneRoomFor`, `PH_SIDE`, `PH_HOT`, `html.ls` | ✅ tests/landscape_layout.test.js; not yet on a real phone or tablet |
 | Escape pay | `ESCAPE_FEE`, `PILE_SHARE`, `escapePayOn`, `escapeFee`, `goldAmount`, `_escFee` in `showOverlay` | ✅ tests/escape_pay.test.js; not yet played by a person |
 | Footsteps on the feet | `PX_FOOT`, `pxFootTick`, `pxPlayerFoot`, `pxEnemyFoot`, `pxWalkRate`, `PX_STEP_FRAC`, `PX_FOOT_GAP_MIN`, `otherStep`, `scripts/gen_foot_frames.py` | `tests/foot_sync.test.js` (10); not heard or watched by a person |
@@ -3580,8 +3581,8 @@ name, so a replacement recording is levelled the same way. Player steps play at 
 #### Recordings in the game
 
 `step_player1` to `step_player4` (the adventurer's steps), `step_mino1` to `step_mino4` (the Minotaur's steps since 15 Dec 2026: a giant's footsteps, played as recorded, levelled to -19 dB), `step_stone`, `step_stone2`, `step_stone3` (the older stone steps: now only the preview of the steps slider), `minotaur_rumble`, `pickup`, `stun_hit`,
-`mine_place`, `mine_explode`, `noisemaker_ring`, `stone_break`, `wall_smash`, `bow_fire`,
-`melee_swing`, `hit_player`, `hit_minotaur`, and the six music tracks (see Music below).
+`mine_place`, `mine_explode`, `noisemaker_ring`, `stone_break`, `wall_smash`, `bow_fire` (bows), `crossbow_fire` (crossbows and the Scout: `weaponFireSound`),
+`melee_swing` (club, torch, a Minotaur's swing), `knife_swing` (the knife: `weaponSwingSound`), `hit_player`, `hit_minotaur`, and the six music tracks (see Music below).
 
 #### Not made yet (suggested next)
 
@@ -3882,6 +3883,19 @@ The one list of every third party asset (sound, music, image, font, code) that n
 | Footstep concrete walking running scuff clean concrete dry hard 001 | freesound_community (Pixabay) | https://pixabay.com/users/freesound_community-46691455/ | Pixabay Content License (https://pixabay.com/service/license-summary/) | The adventurer's footsteps: `step_player1` to `step_player4` | Yes: four single steps cut out of a 2.5 minute recording of walking, running and scuffing on concrete, faded, made the same loudness. `scripts/cut_player_steps.py` lists each cut by time. |
 | Giant Walking | u_83ynl5kta9 (Pixabay) | https://pixabay.com/sound-effects/film-special-effects-giant-walking-149155/ | Pixabay Content License (https://pixabay.com/service/license-summary/) | The Minotaur's footsteps: `step_mino1` to `step_mino4` | Yes: four single steps cut out of the 16 s recording (0.62 s each), mono, faded, 7 dB quieter |
 | Cartoon bomb explosion storyboard, clouds boom set (Explosion Vectors) | Vecteezy | https://www.vecteezy.com/free-vector/explosion | Vecteezy Free License, credit "Vecteezy.com" with a link (https://www.vecteezy.com/licensing-agreement) | The explosion: `sprites/fx/explosion.png` | Yes: cut into six frames, centred, background made clear (`scripts/make_explosion_sheet.py`) |
+| Crossbow Firing | freesound_community (Pixabay), artist GameWithBepis (Freesound) | https://pixabay.com/sound-effects/film-special-effects-crossbow-firing-95020/ | Pixabay Content License (https://pixabay.com/service/license-summary/) | `crossbow_fire`: A crossbow shot, the Scout's included. | No |
+| Bow Sound | u_2c8g87fmmx (Pixabay) | https://pixabay.com/sound-effects/film-special-effects-bow-sound-596323/ | Pixabay Content License (https://pixabay.com/service/license-summary/) | `bow_fire`: A bow shot. | The first of its two shots, cut out and faded. |
+| Sword Slash and Swing | daviddumaisaudio (Pixabay) | https://pixabay.com/sound-effects/film-special-effects-sword-slash-and-swing-185432/ | Pixabay Content License (https://pixabay.com/service/license-summary/) | `knife_swing`: The knife. | The silence at its end cut off. |
+| Swing Whoosh 5 | floraphonic (Pixabay) | https://pixabay.com/sound-effects/film-special-effects-swing-whoosh-5-198498/ | Pixabay Content License (https://pixabay.com/service/license-summary/) | `melee_swing`: The club, the torch and a Minotaur's swing. | No |
+| Male Hurt Sound | freesound_community (Pixabay) | https://pixabay.com/sound-effects/people-male-hurt-sound-95206/ | Pixabay Content License (https://pixabay.com/service/license-summary/) | `hit_player`: The adventurer is hit. | The silence at each end cut off, and made louder. |
+| Monster Attack | freesound_community (Pixabay) | https://pixabay.com/sound-effects/horror-monster-attack-100270/ | Pixabay Content License (https://pixabay.com/service/license-summary/) | `hit_minotaur`: A Minotaur is hit. | Made louder. |
+| Stunned_02 | freesound_community (Pixabay), artist MATRIXXX_ (Freesound) | https://pixabay.com/sound-effects/film-special-effects-stunned-02-99826/ | Pixabay Content License (https://pixabay.com/service/license-summary/) | `stun_hit`: A stun lands. | No |
+| DBD Bear Trap Being Set | rison8 (Pixabay) | https://pixabay.com/sound-effects/film-special-effects-dbd-bear-trap-being-set-135906/ | Pixabay Content License (https://pixabay.com/service/license-summary/) | `mine_place`: Setting a mine, a noisemaker or dynamite down. | No |
+| Explosion FX | soundreality (Pixabay) | https://pixabay.com/sound-effects/film-special-effects-explosion-fx-343683/ | Pixabay Content License (https://pixabay.com/service/license-summary/) | `mine_explode`: A mine or dynamite going off. | The silence at each end cut off. |
+| Rubble Shifting | freesound_community (Pixabay) | https://pixabay.com/sound-effects/search/rubble/ | Pixabay Content License (https://pixabay.com/service/license-summary/) | `stone_break`: Stone breaking under the pickaxe, and rubble. | The silence at each end cut off. |
+| Rubble Crash | freeeverythingxx (Pixabay) | https://pixabay.com/sound-effects/film-special-effects-rubble-crash-275691/ | Pixabay Content License (https://pixabay.com/service/license-summary/) | `wall_smash`: A Bruiser through a wall. | No |
+| Item Pickup | freesound_community (Pixabay) | https://pixabay.com/sound-effects/film-special-effects-item-pickup-37089/ | Pixabay Content License (https://pixabay.com/service/license-summary/) | `pickup`: Picking an item up. | No |
+| Noisemaker | Wraithbound Sounds | Alex's own | none (his own sound) | `noisemaker_ring`: the noisemaker ringing | Silence at each end cut off, made louder |
 | Hornfall soundtrack | Artist: Selphwraith, Producer: Wraithbound Sounds | Alex's own | none (his own music) | All six music tracks | n/a |
 
 The sound licence asks for the author's name, a link to the source, a link to the licence and a note of any changes. The CREDITS screen shows all four. It must stay in every build (web, PC app, phone apps).
@@ -3894,15 +3908,14 @@ The sprites and art made with Pixellab are Alex's own work, made with that tool.
 
 #### Sounds with no known source (to replace or confirm free)
 
-Alex believes these are free but cannot find where they came from. Replace them, or send the title, author, link and licence and add a row above. Everything else in the SOUNDS table is a stand-in made in code and needs no credit.
+Alex replaced or traced eleven of these on 19 Dec 2026 (rows above). What is left:
 
 | File | What it is |
 |---|---|
-| `bow_fire.mp3`, `melee_swing.mp3`, `hit_player.mp3`, `hit_minotaur.mp3`, `stun_hit.mp3` | combat |
-| `mine_place.mp3`, `mine_explode.mp3`, `stone_break.mp3`, `wall_smash.mp3` | mines and walls |
-| `minotaur_rumble.mp3`, `noisemaker_ring.mp3`, `pickup.mp3` | the rumble loop, the noisemaker, item pickup |
-| `step_mino1.mp3` to `step_mino4.mp3` | the Minotaur's footsteps (Giant Walking, see CREDITS_ATTRIBUTIONS) |
-| `step_stone.mp3`, `step_stone2.mp3`, `step_stone3.mp3` | the older stone steps: the preview of the steps slider only |
+| `minotaur_rumble.mp3` | the low rumble loop. No source found. To be replaced by a recording, made in code, or removed. |
+| `step_stone.mp3`, `step_stone2.mp3`, `step_stone3.mp3` | the older stone steps. Only the first is used, for the steps slider preview. To be dropped. |
+
+The page for Rubble Shifting is not known yet: its row links the search Alex found it by (the file is number 45856, by freesound_community). Put the sound's own page in when found.
 
 #### Still to check
 
@@ -4214,7 +4227,7 @@ Nothing else needs paying for 1.0. A code signing certificate for the Windows ex
 
 #### 2. Must be settled before any payment (blockers)
 
-1. **Sounds with no known source.** Chapter `CREDITS_ATTRIBUTIONS` lists 15 sound files Alex believes are free but cannot trace (12 in play, and 3 old stone steps of which only one is still used, for the steps slider preview). Alex is replacing them (19 Dec 2026): each new file keeps the old file name, and its row goes in CREDITS_ATTRIBUTIONS and the `CREDITS` list. A paid game should not ship with them: replace each, or find its source and licence. This is the biggest open item.
+1. **Sounds with no known source.** Chapter `CREDITS_ATTRIBUTIONS` had 15 sound files with no known source. Alex replaced or traced eleven on 19 Dec 2026. Left: `minotaur_rumble.mp3` (no source found) and the three old stone steps (to be dropped).
 2. **The opening video** (`video/hornfall_intro.mp4`): say what made it and that it may be sold in a game.
 3. **Pixellab's terms:** read them once for commercial use of the sprites.
 4. **AI disclosure.** Steam's content survey and itch.io both ask. The sprites are made with Pixellab, so the answer is yes for art made before release (pre-generated). Alex must say the same for the splash picture, the opening video and the music, honestly, each one.
@@ -4785,6 +4798,9 @@ The machinery for dungeon trap rooms is in (`registerTrapKind`, `stampTrapRooms`
 
 #### Pickaxe stamina and rest (18 Dec 2026)
 - A pickaxe dig needs a full stamina bar and empties it. Two digs, then the pickaxe rests 60 s. The chip shows the charges and the countdown. Chapter `PICKAXE_DESIGN`. Test: `tests/pickaxe_limit.test.js`.
+
+#### New sounds with sources (19 Dec 2026)
+- Eleven sounds replaced or traced, each with its row in CREDITS_ATTRIBUTIONS and on the CREDITS screen. The bow and the crossbow now sound different, and the knife has its own swing.
 
 #### Hunter Mode: the exit is never found (19 Dec 2026)
 - The person's Minotaur keeps the hint disc and never has the exit shown, the same as versus. Chapter GAME_MODES (Hunter Mode).
