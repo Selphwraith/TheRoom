@@ -504,6 +504,7 @@ enemies) · Aegis rare (30%/run): +1 HP + haste ✅.
 | Player feet at mid square | `PX_PLAYER_FOOT`, `PX_PLAYER_BODY_DY` | ✅ tests/player_feet.test.js; not yet seen on a real phone |
 | Credits scroll by touch | `#creditsOv` (pan-y, touchmove guard), sticky `#creditsClose` | ✅ tests/credits_scroll.test.js |
 | Save backup and restore | `backupMake`, `backupText`, `backupRead`, `backupApply`, `backupFreeze`, `#backupOv` | ✅ tests/save_backup.test.js + a browser run; not tried on a phone |
+| Hunter exit never found | `HUNT_EXIT.FINDS` | ✅ tests/hunter_balance.test.js |
 | Sideways layout | `isLandscape`, `phoneRoomFor`, `PH_SIDE`, `PH_HOT`, `html.ls` | ✅ tests/landscape_layout.test.js; not yet on a real phone or tablet |
 | Escape pay | `ESCAPE_FEE`, `PILE_SHARE`, `escapePayOn`, `escapeFee`, `goldAmount`, `_escFee` in `showOverlay` | ✅ tests/escape_pay.test.js; not yet played by a person |
 | Footsteps on the feet | `PX_FOOT`, `pxFootTick`, `pxPlayerFoot`, `pxEnemyFoot`, `pxWalkRate`, `PX_STEP_FRAC`, `PX_FOOT_GAP_MIN`, `otherStep`, `scripts/gen_foot_frames.py` | `tests/foot_sync.test.js` (10); not heard or watched by a person |
@@ -4213,7 +4214,7 @@ Nothing else needs paying for 1.0. A code signing certificate for the Windows ex
 
 #### 2. Must be settled before any payment (blockers)
 
-1. **Sounds with no known source.** Chapter `CREDITS_ATTRIBUTIONS` lists about 20 sound files Alex believes are free but cannot trace. A paid game should not ship with them: replace each, or find its source and licence. This is the biggest open item.
+1. **Sounds with no known source.** Chapter `CREDITS_ATTRIBUTIONS` lists 15 sound files Alex believes are free but cannot trace (12 in play, and 3 old stone steps of which only one is still used, for the steps slider preview). Alex is replacing them (19 Dec 2026): each new file keeps the old file name, and its row goes in CREDITS_ATTRIBUTIONS and the `CREDITS` list. A paid game should not ship with them: replace each, or find its source and licence. This is the biggest open item.
 2. **The opening video** (`video/hornfall_intro.mp4`): say what made it and that it may be sold in a game.
 3. **Pixellab's terms:** read them once for commercial use of the sprites.
 4. **AI disclosure.** Steam's content survey and itch.io both ask. The sprites are made with Pixellab, so the answer is yes for art made before release (pre-generated). Alex must say the same for the splash picture, the opening video and the music, honestly, each one.
@@ -4260,6 +4261,19 @@ Nothing else needs paying for 1.0. A code signing certificate for the Windows ex
 7. Upload the Steam build, test with friends on a beta branch, submit the build for review.
 8. Apply for Play production when the 14 days are done.
 9. Release on both. Earliest: about 5 to 6 weeks after paying Steam.
+
+#### 5b. Slow phone check (19 Dec 2026)
+
+Measured in a phone sized browser (360 by 740) with the processor slowed 4 and 6 times, which is the usual stand-in for a cheap Android phone. Each frame has 16.7 ms to stay at 60 a second.
+
+| Scene | Slowed 6 times: update, average and worst 1 in 20 | Draw, average and worst 1 in 20 | Frames a second |
+|---|---|---|---|
+| First run, 43 by 55 maze | 1.3 and 2.9 ms | 4.9 and 7.5 ms | 58 |
+| Largest maze, 67 by 87 | 1.1 and 3.1 ms | 5.0 and 7.4 ms | 58 |
+| Versus, 8 on the map, bots in every seat | 1.6 and 4.7 ms | 5.5 and 8.8 ms | 58 |
+| Largest maze, 3 Minotaurs, an explosion twice a second | 1.2 and 3.5 ms | 5.6 and 9.0 ms | 58 |
+
+The game's own work fits with room to spare. One hitch of a third of a second was seen once in the heavy scene at 4 times slower and not again. Not measured: the phone's graphics chip painting the picture, memory on a phone with little of it, sound, and heat over a long session. Only a real cheap phone shows those; a Galaxy S21 is too fast to stand for one.
 
 #### 6. Names (Alex, 19 Dec 2026)
 
@@ -4772,6 +4786,9 @@ The machinery for dungeon trap rooms is in (`registerTrapKind`, `stampTrapRooms`
 #### Pickaxe stamina and rest (18 Dec 2026)
 - A pickaxe dig needs a full stamina bar and empties it. Two digs, then the pickaxe rests 60 s. The chip shows the charges and the countdown. Chapter `PICKAXE_DESIGN`. Test: `tests/pickaxe_limit.test.js`.
 
+#### Hunter Mode: the exit is never found (19 Dec 2026)
+- The person's Minotaur keeps the hint disc and never has the exit shown, the same as versus. Chapter GAME_MODES (Hunter Mode).
+
 #### Save backup (19 Dec 2026)
 - SETTINGS, INFO, BACKUP SAVES: every profile and unlock in one file or one text to paste, and a restore with one undo. Chapter `SAVE_BACKUP`.
 
@@ -4907,7 +4924,7 @@ hangs off the win screen, so Survival needs its own death→score route).
 
 **As built since (15 Dec 2026, Alex: "almost impossible to catch the prey", and "the exit hidden from the Minotaur just like versus"):**
 - **Pace.** The person's Minotaur starts at 65 percent of the main game's step time for its kind (`HUNTER_START_MULT`; a Classic 429 ms a tile, about 2.3 tiles a second, was 660 ms and 1.5; the prey walks 4.2). It still quickens 7 percent a depth and a swift boon, and the floor is where it was (45 percent of the main game's time, reached near depth 5 now).
-- **The exit is hidden,** as in versus: `drawExit` draws nothing while `hunterExitHidden()`. He has the same green dashed hint disc (`HUNT_EXIT.disc`, the exit is somewhere inside), which closes in to 65 percent at 30 s and again at 60 s ("THE SCENT OF THE GATE NARROWS"). Standing within 3 tiles of the exit finds it ("THE EXIT IS FOUND. GUARD IT IF YOU DARE") and it is drawn from then on. Every new depth hides it again.
+- **The exit is hidden,** as in versus: `drawExit` draws nothing while `hunterExitHidden()`. He has the same green dashed hint disc (`HUNT_EXIT.disc`, the exit is somewhere inside), which closes in to 65 percent at 30 s and again at 60 s ("THE SCENT OF THE GATE NARROWS"). **He never finds it** (`HUNT_EXIT.FINDS` is false; Alex, 19 Dec 2026: Hunter Mode should match versus). Until then standing within 3 tiles found it and it was drawn from then on; now not even standing on it shows it, and the disc is all he has. The versus disc and its two shrinks stay as they are (Alex, 19 Dec 2026: "call it done").
 - **Measured:** a simulated chaser that always walks the shortest way to the prey caught it in 6 or 7 of 12 mazes at every speed tried (the old one, 0.7, 0.5, 0.45 and 0.35 of it), so the sim does not tell the speeds apart: the number is a judgement and Alex's hand test decides.
 - **Retry (15 Dec 2026, Alex).** When the prey escapes, the screen has RETRY THIS HUNT beside RETURN TO TITLE. `hunterRetry(depth,boons,cls)` starts a new maze at the same depth with the same class and boons, and the points of this hunt go back to 0 (the screen says how many are lost; scores already on the class board stay). The prey keeps what it bought. Tests: `tests/hunter_retry.test.js`.
 

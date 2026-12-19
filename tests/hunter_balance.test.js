@@ -38,11 +38,11 @@ test('hunter exit: hidden at the start, with a hint disc that holds it', () => {
   const n = createGame({ seed: 7203 }); assertEq(n.eval('hunterExitHidden()'), false, 'never in an ordinary run');
 });
 
-test('hunter exit: found by standing within three tiles of it, and then drawn', () => {
+test('hunter exit: never found, not even standing on it, as in versus', () => {
   const g = hunt(7204);
-  g.eval('E.r=EXIT.r; E.c=EXIT.c+5;'); g.tick(16); assertEq(g.eval('hunterExitHidden()'), true, 'five tiles off: not yet');
-  g.eval('E.r=EXIT.r; E.c=EXIT.c+3;'); g.tick(16); assertEq(g.eval('hunterExitHidden()'), false, 'three tiles: found');
-  g.eval('hunterDepth=1; setupHunterRun("classic");'); assertEq(g.eval('hunterExitHidden()'), true, 'hidden again in the next maze');
+  g.eval('E.r=EXIT.r; E.c=EXIT.c+3;'); g.tick(16); assertEq(g.eval('hunterExitHidden()'), true, 'three tiles off: still hidden');
+  g.eval('E.r=EXIT.r; E.c=EXIT.c;'); g.tick(16); assertEq(g.eval('hunterExitHidden()'), true, 'standing on it: still hidden');
+  assertEq(g.eval('HUNT_EXIT.FINDS'), g.eval('VS_MINO_FINDS'), 'the same rule as versus');
 });
 
 test('hunter exit: the disc closes in at 30 s and 60 s and still holds the exit', () => {
