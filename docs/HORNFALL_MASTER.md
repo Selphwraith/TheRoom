@@ -499,6 +499,7 @@ enemies) · Aegis rare (30%/run): +1 HP + haste ✅.
 | Loading veil | `VEIL`, `LOAD_ART`, `veilPickArt`, `veilFrozen(now)`, `veilSkip()`, `veilAlpha(now)`, `veilTick(now)`, `#loadVeil`, `sprites/loading/` | ✅ tests/load_veil.test.js; seen in a browser, not yet on a phone |
 | Pickaxe limit | `DIG_USES`, `DIG_REST_MS`, `P.pk`, `pickState`, `pickPips`, `pickWhyNot`, `pickTick` | ✅ tests/pickaxe_limit.test.js; not yet played by a person |
 | Player feet at mid square | `PX_PLAYER_FOOT`, `PX_PLAYER_BODY_DY` | ✅ tests/player_feet.test.js; not yet seen on a real phone |
+| Credits scroll by touch | `#creditsOv` (pan-y, touchmove guard), sticky `#creditsClose` | ✅ tests/credits_scroll.test.js |
 | Sideways layout | `isLandscape`, `phoneRoomFor`, `PH_SIDE`, `PH_HOT`, `html.ls` | ✅ tests/landscape_layout.test.js; not yet on a real phone or tablet |
 | Escape pay | `ESCAPE_FEE`, `PILE_SHARE`, `escapePayOn`, `escapeFee`, `goldAmount`, `_escFee` in `showOverlay` | ✅ tests/escape_pay.test.js; not yet played by a person |
 | Footsteps on the feet | `PX_FOOT`, `pxFootTick`, `pxPlayerFoot`, `pxEnemyFoot`, `pxWalkRate`, `PX_STEP_FRAC`, `PX_FOOT_GAP_MIN`, `otherStep`, `scripts/gen_foot_frames.py` | `tests/foot_sync.test.js` (10); not heard or watched by a person |
@@ -3787,6 +3788,9 @@ The opening video (`video/hornfall_intro.mp4`).
 
 ## PART 5: SHIPPING
 
+#### Credits screen scrolls by touch (18 Dec 2026)
+The page body is `touch-action:none`, so a screen that scrolls must say `touch-action:pan-y` itself and be named in the document `touchmove` guard. The Credits screen did neither, so on a phone it could not be swiped and BACK was out of reach. It now does both, and BACK is `position:sticky` at the bottom. Test `tests/credits_scroll.test.js`. A new scrolling screen needs both lines too.
+
 ### SHIPPING
 
 *HORNFALL, Shipping Guide (PC + Android)*
@@ -4485,6 +4489,9 @@ The machinery for dungeon trap rooms is in (`registerTrapKind`, `stampTrapRooms`
 
 #### Pickaxe stamina and rest (18 Dec 2026)
 - A pickaxe dig needs a full stamina bar and empties it. Two digs, then the pickaxe rests 60 s. The chip shows the charges and the countdown. Chapter `PICKAXE_DESIGN`. Test: `tests/pickaxe_limit.test.js`.
+
+#### Credits scroll (18 Dec 2026)
+- The Credits screen can be swiped on a phone and BACK stays on screen. Chapter CREDITS_ATTRIBUTIONS.
 
 #### Player feet (18 Dec 2026)
 - His feet now rest near the middle of his square (they were on its bottom edge), so he no longer stands a tile from a wall to his north. Chapter SPRITES_PIXELLAB (Player feet).
