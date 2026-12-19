@@ -3914,9 +3914,8 @@ None left (19 Dec 2026). Twelve were replaced or traced by Alex (rows above), an
 
 - The opening video (`video/hornfall_intro.mp4`): made on OpenArt with the Seedance 2.5 model, Pro licence.
 - Every sprite: Pixellab, Pro licence.
-- The music: AI created, credited to Selphwraith (artist) and Wraithbound Sounds (producer).
-
-Still to say: the tool behind the music and the splash picture.
+- The music: made with AI on Suno, Pro licence; credited to Selphwraith (artist) and Wraithbound Sounds (producer).
+- The splash picture (`splash.jpg`): OpenArt with Gemini, the subtitle added with Seedance.
 
 #### Credits screen scrolls by touch (18 Dec 2026)
 The page body is `touch-action:none`, so a screen that scrolls must say `touch-action:pan-y` itself and be named in the document `touchmove` guard. The Credits screen did neither, so on a phone it could not be swiped and BACK was out of reach. It now does both, and BACK is `position:sticky` at the bottom. Test `tests/credits_scroll.test.js`. A new scrolling screen needs both lines too.
@@ -4241,7 +4240,7 @@ Nothing else needs paying for 1.0. A code signing certificate for the Windows ex
 1. **Sounds with no known source.** Chapter `CREDITS_ATTRIBUTIONS` had 15 sound files with no known source. All settled on 19 Dec 2026: twelve replaced or traced by Alex, and the three old stone steps deleted. **Done.**
 2. **The opening video:** settled. Made by Alex with AI on OpenArt (the Seedance 2.5 model) under a Pro licence (Alex, 19 Dec 2026).
 3. **Pixellab:** settled. Every sprite was made with Pixellab from Alex's direction under a Pro licence (Alex, 19 Dec 2026).
-4. **AI disclosure:** the music, the opening video and the sprites are all AI created (Alex, 19 Dec 2026). The sentence for Steam's content survey and itch.io: "The sprites (Pixellab), the opening video (OpenArt, Seedance 2.5) and the music were made by the developer with AI tools before release. Nothing is generated while the game runs." Still to say: the splash picture, and which tool made the music and that its plan allows selling it.
+4. **AI disclosure:** the music, the opening video and the sprites are all AI created (Alex, 19 Dec 2026). The sentence for Steam's content survey and itch.io: "The sprites (Pixellab), the opening video and the title art (OpenArt) and the music (Suno) were made by the developer with AI tools before release. Nothing is generated while the game runs." The music is Alex's (Wraithbound Sounds), made with AI on Suno under a Pro licence. The splash picture is AI too: OpenArt with Gemini, then Seedance for the subtitle.
 5. **Android target level** (steps: chapter `SHIPPING`, Android 16). Google Play takes a new app only if it targets Android 16 (API level 36) since 31 Aug 2026. The phone wrapper is Capacitor 6, which was made for API 34. Before the first upload, on the PC: raise `targetSdkVersion` and `compileSdkVersion` to 36 in `mobile/android/variables.gradle` (or move to the Capacitor release that targets 36), rebuild, and test on a phone. Not tried: the `android` folder is not in the repo.
 6. **Application ID:** settled. `com.hornfall.labyrinth` (Alex, 19 Dec 2026), in `mobile/capacitor.config.json` and `desktop/package.json`. The Android project on the PC takes it when it is made again (chapter `SHIPPING`, Android 16).
 7. **Fonts from Google.** Bundle the two font files so the game makes no web request at all. Then the privacy page loses its Google paragraph and the Data safety answers are plain. A small build, not done yet.
@@ -4303,7 +4302,7 @@ The game's own work fits with room to spare. One hitch of a third of a second wa
 
 The name everywhere is **Hornfall: Lost in the Eternum** (29 characters, inside Google Play's 30). The words maze, labyrinth, Minotaur and roguelite are no longer in the title, so they must be in the short description and the tags, which is where the store searches read them.
 
-The splash picture has "Hornfall" painted on it with "tap to begin" painted under it. The game draws its own TAP TO BEGIN, so the painted line is the place for the subtitle. Prompt for an image editor, with `splash.jpg` given to it: "Edit this image. Replace the small text 'tap to begin' under the title with 'Lost in the Eternum' in the same gold serif lettering, a little smaller than the title and centred under it. Change nothing else in the picture." Save it over `splash.jpg` at the same size (1920 by 1071). The same lettering goes on the Steam capsules.
+The splash picture carries the name and the subtitle since 19 Dec 2026 (`splash.jpg`, 1920 by 1080, from Alex's 2304 by 1296 picture). The page keeps the top of the picture when a wide screen crops it (`object-position:50% 6%`), so the painted title is whole on a phone held sideways; upright on a phone the title just fits the width. `store/feature-graphic-1024x500.jpg` was made again from it. The PC icon is cut from the splash by `desktop/make-icon.js` on the PC: run it again if the icon should follow. The same lettering goes on the Steam capsules.
 
 ### STORE_LISTING
 
@@ -4533,7 +4532,7 @@ Keyboard and mouse or a controller. No ads, no purchases in the game, no account
 | Graphics | Any with hardware acceleration |
 | Storage | 500 MB (check the size of the built folder) |
 
-**Content survey.** Fantasy violence against monsters and the player, no blood to speak of (confirm the death screen), no nudity, no drugs, no gambling, no chat between players. **AI content:** yes, pre-generated: the sprites, the opening video and the music. The sentence is in chapter `RELEASE_READINESS` section 2. No AI content is made while the game runs.
+**Content survey.** Fantasy violence against monsters and the player, no blood to speak of (confirm the death screen), no nudity, no drugs, no gambling, no chat between players. **AI content:** yes, pre-generated: the sprites, the opening video, the title art and the music. The sentence is in chapter `RELEASE_READINESS` section 2. No AI content is made while the game runs.
 
 **Pictures** (all need the name readable; no review quotes or award text on them)
 
