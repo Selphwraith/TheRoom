@@ -504,6 +504,7 @@ enemies) · Aegis rare (30%/run): +1 HP + haste ✅.
 | Player feet at mid square | `PX_PLAYER_FOOT`, `PX_PLAYER_BODY_DY` | ✅ tests/player_feet.test.js; not yet seen on a real phone |
 | Credits scroll by touch | `#creditsOv` (pan-y, touchmove guard), sticky `#creditsClose` | ✅ tests/credits_scroll.test.js |
 | Save backup and restore | `backupMake`, `backupText`, `backupRead`, `backupApply`, `backupFreeze`, `#backupOv` | ✅ tests/save_backup.test.js + a browser run; not tried on a phone |
+| Hunter exit never found | `HUNT_EXIT.FINDS` | ✅ tests/hunter_balance.test.js |
 | Sideways layout | `isLandscape`, `phoneRoomFor`, `PH_SIDE`, `PH_HOT`, `html.ls` | ✅ tests/landscape_layout.test.js; not yet on a real phone or tablet |
 | Escape pay | `ESCAPE_FEE`, `PILE_SHARE`, `escapePayOn`, `escapeFee`, `goldAmount`, `_escFee` in `showOverlay` | ✅ tests/escape_pay.test.js; not yet played by a person |
 | Footsteps on the feet | `PX_FOOT`, `pxFootTick`, `pxPlayerFoot`, `pxEnemyFoot`, `pxWalkRate`, `PX_STEP_FRAC`, `PX_FOOT_GAP_MIN`, `otherStep`, `scripts/gen_foot_frames.py` | `tests/foot_sync.test.js` (10); not heard or watched by a person |
@@ -4772,6 +4773,9 @@ The machinery for dungeon trap rooms is in (`registerTrapKind`, `stampTrapRooms`
 #### Pickaxe stamina and rest (18 Dec 2026)
 - A pickaxe dig needs a full stamina bar and empties it. Two digs, then the pickaxe rests 60 s. The chip shows the charges and the countdown. Chapter `PICKAXE_DESIGN`. Test: `tests/pickaxe_limit.test.js`.
 
+#### Hunter Mode: the exit is never found (19 Dec 2026)
+- The person's Minotaur keeps the hint disc and never has the exit shown, the same as versus. Chapter GAME_MODES (Hunter Mode).
+
 #### Save backup (19 Dec 2026)
 - SETTINGS, INFO, BACKUP SAVES: every profile and unlock in one file or one text to paste, and a restore with one undo. Chapter `SAVE_BACKUP`.
 
@@ -4907,7 +4911,7 @@ hangs off the win screen, so Survival needs its own death→score route).
 
 **As built since (15 Dec 2026, Alex: "almost impossible to catch the prey", and "the exit hidden from the Minotaur just like versus"):**
 - **Pace.** The person's Minotaur starts at 65 percent of the main game's step time for its kind (`HUNTER_START_MULT`; a Classic 429 ms a tile, about 2.3 tiles a second, was 660 ms and 1.5; the prey walks 4.2). It still quickens 7 percent a depth and a swift boon, and the floor is where it was (45 percent of the main game's time, reached near depth 5 now).
-- **The exit is hidden,** as in versus: `drawExit` draws nothing while `hunterExitHidden()`. He has the same green dashed hint disc (`HUNT_EXIT.disc`, the exit is somewhere inside), which closes in to 65 percent at 30 s and again at 60 s ("THE SCENT OF THE GATE NARROWS"). Standing within 3 tiles of the exit finds it ("THE EXIT IS FOUND. GUARD IT IF YOU DARE") and it is drawn from then on. Every new depth hides it again.
+- **The exit is hidden,** as in versus: `drawExit` draws nothing while `hunterExitHidden()`. He has the same green dashed hint disc (`HUNT_EXIT.disc`, the exit is somewhere inside), which closes in to 65 percent at 30 s and again at 60 s ("THE SCENT OF THE GATE NARROWS"). **He never finds it** (`HUNT_EXIT.FINDS` is false; Alex, 19 Dec 2026: Hunter Mode should match versus). Until then standing within 3 tiles found it and it was drawn from then on; now not even standing on it shows it, and the disc is all he has. The versus disc and its two shrinks stay as they are (Alex, 19 Dec 2026: "call it done").
 - **Measured:** a simulated chaser that always walks the shortest way to the prey caught it in 6 or 7 of 12 mazes at every speed tried (the old one, 0.7, 0.5, 0.45 and 0.35 of it), so the sim does not tell the speeds apart: the number is a judgement and Alex's hand test decides.
 - **Retry (15 Dec 2026, Alex).** When the prey escapes, the screen has RETRY THIS HUNT beside RETURN TO TITLE. `hunterRetry(depth,boons,cls)` starts a new maze at the same depth with the same class and boons, and the points of this hunt go back to 0 (the screen says how many are lost; scores already on the class board stay). The prey keeps what it bought. Tests: `tests/hunter_retry.test.js`.
 

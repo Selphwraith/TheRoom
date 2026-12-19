@@ -2741,7 +2741,7 @@ const HUNTER_START_MULT=0.65; // Hunter Mode: the step time of the person's Mino
 // ── Hunter Mode: the exit is hidden from the person's Minotaur, as in versus (FEATURES, Hunter Mode) ──
 // It is not drawn until he stands within HUNT_EXIT_NEAR tiles of it. Until then he has the green hint disc (the exit is
 // somewhere inside it), which closes in at HUNT_EXIT.SHRINK_MS and twice that.
-const HUNT_EXIT={known:true,disc:null,ms:0,shrinks:0,NEAR:3,SHRINK_MS:30000};
+const HUNT_EXIT={known:true,disc:null,ms:0,shrinks:0,NEAR:3,SHRINK_MS:30000,FINDS:false}; // FINDS false: he never finds the exit, not even standing on it, as in versus (Alex, 19 Dec 2026)
 function hunterExitHidden(){ return hunterMode&&!HUNT_EXIT.known; }
 function hunterExitSetup(){
   HUNT_EXIT.known=false; HUNT_EXIT.ms=0; HUNT_EXIT.shrinks=0;
@@ -2750,7 +2750,7 @@ function hunterExitSetup(){
 function hunterExitTick(dt){
   if(!hunterExitHidden()||phase!=='PLAY') return;
   const E=enemies[0]; if(!E) return;
-  if(md(E.r,E.c,EXIT.r,EXIT.c)<=HUNT_EXIT.NEAR){ HUNT_EXIT.known=true; try{ showToast('THE EXIT IS FOUND. GUARD IT IF YOU DARE',2600); }catch(e){} return; }
+  if(HUNT_EXIT.FINDS&&md(E.r,E.c,EXIT.r,EXIT.c)<=HUNT_EXIT.NEAR){ HUNT_EXIT.known=true; try{ showToast('THE EXIT IS FOUND. GUARD IT IF YOU DARE',2600); }catch(e){} return; }
   HUNT_EXIT.ms+=dt;
   if(HUNT_EXIT.shrinks<2&&HUNT_EXIT.ms>=HUNT_EXIT.SHRINK_MS*(HUNT_EXIT.shrinks+1)){
     HUNT_EXIT.shrinks++; HUNT_EXIT.disc=vsDiscAround(EXIT.r,EXIT.c,HUNT_EXIT.disc.rad*VS_DISC_SHRINK,HUNT_EXIT.disc);
