@@ -498,6 +498,7 @@ enemies) · Aegis rare (30%/run): +1 HP + haste ✅.
 | The game's Minotaurs: diagonals and soft turns | `minoDiag`, `minoStepDur`, `MINO_DIAG`, `MINO_DIAG_K`, `MINO_DIAG_CLEAR`, `minoSoftTick`, `MINO_SOFT_MS`, `E._diag`, `E.vx`, `E.vy` | ✅ tests/mino_ai_move.test.js; bot sim before and after; not yet seen by a person |
 | Loading veil | `VEIL`, `LOAD_ART`, `veilPickArt`, `veilFrozen(now)`, `veilSkip()`, `veilAlpha(now)`, `veilTick(now)`, `#loadVeil`, `sprites/loading/` | ✅ tests/load_veil.test.js; seen in a browser, not yet on a phone |
 | Pickaxe limit | `DIG_USES`, `DIG_REST_MS`, `P.pk`, `pickState`, `pickPips`, `pickWhyNot`, `pickTick` | ✅ tests/pickaxe_limit.test.js; not yet played by a person |
+| Player feet at mid square | `PX_PLAYER_FOOT`, `PX_PLAYER_BODY_DY` | ✅ tests/player_feet.test.js; not yet seen on a real phone |
 | Sideways layout | `isLandscape`, `phoneRoomFor`, `PH_SIDE`, `PH_HOT`, `html.ls` | ✅ tests/landscape_layout.test.js; not yet on a real phone or tablet |
 | Escape pay | `ESCAPE_FEE`, `PILE_SHARE`, `escapePayOn`, `escapeFee`, `goldAmount`, `_escFee` in `showOverlay` | ✅ tests/escape_pay.test.js; not yet played by a person |
 | Footsteps on the feet | `PX_FOOT`, `pxFootTick`, `pxPlayerFoot`, `pxEnemyFoot`, `pxWalkRate`, `PX_STEP_FRAC`, `PX_FOOT_GAP_MIN`, `otherStep`, `scripts/gen_foot_frames.py` | `tests/foot_sync.test.js` (10); not heard or watched by a person |
@@ -3695,6 +3696,17 @@ is not needed for these). `headHTML(kind,px)` gives the `<img>` (pixelated, emoj
 `HEADS[kind]` holds the loaded image for canvas drawing. They stand in for the old emoji in
 the top bar roster, the Hunter class cards and the replay.
 
+#### Player feet (18 Dec 2026)
+
+The adventurer's picture is `PX_PLAYER_H` (1.1) tiles tall, drawn with its soles `PX_PLAYER_FOOT` tiles below the
+middle of his square. It was 0.55 (the bottom edge of the square, figure centred on the square), but his hitbox is
+centred on the square (half width 0.38 tile), so at a north wall his feet stood almost a full tile from the wall: it
+looked like a gap. It is now **0.10**: his feet rest near the middle of his square, his head lifts over the tile behind
+(drawn after the walls). `PX_PLAYER_BODY_DY` (feet minus half the height) is where his body's middle is, and the speed
+glow, the weapon emoji overlay and the stamina bar (under his feet) follow it. The hitbox did not change. The Minotaur
+is not moved (its soles are on the cross of its four squares). One number to nudge: `PX_PLAYER_FOOT`. Test
+`tests/player_feet.test.js`; the versus test now asserts the feet near the middle.
+
 #### After an import: WebP
 Run `python3 scripts/make_webp.py` after `import-pixellab.js`. It writes a lossless `.webp` beside each sheet (a third of the size); the game loads that first and the sheets are fetched lazily (chapter `LAZY_LOADING`). A test fails if a WebP is older than its PNG.
 
@@ -4473,6 +4485,9 @@ The machinery for dungeon trap rooms is in (`registerTrapKind`, `stampTrapRooms`
 
 #### Pickaxe stamina and rest (18 Dec 2026)
 - A pickaxe dig needs a full stamina bar and empties it. Two digs, then the pickaxe rests 60 s. The chip shows the charges and the countdown. Chapter `PICKAXE_DESIGN`. Test: `tests/pickaxe_limit.test.js`.
+
+#### Player feet (18 Dec 2026)
+- His feet now rest near the middle of his square (they were on its bottom edge), so he no longer stands a tile from a wall to his north. Chapter SPRITES_PIXELLAB (Player feet).
 
 #### Sideways on a phone or tablet (18 Dec 2026)
 - Turning a phone or tablet sideways now gives a big map (25 px tiles on a phone, 55 px on a tablet, was 10): the title goes, the bar is one slim row, the thumbs stay in the side columns, the hotbar sits under the map and the messages are in the left column. Chapter `UI_SCALE`. Test: `tests/landscape_layout.test.js`.
