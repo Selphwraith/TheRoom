@@ -31,6 +31,7 @@ The whole design, in one file. Every system has one chapter. To work on a system
   - [FOOTSTEPS_DESIGN](#footsteps_design)
   - [EXPLOSIONS_DESIGN](#explosions_design)
   - [PICKAXE_DESIGN](#pickaxe_design)
+  - [COLOURBLIND_DESIGN](#colourblind_design)
   - [MINOTAUR_MOVE_DESIGN](#minotaur_move_design)
   - [MINOTAUR_VOICES_DESIGN](#minotaur_voices_design)
   - [MULTIPLAYER_DESIGN](#multiplayer_design)
@@ -2579,6 +2580,87 @@ Status: **built 18 Dec 2026** (branch explosions-fullscreen, `tests/explosions_f
 - **Chip:** the pickaxe's chip in the run row shows the charges: `⛏️ PICKAXE ●●`, `●○`, and while resting `○○ 43S` (`pickPips()`). The pickaxe is not a hotbar slot, so the chip is the readout.
 - **Text:** the shop line and the pickup toast tell the rule.
 - **Unchanged:** the bots' and prey's digging (`Wits`, `CUT_MAX`).
+
+### COLOURBLIND_DESIGN
+
+*Hornfall: colourblind mode*
+
+Status: design only, 19 Dec 2026. No code until Alex says go. (Alex: "a colorblind mode that changes colors across the board for the two types that are most common".)
+
+#### What it is and why
+
+About one man in twelve sees red and green poorly. The game leans on red for danger and green for safety, so those players lose information the game means to give.
+
+#### 1. What a colourblind player sees today
+
+Checked 19 Dec 2026 by putting a play screenshot through the standard sight simulations for the three kinds.
+
+- **Red-green, both common kinds** (weak green cones, the most common, and weak red cones):
+  - The health dots turn from red to dull olive, the same as the gold lettering round them.
+  - The exit tile's green turns to a dull yellow brown and sinks into the floor.
+  - The red heart of a mine turns yellow, like a gold pile.
+  - The green bow and the brown weapons look alike.
+  - The red Minotaur and the green tinted Blind One lose what tells them apart.
+- **Blue-yellow** (rare): the gold lettering turns pink and blue items go teal. Everything stays apart. Nothing important is lost.
+
+So the two most common kinds are both red-green, and **one red-green palette serves both**. A second palette for blue-yellow is cheap once the first exists.
+
+#### 2. The setting
+
+SETTINGS, GAME: **COLOURS: NORMAL**, tap to cycle to **RED-GREEN SAFE**, then **BLUE-YELLOW SAFE**. Kept on the device with the other settings, for every profile. A strip of sample swatches under the button (danger, safe, gold, health, each Minotaur kind) shows the change at once.
+
+#### 3. How it works (two layers)
+
+**Layer 1: colours that mean something come from one table.** Today the colours are written on about 700 lines. The build first finds every colour that carries meaning and gives it a name, then each mode has its own value for that name:
+
+| Name | Means | Normal | Red-green safe | Blue-yellow safe |
+|---|---|---|---|---|
+| danger | mines, damage, the warning ring, a hostile Minotaur's mark | red | vivid orange | red |
+| safe | the exit, the hint disc, a defused trap | green | bright blue | green |
+| health | the health dots | red | white with a dark rim | red |
+| gold | gold, lettering | gold | gold | pale yellow |
+| stamina | the run bar | as now | sky blue | as now |
+| stun and ice | stun effects | blue | pale cyan | violet |
+| each Minotaur kind | the kind's glow and badge | red, brown, blue, green, purple | orange, grey, blue, white, magenta | to be picked by test |
+| versus sides | adventurers and Minotaurs | as now | blue and orange | red and teal |
+
+The values are picked by a test, not by eye (section 5). Decorative colours (stone, fog, panels) are left alone.
+
+**Layer 2: shape as well as colour.** Colour should never be the only signal:
+
+- The exit gets a door mark on its tile.
+- A mine gets a cross mark; a defused one a tick.
+- Health dots are drawn as hearts, full and hollow.
+- A Minotaur shows a small kind badge over its head when it is in sight (a horn for Classic, a fist for Bruiser, an arrow for Scout, an ear for Blind One, a cog for Tactician).
+- The hint disc keeps its dashed edge, and versus sides get different outline shapes.
+
+**The sprites are not recoloured.** They are pictures; shifting their colours would muddy them. The badge and the kind's glow carry the kind instead.
+
+**No whole-screen filter.** A filter that shifts every pixel is one line to add, but it cannot add information that is not there, it dulls the art for everyone who turns it on, and it costs frames on a phone.
+
+#### 4. What is touched
+
+`labyrinth.html`: a small `COLOURS` table and `col(name)`; the drawing of the exit, traps, health dots, stamina bar, warning ring, hint discs, Minotaur glow and badge, versus markers, damage flashes, and the HUD and toast colours that mean danger or safety. `SETTINGS.colours`. Tests. No save changes, no id changes.
+
+#### 5. How it is tested
+
+- A test puts every pair of meaning colours through the three sight simulations and fails if two that must be told apart (danger and safe, danger and gold, each Minotaur kind from each other, the two versus sides) come out closer than a set distance. A colour added later is caught by the same test.
+- Browser screenshots in each mode, passed through the simulations, for Alex to look at.
+- The real proof is a colourblind person playing it. Not something I can do.
+
+#### 6. Decisions for Alex
+
+1. **The modes:** NORMAL, RED-GREEN SAFE (covers both common kinds), BLUE-YELLOW SAFE. Or red-green only for 1.0?
+2. **Shapes for everyone or only in the modes?** My advice: the exit mark, the mine marks and the heart shaped health are on for everyone (they help in a dim room too), and the Minotaur badge only in the colourblind modes, since you want the Minotaurs frightening and unlabelled.
+3. **Wording:** COLOURS, with RED-GREEN SAFE and BLUE-YELLOW SAFE, or the medical names (deuteranopia and so on)? My advice: the plain names.
+
+#### 7. Size
+
+A Fable job, in two builds: (1) the table, the setting and the test, with every meaning colour moved onto the table; (2) the shapes and the badge. The first is the risky one: many small edits across the drawing code.
+
+#### Not built or open
+
+All of it.
 
 ### MINOTAUR_MOVE_DESIGN
 
