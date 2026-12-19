@@ -3241,12 +3241,12 @@ const Wits={
       const ang=Math.atan2(cy-pl.ry,cx-pl.rx)+(Math.random()*2-1)*Math.max(0,WITS.AIM_ERR-skill*WITS.AIM_ERR_SKILL);
       projectiles.push({x:pl.rx,y:pl.ry,ox:pl.rx,oy:pl.ry,angle:ang,speed:T*0.32,owner:'player',def:d,rangeMult:1,by:pl});
       try{ pxAttack(ang); }catch(e){}
-      try{ playSoundAt('bow_fire',0.8,0.06,pl.r,pl.c); }catch(e){}
+      try{ playSoundAt(weaponFireSound(d),0.8,0.06,pl.r,pl.c); }catch(e){}
       if(d.reloads){ wp._shotsLeft=(wp._shotsLeft===undefined?d.maxShots:wp._shotsLeft)-1; if(wp._shotsLeft<=0) Wits.drop(pl,wp); else wp._readyAt=now+(d.reloadMs||3000); }
       else Wits.drop(pl,wp);
     } else {
       try{ pxAttack(Math.atan2(cy-pl.ry,cx-pl.rx)); }catch(e){}
-      try{ playSoundAt('melee_swing',0.75,0.08,pl.r,pl.c); }catch(e){}
+      try{ playSoundAt(weaponSwingSound(d),0.75,0.08,pl.r,pl.c); }catch(e){}
       stunEnemy(E,d.stunMs,'WEAPON: '+d.name,pl);
       Wits.drop(pl,wp);
     }
@@ -4649,7 +4649,7 @@ function minoSwing(E){
   if(ranged){
     if(E.shootCooldown>0) return true; // the motion, but the crossbow is not wound yet
     const a=minoAim(E);
-    try{ playSoundAt('bow_fire',0.7,0.08,E.r,E.c); }catch(e){}
+    try{ playSoundAt(weaponFireSound(E.weapon.def),0.7,0.08,E.r,E.c); }catch(e){}
     projectiles.push({x:a.sx,y:a.sy,ox:a.sx,oy:a.sy,angle:a.ang,speed:T*0.32,owner:'enemy',def:E.weapon.def,rangeMult:1,dmg:(E.vDef&&E.vDef.dmg)||1,byHand:true,assist:!!a.lock});
     E.shootCooldown=2000;
   } else {
@@ -6059,8 +6059,10 @@ const SOUND_FILES={
   pickaxe_tink:    'sounds/pickaxe_tink.mp3',    // each swing of the pickaxe while digging: steel on stone, tink tink
   wall_smash:      'sounds/wall_smash.mp3',      // Bruiser punches through wall (heavy impact)
   // Weapon fire — both player and Minotaur
-  bow_fire:        'sounds/bow_fire.mp3',    // bow/crossbow firing (whoosh/twang)
-  melee_swing:     'sounds/melee_swing.mp3', // knife/club/torch swing
+  bow_fire:        'sounds/bow_fire.mp3',    // a bow or stun bow loosed (weaponFireSound)
+  crossbow_fire:   'sounds/crossbow_fire.mp3', // a crossbow, stun crossbow or the Scout's crossbow
+  melee_swing:     'sounds/melee_swing.mp3', // club or torch swing, and a Minotaur's swing (weaponSwingSound)
+  knife_swing:     'sounds/knife_swing.mp3', // the knife has its own
   // Hit sounds
   hit_player:      'sounds/hit_player.mp3',  // player takes a hit (grunt/impact)
   hit_minotaur:    'sounds/hit_minotaur.mp3',// Minotaur hit by stun (roar/thud)
@@ -6933,6 +6935,9 @@ function showNewProfileForm(){
   cancelBtn.addEventListener('touchend',doCancel,{passive:false});
 }
 
+// Which recording a weapon makes. A bow and a crossbow differ, and the knife has its own swing (Alex, 19 Dec 2026).
+function weaponFireSound(def){ const t=def&&def.type; return (t==='xbow'||t==='stunxbow'||t==='slayer')?'crossbow_fire':'bow_fire'; }
+function weaponSwingSound(def){ return (def&&def.type==='knife')?'knife_swing':'melee_swing'; }
 // Noisemaker trap sound — loops for up to 5s then stops automatically
 let _noiseSrc=null, _noiseGain=null;
 function playNoisemakerLoop(trapR,trapC){
@@ -13721,7 +13726,7 @@ function playerFire(aimAng){
     const angle=(typeof aimAng==='number'&&isFinite(aimAng))?aimAng:aimAngle8();
     fireProjectileAngle(P.rx,P.ry,angle,'player',w);
     pxAttack(angle);
-    playSoundAt('bow_fire',0.8,0.06,P.r,P.c);
+    playSoundAt(weaponFireSound(w),0.8,0.06,P.r,P.c);
     if(w.isStunBow||w.reloads){
       // Track shots remaining
       if(P.activeWeapon._shotsLeft===undefined) P.activeWeapon._shotsLeft=w.maxShots===Infinity?Infinity:w.maxShots;
@@ -13742,7 +13747,7 @@ function playerFire(aimAng){
     const dist=ne?md(P.r,P.c,ne.r,ne.c):999;
     if(dist<=Math.ceil(w.range)){
       pxAttack(Math.atan2(ne.r-P.r,ne.c-P.c)); // swing at the one he hits
-      playSoundAt('melee_swing',0.75,0.08,P.r,P.c);
+      playSoundAt(weaponSwingSound(w),0.75,0.08,P.r,P.c);
       stunMinotaur(w.stunMs,'WEAPON: '+w.name);removePlayerWeapon();
     }
     else showToast('OUT OF RANGE ('+Math.ceil(w.range)+' tiles)',1000);
@@ -15088,7 +15093,7 @@ function update(dt){
     if(!E._human&&(!vsMode||playerIn(P))&&!E.stunned&&!shadowActive&&E.weapon&&E.weapon.def.proj&&E.shootCooldown<=0){ // never a Minotaur a person steers, in any mode: his shot is the attack button (minoSwing)
       const dToP=md(E.r,E.c,P.r,P.c);
       if(dToP<=E.weapon.def.range&&hasLOS(E.r,E.c,P.r,P.c)){
-        playSoundAt('bow_fire',0.7,0.08,E.r,E.c);
+        playSoundAt(weaponFireSound(E.weapon.def),0.7,0.08,E.r,E.c);
         // Projectiles carry the shooter's damage — the Scout's "half damage"
         // applies to its arrows, not just its touch
         fireProjectile(E.r,E.c,P.r,P.c,'enemy',E.weapon.def,(E.vDef&&E.vDef.dmg)||1);
@@ -17506,6 +17511,31 @@ const CREDITS=[
    used:'The adventurer\'s footsteps.',changed:'Four single steps cut out of a long recording, faded and made the same loudness.'},
   {kind:'SOUND',title:'Giant Walking',by:'u_83ynl5kta9 (Pixabay)',url:'https://pixabay.com/sound-effects/film-special-effects-giant-walking-149155/',license:'Pixabay Content License',licenseUrl:'https://pixabay.com/service/license-summary/',
    used:'The Minotaur\'s footsteps.',changed:'Four single steps cut out of a longer recording, shortened, faded and made quieter.'},
+  {kind:'SOUND',title:'Crossbow Firing',by:'freesound_community (Pixabay), artist GameWithBepis (Freesound)',url:'https://pixabay.com/sound-effects/film-special-effects-crossbow-firing-95020/',license:'Pixabay Content License',licenseUrl:'https://pixabay.com/service/license-summary/',
+   used:'A crossbow shot, the Scout\'s included.'},
+  {kind:'SOUND',title:'Bow Sound',by:'u_2c8g87fmmx (Pixabay)',url:'https://pixabay.com/sound-effects/film-special-effects-bow-sound-596323/',license:'Pixabay Content License',licenseUrl:'https://pixabay.com/service/license-summary/',
+   used:'A bow shot.',changed:'The first of its two shots, cut out and faded.'},
+  {kind:'SOUND',title:'Sword Slash and Swing',by:'daviddumaisaudio (Pixabay)',url:'https://pixabay.com/sound-effects/film-special-effects-sword-slash-and-swing-185432/',license:'Pixabay Content License',licenseUrl:'https://pixabay.com/service/license-summary/',
+   used:'The knife.',changed:'The silence at its end cut off.'},
+  {kind:'SOUND',title:'Swing Whoosh 5',by:'floraphonic (Pixabay)',url:'https://pixabay.com/sound-effects/film-special-effects-swing-whoosh-5-198498/',license:'Pixabay Content License',licenseUrl:'https://pixabay.com/service/license-summary/',
+   used:'The club, the torch and a Minotaur\'s swing.'},
+  {kind:'SOUND',title:'Male Hurt Sound',by:'freesound_community (Pixabay)',url:'https://pixabay.com/sound-effects/people-male-hurt-sound-95206/',license:'Pixabay Content License',licenseUrl:'https://pixabay.com/service/license-summary/',
+   used:'The adventurer is hit.',changed:'The silence at each end cut off, and made louder.'},
+  {kind:'SOUND',title:'Monster Attack',by:'freesound_community (Pixabay)',url:'https://pixabay.com/sound-effects/horror-monster-attack-100270/',license:'Pixabay Content License',licenseUrl:'https://pixabay.com/service/license-summary/',
+   used:'A Minotaur is hit.',changed:'Made louder.'},
+  {kind:'SOUND',title:'Stunned_02',by:'freesound_community (Pixabay), artist MATRIXXX_ (Freesound)',url:'https://pixabay.com/sound-effects/film-special-effects-stunned-02-99826/',license:'Pixabay Content License',licenseUrl:'https://pixabay.com/service/license-summary/',
+   used:'A stun lands.'},
+  {kind:'SOUND',title:'DBD Bear Trap Being Set',by:'rison8 (Pixabay)',url:'https://pixabay.com/sound-effects/film-special-effects-dbd-bear-trap-being-set-135906/',license:'Pixabay Content License',licenseUrl:'https://pixabay.com/service/license-summary/',
+   used:'Setting a mine, a noisemaker or dynamite down.'},
+  {kind:'SOUND',title:'Explosion FX',by:'soundreality (Pixabay)',url:'https://pixabay.com/sound-effects/film-special-effects-explosion-fx-343683/',license:'Pixabay Content License',licenseUrl:'https://pixabay.com/service/license-summary/',
+   used:'A mine or dynamite going off.',changed:'The silence at each end cut off.'},
+  {kind:'SOUND',title:'Rubble Shifting',by:'freesound_community (Pixabay)',url:'https://pixabay.com/sound-effects/search/rubble/',license:'Pixabay Content License',licenseUrl:'https://pixabay.com/service/license-summary/',
+   used:'Stone breaking under the pickaxe, and rubble.',changed:'The silence at each end cut off.'},
+  {kind:'SOUND',title:'Rubble Crash',by:'freeeverythingxx (Pixabay)',url:'https://pixabay.com/sound-effects/film-special-effects-rubble-crash-275691/',license:'Pixabay Content License',licenseUrl:'https://pixabay.com/service/license-summary/',
+   used:'A Bruiser through a wall.'},
+  {kind:'SOUND',title:'Item Pickup',by:'freesound_community (Pixabay)',url:'https://pixabay.com/sound-effects/film-special-effects-item-pickup-37089/',license:'Pixabay Content License',licenseUrl:'https://pixabay.com/service/license-summary/',
+   used:'Picking an item up.'},
+  {kind:'SOUND',own:true,title:'Noisemaker',by:'Wraithbound Sounds',used:'The noisemaker ringing.'},
   {kind:'IMAGE',title:'Cartoon bomb explosion storyboard, clouds boom set (Explosion Vectors)',by:'Vecteezy',url:'https://www.vecteezy.com/free-vector/explosion',license:'Vecteezy Free License (credit Vecteezy.com)',licenseUrl:'https://www.vecteezy.com/licensing-agreement',
    used:'The explosion when a mine or dynamite goes off.',changed:'Cut into six frames, centred, and the background made clear.'},
   {kind:'MUSIC',own:true,title:'Hornfall soundtrack',by:'Selphwraith',producer:'Wraithbound Sounds',used:'All six music tracks: the title and shop music, the run music and the danger music.'},
@@ -17519,10 +17549,10 @@ function creditsHTML(){
   let kind=null;
   for(const c of CREDITS){
     if(c.kind&&c.kind!==kind){ kind=c.kind; h+='<div style="text-align:center;letter-spacing:3px;color:var(--gold);margin:10px 0 8px;">'+esc(kind)+'</div>'; }
-    if(c.own){ // the game's own music: artist and producer, no licence to show
+    if(c.own){ // the game's own music and sounds: who made them, no licence to show
       h+='<div class="creditItem" style="border:1px solid rgba(201,168,76,.3);border-radius:3px;padding:9px 11px;margin-bottom:9px;">'
         +'<div style="color:#e6d9a8;">'+esc(c.title)+'</div>'
-        +'<div>Artist: '+esc(c.by)+'</div>'+(c.producer?'<div>Producer: '+esc(c.producer)+'</div>':'')
+        +'<div>'+(c.kind==='MUSIC'?'Artist: ':'Made by: ')+esc(c.by)+'</div>'+(c.producer?'<div>Producer: '+esc(c.producer)+'</div>':'')
         +'<div style="color:#9d9070;">'+esc(c.used)+'</div></div>';
       continue;
     }
