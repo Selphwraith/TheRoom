@@ -23,7 +23,7 @@ test('phone layout: the page is anchored to the top and the messages live in a s
 test('phone layout: the map leaves room for the controls and the strip on a touch device', () => {
   const g = createGame({ seed: 400 });
   assertEq(g.eval('PH_CTL'), 184); assert(g.eval('PH_STRIP') >= 48, 'strip room');
-  const body = SRC.slice(SRC.indexOf('function phoneRoom()'), SRC.indexOf('function resizeCanvas()'));
+  const body = SRC.slice(SRC.indexOf('function phoneRoomFor('), SRC.indexOf('function resizeCanvas()'));
   assert(/isTouchDevice/.test(body) && /PH_CTL/.test(body) && /PH_STRIP/.test(body) && /phoneChrome\(\)/.test(body), 'calcTile reserves them');
 });
 
