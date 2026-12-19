@@ -6036,9 +6036,6 @@ let audioCtx=null;
 const sounds={};  // name → AudioBuffer
 const SOUND_FILES={
   // Player footsteps
-  step_stone:      'sounds/step_stone.mp3',
-  step_stone2:     'sounds/step_stone2.mp3',
-  step_stone3:     'sounds/step_stone3.mp3',
   step_mino1:      'sounds/step_mino1.mp3',      // the Minotaur's footsteps: four single steps of a giant walking (see CREDITS)
   step_mino2:      'sounds/step_mino2.mp3',
   step_mino3:      'sounds/step_mino3.mp3',
@@ -6169,7 +6166,7 @@ const _soundAsked={}; // name -> the one promise for that file (settles either w
 // with a soft limiter so a quiet recording can be lifted without clipping. The footsteps were recorded
 // about 10 dB under everything else and their peaks leave no room to turn them up with volume alone.
 // Applies to whatever file is in sounds/ at the name, so a replacement recording is levelled the same way.
-const SOUND_LEVEL={step_mino1:-19,step_mino2:-19,step_mino3:-19,step_mino4:-19,step_stone:-21,step_stone2:-21,step_stone3:-21,step_player1:-21,step_player2:-21,step_player3:-21,step_player4:-21};
+const SOUND_LEVEL={step_mino1:-19,step_mino2:-19,step_mino3:-19,step_mino4:-19,step_player1:-21,step_player2:-21,step_player3:-21,step_player4:-21};
 const SOUND_LEVEL_MAXGAIN=6; // never lift more than about 15 dB (a near-silent file stays near-silent)
 function levelSound(name,buf){
   const target=SOUND_LEVEL[name];
@@ -17632,7 +17629,7 @@ function closeSettings(){
     const el=document.getElementById('set'+k[0].toUpperCase()+k.slice(1)); if(!el) continue;
     el.addEventListener('input',()=>settingsSet(k,el.value));
     // let him hear the level he chose
-    el.addEventListener('change',()=>{ try{ if(k==='steps') playSound('step_stone',0.8*SETTINGS.steps); else if(k!=='music') playSound('equip_click',0.8); }catch(e){} });
+    el.addEventListener('change',()=>{ try{ if(k==='steps') playSound('step_player1',0.8*SETTINGS.steps); else if(k!=='music') playSound('equip_click',0.8); }catch(e){} });
   }
   on('setFs',fsToggle);
   on('creditsClose',closeCredits);

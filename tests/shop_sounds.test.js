@@ -128,10 +128,10 @@ test('loudness: a quiet footstep is lifted close to its target without clipping'
   const vals = Array.from({ length: 4000 }, (_, i) => 0.03 * Math.sin(i * 0.3) * (i % 400 < 60 ? 6 : 1)); // rough thump shape
   fakeBuf(g, vals);
   const before = rmsDb(g);
-  g.eval(`levelSound('step_stone',_fb)`);
+  g.eval(`levelSound('step_player1',_fb)`);
   const after = rmsDb(g);
   assert(after > before + 4, `lifted (${before.toFixed(1)} to ${after.toFixed(1)} dB)`);
-  assert(Math.abs(after - g.eval('SOUND_LEVEL.step_stone')) < 3, 'close to the target');
+  assert(Math.abs(after - g.eval('SOUND_LEVEL.step_player1')) < 3, 'close to the target');
   assert(peak(g) < 1, 'soft limited, never over full scale');
 });
 
@@ -141,7 +141,7 @@ test('loudness: an unlisted sound is left alone, a near-silent file is not blown
   g.eval(`levelSound('pickup',_fb)`);
   assertEq(JSON.stringify(Array.from(g.eval('Array.from(_fb.getChannelData(0))')).map(v => Math.round(v * 100) / 100)), '[0.1,-0.2,0.3,-0.1]');
   fakeBuf(g, Array.from({ length: 500 }, (_, i) => 0.0005 * Math.sin(i)));
-  g.eval(`levelSound('step_stone',_fb)`);
+  g.eval(`levelSound('step_player1',_fb)`);
   assert(peak(g) < 0.0005 * g.eval('SOUND_LEVEL_MAXGAIN') + 1e-6, 'the gain is capped');
   for (const k of JSON.parse(g.eval('JSON.stringify(STEP_KEYS)'))) assert(g.eval(`SOUND_LEVEL.${k}!==undefined`), `${k} is levelled`);
 });
@@ -150,6 +150,6 @@ test('loudness: a loaded step file is levelled before it is stored', async () =>
   const g = createGame({ seed: 11 });
   g.eval(`globalThis._buf=(function(){ const d=new Float32Array(2000).map((_,i)=>0.02*Math.sin(i*0.2)); return {numberOfChannels:1,length:2000,getChannelData:()=>d}; })();
     audioCtx={sampleRate:44100,decodeAudioData:()=>Promise.resolve(_buf)}; fetch=()=>Promise.resolve({ok:true,arrayBuffer:()=>Promise.resolve(new ArrayBuffer(8))});`);
-  await g.eval(`loadSound('step_stone2')`);
-  assert(g.eval(`Math.max(...sounds.step_stone2.getChannelData(0))`) > 0.04, 'louder than the 0.02 that was decoded');
+  await g.eval(`loadSound('step_player2')`);
+  assert(g.eval(`Math.max(...sounds.step_player2.getChannelData(0))`) > 0.04, 'louder than the 0.02 that was decoded');
 });
