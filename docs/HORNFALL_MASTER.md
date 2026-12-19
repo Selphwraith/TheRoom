@@ -30,6 +30,7 @@ The whole design, in one file. Every system has one chapter. To work on a system
   - [RETRY_DESIGN](#retry_design)
   - [FOOTSTEPS_DESIGN](#footsteps_design)
   - [EXPLOSIONS_DESIGN](#explosions_design)
+  - [PICKAXE_DESIGN](#pickaxe_design)
   - [MINOTAUR_MOVE_DESIGN](#minotaur_move_design)
   - [MINOTAUR_VOICES_DESIGN](#minotaur_voices_design)
   - [MULTIPLAYER_DESIGN](#multiplayer_design)
@@ -2537,6 +2538,34 @@ Status: **built 18 Dec 2026** (branch explosions-fullscreen, `tests/explosions_f
 #### Not built or open
 - The sheet is a cartoon style and a little bigger and brighter than the painted art. A first sheet Alex found was a Pro (paid) image and was not used; this one is the free licence, which needs the credit line.
 - Not seen on a phone by a person. A blast under the fog is hidden by it (the sound still plays).
+
+### PICKAXE_DESIGN
+
+*HORNFALL: the pickaxe costs stamina and runs out. DESIGN ONLY (18 Dec 2026): no code changes until Alex says "go".*
+
+#### What it is and why
+- Today the pickaxe (200 gold at the merchant, or found in a trap room) digs any wall in 2.5 s (1.25 s with Quick Defuse), as many times as he likes, until the run ends. A line of digs makes a straight path to the exit, so one purchase can skip the maze.
+- Alex asked (18 Dec 2026): a dig should cost a full stamina bar, and the pickaxe should be limited, either by a fixed number of uses or by "twice, then 60 seconds to rest". He was not sure which.
+
+#### The stamina part (decided, Alex)
+- A dig needs a **full stamina bar** to start. The bar drains evenly across the dig and is empty when the wall breaks (2.5 s of a 3 s bar; the Endurance upgrades make the bar longer, and the drain is stretched to match, so it is always "one full bar").
+- Not full: no dig starts, and a toast says `TOO WINDED TO DIG`. The bar refills as it does now (1 s after he stops, then 5 s), so back-to-back digs are about 6 s apart at best.
+- Running while digging is not possible (he is standing still), so nothing changes there. The "winded" lock (no running under a quarter bar) applies after a dig as it does after a run.
+- Rubble cleared by hand (8 s, no pickaxe) is not changed.
+
+#### The limit: the two ways, and the recommendation
+- **A. Fixed uses.** The pickaxe has 3 digs a run, then it is spent. Shown as the number on the hotbar slot. Simple to read and to test; every dig is a choice; a long run gets no more digs than a short one. It also fits the shop text, which already says it "breaks after this run".
+- **B. Twice, then rest (Alex's idea).** Two digs, then the pickaxe is cold for 60 s, then both come back. Shown as two pips on the slot that fill back in over the 60 s. It keeps the tool useful in a long run and punishes a fast second pair of digs, but a run is often under 90 s, so in practice it is about two digs a run; the 60 s is dead time he can do nothing about.
+- **Recommendation: B**, because it is Alex's own idea and the pacing reads as a tool that needs a rest, not a shop item with a counter. A is the safer number if B feels like a wait in play. Either way, `DIG_USES` and `DIG_REST_MS` are constants; switching is a one number job.
+- **Bots and the prey** (`Wits`, the versus adventurers) already stop after `CUT_MAX` (3) digs a wall; they keep that and do not use the bar, so the AI is not changed by this.
+- **Daily, Hunter, versus:** the pickaxe is bought or found the same way there, so the same limit applies.
+
+#### To build (on "go")
+- `DIG_STAM_FULL` check in `tryInteract` before `digging=true`; drain in the dig tick (`pl.stam`); toast.
+- Charges: `P.digCharges`, `P._digCool` (reset in `initGame`, saved with the run in `saveRunState`/`restoreRun`); pips on the hotbar slot; `cancelDig` refunds nothing (a cancelled dig has spent its stamina).
+- Shop text: "Hold interact at a wall to dig through it. Costs a full stamina bar. Twice, then 60 s to rest. Breaks after this run."
+- Tests: the dig needs a full bar; a started dig empties it; the second dig works, the third waits for the rest; the rest returns both; a saved run keeps the count; bots unchanged.
+- Chapter and FEATURES / SYSTEMS_CHECKLIST lines updated in the same commit. A Sonnet job.
 
 ### MINOTAUR_MOVE_DESIGN
 
