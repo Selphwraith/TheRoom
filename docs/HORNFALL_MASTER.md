@@ -47,6 +47,7 @@ The whole design, in one file. Every system has one chapter. To work on a system
   - [SHIPPING](#shipping)
   - [PC_POLISH](#pc_polish)
   - [STEAM_DESIGN](#steam_design)
+  - [RELEASE_READINESS](#release_readiness)
   - [STORE_LISTING](#store_listing)
 - [PART 6: IDEAS AND HISTORY](#part-6-ideas-and-history)
   - [FEATURES](#features)
@@ -3824,12 +3825,12 @@ Alex believes these are free but cannot find where they came from. Replace them,
 
 The opening video (`video/hornfall_intro.mp4`).
 
+#### Credits screen scrolls by touch (18 Dec 2026)
+The page body is `touch-action:none`, so a screen that scrolls must say `touch-action:pan-y` itself and be named in the document `touchmove` guard. The Credits screen did neither, so on a phone it could not be swiped and BACK was out of reach. It now does both, and BACK is `position:sticky` at the bottom. Test `tests/credits_scroll.test.js`. A new scrolling screen needs both lines too.
+
 ---
 
 ## PART 5: SHIPPING
-
-#### Credits screen scrolls by touch (18 Dec 2026)
-The page body is `touch-action:none`, so a screen that scrolls must say `touch-action:pan-y` itself and be named in the document `touchmove` guard. The Credits screen did neither, so on a phone it could not be swiped and BACK was out of reach. It now does both, and BACK is `position:sticky` at the bottom. Test `tests/credits_scroll.test.js`. A new scrolling screen needs both lines too.
 
 ### SHIPPING
 
@@ -4109,6 +4110,87 @@ Realistic earliest release if you pay the fee soon: about 5 to 6 weeks from the 
 - The PC check was in Chromium, not inside the Electron window or on a real 4K screen.
 - Steam's rules can change. Re-read the Steamworks release checklist before paying.
 
+### RELEASE_READINESS
+
+*Hornfall: everything to have ready before paying anyone*
+
+Written 19 Dec 2026 (Alex: "I want all the docs ready and waiting before I pay anyone anything"). This is the one list. The texts to paste are in chapter `STORE_LISTING`; the Steam build plan is in chapter `STEAM_DESIGN`; the build commands are in chapter `SHIPPING`. Store rules were read on 19 Dec 2026 and can change: read each store's own page again on the day.
+
+#### 1. What costs money, and what starts a clock
+
+| Step | Cost | Clock it starts | Source |
+|---|---|---|---|
+| Steam Direct fee, one per game | $100, not from Steam Wallet, recouped after $1,000 of sales | 30 days from payment before the game may release | partner.steamgames.com/steamdirect |
+| Steam tax, bank and identity paperwork | free | several days of checks | Steamworks onboarding |
+| Steam Coming Soon page | free | must be up at least 2 weeks before release | Steamworks, Release Options |
+| Steam store page review, then build review | free | 3 to 5 business days each; submit 7 days ahead | Steamworks, Review Process |
+| Google Play developer account | $25 once | identity check | play.google.com/console |
+| Google Play closed test (new personal accounts) | free | 12 testers opted in for 14 days in a row, then apply for production | Play Console Help, app testing requirements |
+
+Nothing else needs paying for 1.0. A code signing certificate for the Windows exe is optional (chapter `SHIPPING`).
+
+#### 2. Must be settled before any payment (blockers)
+
+1. **Sounds with no known source.** Chapter `CREDITS_ATTRIBUTIONS` lists about 20 sound files Alex believes are free but cannot trace. A paid game should not ship with them: replace each, or find its source and licence. This is the biggest open item.
+2. **The opening video** (`video/hornfall_intro.mp4`): say what made it and that it may be sold in a game.
+3. **Pixellab's terms:** read them once for commercial use of the sprites.
+4. **AI disclosure.** Steam's content survey and itch.io both ask. The sprites are made with Pixellab, so the answer is yes for art made before release (pre-generated). Alex must say the same for the splash picture, the opening video and the music, honestly, each one.
+5. **Android target level.** Google Play takes a new app only if it targets Android 16 (API level 36) since 31 Aug 2026. The phone wrapper is Capacitor 6, which was made for API 34. Before the first upload, on the PC: raise `targetSdkVersion` and `compileSdkVersion` to 36 in `mobile/android/variables.gradle` (or move to the Capacitor release that targets 36), rebuild, and test on a phone. Not tried: the `android` folder is not in the repo.
+6. **Application ID** is `com.theroom.labyrinth` and can never change after the first Play upload. Decide now whether to keep it or use one with the new name (for example `com.natural20.hornfall`).
+7. **Fonts from Google.** Bundle the two font files so the game makes no web request at all. Then the privacy page loses its Google paragraph and the Data safety answers are plain. A small build, not done yet.
+8. **A contact email** for the privacy page, the support page and both stores. Both pages say `YOUR CONTACT EMAIL` until Alex gives one.
+9. **Web address for the two pages.** GitHub Pages already serves this repo, so they are at `https://selphwraith.github.io/TheRoom/docs/privacy-policy.html` and `.../docs/support.html` once merged. Open both once to be sure.
+10. **Play-test** of the December builds, and the audit (a Fable job) after the older items.
+
+#### 3. Ready now
+
+| Thing | Where |
+|---|---|
+| Google Play short and full description, category, tags, content rating notes, Data safety answers | chapter `STORE_LISTING` section 2 |
+| itch.io text | chapter `STORE_LISTING` section 3 |
+| Steam short and long description, tags, system requirements, content survey answers | chapter `STORE_LISTING` section 6 |
+| Privacy policy page | `docs/privacy-policy.html` |
+| Support page | `docs/support.html` |
+| Play icon 512 and feature graphic 1024 by 500 | `store/` |
+| PC app: settings, fullscreen, controller, window | chapter `PC_POLISH` |
+| Save backup and restore | the save backup chapter (built 19 Dec 2026, its own branch) |
+
+#### 4. Not made yet
+
+| Thing | Who | Notes |
+|---|---|---|
+| Steam pictures (list in `STORE_LISTING` section 6) | Alex's art, I can crop and size | 8 sizes, each needs the name readable |
+| Screenshots: at least 5 for Steam (wide), 4 to 8 for Play (tall) | Alex on real devices, or I can take them in a browser | show a hunt, a trap, the merchant, a mode screen, versus |
+| A trailer, 30 to 60 seconds | Alex | Steam shows it first; the fullscreen button was added for recordings |
+| Steam build: achievements, cloud saves, unpacked Windows folder (Step B) | Fable job | needs a Steam app id to test fully, so it can be built before paying but only proved after |
+| 12 Play testers with Google accounts | Alex | friends and family; ask for 15 in case one drops out, and do not upload new builds during the 14 days unless needed |
+| Price on each store | Alex | |
+| Colourblind mode, low end phone check, audit | see their chapters when written | before release, not before paying |
+
+#### 5. The order
+
+1. Clear section 2.
+2. Finish section 4's pictures, screenshots and trailer while play-testing.
+3. Build Step B (Fable).
+4. Pay Google ($25): create the app, upload to Internal testing, then start the closed test with the 12 testers. The 14 days run while the Steam clock runs.
+5. Pay Steam ($100) and do the paperwork the same day: the 30 days start.
+6. Build the Steam store page from section 6, submit it for review, post Coming Soon.
+7. Upload the Steam build, test with friends on a beta branch, submit the build for review.
+8. Apply for Play production when the 14 days are done.
+9. Release on both. Earliest: about 5 to 6 weeks after paying Steam.
+
+#### 6. Names (Alex, 19 Dec 2026)
+
+The name is **Hornfall** on Steam and on mobile, with a line under it that says minotaur or labyrinth. Candidates, each within Google Play's 30 characters:
+
+| Title | Length | Note |
+|---|---|---|
+| `Hornfall: Maze Roguelite` | 24 | the one in the listing kit now; says the kind of game |
+| `Hornfall: Minotaur's Labyrinth` | 30 | says the theme; exactly at the limit |
+| `Hornfall: Minotaur Maze` | 23 | both search words, short |
+
+On Steam the title can be plain `Hornfall` with the line under it painted on the capsule pictures and used as the first words of the short description; Steam's search also reads tags. Not decided.
+
 ### STORE_LISTING
 
 *Hornfall: Maze Roguelite, store listing kit*
@@ -4276,6 +4358,85 @@ Easiest options, pick one:
 5. Play Console: create the app, upload the `.aab` to Internal testing first, fill in the
    listing, Data safety and content rating from this file.
 6. itch.io: upload the portable exe and the signed APK.
+
+#### 6. Steam
+
+Written 19 Dec 2026. Sizes are from Steamworks, Graphical Assets (read 19 Dec 2026): check the current templates before exporting.
+
+**Title:** `Hornfall` (see chapter `RELEASE_READINESS` section 6 for the line under it).
+
+**Short description** (Steam allows about 300 characters; this is 238)
+
+```
+A roguelite maze where the Minotaurs hunt you by scent and sound. Every run is a new labyrinth. Lay traps, break walls, stay quiet and find the exit before they find you. The maze learns how you play and sends the hunters that counter it.
+```
+
+**About this game** (long description)
+
+```
+SOMETHING IS HUNTING YOU, AND IT IS SMARTER THAN YOU THINK
+
+Hornfall drops you into a fresh labyrinth every run with Minotaurs on your trail. They follow your scent, listen for your footsteps, cut off your road to the exit and learn how you play. You cannot kill them. You can only slow them, fool them and get out.
+
+HUNTERS THAT THINK
+Five kinds of Minotaur, each tracking you its own way: Classics that work as a pack, Bruisers that charge through walls, crossbow Scouts, the Blind One that hears every step, and Tacticians that mine your escape routes. The Warden studies your habits and sends the hunters that counter them.
+
+SOUND AND SIGHT
+Walls block your view. A Minotaur behind one is hidden until it rounds the corner. Running is loud. Listen for hooves, and remember that they are listening for you.
+
+YOUR TOOLKIT
+Mines and camouflage, noisemakers, dynamite, a pickaxe to dig your own path, bows and stun bows that buy seconds and never safety. Power-ups for haste, shields, hiding your scent and blinking clear. Sealed vaults and trap rooms hold rich loot at a price.
+
+A CLIMB WITHOUT A TOP
+Each escape makes the maze larger and the hunters sharper. Spend gold at the merchant on perks that last one run, take contracts, and level up for good. Past the fifth tier, thirteen pressures twist the rules: fading light, moving exits, shifting walls, a hound on your trail, famine and more.
+
+MODES
+- Daily Gauntlet: one shared maze a day, one attempt.
+- Ironman: one life, nothing carried over.
+- Endless Siege: no exit, waves of hunters.
+- Hunter Mode: be the Minotaur and catch the prey.
+- Versus: four adventurers against four Minotaurs, with bots in every empty seat.
+
+PLAYS YOUR WAY
+Keyboard and mouse or a controller. No ads, no purchases in the game, no account. Works offline.
+```
+
+**TODO before pasting:** read it against the game on the day. Every line must be true of the build that ships (Steam's review checks the page against the build). Versus is bots only: do not tick online multiplayer.
+
+**Genre:** Action, Indie. **Tags to pick first** (the first five weigh most): Roguelite, Stealth, Maze, Top-Down, Singleplayer, then Action Roguelike, Procedural Generation, Pixel Graphics, Mythology, Difficult, Controller, Dark Fantasy, Survival, Traps.
+
+**Features to tick:** Single-player, Steam Achievements (after Step B), Steam Cloud (after Step B), Full controller support (only after a full controller play through), Family Sharing.
+
+**Languages:** English: interface yes, full audio no (there is no speech), subtitles no.
+
+**System requirements** (to confirm on a modest PC before pasting)
+
+| | Minimum |
+|---|---|
+| OS | Windows 10, 64 bit |
+| Processor | Dual core, 2 GHz |
+| Memory | 4 GB RAM |
+| Graphics | Any with hardware acceleration |
+| Storage | 500 MB (check the size of the built folder) |
+
+**Content survey.** Fantasy violence against monsters and the player, no blood to speak of (confirm the death screen), no nudity, no drugs, no gambling, no chat between players. **AI content:** yes, pre-generated (the sprites, made with Pixellab; add the splash, video or music if they were). No AI content is made while the game runs. Write one plain sentence saying which parts.
+
+**Pictures** (all need the name readable; no review quotes or award text on them)
+
+| Picture | Size |
+|---|---|
+| Header capsule | 920 by 430 |
+| Small capsule | 462 by 174 |
+| Main capsule | 1232 by 706 |
+| Vertical capsule | 748 by 896 |
+| Library capsule | 600 by 900 |
+| Library header | 920 by 430 |
+| Library hero | 3840 by 1240, no name on it |
+| Library logo | 1280 by 1280 or less, the name alone on a clear background |
+| Screenshots | at least 5, wide (1920 by 1080 is the usual) |
+| Community and client icon | see Steamworks, Community and Client Icons |
+
+**Support and privacy links:** `docs/support.html` and `docs/privacy-policy.html` (addresses in chapter `RELEASE_READINESS`).
 
 
 ---
