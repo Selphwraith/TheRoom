@@ -189,6 +189,13 @@ canvas{display:block}
 #diagPanel h3{margin:0;color:var(--gold);font-size:14px;letter-spacing:4px;text-align:center;font-family:'Cinzel',serif;}
 #diagText{margin:0;overflow:auto;flex:1;min-height:120px;max-height:64vh;font-size:9px;line-height:1.5;color:#d8cfa8;white-space:pre-wrap;word-break:break-word;user-select:text;-webkit-user-select:text;background:rgba(255,255,255,.04);padding:8px;border-radius:4px;}
 #diagBtns{display:flex;gap:8px;justify-content:center;}
+#backupOv{position:fixed;inset:0;z-index:2050;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.9);overflow-y:auto;touch-action:pan-y;}
+#backupPanel{background:#14100a;border:2px solid var(--gold);border-radius:8px;padding:14px 16px 12px;display:flex;flex-direction:column;gap:8px;width:min(94vw,440px);max-height:94vh;overflow-y:auto;touch-action:pan-y;box-shadow:0 0 40px rgba(201,168,76,.25);}
+#backupPanel h3{margin:0;color:var(--gold);font-size:14px;letter-spacing:4px;text-align:center;font-family:'Cinzel',serif;}
+#bkText{width:100%;box-sizing:border-box;height:64px;background:rgba(255,255,255,.05);border:1px solid rgba(201,168,76,.35);border-radius:4px;color:#d8cfa8;font-size:10px;padding:6px;resize:none;user-select:text;-webkit-user-select:text;}
+#bkStatus{min-height:14px;font-size:10px;letter-spacing:1px;line-height:1.5;color:#e8dcc0;text-align:center;}
+#bkConfirm{display:none;flex-direction:column;gap:8px;border:1px solid #c0503c;border-radius:6px;padding:10px;}
+#bkConfirm div{font-size:10px;letter-spacing:1px;line-height:1.6;color:#e8dcc0;}
 #settingsOv{position:fixed;inset:0;z-index:1900;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.86);overflow-y:auto;}
 #settingsPanel{background:#14100a;border:2px solid var(--gold);border-radius:8px;padding:16px 22px 14px;display:flex;flex-direction:column;gap:9px;width:min(94vw,440px);max-height:94vh;overflow-y:auto;box-shadow:0 0 40px rgba(201,168,76,.25);}
 #settingsPanel h3{margin:0 0 4px;color:var(--gold);font-size:15px;letter-spacing:4px;text-align:center;font-family:'Cinzel',serif;}
@@ -1053,8 +1060,9 @@ html.ls #defuseWrap,html.ls #hideWrap,html.ls #digWrap{min-width:0;width:100%;bo
     </div>
     <div class="setSec" id="setSec-info" style="display:none">
       <div class="setInfo"><b>HORNFALL</b><br>A Natural 20 game<br><span id="setVersion"></span></div>
-      <div class="setNote">Your run is saved by itself as you play. Profiles, gold and unlocks are kept on this device. These settings are kept on this device too, for every profile.</div>
+      <div class="setNote">Your run is saved by itself as you play. Profiles, gold and unlocks are kept on this device, and are lost if its data is cleared: make a backup now and then.</div>
       <button class="pauseBtn" id="setHowTo">HOW TO PLAY</button>
+      <button class="pauseBtn" id="setBackup">💾 BACKUP SAVES</button>
       <button class="pauseBtn" id="setCredits">CREDITS</button>
       <button class="pauseBtn" id="pbDiag" style="font-size:9px;opacity:.75">🐞 DIAGNOSTICS</button>
     </div>
@@ -1062,6 +1070,31 @@ html.ls #defuseWrap,html.ls #hideWrap,html.ls #digWrap{min-width:0;width:100%;bo
   </div>
 </div>
 <div id="gpRing"></div>
+<div id="backupOv">
+  <div id="backupPanel">
+    <h3>💾 SAVE BACKUP</h3>
+    <div class="setNote" id="bkLast">LAST BACKUP: NEVER</div>
+    <div id="bkMain" style="display:flex;flex-direction:column;gap:8px;">
+      <div class="setNote">A backup holds every profile, gold, unlocks, boards and settings on this device. Keep it somewhere safe: your saves are lost if this app's or browser's data is cleared.</div>
+      <button class="pauseBtn" id="bkFile">SAVE A BACKUP FILE</button>
+      <button class="pauseBtn" id="bkShare" style="display:none">SHARE A BACKUP FILE</button>
+      <button class="pauseBtn" id="bkCopy">COPY THE BACKUP AS TEXT</button>
+      <div class="setNote" style="margin-top:6px;">To restore: choose a backup file, or paste backup text in the box.</div>
+      <button class="pauseBtn" id="bkPick">RESTORE FROM A FILE</button>
+      <input type="file" id="bkInput" accept=".json,.txt,application/json,text/plain" style="display:none">
+      <textarea id="bkText" placeholder="PASTE BACKUP TEXT HERE" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea>
+      <button class="pauseBtn" id="bkPaste">RESTORE FROM THE TEXT</button>
+    </div>
+    <div id="bkConfirm">
+      <div id="bkSummary"></div>
+      <button class="pauseBtn" id="bkYes" style="border-color:#c0503c;color:#e8a090;">REPLACE MY SAVES AND RELOAD</button>
+      <button class="pauseBtn" id="bkNo">CANCEL</button>
+    </div>
+    <div id="bkStatus"></div>
+    <button class="pauseBtn" id="bkUndo" style="display:none;font-size:9px;opacity:.8">UNDO THE LAST RESTORE</button>
+    <button class="pauseBtn" id="bkClose">CLOSE</button>
+  </div>
+</div>
 <div id="diagOv">
   <div id="diagPanel">
     <h3>🐞 DIAGNOSTICS</h3>
@@ -2340,6 +2373,7 @@ function warnStorageFail(){
   try{showToast('⚠ SAVE FAILED — STORAGE FULL OR BLOCKED. PROGRESS MAY BE LOST.',3200);}catch(e){}
 }
 function saveProfiles(){
+  if(_backupFrozen) return; // a backup was just restored: the page reloads, nothing in memory may be written over it
   if(ironmanMode||hunterMode||vsMode||endlessMode||tutorialMode) return; // isolated modes never write profile progression
   try{ localStorage.setItem(PROFILES_KEY,JSON.stringify(profiles)); }catch(e){warnStorageFail();}
 }
@@ -5424,6 +5458,7 @@ function hasRunSave(){try{return !!localStorage.getItem(runSaveKey());}catch(e){
 function clearRunSave(){try{localStorage.removeItem(runSaveKey());}catch(e){}}
 var _lastRunSave=0;
 function saveRunState(force){
+  if(_backupFrozen) return;
   if(dailyMode||ironmanMode||hunterMode||vsMode||endlessMode||tutorialMode) return; // isolated modes can't be suspended: no resume
   if(phase!=='PLAY'||!P||!P.hotbar) return;
   const now=performance.now();
@@ -14665,7 +14700,7 @@ const DEAD=0.22; let JMAX=38; // JMAX: how far the nub travels (grows with the U
 
   document.addEventListener('touchmove',e=>{
     // Don't intercept scrolling inside any overlay
-    if(e.target.closest('#howtoBody')||e.target.closest('#shopOv')||e.target.closest('#achOv')||e.target.closest('#profileOv')||e.target.closest('#lbOv')||e.target.closest('#creditsOv')) return;
+    if(e.target.closest('#howtoBody')||e.target.closest('#shopOv')||e.target.closest('#achOv')||e.target.closest('#profileOv')||e.target.closest('#lbOv')||e.target.closest('#creditsOv')||e.target.closest('#backupOv')) return;
     // at a bigger UI size the end screens and the level-up cards can be taller than the phone: let them scroll
     if(e.target.closest('#levelUpOv')) return; // the level up cards can be taller than the phone: always scrollable
     if(_uiFit&&e.target.closest('#ov')) return;
@@ -17902,6 +17937,126 @@ try{
   updateHighScoreDisplay();
   document.getElementById('scoreDisplay').textContent=goldHud();
 }catch(e){ crashLog('boot',e&&e.message,e&&e.stack); console.error('Boot error:',e); }
+
+// ── Save backup and restore (SETTINGS, INFO). Chapter SAVE_BACKUP. ──
+// Every save is a localStorage key that starts with "labyrinth_". A backup is all of them in one JSON text, with a check
+// number, as a file or as text to paste. Restoring keeps one copy of what was here before (BACKUP_PREV_KEY) so it can be undone.
+const BACKUP_PREFIX='labyrinth_', BACKUP_PREV_KEY='labyrinth_backup_prev', BACKUP_LAST_KEY='labyrinth_backup_last', BACKUP_TAG='HORNFALL-BACKUP:';
+const BACKUP_SKIP=['labyrinth_crashlog','labyrinth_heartbeat',BACKUP_PREV_KEY,BACKUP_LAST_KEY]; // never in a backup; replays (labyrinth_replay_*) are left out too: big, and not progress
+function backupWanted(k){ return typeof k==='string'&&k.indexOf(BACKUP_PREFIX)===0&&BACKUP_SKIP.indexOf(k)<0&&k.indexOf('labyrinth_replay_')!==0; }
+function backupKeys(){ const out=[]; try{ for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(backupWanted(k)) out.push(k); } }catch(e){} return out.sort(); }
+function backupHash(keys){ // FNV-1a over the keys and values in key order: catches a cut off or edited backup
+  let h=0x811c9dc5; const names=Object.keys(keys).sort();
+  for(const k of names){ const t=k+'\u0001'+keys[k]+'\u0002'; for(let i=0;i<t.length;i++){ h^=t.charCodeAt(i); h=Math.imul(h,0x01000193)>>>0; } }
+  return h>>>0;
+}
+function backupMake(){
+  const keys={}; for(const k of backupKeys()){ const v=localStorage.getItem(k); if(typeof v==='string') keys[k]=v; }
+  return {app:'hornfall',format:1,version:GAME_VERSION,when:Date.now(),keys,check:backupHash(keys)};
+}
+function backupJSON(){ return JSON.stringify(backupMake()); }
+function backupB64(str){ try{ if(typeof btoa==='function') return btoa(unescape(encodeURIComponent(str))); }catch(e){} return null; }
+function backupUnB64(str){ try{ if(typeof atob==='function') return decodeURIComponent(escape(atob(str))); }catch(e){} return null; }
+function backupText(){ const j=backupJSON(), b=backupB64(j); return b?BACKUP_TAG+b:j; } // the text to paste: one unbroken word where the browser can make it
+function backupProfilesOf(keys){ try{ const a=JSON.parse(keys['labyrinth_profiles']||'[]'); return Array.isArray(a)?a:[]; }catch(e){ return []; } }
+function backupRead(text){ // -> {ok,data,err}
+  let t=String(text==null?'':text).trim(); if(!t) return {ok:false,err:'NOTHING TO READ'};
+  const i=t.indexOf(BACKUP_TAG);
+  if(i>=0){ const raw=backupUnB64(t.slice(i+BACKUP_TAG.length).replace(/\s+/g,'')); if(raw==null) return {ok:false,err:'THE BACKUP TEXT IS DAMAGED OR CUT SHORT'}; t=raw; }
+  let d=null; try{ d=JSON.parse(t); }catch(e){ return {ok:false,err:'THIS IS NOT A HORNFALL BACKUP'}; }
+  if(!d||d.app!=='hornfall'||!d.keys||typeof d.keys!=='object') return {ok:false,err:'THIS IS NOT A HORNFALL BACKUP'};
+  if(d.format!==1) return {ok:false,err:'THIS BACKUP IS FROM A NEWER VERSION OF THE GAME'};
+  const keys={}; for(const k of Object.keys(d.keys)){ if(backupWanted(k)&&typeof d.keys[k]==='string') keys[k]=d.keys[k]; }
+  if(backupHash(keys)!==d.check) return {ok:false,err:'THE BACKUP IS DAMAGED OR CUT SHORT'};
+  if(!backupProfilesOf(keys).length) return {ok:false,err:'THE BACKUP HOLDS NO PROFILES'};
+  return {ok:true,data:{when:d.when,version:d.version,keys}};
+}
+function backupDay(ms){ try{ const d=new Date(ms), M=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC']; return d.getDate()+' '+M[d.getMonth()]+' '+d.getFullYear(); }catch(e){ return '?'; } }
+function backupSummary(data){
+  const ps=backupProfilesOf(data.keys).map(p=>String((p&&p.name)||'?').slice(0,16)+((p&&p.level)?' (LEVEL '+p.level+')':''));
+  return 'BACKUP OF '+backupDay(data.when)+': '+ps.length+(ps.length===1?' PROFILE':' PROFILES')+': '+ps.join(', ');
+}
+function backupApply(data,keepPrev){ // replaces every save on this device with the backup's
+  try{
+    if(keepPrev!==false){ try{ localStorage.setItem(BACKUP_PREV_KEY,backupJSON()); }catch(e){ try{ localStorage.removeItem(BACKUP_PREV_KEY); }catch(e2){} } }
+    for(const k of backupKeys()) localStorage.removeItem(k);
+    try{ for(let i=localStorage.length-1;i>=0;i--){ const k=localStorage.key(i); if(k&&k.indexOf('labyrinth_replay_')===0) localStorage.removeItem(k); } }catch(e){} // a replay belongs to the saves that went
+    for(const k of Object.keys(data.keys)) localStorage.setItem(k,data.keys[k]);
+    return true;
+  }catch(e){ return false; }
+}
+// After a restore the page still holds the OLD saves in memory, and leaving the page writes them (the run save, the heartbeat).
+// So from the restore until the reload nothing may be written: the storage's own write calls are switched off.
+var _backupFrozen=false;
+function backupFreeze(){ _backupFrozen=true; try{ if(typeof Storage!=='undefined'&&Storage.prototype){ Storage.prototype.setItem=function(){}; Storage.prototype.removeItem=function(){}; Storage.prototype.clear=function(){}; } }catch(e){} }
+function backupUndoData(){ try{ const r=backupRead(localStorage.getItem(BACKUP_PREV_KEY)); return r.ok?r.data:null; }catch(e){ return null; } }
+function backupFileName(){ const d=new Date(), z=n=>(n<10?'0':'')+n; return 'hornfall-backup-'+d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate())+'.json'; }
+function backupMarkDone(){ try{ localStorage.setItem(BACKUP_LAST_KEY,String(Date.now())); }catch(e){} }
+(function(){
+  if(typeof document==='undefined') return;
+  const $=id=>document.getElementById(id);
+  let pending=null;
+  const say=(m,bad)=>{ const el=$('bkStatus'); if(el){ el.textContent=m||''; el.style.color=bad?'#e8a090':'#e8dcc0'; } };
+  function canShareFile(){ try{ if(!navigator.canShare||!navigator.share||typeof File==='undefined') return false; return navigator.canShare({files:[new File(['{}'],'a.json',{type:'application/json'})]}); }catch(e){ return false; } }
+  function refresh(){
+    let last=0; try{ last=+localStorage.getItem(BACKUP_LAST_KEY)||0; }catch(e){}
+    $('bkLast').textContent='LAST BACKUP: '+(last?backupDay(last):'NEVER');
+    $('bkShare').style.display=canShareFile()?'':'none';
+    $('bkFile').style.display=inPhoneApp()?'none':''; // the phone app cannot write a download: it shares or copies
+    $('bkUndo').style.display=backupUndoData()?'':'none';
+  }
+  function stage(confirming){ $('bkMain').style.display=confirming?'none':'flex'; $('bkConfirm').style.display=confirming?'flex':'none'; }
+  function open(){ pending=null; stage(false); say(''); try{ $('bkText').value=''; }catch(e){} refresh(); $('backupOv').style.display='flex'; }
+  function close(){ $('backupOv').style.display='none'; }
+  function saveFile(){
+    try{ const blob=new Blob([backupJSON()],{type:'application/json'}), url=URL.createObjectURL(blob), a=document.createElement('a');
+      a.href=url; a.download=backupFileName(); a.style.display='none'; document.body.appendChild(a); a.click();
+      setTimeout(()=>{ try{ document.body.removeChild(a); URL.revokeObjectURL(url); }catch(e){} },1500);
+      backupMarkDone(); refresh(); say('BACKUP FILE SAVED: '+backupFileName().toUpperCase()+'. LOOK IN DOWNLOADS.');
+    }catch(e){ say('COULD NOT SAVE A FILE HERE. USE COPY AS TEXT.',true); }
+  }
+  function shareFile(){
+    try{ const f=new File([backupJSON()],backupFileName(),{type:'application/json'});
+      navigator.share({files:[f],title:'Hornfall backup'}).then(()=>{ backupMarkDone(); refresh(); say('BACKUP SHARED.'); },()=>{ say('SHARE CANCELLED.'); });
+    }catch(e){ say('COULD NOT SHARE HERE. USE COPY AS TEXT.',true); }
+  }
+  function copyText(){
+    const txt=backupText(), done=()=>{ backupMarkDone(); refresh(); say('COPIED. PASTE IT INTO AN EMAIL OR A NOTE TO YOURSELF.'); };
+    function fallback(){
+      try{ const ta=document.createElement('textarea'); ta.value=txt; ta.style.position='fixed'; ta.style.opacity='0';
+        document.body.appendChild(ta); ta.select(); const ok=document.execCommand('copy'); document.body.removeChild(ta);
+        if(ok) done(); else throw 0; }
+      catch(e){ try{ $('bkText').value=txt; $('bkText').select(); }catch(e2){} say('COULD NOT COPY BY ITSELF. THE TEXT IS IN THE BOX: SELECT ALL AND COPY IT.',true); }
+    }
+    try{ if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done,fallback); else fallback(); }catch(e){ fallback(); }
+  }
+  function offer(text){
+    const r=backupRead(text); if(!r.ok){ say(r.err,true); return; }
+    pending=r.data; $('bkSummary').textContent=backupSummary(r.data)+'. RESTORING REPLACES EVERY PROFILE AND SAVE ON THIS DEVICE WITH THE ONES IN THE BACKUP.'; say(''); stage(true);
+  }
+  function pickFile(){ try{ const inp=$('bkInput'); inp.value=''; inp.click(); }catch(e){ say('COULD NOT OPEN A FILE HERE. PASTE THE TEXT.',true); } }
+  function fileChosen(){
+    try{ const f=$('bkInput').files&&$('bkInput').files[0]; if(!f) return;
+      if(f.size>8e6){ say('THAT FILE IS TOO BIG TO BE A BACKUP',true); return; }
+      const rd=new FileReader(); rd.onload=()=>offer(rd.result); rd.onerror=()=>say('COULD NOT READ THE FILE',true); rd.readAsText(f);
+    }catch(e){ say('COULD NOT READ THE FILE',true); }
+  }
+  function yes(){
+    if(!pending) return; const ok=backupApply(pending,pending._undo?false:true); pending=null;
+    if(!ok){ stage(false); say('THE RESTORE FAILED. NOTHING WAS CHANGED THAT UNDO CANNOT PUT BACK.',true); refresh(); return; }
+    backupFreeze(); say('RESTORED. RELOADING. IF NOTHING HAPPENS, CLOSE THE GAME AND OPEN IT AGAIN.');
+    setTimeout(()=>{ try{ location.reload(); }catch(e){} },400);
+  }
+  function undo(){ const d=backupUndoData(); if(!d){ refresh(); return; } d._undo=true; pending=d;
+    $('bkSummary').textContent='PUT BACK WHAT WAS HERE BEFORE THE LAST RESTORE: '+backupSummary(d)+'.'; say(''); stage(true); }
+  const wire=(id,fn)=>{ const el=$(id); if(!el) return; el.addEventListener('click',e=>{ e.preventDefault(); fn(); }); };
+  wire('setBackup',open); wire('bkClose',close); wire('bkFile',saveFile); wire('bkShare',shareFile); wire('bkCopy',copyText);
+  wire('bkPick',pickFile); wire('bkPaste',()=>offer($('bkText').value)); wire('bkYes',yes); wire('bkNo',()=>{ pending=null; stage(false); }); wire('bkUndo',undo);
+  try{ $('bkInput').addEventListener('change',fileChosen); }catch(e){}
+  // typing or pasting in the box must not reach the game's keys
+  try{ for(const ev of ['keydown','keyup','keypress']) $('bkText').addEventListener(ev,e=>e.stopPropagation()); }catch(e){}
+  window._openBackup=open;
+})();
 
 // ── Diagnostics screen (pause menu + title) ──
 (function(){
