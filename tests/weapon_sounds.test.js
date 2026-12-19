@@ -19,9 +19,10 @@ test('weapon sounds: bows, crossbows and the knife each have their own', () => {
 
 test('weapon sounds: the credits name every replaced recording, and the noisemaker is his own', () => {
   const g = createGame({ seed: 6 }); const c = g.eval('JSON.parse(JSON.stringify(CREDITS))');
-  for (const t of ['Crossbow Firing', 'Bow Sound', 'Sword Slash and Swing', 'Swing Whoosh 5', 'Male Hurt Sound', 'Monster Attack', 'Stunned_02', 'DBD Bear Trap Being Set', 'Explosion FX', 'Rubble Shifting', 'Rubble Crash', 'Item Pickup']) {
+  for (const t of ['Crossbow Firing', 'Bow Sound', 'Sword Slash and Swing', 'Swing Whoosh 5', 'Male Hurt Sound', 'Monster Attack', 'Stunned_02', 'DBD Bear Trap Being Set', 'Explosion FX', 'Rubble Shifting', 'Rubble Crash', 'Item Pickup', 'Ominous Drone']) {
     const x = c.find(y => y.title === t); assert(x, t); assert(/^https:\/\/pixabay\.com\//.test(x.url), t + ' link'); assertEq(x.license, 'Pixabay Content License');
   }
+  assert(/rubble-shifting-45856/.test(c.find(y => y.title === 'Rubble Shifting').url), 'the rubble sound links its own page');
   const n = c.find(y => y.title === 'Noisemaker'); assert(n && n.own && n.by === 'Wraithbound Sounds');
   g.eval('openCredits()'); const h = g.eval('creditsHTML()');
   assert(h.includes('Made by: Wraithbound Sounds'), 'a sound of his own says who made it'); assert(h.includes('Artist: Selphwraith'), 'the music still says artist');
