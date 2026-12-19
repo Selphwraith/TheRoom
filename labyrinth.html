@@ -630,6 +630,22 @@ html.ph .puSlot{flex-direction:column;padding:3px 7px 4px;gap:3px;}
 html.ph .puIcon{font-size:16px;}
 html.ph .puTimer,html.ph.uiS .puTimer{width:34px;height:5px;}
 html.ph #defuseLabel,html.ph #hideLabel,html.ph #digLabel,html.ph #defuseCountdown,html.ph #hideCountdown,html.ph #digCountdown{display:inline-block;vertical-align:middle;margin:0 6px 4px;}
+/* A short screen (a phone turned sideways): the end-of-run panel scrolls instead of running off the top and bottom */
+@media(max-height:520px){
+  #ov{justify-content:flex-start;overflow-y:auto;padding:10px 0;gap:8px;touch-action:pan-y;-webkit-overflow-scrolling:touch;}
+  #ov>:first-child{margin-top:auto;} #ov>:last-child{margin-bottom:auto;}
+  #ov .rune{font-size:22px;margin-bottom:0;}
+}
+/* ── SIDEWAYS (html.ls): the map takes the full height; the thumbs stand beside it (docs/HORNFALL_MASTER.md (UI_SCALE)) ── */
+html.ls body{padding-top:calc(env(safe-area-inset-top,0px) + 4px);}
+html.ls #hdr{display:none;}
+html.ls #statusbar{font-size:11px;gap:3px;margin-bottom:2px;padding-right:46px;}
+html.ls .sbItem{padding:1px 6px;}
+html.ls #rmRow{height:calc(var(--chipH) + 3px);margin-bottom:2px;}
+html.ls #weaponHUD{bottom:14px;left:150px;right:210px;}
+html.ls #msgStrip{top:auto;bottom:150px;left:6px;right:auto;width:calc(var(--sideW,170px) - 12px);flex-direction:column;align-items:center;justify-content:flex-end;flex-wrap:nowrap;}
+html.ls #msgStrip>#tutBar{max-width:100%;}
+html.ls #defuseWrap,html.ls #hideWrap,html.ls #digWrap{min-width:0;width:100%;box-sizing:border-box;}
 </style>
 </head>
 <body>
@@ -1370,9 +1386,15 @@ const PH_STRIP=56, PH_CTL=184;
 // Height above the map: title, status bar, chips. The page is anchored to the top on a phone
 // (html.ph), so the top of the map does not depend on the map's own size.
 function phoneChrome(){
-  try{ const t=wrap.getBoundingClientRect().top; if(t>40&&t<window.innerHeight*0.6) return t; }catch(e){}
-  return 165;
+  const land=isLandscape();
+  try{ const t=wrap.getBoundingClientRect().top; if(t>(land?20:40)&&t<window.innerHeight*0.6) return t; }catch(e){}
+  return land?64:165;
 }
+// Turned sideways (a phone or a tablet, html.ls): the height is the short side, so the title goes, the status bar shrinks to a
+// slim row, and the thumb controls stand in the side columns beside the map instead of under it (Alex, 18 Dec 2026: the map had
+// shrunk to 10 px tiles). Only the hotbar still sits under the map, between the two thumbs. PH_SIDE is the room each side keeps.
+const PH_SIDE=200, PH_HOT=60;
+function isLandscape(){ try{ return !!isTouchDevice&&window.innerWidth>window.innerHeight*1.15; }catch(e){ return false; } }
 // PC: the words, bars and menus grow with the window (made for 720 tall: 1.5 times at 1080, at most 2). The map fills what is left.
 function pcZoom(){ if(isTouchDevice) return 1; return Math.max(1,Math.min(2,Math.round(window.innerHeight/720*20)/20)); }
 // PURE. A phone held upright has width to spare and little height once the bars and the thumb controls have theirs, and a
@@ -1385,7 +1407,9 @@ function phoneView(mw,mh){
   const t=Math.max(10,Math.min(Math.floor(mw/VIEW_TILES),Math.floor(mh/PH_VIEW_ROWS),96));
   return {t:t,rows:Math.max(PH_VIEW_ROWS,Math.min(VIEW_TILES,Math.floor(mh/t)))};
 }
-function phoneRoom(){ return {mw:window.innerWidth-24,mh:window.innerHeight-phoneChrome()-4-PH_CTL-PH_STRIP}; }
+// PURE: the box the map may fill, for a screen of W by H with chrome px above it.
+function phoneRoomFor(W,H,chrome,land){ return land?{mw:W-2*PH_SIDE,mh:H-chrome-4-PH_HOT}:{mw:W-24,mh:H-chrome-4-PH_CTL-PH_STRIP}; }
+function phoneRoom(){ return phoneRoomFor(window.innerWidth,window.innerHeight,phoneChrome(),isLandscape()); }
 function calcTile(){
   if(isTouchDevice){ const q=phoneRoom(); return phoneView(q.mw,q.mh).t; }
   const rm=document.getElementById('rmRow'), z=pcZoom(), rmH=((rm&&rm.offsetHeight)||0)*z;
@@ -14705,6 +14729,7 @@ function phoneVars(root){
     root.style.setProperty('--mbT',Math.max(6,Math.round(hdr.getBoundingClientRect().top))+'px');
     root.style.setProperty('--mapT',Math.max(40,Math.round(wr.top))+'px');
     root.style.setProperty('--mapB',Math.round(wr.bottom)+'px');
+    root.style.setProperty('--sideW',Math.max(60,Math.round(wr.left))+'px');
   }catch(e){}
 }
 function applyUiScale(){
@@ -14717,7 +14742,10 @@ function applyUiScale(){
     if(b){ b.style.display=isTouchDevice?'':'none'; b.textContent='UI SIZE: '+UI_SIZE_NAMES[pref]; }
     const ph=!!isTouchDevice;
     root.classList.toggle('ph',ph);
+    const ls=isLandscape(); root.classList.toggle('ls',ls);
     if(ph) phoneHome(true);
+    // Sideways the controls keep their normal size (the side columns are the room they have): UI SIZE is for upright
+    if(ls){ root.classList.remove('uiS'); root.style.setProperty('--uiz','1'); JMAX=38; _uiFit=null; phoneVars(root); return; }
     if(z<=1){ root.classList.remove('uiS'); root.style.setProperty('--uiz','1'); JMAX=38; _uiFit=null; if(ph) phoneVars(root); return; }
     root.classList.add('uiS');
     root.style.setProperty('--uiz',String(z));
