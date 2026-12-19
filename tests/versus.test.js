@@ -349,9 +349,9 @@ test('a Minotaur is drawn about the middle of its four squares', () => {
   assertEq(g.eval('MINO_DRAW_DX'), -0.5, 'half a tile left of its anchor square: the line between its two columns');
   g.eval('var _tr=[]; var _ot=ctx.translate; ctx.translate=function(x,y){ _tr.push([x,y]); return _ot.apply(ctx,arguments); }; var E=enemies[0]; drawMinotaur(E);');
   assert(g.eval('Math.abs(_tr[0][0]+T*0.5)<1e-6&&Math.abs(_tr[0][1]-T*MINO_DRAW_DY)<1e-6'), 'the whole figure, its glow and its name are shifted together');
-  // its body (PX_MINO_H tall, soles PX_MINO_FOOT below the anchor) is centred on the cross, as the adventurer is on his square
+  // its body (PX_MINO_H tall, soles PX_MINO_FOOT below the anchor) is centred on the cross, as the adventurer's feet are on his square's middle
   const sole = g.eval('PX_MINO_FOOT+MINO_DRAW_DY'); assert(Math.abs(sole - (-0.5)) < 0.01, 'soles on the cross: ' + sole);
-  const pm = g.eval('PX_PLAYER_FOOT-PX_PLAYER_H/2'); assert(Math.abs(pm) < 0.01, 'the adventurer is centred on his square: ' + pm);
+  const pm = g.eval('PX_PLAYER_FOOT'); assert(pm >= 0 && pm <= 0.25, 'the adventurer\'s feet rest near the middle of his square: ' + pm);
 });
 
 test('an adventurer found inside stone is set on the nearest floor', () => {

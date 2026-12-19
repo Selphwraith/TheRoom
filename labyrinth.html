@@ -7370,7 +7370,9 @@ const ANIM_FRAME_MS=1000/ANIM_FPS;
 // Pixellab sheets: how tall the standing figure is on screen (in tiles) and
 // where its soles sit below the actor's anchor. Matched to the old sheets:
 // the player a little over a tile, a Minotaur about 2.7 tiles (× its variant size).
-const PX_PLAYER_H=1.1, PX_PLAYER_FOOT=0.55;
+// The adventurer's FEET rest near the middle of his square (his hitbox is centred there too), so at a wall he stands
+// a fair way off it and his head lifts over the tile behind. One number to nudge: PX_PLAYER_FOOT (0.55 was the bottom edge).
+const PX_PLAYER_H=1.1, PX_PLAYER_FOOT=0.10, PX_PLAYER_BODY_DY=PX_PLAYER_FOOT-PX_PLAYER_H/2; // BODY_DY: the middle of his body, in tiles, from his square's middle
 const PX_MINO_H=2.7,   PX_MINO_FOOT=0.5;
 
 // ═══════════════════════════════════════
@@ -15784,7 +15786,7 @@ function drawPlayer(){
 
   // Speed glow (drawn beneath sprite regardless of sprite/fallback)
   if(hasSpeed){
-    ctx.save();ctx.translate(x,y);
+    ctx.save();ctx.translate(x,y+T*PX_PLAYER_BODY_DY);
     const sg=ctx.createRadialGradient(0,0,0,0,0,T*1.1);
     sg.addColorStop(0,'rgba(232,208,40,0.30)');sg.addColorStop(1,'rgba(0,0,0,0)');
     ctx.fillStyle=sg;ctx.beginPath();ctx.arc(0,0,T*1.1,0,Math.PI*2);ctx.fill();
@@ -15837,7 +15839,7 @@ function drawPlayer(){
     };
     const[ox,oy]=offsets[d]||offsets['right'];
     ctx.font=`${fs}px serif`;ctx.textAlign='center';ctx.textBaseline='middle';
-    ctx.fillText(P.activeWeapon.def.icon, x+ox, y+oy);
+    ctx.fillText(P.activeWeapon.def.icon, x+ox, y+oy+T*PX_PLAYER_BODY_DY);
   }
   ctx.restore();
 }
@@ -16863,7 +16865,7 @@ function drawPlayerOnFog(){
   fogCtx.save(); fogCtx.translate(-camX+bleed,-camY+bleed);
   try{ drawPlayerOnFogAt(P.rx,P.ry);
     const mx=stamMax(P); if(P===ME&&P.stam!==undefined&&P.stam<mx-1){ // the stamina bar, under his feet, only while it is not full
-      const w=T*0.9,h=Math.max(2,T*0.09),x=P.rx-w/2,y=P.ry+T*0.62,k=Math.max(0,P.stam/mx);
+      const w=T*0.9,h=Math.max(2,T*0.09),x=P.rx-w/2,y=P.ry+T*(PX_PLAYER_FOOT+0.1),k=Math.max(0,P.stam/mx);
       fogCtx.fillStyle='rgba(0,0,0,.6)'; fogCtx.fillRect(x-1,y-1,w+2,h+2);
       fogCtx.fillStyle=P._winded?'#c05040':(P._running?'#f0d060':'#70c8a0'); fogCtx.fillRect(x,y,w*k,h);
     }
