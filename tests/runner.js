@@ -33,7 +33,7 @@ const FILES = [
   'steps_even.test.js',
   'opening_video.test.js',
   'contract_why.test.js', 'horn_mirror.test.js', 'minotaur_voices.test.js', 'credits.test.js', 'players_list.test.js', 'versus.test.js', 'player_steps.test.js', 'phone_layout.test.js', 'docs_master.test.js', 'game_pace.test.js', 'run_charge.test.js', 'prey_ai.test.js', 'shop_ai.test.js', 'bot_tools.test.js', 'bot_team.test.js', 'blind_sight.test.js', 'bell_lure.test.js',
-  'pickaxe_tink.test.js',
+  'pickaxe_tink.test.js', 'pickaxe_limit.test.js',
   'xray.test.js',
   'pc_polish.test.js',
   'pressures_fog_quiet.test.js',

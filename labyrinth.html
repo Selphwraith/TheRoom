@@ -1589,6 +1589,7 @@ function newPlayer(r,c,hp,perks){
     vr:0,vc:0,
     lastVr:0,lastVc:0,momentum:0,
     perks:perks,
+    pk:{uses:0,cool:0}, // the pickaxe's rest (chapter PICKAXE_DESIGN): digs done since it last rested, and ms of rest left
     spawnR:r, spawnC:c,
   };
 }
@@ -1682,6 +1683,9 @@ let digging=false,digTimer=0,_digHand=false; // _digHand: clearing fallen rubble
 let doorOpening=null;
 const DIG_TINK_MS=380; // one swing of the pickaxe (a tink) this often while he digs
 let _digTinkT=0, _digTinkAlt=false;
+// The pickaxe tires him and tires itself (chapter PICKAXE_DESIGN, Alex 18 Dec 2026): a dig needs a FULL stamina bar and empties it
+// by the time the wall breaks; DIG_USES digs, then the pickaxe rests DIG_REST_MS before it will dig again. Every number is here.
+const DIG_USES=2, DIG_REST_MS=60000;
 const DIG_TIME=2500; // slightly longer than defuse — it's a wall after all
 // Dynamite fuses — active dynamite traps counting down
 let dynamiteFuses=[]; // [{trap, fuseTimer, fuseNeeded}]
@@ -5440,7 +5444,7 @@ function saveRunState(force){
          weapons:P.weapons.map(w=>({type:w.type,sl:(w._shotsLeft===Infinity?'inf':(w._shotsLeft??null)),rt:w._reloadTimer||0,k:w._kit?1:0})),
          hotbar:P.hotbar.map(w=>w?wIdx(w):-1),
          active:P.activeWeapon?wIdx(P.activeWeapon):-1,
-         perks:{...P.perks}},
+         perks:{...P.perks}, pk:{...(P.pk||{uses:0,cool:0})}},
       en:enemies.map(E=>({v:E.variant||'classic',r:E.r,c:E.c,alive:E.alive!==false,st:!!E.stunned,stt:E.stunTimer||0,
                           sh:E._slayerHits||0,
                           tk:(E.trickLv&&trickList(E).length)?Object.fromEntries(trickList(E).map(id=>[id,[trickLv(E,id),trickBox(E,id).used]])):undefined,
@@ -5544,6 +5548,7 @@ function restoreRun(){
     {const _pr=astar(P.r,P.c,EXIT.r,EXIT.c);
      _paceCurDist=_paceInitialDist=Math.max(1,_pr?_pr.length:md(P.r,P.c,EXIT.r,EXIT.c));}
     P.perks={...data.p.perks};
+    P.pk=(data.p.pk&&typeof data.p.pk==='object')?{uses:data.p.pk.uses|0,cool:Math.max(0,+data.p.pk.cool||0)}:{uses:0,cool:0};
     P.weapons=data.p.weapons.map(w=>{
       const def=WEAPONS[w.type];if(!def)return null;
       const o={r:-1,c:-1,type:w.type,def:def};
@@ -5805,7 +5810,7 @@ const SHOP_ITEMS=[
   {id:'horn',       name:'LISTENING HORN',icon:'📯', cost:200, desc:'Hear Minotaurs walking far beyond your normal range, so you know when to hide', color:'#c9a070'},
   {id:'mirror',     name:'MAGIC MIRROR', icon:'🪞', cost:60,  desc:'See which Minotaurs will hunt you next run, so you can plan what to buy', color:'#9fc4e0', special:true},
   {id:'quickDefuse',name:'STEADY HANDS', icon:'🧤', cost:100, desc:'Defuse & hide time halved (1s each)', color:'#40a060'},
-  {id:'pickaxe',    name:'PICKAXE',      icon:'⛏️', cost:200, desc:'Hold interact at a wall to dig through it — breaks after this run', color:'#b08040'},
+  {id:'pickaxe',    name:'PICKAXE',      icon:'⛏️', cost:200, desc:'Hold interact at a wall to dig through it. Needs a full stamina bar. Two digs, then it rests 60 s. Breaks after this run', color:'#b08040'},
   {id:'stunbow',    name:'STUN BOW',     icon:'🌟', cost:250,  desc:'3 shots — stuns as long as a mine, reloads every 3s', color:'#e0d020'},
   {id:'stunxbow',   name:'STUN XBOW',    icon:'💫', cost:1000, desc:'10 shots — stuns as long as a mine, reloads every 2.5s. Premium item.', color:'#c0e0ff'},
 ];
@@ -12393,7 +12398,7 @@ var _runModsKey='';
 function runModsList(){
   const out=[];
   (runContracts||[]).forEach(c=>out.push({k:'c:'+c.id,cls:'ch',icon:c.icon,name:c.name}));
-  if(P&&P.perks) SHOP_ITEMS.forEach(it=>{ if(P.perks[it.id]) out.push({k:'p:'+it.id,cls:'bf',icon:it.icon,name:it.name}); });
+  if(P&&P.perks) SHOP_ITEMS.forEach(it=>{ if(P.perks[it.id]){ const pk=it.id==='pickaxe'; out.push({k:'p:'+it.id+(pk?':'+pickPips():''),cls:'bf',icon:it.icon,name:it.name+(pk?' '+pickPips():'')}); } });
   return out;
 }
 function renderRunMods(){
@@ -13350,7 +13355,7 @@ function movePlayer(dt){
         P.perks.pickaxe=true; // tool for this run
         try{renderRunMods();}catch(e){}
         items.splice(idx,1);
-        showToast('⛏️ PICKAXE — HOLD INTERACT AT WALLS TO DIG',1400);
+        showToast('⛏️ PICKAXE: HOLD INTERACT AT WALLS TO DIG (FULL BAR, 2 DIGS, THEN A REST)',1800);
         pxPickup(); playSoundAt('pickup',0.85,0,P.r,P.c);
         return;
       }
@@ -13747,6 +13752,7 @@ function playerInteract(){
     const wr=P.r+dr, wc=P.c+dc;
     if(inB(wr,wc)&&grid[wr][wc]===WALL&&trapWallLocked(wr,wc)){ showToast('THIS STONE WILL NOT BREAK',1200); return; }
     if(inB(wr,wc)&&grid[wr][wc]===WALL&&wr>0&&wr<ROWS-1&&wc>0&&wc<COLS-1){
+      const _why=pickWhyNot(); if(_why){ showToast(_why,1100); return; }
       digging=true;digTimer=0;_digTinkT=DIG_TINK_MS;_digHand=false; // the first swing rings at once
       document.getElementById('digWrap').style.display='block';
       document.getElementById('digFill').style.width='0%';
@@ -13773,6 +13779,22 @@ function playerInteract(){
   }
 }
 
+// The state of the pickaxe's two charges, for the chip and the dig: {left, cool(ms)}
+function pickState(){ const k=(P&&P.pk)||{uses:0,cool:0}; return {left:k.cool>0?0:Math.max(0,DIG_USES-k.uses), cool:k.cool>0?k.cool:0}; }
+function pickPips(){ const q=pickState(); let o=''; for(let i=0;i<DIG_USES;i++) o+=(i<q.left?'●':'○'); return q.cool>0?(o+' '+Math.ceil(q.cool/1000)+'S'):o; }
+// Why a dig cannot start now ('' when it can): resting, or the bar is not full
+function pickWhyNot(){
+  const q=pickState(); if(q.cool>0) return 'PICKAXE RESTING '+Math.ceil(q.cool/1000)+'S';
+  const mx=stamMax(P); if(P.stam!==undefined&&P.stam<mx-1) return 'TOO WINDED TO DIG';
+  return '';
+}
+function pickTick(dt){
+  const k=P&&P.pk; if(!k||!(k.cool>0)) return;
+  const before=Math.ceil(k.cool/1000);
+  k.cool=Math.max(0,k.cool-dt);
+  if(k.cool<=0){ k.uses=0; showToast('⛏️ PICKAXE READY',1200); try{renderRunMods();}catch(e){} }
+  else if(Math.ceil(k.cool/1000)!==before){ try{renderRunMods();}catch(e){} }
+}
 function hasPickaxe(){
   return !!(P.perks&&P.perks.pickaxe); // pickaxe always breaks after the run
 }
@@ -15174,6 +15196,7 @@ function update(dt){
     }
   }
   // ── Pickaxe digging timer ──
+  pickTick(dt);
   if(digging){
     const fireHeld=KEYS['e']||interactButtonHeld;
     const moving=JOY.active||GP.moving||(KEYS['arrowup']||KEYS['w']||KEYS['arrowdown']||KEYS['s']||KEYS['arrowleft']||KEYS['a']||KEYS['arrowright']||KEYS['d']);
@@ -15194,6 +15217,7 @@ function update(dt){
         try{ if(_digHand) playSoundAt('stone_break',0.3,0.1,wr,wc,14,_digTinkAlt?1.5:1.7); else playSoundAt('pickaxe_tink',0.75,0.04,wr,wc,18,_digTinkAlt?1.0:1.12); }catch(e){}
       }
       const pct=Math.min(digTimer/digNeeded,1);
+      if(!_digHand){ P.stam=Math.max(0,stamMax(P)*(1-pct)); P._restMs=0; } // the swing spends the whole bar, evenly, by the time the wall gives
       document.getElementById('digFill').style.width=(pct*100)+'%';
       document.getElementById('digCountdown').textContent=Math.max(0,(digNeeded-digTimer)/1000).toFixed(1);
       if(digTimer>=digNeeded){
@@ -15204,6 +15228,12 @@ function update(dt){
         playSoundAt('stone_break',0.8,0.05,wr,wc);
         loudNoise(wr,wc,NOISE_RANGE.dig);
         showToast(_digHand?'🪨 RUBBLE CLEARED':'⛏️ WALL BROKEN',900);
+        if(!_digHand){
+          P.stam=0; P._winded=true; // out of breath: no running until a quarter of the bar is back
+          const k=P.pk||(P.pk={uses:0,cool:0}); k.uses++;
+          if(k.uses>=DIG_USES){ k.cool=DIG_REST_MS; showToast('⛏️ PICKAXE NEEDS A REST: '+(DIG_REST_MS/1000)+'S',1600); }
+          try{renderRunMods();}catch(e){}
+        }
         for(const e of enemies){e.pathStale=true;}
         cancelDig();
       }

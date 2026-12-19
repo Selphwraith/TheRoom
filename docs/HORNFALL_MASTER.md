@@ -497,6 +497,7 @@ enemies) · Aegis rare (30%/run): +1 HP + haste ✅.
 | Free movement for a person's Minotaur | `minoFree`, `minoFreeMove`, `minoFreeFits`, `minoFreeAnchor`, `minoFreeStep`, `MINO_FREE_BODY`, `E._freeWalk`, chapter `MINOTAUR_MOVE_DESIGN` | ✅ tests/mino_free.test.js; seen in a browser, not yet played by a person |
 | The game's Minotaurs: diagonals and soft turns | `minoDiag`, `minoStepDur`, `MINO_DIAG`, `MINO_DIAG_K`, `MINO_DIAG_CLEAR`, `minoSoftTick`, `MINO_SOFT_MS`, `E._diag`, `E.vx`, `E.vy` | ✅ tests/mino_ai_move.test.js; bot sim before and after; not yet seen by a person |
 | Loading veil | `VEIL`, `LOAD_ART`, `veilPickArt`, `veilFrozen(now)`, `veilSkip()`, `veilAlpha(now)`, `veilTick(now)`, `#loadVeil`, `sprites/loading/` | ✅ tests/load_veil.test.js; seen in a browser, not yet on a phone |
+| Pickaxe limit | `DIG_USES`, `DIG_REST_MS`, `P.pk`, `pickState`, `pickPips`, `pickWhyNot`, `pickTick` | ✅ tests/pickaxe_limit.test.js; not yet played by a person |
 | Sideways layout | `isLandscape`, `phoneRoomFor`, `PH_SIDE`, `PH_HOT`, `html.ls` | ✅ tests/landscape_layout.test.js; not yet on a real phone or tablet |
 | Escape pay | `ESCAPE_FEE`, `PILE_SHARE`, `escapePayOn`, `escapeFee`, `goldAmount`, `_escFee` in `showOverlay` | ✅ tests/escape_pay.test.js; not yet played by a person |
 | Footsteps on the feet | `PX_FOOT`, `pxFootTick`, `pxPlayerFoot`, `pxEnemyFoot`, `pxWalkRate`, `PX_STEP_FRAC`, `PX_FOOT_GAP_MIN`, `otherStep`, `scripts/gen_foot_frames.py` | `tests/foot_sync.test.js` (10); not heard or watched by a person |
@@ -2549,7 +2550,7 @@ Status: **built 18 Dec 2026** (branch explosions-fullscreen, `tests/explosions_f
 
 ### PICKAXE_DESIGN
 
-*HORNFALL: the pickaxe costs stamina and runs out. DESIGN ONLY (18 Dec 2026): no code changes until Alex says "go".*
+*HORNFALL: the pickaxe costs stamina and rests. Designed 18 Dec 2026; **built 18 Dec 2026** (branch pickaxe-limit, `tests/pickaxe_limit.test.js`; Alex chose B, not yet played by a person).*
 
 #### What it is and why
 - Today the pickaxe (200 gold at the merchant, or found in a trap room) digs any wall in 2.5 s (1.25 s with Quick Defuse), as many times as he likes, until the run ends. A line of digs makes a straight path to the exit, so one purchase can skip the maze.
@@ -2564,16 +2565,18 @@ Status: **built 18 Dec 2026** (branch explosions-fullscreen, `tests/explosions_f
 #### The limit: the two ways, and the recommendation
 - **A. Fixed uses.** The pickaxe has 3 digs a run, then it is spent. Shown as the number on the hotbar slot. Simple to read and to test; every dig is a choice; a long run gets no more digs than a short one. It also fits the shop text, which already says it "breaks after this run".
 - **B. Twice, then rest (Alex's idea).** Two digs, then the pickaxe is cold for 60 s, then both come back. Shown as two pips on the slot that fill back in over the 60 s. It keeps the tool useful in a long run and punishes a fast second pair of digs, but a run is often under 90 s, so in practice it is about two digs a run; the 60 s is dead time he can do nothing about.
-- **Recommendation: B**, because it is Alex's own idea and the pacing reads as a tool that needs a rest, not a shop item with a counter. A is the safer number if B feels like a wait in play. Either way, `DIG_USES` and `DIG_REST_MS` are constants; switching is a one number job.
+- **Chosen (Alex, 18 Dec 2026): B.** Recommended because it is Alex's own idea and the pacing reads as a tool that needs a rest, not a shop item with a counter. A is the safer number if B feels like a wait in play. Either way, `DIG_USES` and `DIG_REST_MS` are constants; switching is a one number job.
 - **Bots and the prey** (`Wits`, the versus adventurers) already stop after `CUT_MAX` (3) digs a wall; they keep that and do not use the bar, so the AI is not changed by this.
 - **Daily, Hunter, versus:** the pickaxe is bought or found the same way there, so the same limit applies.
 
-#### To build (on "go")
-- `DIG_STAM_FULL` check in `tryInteract` before `digging=true`; drain in the dig tick (`pl.stam`); toast.
-- Charges: `P.digCharges`, `P._digCool` (reset in `initGame`, saved with the run in `saveRunState`/`restoreRun`); pips on the hotbar slot; `cancelDig` refunds nothing (a cancelled dig has spent its stamina).
-- Shop text: "Hold interact at a wall to dig through it. Costs a full stamina bar. Twice, then 60 s to rest. Breaks after this run."
-- Tests: the dig needs a full bar; a started dig empties it; the second dig works, the third waits for the rest; the rest returns both; a saved run keeps the count; bots unchanged.
-- Chapter and FEATURES / SYSTEMS_CHECKLIST lines updated in the same commit. A Sonnet job.
+#### As built
+- **Numbers:** `DIG_USES` 2 and `DIG_REST_MS` 60000, beside `DIG_TIME`. State is `P.pk={uses,cool}` (made in `newPlayer`, saved in `saveRunState` as `p.pk`, restored in `restoreRun`, fresh every maze). It is not kept in `P.perks`, so a retry after a death does not carry a half rested pickaxe.
+- **Start:** `pickWhyNot()` is asked in `playerInteract` before a wall dig starts: `PICKAXE RESTING 42S` while cooling, `TOO WINDED TO DIG` when the bar is not full. Rubble cleared by hand (no pickaxe) is untouched.
+- **Cost:** in the dig tick `P.stam` is set to `stamMax(P) * (1 - progress)` every frame (and `_restMs` held at 0, so it does not refill while he swings); when the wall breaks the bar is 0 and `_winded` is on. A dig let go early keeps the stamina it spent and spends no charge. Quick Defuse's shorter dig drains the same bar faster.
+- **Charges:** each wall (or rubble) broken with the pickaxe adds a use; the second starts the 60 s rest (`PICKAXE NEEDS A REST: 60S`), and when it ends both charges are back (`PICKAXE READY`). `pickTick(dt)` runs in `update` beside the dig timer, on game time.
+- **Chip:** the pickaxe's chip in the run row shows the charges: `⛏️ PICKAXE ●●`, `●○`, and while resting `○○ 43S` (`pickPips()`). The pickaxe is not a hotbar slot, so the chip is the readout.
+- **Text:** the shop line and the pickup toast tell the rule.
+- **Unchanged:** the bots' and prey's digging (`Wits`, `CUT_MAX`).
 
 ### MINOTAUR_MOVE_DESIGN
 
@@ -4467,6 +4470,9 @@ The machinery for dungeon trap rooms is in (`registerTrapKind`, `stampTrapRooms`
 
 #### Explosions and phone fullscreen (18 Dec 2026)
 - Mines and dynamite now show a fireball, drawn in code, using the Vecteezy sheet at `sprites/fx/explosion.png` (the code art is the fallback). The fullscreen button shows in a phone browser for screen recordings. Chapter `EXPLOSIONS_DESIGN`. Test: `tests/explosions_fullscreen.test.js`.
+
+#### Pickaxe stamina and rest (18 Dec 2026)
+- A pickaxe dig needs a full stamina bar and empties it. Two digs, then the pickaxe rests 60 s. The chip shows the charges and the countdown. Chapter `PICKAXE_DESIGN`. Test: `tests/pickaxe_limit.test.js`.
 
 #### Sideways on a phone or tablet (18 Dec 2026)
 - Turning a phone or tablet sideways now gives a big map (25 px tiles on a phone, 55 px on a tablet, was 10): the title goes, the bar is one slim row, the thumbs stay in the side columns, the hotbar sits under the map and the messages are in the left column. Chapter `UI_SCALE`. Test: `tests/landscape_layout.test.js`.
