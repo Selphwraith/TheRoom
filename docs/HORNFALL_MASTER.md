@@ -66,7 +66,7 @@ Hornfall is a maze roguelite. You are hunted by a Minotaur that thinks, and you 
 
 It ships as a web page (selphwraith.github.io/TheRoom/labyrinth.html), a PC app (Electron, `desktop/`) and an Android app (Capacitor, `mobile/`), and is planned for Steam and the phone stores.
 
-**Names.** The player facing name is **Hornfall** (store title: `Hornfall: Maze Roguelite`). These internal names still say "labyrinth" on purpose, because changing them would break saves, daily mazes or the build: the `labyrinth_*` localStorage keys, the `music_labyrinth*` sound ids, the file name `labyrinth.html`, the daily maze seed string, and the app id `com.theroom.labyrinth` (permanent once uploaded to Google Play). The desktop wrapper pins its save folder to `The Labyrinth` for the same reason (`desktop/main.js`). In game prose, "the labyrinth" as a place is intentional.
+**Names.** The player facing name is **Hornfall** (store title: `Hornfall: Lost in the Eternum`). These internal names still say "labyrinth" on purpose, because changing them would break saves, daily mazes or the build: the `labyrinth_*` localStorage keys, the `music_labyrinth*` sound ids, the file name `labyrinth.html`, the daily maze seed string, and the app id `com.theroom.labyrinth` (permanent once uploaded to Google Play). The desktop wrapper pins its save folder to `The Labyrinth` for the same reason (`desktop/main.js`). In game prose, "the labyrinth" as a place is intentional.
 
 ### REPO_MAP
 
@@ -3910,9 +3910,13 @@ The sprites and art made with Pixellab are Alex's own work, made with that tool.
 
 None left (19 Dec 2026). Twelve were replaced or traced by Alex (rows above), and the three old stone steps were deleted: only one was still heard, as the steps slider's preview, which now plays `step_player1`.
 
-#### Still to check
+#### Alex's own work made with AI tools (19 Dec 2026)
 
-The opening video (`video/hornfall_intro.mp4`).
+- The opening video (`video/hornfall_intro.mp4`): made on OpenArt with the Seedance 2.5 model, Pro licence.
+- Every sprite: Pixellab, Pro licence.
+- The music: AI created, credited to Selphwraith (artist) and Wraithbound Sounds (producer).
+
+Still to say: the tool behind the music and the splash picture.
 
 #### Credits screen scrolls by touch (18 Dec 2026)
 The page body is `touch-action:none`, so a screen that scrolls must say `touch-action:pan-y` itself and be named in the document `touchmove` guard. The Credits screen did neither, so on a phone it could not be swiped and BACK was out of reach. It now does both, and BACK is `position:sticky` at the bottom. Test `tests/credits_scroll.test.js`. A new scrolling screen needs both lines too.
@@ -3983,13 +3987,27 @@ open it; allow "install unknown apps" when prompted. Or with USB debugging:
 
 ##### ⚠ Two decisions that become PERMANENT at first Play upload
 
-1. **Application ID**, currently `com.theroom.labyrinth`. Google Play keys your
+1. **Application ID**, `com.hornfall.labyrinth` since 19 Dec 2026 (it was `com.theroom.labyrinth`; nothing had been uploaded). Google Play keys your
    app to this forever; change it NOW if you want something else (it appears in
    `mobile/capacitor.config.json` and `mobile/android/app/build.gradle`, `namespace` + `applicationId`, then `npx cap sync android` and rebuild).
 2. **Signing keystore**, `mobile/keystore/release.keystore` +
    `keystore.properties`. **Back both up off this machine.** Lose them and you
    can never update the app again. (Play's "app signing by Google" enrolls your
    upload key at first submission and softens this, but back it up anyway.)
+
+##### Android 16 (API level 36) and the new application ID: steps on the PC
+
+Written 19 Dec 2026, not yet run. Google Play takes a new app only if it targets API level 36. The repo now asks for Capacitor 8 (`mobile/package.json`), which is made for 36, and the new ID `com.hornfall.labyrinth`. The `mobile/android` folder is made on the PC and is not in the repo, so it is made again. Do one step, then send Claude what the window printed before the next.
+
+1. **Look first.** In PowerShell: `node -v` (must say v22 or higher; if not, install the current LTS from nodejs.org). Then send Claude these two files from the old project so nothing set by hand is lost: `mobile/android/app/build.gradle` and `mobile/android/app/src/main/AndroidManifest.xml`.
+2. **Get the new code.** `git pull` in the repo folder.
+3. **Keep the old project.** Rename `mobile/android` to `mobile/android-old`. Do not delete it: the icons and the signing lines come from it. `mobile/keystore` is not touched.
+4. **Install.** `cd mobile`, then `npm install`.
+5. **Make the new project.** `npx cap add android`, then `npm run sync`.
+6. **Put back what was set by hand** (Claude says exactly what, from the two files of step 1): the signing lines in `app/build.gradle`, `versionCode` and `versionName`, the icons in `app/src/main/res/mipmap-*`, and any line added to the manifest.
+7. **Check the numbers.** `mobile/android/variables.gradle` must say `compileSdkVersion = 36` and `targetSdkVersion = 36`. In Android Studio's SDK Manager, install "Android 16 (API 36)" if it is not there.
+8. **Build.** The Gradle command above. Read the first error, not the last, and send it.
+9. **Try it.** Install the debug APK on the phone. It installs beside the old app (the ID changed), so the old one can be removed after a save backup is moved over (SETTINGS, INFO, BACKUP SAVES).
 
 ##### Google Play release steps (yours)
 
@@ -4221,13 +4239,13 @@ Nothing else needs paying for 1.0. A code signing certificate for the Windows ex
 #### 2. Must be settled before any payment (blockers)
 
 1. **Sounds with no known source.** Chapter `CREDITS_ATTRIBUTIONS` had 15 sound files with no known source. All settled on 19 Dec 2026: twelve replaced or traced by Alex, and the three old stone steps deleted. **Done.**
-2. **The opening video** (`video/hornfall_intro.mp4`): say what made it and that it may be sold in a game.
-3. **Pixellab's terms:** read them once for commercial use of the sprites.
-4. **AI disclosure.** Steam's content survey and itch.io both ask. The sprites are made with Pixellab, so the answer is yes for art made before release (pre-generated). Alex must say the same for the splash picture, the opening video and the music, honestly, each one.
-5. **Android target level.** Google Play takes a new app only if it targets Android 16 (API level 36) since 31 Aug 2026. The phone wrapper is Capacitor 6, which was made for API 34. Before the first upload, on the PC: raise `targetSdkVersion` and `compileSdkVersion` to 36 in `mobile/android/variables.gradle` (or move to the Capacitor release that targets 36), rebuild, and test on a phone. Not tried: the `android` folder is not in the repo.
-6. **Application ID** is `com.theroom.labyrinth` and can never change after the first Play upload. Decide now whether to keep it or use one with the new name (for example `com.natural20.hornfall`).
+2. **The opening video:** settled. Made by Alex with AI on OpenArt (the Seedance 2.5 model) under a Pro licence (Alex, 19 Dec 2026).
+3. **Pixellab:** settled. Every sprite was made with Pixellab from Alex's direction under a Pro licence (Alex, 19 Dec 2026).
+4. **AI disclosure:** the music, the opening video and the sprites are all AI created (Alex, 19 Dec 2026). The sentence for Steam's content survey and itch.io: "The sprites (Pixellab), the opening video (OpenArt, Seedance 2.5) and the music were made by the developer with AI tools before release. Nothing is generated while the game runs." Still to say: the splash picture, and which tool made the music and that its plan allows selling it.
+5. **Android target level** (steps: chapter `SHIPPING`, Android 16). Google Play takes a new app only if it targets Android 16 (API level 36) since 31 Aug 2026. The phone wrapper is Capacitor 6, which was made for API 34. Before the first upload, on the PC: raise `targetSdkVersion` and `compileSdkVersion` to 36 in `mobile/android/variables.gradle` (or move to the Capacitor release that targets 36), rebuild, and test on a phone. Not tried: the `android` folder is not in the repo.
+6. **Application ID:** settled. `com.hornfall.labyrinth` (Alex, 19 Dec 2026), in `mobile/capacitor.config.json` and `desktop/package.json`. The Android project on the PC takes it when it is made again (chapter `SHIPPING`, Android 16).
 7. **Fonts from Google.** Bundle the two font files so the game makes no web request at all. Then the privacy page loses its Google paragraph and the Data safety answers are plain. A small build, not done yet.
-8. **A contact email** for the privacy page, the support page and both stores. Both pages say `YOUR CONTACT EMAIL` until Alex gives one.
+8. **Contact email:** settled. `selphwraith@gmail.com`, on both pages.
 9. **Web address for the two pages.** GitHub Pages already serves this repo, so they are at `https://selphwraith.github.io/TheRoom/docs/privacy-policy.html` and `.../docs/support.html` once merged. Open both once to be sure.
 10. **Play-test** of the December builds, and the audit (a Fable job) after the older items.
 
@@ -4283,19 +4301,13 @@ The game's own work fits with room to spare. One hitch of a third of a second wa
 
 #### 6. Names (Alex, 19 Dec 2026)
 
-The name is **Hornfall** on Steam and on mobile, with a line under it that says minotaur or labyrinth. Candidates, each within Google Play's 30 characters:
+The name everywhere is **Hornfall: Lost in the Eternum** (29 characters, inside Google Play's 30). The words maze, labyrinth, Minotaur and roguelite are no longer in the title, so they must be in the short description and the tags, which is where the store searches read them.
 
-| Title | Length | Note |
-|---|---|---|
-| `Hornfall: Maze Roguelite` | 24 | the one in the listing kit now; says the kind of game |
-| `Hornfall: Minotaur's Labyrinth` | 30 | says the theme; exactly at the limit |
-| `Hornfall: Minotaur Maze` | 23 | both search words, short |
-
-On Steam the title can be plain `Hornfall` with the line under it painted on the capsule pictures and used as the first words of the short description; Steam's search also reads tags. Not decided.
+The splash picture has "Hornfall" painted on it with "tap to begin" painted under it. The game draws its own TAP TO BEGIN, so the painted line is the place for the subtitle. Prompt for an image editor, with `splash.jpg` given to it: "Edit this image. Replace the small text 'tap to begin' under the title with 'Lost in the Eternum' in the same gold serif lettering, a little smaller than the title and centred under it. Change nothing else in the picture." Save it over `splash.jpg` at the same size (1920 by 1071). The same lettering goes on the Steam capsules.
 
 ### STORE_LISTING
 
-*Hornfall: Maze Roguelite, store listing kit*
+*Hornfall: Lost in the Eternum, store listing kit*
 
 Everything to paste into Google Play Console and itch.io. Written December 2026 for the
 rename from The Labyrinth to Hornfall. Items marked **TODO** need a decision or detail
@@ -4305,7 +4317,7 @@ only the owner has.
 
 | Where | Value | Limit |
 |---|---|---|
-| Google Play title | `Hornfall: Maze Roguelite` (24) | 30 characters |
+| Google Play title | `Hornfall: Lost in the Eternum` (29) | 30 characters |
 | Play short description | see section 2 | 80 characters |
 | App name under the icon (Android) | `Hornfall` (set in `mobile/capacitor.config.json`) | |
 | Windows exe | `Hornfall-portable-<ver>.exe`, `Hornfall-setup-<ver>.exe` | |
@@ -4447,7 +4459,7 @@ Easiest options, pick one:
 2. Paste it into an itch.io devlog or page and use that link.
 3. Any web host you already have.
 
-**TODO:** put a real contact email in the policy where it says `YOUR CONTACT EMAIL`.
+The contact email in the policy and the support page is `selphwraith@gmail.com` (Alex, 19 Dec 2026).
 
 #### 5. Release checklist
 
@@ -4465,7 +4477,7 @@ Easiest options, pick one:
 
 Written 19 Dec 2026. Sizes are from Steamworks, Graphical Assets (read 19 Dec 2026): check the current templates before exporting.
 
-**Title:** `Hornfall` (see chapter `RELEASE_READINESS` section 6 for the line under it).
+**Title:** `Hornfall: Lost in the Eternum`.
 
 **Short description** (Steam allows about 300 characters; this is 238)
 
@@ -4521,7 +4533,7 @@ Keyboard and mouse or a controller. No ads, no purchases in the game, no account
 | Graphics | Any with hardware acceleration |
 | Storage | 500 MB (check the size of the built folder) |
 
-**Content survey.** Fantasy violence against monsters and the player, no blood to speak of (confirm the death screen), no nudity, no drugs, no gambling, no chat between players. **AI content:** yes, pre-generated (the sprites, made with Pixellab; add the splash, video or music if they were). No AI content is made while the game runs. Write one plain sentence saying which parts.
+**Content survey.** Fantasy violence against monsters and the player, no blood to speak of (confirm the death screen), no nudity, no drugs, no gambling, no chat between players. **AI content:** yes, pre-generated: the sprites, the opening video and the music. The sentence is in chapter `RELEASE_READINESS` section 2. No AI content is made while the game runs.
 
 **Pictures** (all need the name readable; no review quotes or award text on them)
 
