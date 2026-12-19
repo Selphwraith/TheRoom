@@ -4214,7 +4214,7 @@ Nothing else needs paying for 1.0. A code signing certificate for the Windows ex
 
 #### 2. Must be settled before any payment (blockers)
 
-1. **Sounds with no known source.** Chapter `CREDITS_ATTRIBUTIONS` lists about 20 sound files Alex believes are free but cannot trace. A paid game should not ship with them: replace each, or find its source and licence. This is the biggest open item.
+1. **Sounds with no known source.** Chapter `CREDITS_ATTRIBUTIONS` lists 15 sound files Alex believes are free but cannot trace (12 in play, and 3 old stone steps of which only one is still used, for the steps slider preview). Alex is replacing them (19 Dec 2026): each new file keeps the old file name, and its row goes in CREDITS_ATTRIBUTIONS and the `CREDITS` list. A paid game should not ship with them: replace each, or find its source and licence. This is the biggest open item.
 2. **The opening video** (`video/hornfall_intro.mp4`): say what made it and that it may be sold in a game.
 3. **Pixellab's terms:** read them once for commercial use of the sprites.
 4. **AI disclosure.** Steam's content survey and itch.io both ask. The sprites are made with Pixellab, so the answer is yes for art made before release (pre-generated). Alex must say the same for the splash picture, the opening video and the music, honestly, each one.
@@ -4261,6 +4261,19 @@ Nothing else needs paying for 1.0. A code signing certificate for the Windows ex
 7. Upload the Steam build, test with friends on a beta branch, submit the build for review.
 8. Apply for Play production when the 14 days are done.
 9. Release on both. Earliest: about 5 to 6 weeks after paying Steam.
+
+#### 5b. Slow phone check (19 Dec 2026)
+
+Measured in a phone sized browser (360 by 740) with the processor slowed 4 and 6 times, which is the usual stand-in for a cheap Android phone. Each frame has 16.7 ms to stay at 60 a second.
+
+| Scene | Slowed 6 times: update, average and worst 1 in 20 | Draw, average and worst 1 in 20 | Frames a second |
+|---|---|---|---|
+| First run, 43 by 55 maze | 1.3 and 2.9 ms | 4.9 and 7.5 ms | 58 |
+| Largest maze, 67 by 87 | 1.1 and 3.1 ms | 5.0 and 7.4 ms | 58 |
+| Versus, 8 on the map, bots in every seat | 1.6 and 4.7 ms | 5.5 and 8.8 ms | 58 |
+| Largest maze, 3 Minotaurs, an explosion twice a second | 1.2 and 3.5 ms | 5.6 and 9.0 ms | 58 |
+
+The game's own work fits with room to spare. One hitch of a third of a second was seen once in the heavy scene at 4 times slower and not again. Not measured: the phone's graphics chip painting the picture, memory on a phone with little of it, sound, and heat over a long session. Only a real cheap phone shows those; a Galaxy S21 is too fast to stand for one.
 
 #### 6. Names (Alex, 19 Dec 2026)
 
