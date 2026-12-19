@@ -8,10 +8,10 @@
     "sync": "node ../scripts/build-www.js mobile/www && npx cap sync android"
   },
   "dependencies": {
-    "@capacitor/android": "^6.2.0",
-    "@capacitor/core": "^6.2.0"
+    "@capacitor/android": "^8.7.1",
+    "@capacitor/core": "^8.7.1"
   },
   "devDependencies": {
-    "@capacitor/cli": "^6.2.0"
+    "@capacitor/cli": "^8.7.1"
   }
 }
