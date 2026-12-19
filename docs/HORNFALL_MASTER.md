@@ -3572,15 +3572,14 @@ there is a stand-in for it.
 
 Quiet recordings are brought to a set average level when they load (`SOUND_LEVEL`, `levelSound`),
 with a soft limiter, because a sound's `volume` cannot go above 1 and the footsteps were recorded
-about 10 dB under everything else with no headroom. Today the three `step_stone` files and the
-four `step_player` files are listed (target -21 dB average, about 7 dB louder than the files as they sit on disk). To make
+about 10 dB under everything else with no headroom. Today the four `step_player` and the four `step_mino` files are listed (target -21 dB average, about 7 dB louder than the files as they sit on disk). To make
 another sound louder or quieter, add it to `SOUND_LEVEL`; it applies to whatever file is at that
 name, so a replacement recording is levelled the same way. Player steps play at volume 0.8
 (`playStep`), Minotaur steps at 0.95 (`playMinoStep`), both fading out over 16 tiles.
 
 #### Recordings in the game
 
-`step_player1` to `step_player4` (the adventurer's steps), `step_mino1` to `step_mino4` (the Minotaur's steps since 15 Dec 2026: a giant's footsteps, played as recorded, levelled to -19 dB), `step_stone`, `step_stone2`, `step_stone3` (the older stone steps: now only the preview of the steps slider), `minotaur_rumble`, `pickup`, `stun_hit`,
+`step_player1` to `step_player4` (the adventurer's steps), `step_mino1` to `step_mino4` (the Minotaur's steps since 15 Dec 2026: a giant's footsteps, played as recorded, levelled to -19 dB), `minotaur_rumble`, `pickup`, `stun_hit`,
 `mine_place`, `mine_explode`, `noisemaker_ring`, `stone_break`, `wall_smash`, `bow_fire` (bows), `crossbow_fire` (crossbows and the Scout: `weaponFireSound`),
 `melee_swing` (club, torch, a Minotaur's swing), `knife_swing` (the knife: `weaponSwingSound`), `hit_player`, `hit_minotaur`, and the six music tracks (see Music below).
 
@@ -3892,9 +3891,10 @@ The one list of every third party asset (sound, music, image, font, code) that n
 | Stunned_02 | freesound_community (Pixabay), artist MATRIXXX_ (Freesound) | https://pixabay.com/sound-effects/film-special-effects-stunned-02-99826/ | Pixabay Content License (https://pixabay.com/service/license-summary/) | `stun_hit`: A stun lands. | No |
 | DBD Bear Trap Being Set | rison8 (Pixabay) | https://pixabay.com/sound-effects/film-special-effects-dbd-bear-trap-being-set-135906/ | Pixabay Content License (https://pixabay.com/service/license-summary/) | `mine_place`: Setting a mine, a noisemaker or dynamite down. | No |
 | Explosion FX | soundreality (Pixabay) | https://pixabay.com/sound-effects/film-special-effects-explosion-fx-343683/ | Pixabay Content License (https://pixabay.com/service/license-summary/) | `mine_explode`: A mine or dynamite going off. | The silence at each end cut off. |
-| Rubble Shifting | freesound_community (Pixabay) | https://pixabay.com/sound-effects/search/rubble/ | Pixabay Content License (https://pixabay.com/service/license-summary/) | `stone_break`: Stone breaking under the pickaxe, and rubble. | The silence at each end cut off. |
+| Rubble Shifting | freesound_community (Pixabay), artist Briarheart02 (Freesound) | https://pixabay.com/sound-effects/film-special-effects-rubble-shifting-45856/ | Pixabay Content License (https://pixabay.com/service/license-summary/) | `stone_break`: Stone breaking under the pickaxe, and rubble. | The silence at each end cut off. |
 | Rubble Crash | freeeverythingxx (Pixabay) | https://pixabay.com/sound-effects/film-special-effects-rubble-crash-275691/ | Pixabay Content License (https://pixabay.com/service/license-summary/) | `wall_smash`: A Bruiser through a wall. | No |
 | Item Pickup | freesound_community (Pixabay) | https://pixabay.com/sound-effects/film-special-effects-item-pickup-37089/ | Pixabay Content License (https://pixabay.com/service/license-summary/) | `pickup`: Picking an item up. | No |
+| Ominous Drone | freesound_community (Pixabay) | https://pixabay.com/sound-effects/film-special-effects-ominous-drone-69765/ | Pixabay Content License (https://pixabay.com/service/license-summary/) | `minotaur_rumble`: the low drone that grows as a Minotaur nears | Seconds 10 to 21 cut out, the ends blended over 2 seconds into a 9 second loop, made louder |
 | Noisemaker | Wraithbound Sounds | Alex's own | none (his own sound) | `noisemaker_ring`: the noisemaker ringing | Silence at each end cut off, made louder |
 | Hornfall soundtrack | Artist: Selphwraith, Producer: Wraithbound Sounds | Alex's own | none (his own music) | All six music tracks | n/a |
 
@@ -3906,16 +3906,9 @@ The fonts: the OFL does not require a credit in the game, but they are another p
 
 The sprites and art made with Pixellab are Alex's own work, made with that tool. Before the stores, read Pixellab's terms once to be sure of the commercial use of what it made.
 
-#### Sounds with no known source (to replace or confirm free)
+#### Sounds with no known source
 
-Alex replaced or traced eleven of these on 19 Dec 2026 (rows above). What is left:
-
-| File | What it is |
-|---|---|
-| `minotaur_rumble.mp3` | the low rumble loop. No source found. To be replaced by a recording, made in code, or removed. |
-| `step_stone.mp3`, `step_stone2.mp3`, `step_stone3.mp3` | the older stone steps. Only the first is used, for the steps slider preview. To be dropped. |
-
-The page for Rubble Shifting is not known yet: its row links the search Alex found it by (the file is number 45856, by freesound_community). Put the sound's own page in when found.
+None left (19 Dec 2026). Twelve were replaced or traced by Alex (rows above), and the three old stone steps were deleted: only one was still heard, as the steps slider's preview, which now plays `step_player1`.
 
 #### Still to check
 
@@ -4227,7 +4220,7 @@ Nothing else needs paying for 1.0. A code signing certificate for the Windows ex
 
 #### 2. Must be settled before any payment (blockers)
 
-1. **Sounds with no known source.** Chapter `CREDITS_ATTRIBUTIONS` had 15 sound files with no known source. Alex replaced or traced eleven on 19 Dec 2026. Left: `minotaur_rumble.mp3` (no source found) and the three old stone steps (to be dropped).
+1. **Sounds with no known source.** Chapter `CREDITS_ATTRIBUTIONS` had 15 sound files with no known source. All settled on 19 Dec 2026: twelve replaced or traced by Alex, and the three old stone steps deleted. **Done.**
 2. **The opening video** (`video/hornfall_intro.mp4`): say what made it and that it may be sold in a game.
 3. **Pixellab's terms:** read them once for commercial use of the sprites.
 4. **AI disclosure.** Steam's content survey and itch.io both ask. The sprites are made with Pixellab, so the answer is yes for art made before release (pre-generated). Alex must say the same for the splash picture, the opening video and the music, honestly, each one.
