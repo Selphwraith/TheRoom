@@ -661,10 +661,10 @@ html.ls #defuseWrap,html.ls #hideWrap,html.ls #digWrap{min-width:0;width:100%;bo
   <div style="font-size:clamp(10px,2.6vw,13px);letter-spacing:3px;color:var(--dim);">YOUR GAME IS SAVED. YOU CAN CLOSE THIS TAB OR SWIPE THE APP AWAY.</div>
   <button id="quitBack" style="margin-top:10px;padding:9px 28px;background:transparent;border:1px solid var(--gold);color:var(--gold);font-family:Cinzel,serif;font-size:11px;letter-spacing:4px;cursor:pointer;border-radius:3px;">BACK TO THE GAME</button>
 </div>
-<div id="creditsOv" style="display:none;position:fixed;inset:0;z-index:2900;background:#0a0806;flex-direction:column;align-items:center;overflow-y:auto;padding:22px 18px 30px;box-sizing:border-box;">
+<div id="creditsOv" style="display:none;position:fixed;inset:0;z-index:2900;background:#0a0806;flex-direction:column;align-items:center;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;padding:22px 18px 30px;box-sizing:border-box;">
   <div style="font-family:'Cinzel Decorative',serif;font-size:clamp(18px,5vw,30px);letter-spacing:6px;color:var(--gold);margin-top:8px;">CREDITS</div>
   <div id="creditsBody" style="width:100%;max-width:420px;margin-top:16px;font-size:10px;letter-spacing:1px;line-height:1.7;color:#cdb978;"></div>
-  <button id="creditsClose" style="margin-top:20px;padding:9px 28px;background:transparent;border:1px solid var(--gold);color:var(--gold);font-family:Cinzel,serif;font-size:11px;letter-spacing:4px;cursor:pointer;border-radius:3px;">BACK</button>
+  <button id="creditsClose" style="position:sticky;bottom:0;margin-top:20px;padding:9px 28px;background:#0a0806;border:1px solid var(--gold);color:var(--gold);font-family:Cinzel,serif;font-size:11px;letter-spacing:4px;cursor:pointer;border-radius:3px;">BACK</button>
 </div>
 <div id="introOv"><video id="introVid" playsinline webkit-playsinline preload="none"></video><div id="introLoad">LOADING</div><div id="introSkip">SKIP</div></div>
 <div id="hitFlash"></div>
@@ -14665,7 +14665,7 @@ const DEAD=0.22; let JMAX=38; // JMAX: how far the nub travels (grows with the U
 
   document.addEventListener('touchmove',e=>{
     // Don't intercept scrolling inside any overlay
-    if(e.target.closest('#howtoBody')||e.target.closest('#shopOv')||e.target.closest('#achOv')||e.target.closest('#profileOv')||e.target.closest('#lbOv')) return;
+    if(e.target.closest('#howtoBody')||e.target.closest('#shopOv')||e.target.closest('#achOv')||e.target.closest('#profileOv')||e.target.closest('#lbOv')||e.target.closest('#creditsOv')) return;
     // at a bigger UI size the end screens and the level-up cards can be taller than the phone: let them scroll
     if(e.target.closest('#levelUpOv')) return; // the level up cards can be taller than the phone: always scrollable
     if(_uiFit&&e.target.closest('#ov')) return;
