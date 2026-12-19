@@ -37,6 +37,7 @@ The whole design, in one file. Every system has one chapter. To work on a system
   - [PREY_AI_DESIGN](#prey_ai_design)
   - [RUN_AND_CHARGE_DESIGN](#run_and_charge_design)
   - [LAZY_LOADING](#lazy_loading)
+  - [SAVE_BACKUP](#save_backup)
 - [PART 4: SOUND, ART, VIDEO AND CREDITS](#part-4-sound-art-video-and-credits)
   - [SOUNDS](#sounds)
   - [SPRITES_PIXELLAB](#sprites_pixellab)
@@ -500,6 +501,7 @@ enemies) · Aegis rare (30%/run): +1 HP + haste ✅.
 | Pickaxe limit | `DIG_USES`, `DIG_REST_MS`, `P.pk`, `pickState`, `pickPips`, `pickWhyNot`, `pickTick` | ✅ tests/pickaxe_limit.test.js; not yet played by a person |
 | Player feet at mid square | `PX_PLAYER_FOOT`, `PX_PLAYER_BODY_DY` | ✅ tests/player_feet.test.js; not yet seen on a real phone |
 | Credits scroll by touch | `#creditsOv` (pan-y, touchmove guard), sticky `#creditsClose` | ✅ tests/credits_scroll.test.js |
+| Save backup and restore | `backupMake`, `backupText`, `backupRead`, `backupApply`, `backupFreeze`, `#backupOv` | ✅ tests/save_backup.test.js + a browser run; not tried on a phone |
 | Sideways layout | `isLandscape`, `phoneRoomFor`, `PH_SIDE`, `PH_HOT`, `html.ls` | ✅ tests/landscape_layout.test.js; not yet on a real phone or tablet |
 | Escape pay | `ESCAPE_FEE`, `PILE_SHARE`, `escapePayOn`, `escapeFee`, `goldAmount`, `_escFee` in `showOverlay` | ✅ tests/escape_pay.test.js; not yet played by a person |
 | Footsteps on the feet | `PX_FOOT`, `pxFootTick`, `pxPlayerFoot`, `pxEnemyFoot`, `pxWalkRate`, `PX_STEP_FRAC`, `PX_FOOT_GAP_MIN`, `otherStep`, `scripts/gen_foot_frames.py` | `tests/foot_sync.test.js` (10); not heard or watched by a person |
@@ -3379,6 +3381,44 @@ The game downloads what it needs when it needs it, so the title screen is light 
 #### The opening video
 `video/hornfall_intro.mp4` (15.7 MB) is not fetched by the page: the `<video>` has no `src` and `preload="none"`, and the file is asked for only when the intro plays after the first tap. `tests/opening_video.test.js` holds this.
 
+### SAVE_BACKUP
+
+*Hornfall: backing up and restoring saves*
+
+Built 19 Dec 2026 (Alex: "Yes. Very needed."). Not yet tried by a person on a phone or in the PC app.
+
+#### What it is and why
+
+Every save lives in the browser's or the app's own storage on one device. Clearing that data, uninstalling, or a phone browser tidying up loses everything. SETTINGS, INFO, **BACKUP SAVES** makes one backup of every profile, gold, unlocks, achievements, boards and settings, and puts one back.
+
+#### As built
+
+- **What is in a backup.** Every storage key that starts with `labyrinth_` (`backupWanted`), except the crash log, the heartbeat, replays (`labyrinth_replay_*`: big, and not progress), and the backup's own two keys. A new save key is in the backup by itself as long as its name starts with `labyrinth_`.
+- **The form.** One JSON object: `app:'hornfall'`, `format:1`, the game version, the time, `keys`, and `check` (a number made from every key and value, `backupHash`). As a file it is plain JSON, named `hornfall-backup-YYYY-MM-DD.json`. As text to paste it is `HORNFALL-BACKUP:` and the same JSON in base64, so a notes or mail app cannot change a quote mark in it. `backupRead` takes either.
+- **Three ways out.** SAVE A BACKUP FILE (a download; hidden in the phone app, which cannot write one), SHARE A BACKUP FILE (only where the device can share a file), COPY THE BACKUP AS TEXT (works everywhere; if copying fails the text is put in the box to copy by hand). The screen says the day of the last backup.
+- **Two ways in.** RESTORE FROM A FILE, or paste the text and RESTORE FROM THE TEXT. The backup is checked first (`backupRead`): not a Hornfall backup, damaged or cut short (the check number), from a newer format, or holding no profiles are each refused with a line saying so. Then the screen says whose backup it is and from what day, and asks: REPLACE MY SAVES AND RELOAD, or CANCEL.
+- **Restoring** (`backupApply`) keeps one copy of what was on the device (`labyrinth_backup_prev`), removes the device's saves and replays, writes the backup's keys, and reloads the page. UNDO THE LAST RESTORE puts that one copy back (it shows only when there is one).
+- **Nothing is written between the restore and the reload** (`backupFreeze`): the page still holds the old saves in memory, and leaving a page writes the run save and the heartbeat. The storage's write calls are switched off and `saveProfiles` and `saveRunState` return early.
+- Only keys that pass `backupWanted` are ever written by a restore, so a backup file cannot set anything else.
+
+#### Rules to remember
+
+- A new save key must start with `labyrinth_` or it is not backed up.
+- A change to the backup's shape raises `format`, and `backupRead` must still read format 1.
+- A new screen that scrolls needs `touch-action:pan-y` and a line in the document `touchmove` guard (this one has both).
+
+#### Decisions
+
+- A backup is the whole device, not one profile: simpler to explain and nothing is left behind.
+- Replays are left out to keep the text small enough to paste.
+
+#### Not built or open
+
+- No cloud. Steam Cloud is Step B of chapter `STEAM_DESIGN` and will mirror the same keys.
+- No reminder to back up. The screen only shows the day of the last one.
+- The backup screen is not in the controller's menu order (mouse or touch only).
+- Not tried in the phone app: whether SHARE shows there, and whether RESTORE FROM A FILE opens the file picker.
+
 
 ---
 
@@ -3877,8 +3917,7 @@ open it; allow "install unknown apps" when prompted. Or with USB debugging:
 ##### Platform notes
 
 - **Saves** live in the WebView's localStorage inside app-private storage, durable across updates and reboots; wiped only by "Clear app data" or
-  uninstall. (A cloud/export save is the natural post-launch upgrade; the
-  share-string pipeline is halfway there.)
+  uninstall. (A backup can be made and restored by hand since 19 Dec 2026: chapter `SAVE_BACKUP`.)
 - **Back button** closes the app from gameplay (Capacitor default). Acceptable
   v1; mapping it to the pause menu is a small follow-up.
 - **Audio** unlocks on first touch (the game already gates WebAudio on a
@@ -4489,6 +4528,9 @@ The machinery for dungeon trap rooms is in (`registerTrapKind`, `stampTrapRooms`
 
 #### Pickaxe stamina and rest (18 Dec 2026)
 - A pickaxe dig needs a full stamina bar and empties it. Two digs, then the pickaxe rests 60 s. The chip shows the charges and the countdown. Chapter `PICKAXE_DESIGN`. Test: `tests/pickaxe_limit.test.js`.
+
+#### Save backup (19 Dec 2026)
+- SETTINGS, INFO, BACKUP SAVES: every profile and unlock in one file or one text to paste, and a restore with one undo. Chapter `SAVE_BACKUP`.
 
 #### Credits scroll (18 Dec 2026)
 - The Credits screen can be swiped on a phone and BACK stays on screen. Chapter CREDITS_ATTRIBUTIONS.
