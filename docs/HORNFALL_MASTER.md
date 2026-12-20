@@ -508,6 +508,7 @@ enemies) · Aegis rare (30%/run): +1 HP + haste ✅.
 | Hunter exit never found | `HUNT_EXIT.FINDS` | ✅ tests/hunter_balance.test.js |
 | Weapon sounds by kind | `weaponFireSound`, `weaponSwingSound`, `crossbow_fire`, `knife_swing` | ✅ tests/weapon_sounds.test.js; not heard by me |
 | Bundled fonts | `fonts/`, the `@font-face` rules in `labyrinth.html`, `scripts/build-www.js` | ✅ tests/fonts.test.js; checked in a browser with no outside request |
+| Check of 20 Dec 2026: arrow hit area, blade reach | `projEnemyAt`, `bodyDist`, `nearestEnemy` | ✅ tests/audit_dec20.test.js |
 | Seats, SIDES and views (online groundwork, R2) | `vsStart({seats,names,sides})`, `vsMe`, `vsMyTeam`, `vsSeats`, `seatTake`, `seatLeave`, `vsAdvTeamOf`, `vsSidesDefault`, `vsViewFor`, `vsAdvSees`, `VS.notes`, `mem.ready` | ✅ tests/seats.test.js; the title menu's versus run in a real browser |
 | DEVOURED screen: its buttons, the fade, the music | `btnDeathAch`, `btnDeathLb`, `silenceRunSounds(cut, fadeSec)`, `DEATH_FADE_S`, `deathMusic` | ✅ tests/devoured.test.js; buttons tapped and clicked in a real browser; the sound not heard by a person yet |
 | The command door (online groundwork, R1) | `cmd`, `cmdSend`, `cmdApply`, `cmdActor`, `Cmd`, `CMD_TYPES`, `CMD_LOCAL_ONLY`, `localMove`, `advFire`, `advInteract`, `vsOwnState`, `vsSeesFor` | ✅ tests/commands.test.js (R1 and R1b: `asOther`, `otherInteract`, `otherHoldTick`, `defuseFinish`, `hideFinish`, `digFinish`, `bar`); real browser run of keys, merchant and backpack |
@@ -3297,6 +3298,54 @@ Tests: `tests/seats.test.js` (10). The versus on the title menu (one person, sev
 - **The Seeing Stone for another seat** is his own (`pl._seeMs`, run down in `otherHoldTick`): it is spent from his pack and changes his view, not this screen.
 - **Honest limits.** This screen is still drawn the old way, not from `vsViewFor`; the two use the same rules (`vsSeesFor`, the exit find) but an adventurer's view is a rule of thumb (the light's radius and a line of sight), not the fog picture itself, and it does not yet carry items, traps, the map he has explored or sounds. Those come with the snapshots (R3). There is no lobby screen: the seat board is data and functions only (R5). Gold another person's adventurer picks up in the maze goes where a bot's does.
 
+#### Check of 20 Dec 2026 (bugs and balance, branch `audit-dec20`)
+
+Asked for by Alex after steps R1, R1b and R2, "especially what we just made with regards to multiplayer". Tests: `tests/audit_dec20.test.js` (2), one more in `tests/commands.test.js`, one line more in `tests/seats.test.js`.
+
+**How it was checked.**
+- **Whole matches with people in the seats, fed rubbish.** Four seat layouts (people on both rows, this device in a Minotaur seat, four people co-op, one against four), four rounds each, with a random record for a random seat (bad seats, bad types, wild numbers) every third frame: about 8,000 records. No crash, no exception, nothing logged by `crashLog`, the game always pointed back at this device, every seat's view always built. The seats changed sides correctly through every swap.
+- **Reading the new code against the old rules**, and every big screen scanned in a phone-sized touch browser for buttons a finger cannot press (title, DEVOURED, the win screen, the merchant stop, the match end, the Hunter end): none left.
+- **200 bot rounds** (50 matches) for the balance, below.
+
+**Found and fixed.**
+1. **An arrow's target was half a square off (all modes, old fault).** `projEnemyAt` tested four points around `(E.rx, E.ry)`, but that is the middle of the Minotaur's bottom right square, not of its body. So arrows hit thin air to its right and below it, and missed its top left edge. It now tests the middles of its four real squares, with the same generous edge on every side.
+2. **A blade's reach was lopsided (all modes, old fault).** Reach was counted to the bottom right square, so a knife touching the Minotaur's top left corner was OUT OF RANGE, while from the right or below it reached a square further. It is now counted to the nearest of the four squares (`bodyDist`), the same from every side: touching, or one square off.
+3. **A bot's seat took records.** Anyone could have steered or shopped for a bot. `cmdApply` now refuses every record for a seat a bot holds (this device's own seat apart).
+4. **A seat's view named the wrong side at the merchant stop** (always Minotaur before the first round). It now says the side he plays next.
+
+**Looked at and found sound.** Another seat's adventurer picks things up (gold to his own purse, weapons, the key) by the same code as a bot; finds the exit for his team by sight; is caught, held, freed and lost by the same rules; walks out of the exit. His records are refused while he is held. The Scout's bolt, aim help and the pull use the true body. The DEVOURED fade does not run in versus.
+
+**Known, not changed.**
+- A person's adventurer in another seat carries at most what a bot may (`WITS.MAX_WEAPONS`), and his score tallies for achievements are not kept (there is no profile for him on this device).
+- Who may send records for which seat is not checked yet: that belongs to the connection (step R4), where the host will stamp each record with the sender's own seat.
+
+**Balance: 200 rounds of bots against bots (seeds 201 to 250, after the fixes above were not yet in; they do not touch bots' own attacks).**
+
+| | Adventurers | Minotaurs |
+|---|---|---|
+| Points a round | 205 | 239 |
+| Share | 46% | 54% |
+
+- Escapes a round: 1.23 of 4. Captures 3.8, rescues 1.05, lost in the cell 0.5.
+- **Half the rounds (54%) nobody escapes; in 12% all four do.** It is all or nothing: 107 rounds with none out, 16 with one, 26 with two, 27 with three, 24 with four.
+- **The key decides it.** The key is taken in 57% of rounds, and almost every round with an escape is one of those. When no bot gets the key out of its trap room, the round is a wipe.
+- A round lasts about 2.5 of its 6 minutes; 1% run out the clock.
+- In 7 rounds of 200 the adventurers' score for the round was below zero (captures cost 15 each).
+- The points are close, so the match is fair between two bot teams. But the shape is swingy, and for co-op (people against bot Minotaurs) a wipe every other round would feel harsh.
+
+**Suggested, not built (Alex decides after playing):** (a) never let a round's adventurer score go below zero; (b) for co-op, a bot difficulty for the Minotaur row (already in the seat board design); (c) if people also find the key the wall, make the key room's trap easier in versus or let a second key appear at the two minute shrink. None should be tuned on bot numbers alone.
+
+**Not covered.** The single player balance (tiers, the Warden, contracts) was not measured again. Nothing here was played by a person.
+
+#### How it will work when several people have the app (explained 20 Dec 2026; R3 to R5 not built)
+
+1. **One person hosts.** He taps VERSUS, then HOST, and is given a room code (like `HORN-4K7Q`). His device runs the whole game: the maze, the Minotaurs, the bots, the clock, the scores. It works the same from the phone app, the PC app or a browser.
+2. **The others join.** They tap JOIN and type the code. Their devices connect through a small relay on the internet that only passes messages. If their game is an older version they are told to update.
+3. **The seat board.** Everyone sees eight seats, four adventurers and four Minotaurs, and taps the one he wants. Empty seats are bots. All on one row is co-op (or a pack of Minotaurs); people on both rows is versus. The host picks SIDES (swap or stay) and starts.
+4. **In the maze.** Each device sends only what its player does (the records of step R1: move, fire, interact and so on). The host carries them out and, about fifteen times a second, sends each device only what its seat may know (step R2's view): a Minotaur's device is never sent the exit, an adventurer's never the hint disc. Each device draws its own picture from that, moving its own figure at once so it feels quick.
+5. **If someone drops,** a bot takes his seat at once. He can come back, or a new person can join, at the next merchant stop.
+6. **What is done and what is not.** Done and tested without any network: the records (R1, R1b), the seats, SIDES and the views (R2). Not built: sending the views and drawing from them (R3), the relay and the room codes (R4), the seat board screen (R5). The relay needs a small free cloud service in Alex's name, and the store pages and the privacy page must be updated before online play ships.
+
 #### Next
 
 | Step | What | Model |
@@ -4199,7 +4248,12 @@ Needs: Node 22 or higher (Alex had 22.20.0), Git, Android Studio with the "Andro
 
 Until step 9 is done the phone app shows the Android status bar and the navigation buttons around the game.
 
-##### Seats for online play (20 Dec 2026)
+##### Bug and balance check (20 Dec 2026)
+- Fixed: arrows were judged half a square off the Minotaur's body (they hit air to its right and below, and missed its top left). Fixed: a blade's reach was lopsided (too short from above and the left, too long from the right and below).
+- Online groundwork made safer: a bot's seat takes no records. Whole matches with people in the seats were fed thousands of random records with no crash.
+- Versus measured over 200 bot rounds: points are close (46% to 54%) but half the rounds end with nobody out. Numbers and suggestions are in `MULTIPLAYER_DESIGN`, "Check of 20 Dec 2026". Nothing was tuned.
+
+#### Seats for online play (20 Dec 2026)
 - Groundwork, step R2: any of the eight versus seats can be held by a person or a bot, people can take a bot's seat at the merchant stop and a bot takes over at once when one leaves. SIDES can swap or stay (stay is co-op). Each seat is only told what the rules let it see: a Minotaur is never told the exit. Nothing on the title menu's versus has changed, and there is no lobby screen yet.
 
 #### The DEVOURED screen fixed (20 Dec 2026)

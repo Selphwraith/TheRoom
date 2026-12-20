@@ -76,7 +76,7 @@ test('seats: a person takes a bot\'s seat at the stop only, one seat each; one w
   const a0 = g.eval('A.rx+","+A.ry'), b0 = g.eval('B.rx+","+B.ry');
   for (let i = 0; i < 240; i++) g.tick(16);
   assert(g.eval('A.rx+","+A.ry') !== a0 || !g.eval('playerIn(A)'), 'the bot adventurer acts for itself'); assert(g.eval('B.rx+","+B.ry') !== b0, 'and the bot Minotaur hunts');
-  assertEq(g.eval('cmdApply({seat:1,type:"move",x:1,y:0})&&A.bot'), true); assertEq(g.eval('cmdApply({seat:1,type:"fire"})'), false, 'records no longer act for a seat a bot holds');
+  assertEq(g.eval('cmdApply({seat:1,type:"move",x:1,y:0})'), false); assertEq(g.eval('cmdApply({seat:1,type:"fire"})'), false, 'records no longer act for a seat a bot holds');
 });
 
 test('seats: one who leaves at the stop does not hold the round up', () => {
@@ -129,5 +129,6 @@ test('views: at the merchant stop a seat is told its own gold and the seat board
   assertEq(v.phase, 'VS'); assertEq(v.gold, g.eval('VS.teams[0].m[1].gold')); assertEq(v.seats.length, 8);
   assertEq(v.seats[1].name + '/' + v.seats[1].ctl + '/' + v.seats[1].bot + '/' + v.seats[1].side, 'PLAYER 2/ann/false/adv');
   assert(v.self === null && v.foes.length === 0 && v.exit === null && v.disc === null);
+  assertEq(v.side, 'adv', 'the side he plays next'); assertEq(J(g, 'vsViewFor(4)').side, 'mino');
   assertEq(g.eval('vsViewFor(9)'), null, 'no such seat');
 });
