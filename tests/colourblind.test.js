@@ -91,3 +91,30 @@ test('colours: the meaning colours are no longer written by hand where they are 
     assert(!SRC.includes(old), 'still written by hand: ' + old);
   assert(/id="setColours"/.test(SRC) && /on\('setColours',coloursCycle\)/.test(SRC), 'the button is on the GAME tab and wired');
 });
+
+// ── Part 2: shape as well as colour ──
+test('shapes: a kind badge shows only in a colourblind mode, each kind has its own, and the Tactician has none', () => {
+  const g = game();
+  for (const k of ['classic', 'bruiser', 'scout', 'blind', 'tactician']) assertEq(g.eval('kindBadgeFor(VARIANTS.' + k + ')'), null); // NORMAL: the Minotaurs stay unlabelled
+  for (const m of ['rg', 'by']) { const h = game({ colours: m });
+    const got = ['classic', 'bruiser', 'scout', 'blind'].map(k => h.eval('kindBadgeFor(VARIANTS.' + k + ')'));
+    assertEq(got.join(), 'horns,fist,arrow,ear'); assertEq(new Set(got).size, 4);
+    assertEq(h.eval('kindBadgeFor(VARIANTS.tactician)'), null); // it is meant to pass for a Classic
+    assertEq(h.eval('kindBadgeFor(null)'), null); }
+  for (const s of ['horns', 'fist', 'arrow', 'ear']) assert(SRC.includes("shape==='" + s + "'"), 'kindBadge draws ' + s);
+  assert(/kindBadge\(bs,/.test(SRC), 'drawn where the Minotaur is drawn');
+});
+
+test('shapes: the exit has a doorway, a mine has a cross or a ring, and health is hearts, for everyone', () => {
+  const g = game();
+  assertEq(g.eval('typeof doorMark+typeof mineMark+typeof kindBadge'), 'functionfunctionfunction');
+  g.eval("doorMark(10,10,'#fff'); mineMark(10,10,true,'#fff'); mineMark(10,10,false,'#fff'); for(const s of ['horns','fist','arrow','ear']) kindBadge(s,10,10,6,'#fff');"); // none of them throws
+  const exit = SRC.slice(SRC.indexOf('function drawExit(){'), SRC.indexOf('function drawItems(){'));
+  assert(/if\(revealed\)\{\s*doorMark\(/.test(exit), 'the doorway is drawn whenever the exit is in sight, sealed or not, in every colour mode');
+  assert(!/colMode\(\)/.test(exit), 'not only in a colourblind mode');
+  const traps = SRC.slice(SRC.indexOf('function drawTraps(){'), SRC.indexOf('// ── Explosions'));
+  assert(/mineMark\(x,y,owned,/.test(traps), 'a cross on a Minotaur\'s mine, a ring on a player\'s');
+  assert(/\.hpip\{[^}]*mask:url\(/.test(SRC) && /\.hpip\.empty\{[^}]*mask-image:url\(/.test(SRC) && /\.hpip\.half\{[^}]*mask-image:url\(/.test(SRC), 'full, hollow and half hearts');
+  assert(/\.hpip\{[^}]*background:rgb\(var\(--c-hp\)\)/.test(SRC), 'the heart still takes the colour mode\'s health colour');
+  assert(/d\.className='hpip';/.test(SRC) && /d\.className='hpip half';/.test(SRC) && /d\.className='hpip empty';/.test(SRC), 'the three states are still the three classes');
+});
