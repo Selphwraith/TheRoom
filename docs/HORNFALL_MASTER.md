@@ -513,7 +513,7 @@ enemies) · Aegis rare (30%/run): +1 HP + haste ✅.
 | Explosions | `boomAt`, `drawBooms`, `booms`, `BOOM_SPRITE`, `BOOM_MS`, `BOOM_MAX`, `fsShown`, `fsApi`, `fsActive` | ✅ tests/explosions_fullscreen.test.js; not yet seen on a phone |
 | Minotaur footsteps | `MINO_STEP_KEYS`, `MINO_STEP_RATE`, `step_mino1` to `step_mino4`, `playMinoStep`, `playMinoStepFar` | ✅ tests/player_steps.test.js; not yet heard by a person |
 | Phone view size | `phoneView(mw,mh)`, `phoneRoom`, `PH_VIEW_ROWS`, `VIEW_TILES_H`, `calcTile`, `resizeCanvas` | ✅ tests/phone_view.test.js; seen in a browser at 360 wide, not yet on Alex's phone |
-| Colourblind modes (colour table) | `COLOURS`, `cbc`, `cbCol`, `colShade`, `colMode`, `coloursApply`, `coloursCycle`, `kindGlow`, `CSS_COLS`, `SETTINGS.colours`; shapes: `doorMark`, `mineMark`, `kindBadgeFor`, `kindBadge`, heart masks on `.hpip` | ✅ tests/colourblind.test.js; not yet seen by a colourblind person or on a phone |
+| Colourblind modes (colour table) | `COLOURS`, `cbc`, `cbCol`, `colShade`, `colMode`, `coloursApply`, `coloursCycle`, `kindGlow`, `CSS_COLS`, `SETTINGS.colours`; shapes: `doorMark`, `mineMark`, heart masks on `.hpip` | ✅ tests/colourblind.test.js; not yet seen by a colourblind person or on a phone |
 | Never left in a wall | `rescaleWorld(k)` in `resizeCanvas`, `soloUnstick()`, `vsUnstick(pl)` | ✅ tests/resume_unstick.test.js; not yet seen on Alex's phone |
 | Bots' brain, step A | `Wits`, `WITS`, `pl.wits`, `Wits.look/loot/frontier/pickup`, `applyPowerupOther`: the Hunter Mode prey and the versus bots see, remember, fetch and take things, and explore unseen floor | ✅ tests/prey_ai.test.js; not yet played by a person |
 | Game pace | `SETTINGS.pace` fixed at 0.75, `loop` passes `sdt`, projectile step, swing and charge waits; one number for the whole world in every mode | ✅ tests/game_pace.test.js; chosen by feel on a phone |
@@ -2592,7 +2592,7 @@ Status: **built 18 Dec 2026** (branch explosions-fullscreen, `tests/explosions_f
 
 *Hornfall: colourblind mode*
 
-Status: **built 20 Dec 2026**, both parts (`tests/colourblind.test.js`). Part 1, branch `colourblind-table`: the colour table, the setting and the test. Part 2, branch `colourblind-shapes`: the shapes and the Minotaur badge. Not yet seen by a colourblind person, and not yet on a phone. Designed 19 Dec 2026. (Alex: "a colorblind mode that changes colors across the board for the two types that are most common".)
+Status: **built 20 Dec 2026**, both parts (`tests/colourblind.test.js`). Part 1, branch `colourblind-table`: the colour table, the setting and the test. Part 2, branch `colourblind-shapes`: the shapes. The Minotaur badge was built and taken out the same day (Alex: not needed). Not yet seen by a colourblind person, and not yet on a phone. Designed 19 Dec 2026. (Alex: "a colorblind mode that changes colors across the board for the two types that are most common".)
 
 #### What it is and why
 
@@ -2689,7 +2689,7 @@ Alex said yes to the design on 19 Dec and "go" on 20 Dec. The three decisions we
 | Classic, Bruiser, Scout, Blind One, Tactician (name) | red, orange, blue, green, orange | rose, orange, blue, white, grey | red, orange, blue, white, violet |
 
 - **Danger is rose, not orange.** The design said vivid orange. To red-green sight an orange sits 14 to 19 from the gold lettering and the gold piles (CIE Lab distance; the bar is 25), so a warning would read as gold. Rose stays 30 or more from gold, the lettering, the floor and the blue of safe.
-- **The Tactician keeps the Classic's glow in every mode**, as it does in NORMAL: it is meant to pass for a Classic. Only its name differs. A cog badge in part 2 would give it away at a glance; that is a question for Alex before part 2.
+- **The Tactician keeps the Classic's glow in every mode**, as it does in NORMAL: it is meant to pass for a Classic. Only its name differs. (In the end no kind got a badge: see part 2.)
 - **Blue-yellow safe changes little**, as section 1 foretold: only the Blind One's name (green sat 26 from the Scout's blue), the Tactician's name and the solved green.
 - **Not moved, on purpose:** gold and the lettering (they pass the test as they are in every mode); stun (it is yellow here, not blue, and has its stars); trap tells (already orange and moving); the hiding panel and the interact button (words say what they are); menu buttons such as DELETE (the word says it). Versus has no side colours to change: the sides are the sprites.
 
@@ -2697,21 +2697,20 @@ Alex said yes to the design on 19 Dec and "go" on 20 Dec. The three decisions we
 
 #### As built: part 2, shapes (20 Dec 2026)
 
-Colour is no longer the only signal for the four things section 3 named. The first three are on for everyone, in every colour mode; the badge shows only in a colourblind mode.
+Colour is no longer the only signal for the exit, mines and health. All three are on for everyone, in every colour mode.
 
 - **The exit** has an arched doorway drawn round its tile whenever it is in sight (`doorMark`), in the exit's colour, or amber while it is sealed. The EXIT word, the arrow, SEALED and the lock are as before.
 - **Mines.** A Minotaur's mine has a cross over its core; a player's own mine has a ring (`mineMark`). Each mark is a bright line over a dark one, so it holds on any floor. A hidden mine of a player's keeps its faint dot and gets no mark. There is no tick for a defused mine: a defused mine is taken off the floor, so there is nothing to mark.
 - **Health** is hearts: full, half (the left half filled) and hollow. The shape is a mask on the same three classes (`hpip`, `hpip half`, `hpip empty`), so the colour still comes from the colour mode, and the glow moved to the row (`#healthWrap`). The hearts are 15 pixels; the dots were 12.
-- **The kind badge** (`kindBadgeFor`, `kindBadge`): a small dark disc with a ring and a sign in the kind's colour, over the Minotaur's head above its name. Horns for a Classic, a solid block for a Bruiser (the fist), an arrow for a Scout, a dot with two rings of sound for a Blind One (it hunts by hearing). In NORMAL there is none, so the Minotaurs stay unlabelled there.
-- **The Tactician has no badge** (Alex, 20 Dec 2026). It keeps the Classic's glow, and its name is still over its head as it always was, in orange in NORMAL, so a player who reads the name knows what it is.
+- **No Minotaur badge** (Alex, 20 Dec 2026). The badge of section 3 was built (horns, a block, an arrow, sound rings, in a colourblind mode only) and removed before it was merged: the kinds already differ in shape and size, and every kind but the Classic has its name over its head. In a colourblind mode the kinds still take the mode's colours for the glow and the name.
 - The hint disc keeps its dashed edge. Versus has no side colours, so there was no outline to add.
 
-Tests: two more in `tests/colourblind.test.js` (11 in all): the badge per kind and per mode, and that the doorway, the mine marks and the hearts are in the drawing code for every mode.
+Tests: two more in `tests/colourblind.test.js` (11 in all): that no badge code is left and the names are still drawn, and that the doorway, the mine marks and the hearts are in the drawing code for every mode.
 
 #### Not built or open
 
 - Not seen by a colourblind person. The simulations are a model of sight, not the thing itself.
-- Not yet seen on a phone: the heart size in the status bar, and whether the badge is big enough to read on a small screen (`T*0.26`).
+- Not yet seen on a phone: the heart size in the status bar.
 - Any colour drawn in later that means danger or safety should go through `cbc` with one of the names; the test only knows the names in the table.
 
 ### MINOTAUR_MOVE_DESIGN
@@ -4854,7 +4853,7 @@ The machinery for dungeon trap rooms is in (`registerTrapKind`, `stampTrapRooms`
 - A pickaxe dig needs a full stamina bar and empties it. Two digs, then the pickaxe rests 60 s. The chip shows the charges and the countdown. Chapter `PICKAXE_DESIGN`. Test: `tests/pickaxe_limit.test.js`.
 
 #### Colourblind mode, part 2: shapes (20 Dec 2026)
-- For everyone: the exit has a doorway round its tile, a Minotaur's mine has a cross and a player's a ring, and health is hearts (full, half, hollow). In a colourblind mode each Minotaur kind wears a small badge over its head (horns, block, arrow, sound rings); the Tactician has none. Chapter `COLOURBLIND_DESIGN`. Test: `tests/colourblind.test.js`.
+- For everyone: the exit has a doorway round its tile, a Minotaur's mine has a cross and a player's a ring, and health is hearts (full, half, hollow). The Minotaurs get no badge (Alex: the kinds look different enough). Chapter `COLOURBLIND_DESIGN`. Test: `tests/colourblind.test.js`.
 
 #### Colourblind mode, part 1 (20 Dec 2026)
 - SETTINGS, GAME, COLOURS: NORMAL, RED-GREEN SAFE or BLUE-YELLOW SAFE. Every colour that means something (health, danger, the exit, mines, arrows, stamina, solved puzzle marks, each Minotaur kind) comes from one table with a value per mode; NORMAL is unchanged. The values are held apart by a sight simulation test. Shapes and badges are part 2. Chapter `COLOURBLIND_DESIGN`. Test: `tests/colourblind.test.js`.

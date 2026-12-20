@@ -93,22 +93,15 @@ test('colours: the meaning colours are no longer written by hand where they are 
 });
 
 // ── Part 2: shape as well as colour ──
-test('shapes: a kind badge shows only in a colourblind mode, each kind has its own, and the Tactician has none', () => {
-  const g = game();
-  for (const k of ['classic', 'bruiser', 'scout', 'blind', 'tactician']) assertEq(g.eval('kindBadgeFor(VARIANTS.' + k + ')'), null); // NORMAL: the Minotaurs stay unlabelled
-  for (const m of ['rg', 'by']) { const h = game({ colours: m });
-    const got = ['classic', 'bruiser', 'scout', 'blind'].map(k => h.eval('kindBadgeFor(VARIANTS.' + k + ')'));
-    assertEq(got.join(), 'horns,fist,arrow,ear'); assertEq(new Set(got).size, 4);
-    assertEq(h.eval('kindBadgeFor(VARIANTS.tactician)'), null); // it is meant to pass for a Classic
-    assertEq(h.eval('kindBadgeFor(null)'), null); }
-  for (const s of ['horns', 'fist', 'arrow', 'ear']) assert(SRC.includes("shape==='" + s + "'"), 'kindBadge draws ' + s);
-  assert(/kindBadge\(bs,/.test(SRC), 'drawn where the Minotaur is drawn');
+test('shapes: the Minotaurs wear no badge in any mode (Alex, 20 Dec 2026): the sprites and the names tell the kinds apart', () => {
+  assert(!/kindBadge|KIND_BADGE/.test(SRC), 'no badge code');
+  assert(/ctx\.fillText\(E\.vDef\.name,/.test(SRC), 'the name over each kind but the Classic is still drawn');
 });
 
 test('shapes: the exit has a doorway, a mine has a cross or a ring, and health is hearts, for everyone', () => {
   const g = game();
-  assertEq(g.eval('typeof doorMark+typeof mineMark+typeof kindBadge'), 'functionfunctionfunction');
-  g.eval("doorMark(10,10,'#fff'); mineMark(10,10,true,'#fff'); mineMark(10,10,false,'#fff'); for(const s of ['horns','fist','arrow','ear']) kindBadge(s,10,10,6,'#fff');"); // none of them throws
+  assertEq(g.eval('typeof doorMark+typeof mineMark'), 'functionfunction');
+  g.eval("doorMark(10,10,'#fff'); mineMark(10,10,true,'#fff'); mineMark(10,10,false,'#fff');"); // none of them throws
   const exit = SRC.slice(SRC.indexOf('function drawExit(){'), SRC.indexOf('function drawItems(){'));
   assert(/if\(revealed\)\{\s*doorMark\(/.test(exit), 'the doorway is drawn whenever the exit is in sight, sealed or not, in every colour mode');
   assert(!/colMode\(\)/.test(exit), 'not only in a colourblind mode');
