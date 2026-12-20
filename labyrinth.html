@@ -3841,6 +3841,7 @@ function cmdNum(v){ return (typeof v==='number'&&isFinite(v))?v:undefined; }
 function cmdApply(c){
   if(!c||CMD_TYPES.indexOf(c.type)<0) return false;
   const a=cmdActor(c.seat|0); if(!a) return false;
+  if(!a.local&&a.mem&&a.mem.bot) return false; // a seat a bot holds takes no records
   const was=Cmd.quiet; Cmd.quiet=!a.local; // what is said on screen is for the one who did it
   try{ return cmdDo(a,c); } finally { Cmd.quiet=was; }
 }
@@ -4044,7 +4045,7 @@ function vsAdvSees(pl,E){
 function vsViewFor(seat){
   if(!(vsMode&&VS)) return null;
   const a=cmdActor(seat|0); if(!a) return null;
-  const team=(seat>>2)&1, side=(phase==='PLAY'||VS.round>0)&&team===VS.advTeam?'adv':'mino';
+  const team=(seat>>2)&1, side=phase==='PLAY'?(team===VS.advTeam?'adv':'mino'):vsNextSide(team); // at the stop: the side he plays next
   const v={seat:seat|0,team:team,side:side,phase:phase,round:VS.round,rounds:VS.rounds,sides:VS.sides,t:Math.round(VS.t||0),total:VS.total.slice(),
     gold:a.mem.gold,seats:vsSeats(),exit:null,disc:null,key:null,mates:[],foes:[],pings:[],self:null};
   if(phase!=='PLAY') return v;
@@ -14027,10 +14028,10 @@ function projBlocked(pr,pc,gr,gc){
 }
 // The Minotaur a player's shot at (x,y) touches: any of the 4 body tiles of the 2x2 footprint
 function projEnemyAt(x,y){
-  const half=T*0.5, hitR=T*0.72; // per-tile hit radius, generous to feel fair
+  const hitR=T*0.72; // per-tile hit radius, generous to feel fair
   for(const E of enemies){
     if(!E.alive||E.stunned) continue;
-    for(const br of [-half,half]) for(const bc of [-half,half]){
+    for(const br of [-T,0]) for(const bc of [-T,0]){ // the middles of its four squares: (E.rx, E.ry) is the middle of the bottom right one
       const dx=x-(E.rx+bc), dy=y-(E.ry+br);
       if(dx*dx+dy*dy<hitR*hitR) return E;
     }
@@ -14176,7 +14177,7 @@ function advFire(aimAng){
     }
   } else {
     const ne=nearestEnemy();
-    const dist=ne?md(P.r,P.c,ne.r,ne.c):999;
+    const dist=ne?bodyDist(ne,P.r,P.c):999; // to the nearest of its four squares, so his reach is the same from every side
     if(dist<=Math.ceil(w.range)){
       pxAttack(Math.atan2(ne.r-P.r,ne.c-P.c)); // swing at the one he hits
       playSoundAt(weaponSwingSound(w),0.75,0.08,P.r,P.c);
@@ -14331,11 +14332,13 @@ function removePlayerWeapon(){
   if(isMe()) updateHUD();
 }
 
+// How many steps from a tile to the nearest of a Minotaur's four squares (its place in the code is the bottom right one)
+function bodyDist(E,r,c){ return Math.max(0,E.r-1-r,r-E.r)+Math.max(0,E.c-1-c,c-E.c); }
 function nearestEnemy(){
   let best=null,bestD=Infinity;
   for(const e of enemies){
     if(!e.alive) continue;
-    const d=Math.hypot(e.rx-P.rx,e.ry-P.ry);
+    const d=Math.hypot(e.rx-T*0.5-P.rx,e.ry-T*0.5-P.ry); // to the middle of its body
     if(d<bestD){bestD=d;best=e;}
   }
   return best;

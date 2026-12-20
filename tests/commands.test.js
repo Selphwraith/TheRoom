@@ -16,7 +16,7 @@ function solo(seed) { const g = createGame({ seed }); g.eval('initGame(); phase=
 function vsMino(seed) {
   const g = createGame({ seed }); g.eval('gold=77; totalRuns=3; tier=1; score=5; vsStart({})');
   g.eval('vsNextRound()'); g.eval('players.forEach(p=>{ p.alive=false; p.out=true; p.lost=true; });'); g.tick(16); g.eval('vsNextRound()');
-  g.eval('var E=VS.myMino; VS.t=VS_HEAD_MS+1; var E2=enemies.find(e=>e.vs===VS.teams[0].m[1]);' + tap);
+  g.eval('var E=VS.myMino; VS.t=VS_HEAD_MS+1; var E2=enemies.find(e=>e.vs===VS.teams[0].m[1]); VS.teams[0].m[1].bot=false;' + tap); // (seat 1 is a person for these tests: a bot's seat takes no records)
   return g;
 }
 
@@ -96,7 +96,7 @@ test('commands, versus: the merchant serves any seat from its own purse, only at
   const g = createGame({ seed: 5007 }); g.eval('gold=77; totalRuns=3; tier=1; score=5; vsStart({});' + tap);
   assertEq(g.eval('phase'), 'VS');
   const mine = g.eval('VS.teams[0].m[0].gold'), shown = g.eval('gold');
-  g.eval('VS.teams[0].m[1].perks={}; VS.teams[0].m[1].gold=400;');
+  g.eval('VS.teams[0].m[1].perks={}; VS.teams[0].m[1].gold=400; VS.teams[0].m[1].bot=false; VS.teams[1].m[0].bot=false;'); // people in seats 1 and 4
   assertEq(g.eval('cmdApply({seat:1,type:"buy",id:"extraHP"})'), true);
   assert(g.eval('VS.teams[0].m[1].perks.extraHP===true&&VS.teams[0].m[1].gold<400'), 'seat 1 paid and has it');
   assertEq(g.eval('VS.teams[0].m[0].gold'), mine, 'my purse is untouched'); assertEq(g.eval('gold'), shown, 'and the gold on my screen');
@@ -107,13 +107,13 @@ test('commands, versus: the merchant serves any seat from its own purse, only at
   g.eval('VS.teams[1].m[0].abil={}; VS.teams[1].m[0].gold=400;');
   assertEq(g.eval('cmdApply({seat:4,type:"buy",id:"rush"})'), true); assert(g.eval('VS.teams[1].m[0].abil.rush===true'));
   assertEq(g.eval('cmdApply({seat:4,type:"buy",id:"extraHP"})'), false, 'an adventurer\'s perk is not sold to a Minotaur');
-  g.eval('cmd("ready")'); assertEq(g.eval('phase'), 'PLAY', 'ready starts the round');
+  g.eval('VS.teams[0].m[1].bot=true; VS.teams[1].m[0].bot=true; cmd("ready")'); assertEq(g.eval('phase'), 'PLAY', 'ready starts the round');
   assertEq(g.eval('cmdApply({seat:1,type:"buy",id:"startSpeed"})'), false, 'no buying in the maze');
 });
 
 test('commands, versus: another seat\'s adventurer walks, runs and chooses a weapon by record', () => {
   const g = createGame({ seed: 5008 }); g.eval('gold=77; totalRuns=3; tier=1; score=5; vsStart({}); vsNextRound(); VS.t=VS_HEAD_MS+1;' + tap);
-  g.eval(HALL + 'enemies.forEach(e=>{ e.stunned=true; e.stunTimer=9e9; }); var B=players.find(p=>p.vs===VS.teams[0].m[1]); B.bot=false;' + SET('B', 16, 20) + SET('P', 12, 12));
+  g.eval(HALL + 'enemies.forEach(e=>{ e.stunned=true; e.stunTimer=9e9; }); var B=players.find(p=>p.vs===VS.teams[0].m[1]); B.bot=false; B.vs.bot=false;' + SET('B', 16, 20) + SET('P', 12, 12));
   const x0 = g.eval('B.rx');
   g.eval('cmdApply({seat:1,type:"move",x:1,y:0,run:true})');
   for (let i = 0; i < 30; i++) g.tick(16);
@@ -128,7 +128,7 @@ test('commands, versus: another seat\'s adventurer walks, runs and chooses a wea
 // versus round 1: this device is an adventurer (seat 0, P); B is seat 1, made a person; the Minotaurs stand stunned far off
 function coop(seed) {
   const g = createGame({ seed }); g.eval('gold=77; totalRuns=3; tier=1; score=5; vsStart({}); vsNextRound(); VS.t=VS_HEAD_MS+1;' + tap);
-  g.eval(HALL + 'enemies.forEach((e,i)=>{ e.stunned=true; e.stunTimer=9e9; e.r=30+i*3; e.c=60; e.rx=tx(60); e.ry=ty(30+i*3); }); traps=[]; var B=players.find(p=>p.vs===VS.teams[0].m[1]); B.bot=false; B.perks={};' + SET('B', 16, 20) + SET('P', 12, 12) +
+  g.eval(HALL + 'enemies.forEach((e,i)=>{ e.stunned=true; e.stunTimer=9e9; e.r=30+i*3; e.c=60; e.rx=tx(60); e.ry=ty(30+i*3); }); traps=[]; var B=players.find(p=>p.vs===VS.teams[0].m[1]); B.bot=false; B.vs.bot=false; B.perks={};' + SET('B', 16, 20) + SET('P', 12, 12) +
     'B.dir="right"; B.dir8="right"; B.weapons=[]; B.hotbar=[null,null,null,null,null]; B.activeWeapon=null; globalThis.arm=function(t){ const w={r:-1,c:-1,type:t,def:WEAPONS[t]}; B.weapons.push(w); for(let i=0;i<5;i++) if(!B.hotbar[i]){ B.hotbar[i]=w; break; } B.activeWeapon=w; return w; };' +
     'var _toasts=0,_st=showToast; showToast=function(m,d){ if(!Cmd.quiet) _toasts++; return _st(m,d); }; var _hud=0,_uh=updateHUD; updateHUD=function(){ _hud++; return _uh(); };');
   g.tick(16); g.eval('_toasts=0; _hud=0;' + SET('B', 16, 20)); // (the round's own THE MINOTAURS ARE LOOSE is said first)
@@ -212,4 +212,14 @@ test('commands R1b: a bot\'s seat, or one who is caught, does nothing by record'
   assertEq(g.eval('cmdApply({seat:1,type:"fire",ang:0})'), false); assertEq(g.eval('projectiles.length'), 0);
   g.eval('B.bot=false; B.out=true;'); assertEq(g.eval('cmdApply({seat:1,type:"fire",ang:0})'), false, 'out of the round');
   assertEq(g.eval('cmdApply({seat:1,type:"interact"})'), false);
+});
+
+test('commands: a seat a bot holds takes no records at all, in the maze or at the merchant', () => {
+  const g = createGame({ seed: 5201 }); g.eval('gold=77; totalRuns=3; tier=1; score=5; vsStart({});');
+  const gold = g.eval('VS.teams[0].m[1].gold');
+  assertEq(g.eval('cmdApply({seat:1,type:"buy",id:"extraHP"})'), false); assertEq(g.eval('VS.teams[0].m[1].gold'), gold, 'nobody shops for a bot');
+  assertEq(g.eval('cmdApply({seat:4,type:"pickKind",kind:"classic"})'), false);
+  g.eval('vsNextRound(); VS.t=VS_HEAD_MS+1;');
+  for (const t of JSON.parse(g.eval('JSON.stringify(CMD_TYPES)'))) assertEq(g.eval(`cmdApply({seat:5,type:"${t}",x:1,y:0,id:"charge",i:0,w:0,r:5,c:5})`), false, t);
+  assert(g.eval('!enemies.find(e=>e.vs===VS.teams[1].m[1]).input'), 'not even its stick');
 });
