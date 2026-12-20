@@ -64,7 +64,9 @@ test('seats: the round starts when every person at the stop is ready; a bot\'s s
 
 test('seats: a person takes a bot\'s seat at the stop only, one seat each; one who leaves is a bot at once, in the maze too', () => {
   const g = start(6008, { seats: ['me'], sides: 'swap' });
+  assert(g.eval('VS.teams[0].m[1].gold<VS_GOLD_START&&Object.keys(VS.teams[0].m[1].perks).length>0'), 'the bot in seat 1 has shopped');
   assertEq(g.eval('seatTake(1,"ann","Ann")'), true); assertEq(g.eval('VS.teams[0].m[1].bot+"/"+VS.teams[0].m[1].name'), 'false/Ann');
+  assertEq(g.eval('VS.teams[0].m[1].gold+"/"+Object.keys(VS.teams[0].m[1].perks).length'), g.eval('VS_GOLD_START')+'/0', 'she gets the full purse back, with nothing chosen for her');
   assertEq(g.eval('seatTake(2,"ann","Ann")'), false, 'she has a seat'); assertEq(g.eval('seatTake(1,"bob","Bob")'), false, 'taken');
   assertEq(g.eval('seatTake(0,"bob","Bob")'), false, 'mine'); assertEq(g.eval('seatTake(4,"bob","Bob")'), true);
   g.eval('cmd("ready"); cmdApply({seat:1,type:"ready"}); cmdApply({seat:4,type:"ready"});'); assertEq(g.eval('phase'), 'PLAY');

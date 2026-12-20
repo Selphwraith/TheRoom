@@ -406,7 +406,7 @@ test('versus: the exit is always sealed, and the one key lies a long walk from t
 });
 
 test('versus: without the key nobody leaves; one adventurer taking it opens the exit for the team, caught or not', () => {
-  const g = match(654); g.eval('vsNextRound()');
+  const g = match(656); g.eval('vsNextRound()');
   g.eval('for(const e of enemies){ e.stunned=true; e.stunTimer=9e9; }');
   g.eval('usePlayer(ME); var N=[[0,1],[0,-1],[1,0],[-1,0]].find(v=>pwk(EXIT.r+v[0],EXIT.c+v[1])); ME.r=EXIT.r+N[0]; ME.c=EXIT.c+N[1]; ME.rx=tx(ME.c); ME.ry=ty(ME.r); JOY.active=true; JOY.dx=-N[1]; JOY.dy=-N[0]; for(let i=0;i<80;i++) movePlayer(16); JOY.active=false;');
   assert(g.eval('ME.r===EXIT.r&&ME.c===EXIT.c'), 'I stand on the exit');
