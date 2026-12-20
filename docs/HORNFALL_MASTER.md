@@ -3218,14 +3218,23 @@ R1 to R3 change no player-facing behaviour and can be done and played for weeks 
 - **No chat in the first version**, only preset pings: free text brings reporting and moderation duties from the stores.
 - A host who cheats is accepted for friends and codes only (see "How it is built"): no ranked play and no leaderboard until a server decides what is true.
 
-##### Questions for Alex
+##### Alex's answers (20 Dec 2026)
 
-1. Is it right to ship 1.0 offline and add online later? (recommended)
-2. Should the first online release be humans against bots, with full 4 v 4 after? (recommended)
-3. Should phone and PC players be able to share a match? (recommended: yes, one relay for all)
-4. Should the lobby be the seat board above, with CO-OP, PACK and VERSUS only as labels? (recommended)
-5. Should SIDES default to SWAP with people on both rows and STAY with people on one row? (recommended)
-6. Should R1 start after the bug and balance check, or before? (recommended after: R1 touches every input path, so it should start from a quiet, tested game)
+1. **Ship 1.0 offline, online comes as an update:** yes.
+2. **Crossplay between phone and PC:** yes, with one relay for all. Alex's worry: aiming and facing the right way are hard on a phone, so versus against a mouse needs **aim assist** (see below).
+3. **The lobby is the seat board** with CO-OP, PACK and VERSUS only as labels: agreed.
+4. **SIDES default** (SWAP when both rows hold people, STAY when only one does): "Not sure, your suggestion works", so it is the default.
+5. **R1 starts before the bug and balance check.** R1 to R3 change no behaviour, and the bug and balance check is then done on the new command and seat code, so it also catches anything R1 broke. The check is a Fable job and so are R1 to R3, so they can follow one another in the same sitting.
+
+##### Design: aim and facing help on a phone (Alex, 20 Dec 2026; design only)
+
+Crossplay puts a thumb against a mouse. The problem has two halves, and the answer must not tell a player what he cannot see (the same rule as the aim line, chapter `AIMING`).
+
+- **Facing.** A phone has one stick, so a figure faces the way it last walked and cannot turn without stepping. Idea: **tap FIRE (or SWING) turns to the nearest target that can be seen and is in reach, then acts.** With no such target it acts the way it faces, as today. A target is chosen only from what the player is allowed to see (a Minotaur he can see, or an adventurer inside the notice distance), so it never reveals anything.
+- **Aim.** The drag-to-aim already gives any angle (chapter `AIMING`). Add **a soft pull**: a shot that would miss by less than a few degrees a target that can be seen is bent onto it. The pull is small and the same for everyone who turns it on.
+- **A Minotaur's swing.** A swing hits only inside 60 degrees of the way it faces (`minoStrike`), which a thumb on a stick can easily miss. Touch players get the turn-to-nearest on SWING and charge; a mouse player already aims.
+- **Setting:** AIM HELP: OFF / LOW / HIGH, one switch for the facing turn and the pull. The default is LOW on a touch screen and OFF with a mouse and keyboard, and it is shown in the roster so nobody is surprised. In versus it is the same strength for both sides' touch players, and a lobby setting can switch it off for a match (for people who want a strict fight).
+- **To check first:** on a phone, which of these felt wrong, the bow, the Minotaur swing or the charge? The answer decides what is built first. It is a small job (Sonnet) for the bow and the swing, and it can be built before any of the network work.
 
 #### Next
 
