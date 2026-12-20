@@ -508,6 +508,7 @@ enemies) · Aegis rare (30%/run): +1 HP + haste ✅.
 | Hunter exit never found | `HUNT_EXIT.FINDS` | ✅ tests/hunter_balance.test.js |
 | Weapon sounds by kind | `weaponFireSound`, `weaponSwingSound`, `crossbow_fire`, `knife_swing` | ✅ tests/weapon_sounds.test.js; not heard by me |
 | Bundled fonts | `fonts/`, the `@font-face` rules in `labyrinth.html`, `scripts/build-www.js` | ✅ tests/fonts.test.js; checked in a browser with no outside request |
+| Snapshots and the net (online groundwork, R3) | `Net`, `netHost`, `netJoin`, `netLeave`, `netIn`, `netTick`, `netSnapshot`, `netClientApply`, `netClientFrame`, `netClientCmd`, `netDrop`, `NET_PROTO`, `VS.deal`, `VS.grid0`, `mem.shopGold` | ✅ tests/net.test.js over tests/netloop.js; three linked browser pages looked at |
 | Check of 20 Dec 2026: arrow hit area, blade reach | `projEnemyAt`, `bodyDist`, `nearestEnemy` | ✅ tests/audit_dec20.test.js |
 | Seats, SIDES and views (online groundwork, R2) | `vsStart({seats,names,sides})`, `vsMe`, `vsMyTeam`, `vsSeats`, `seatTake`, `seatLeave`, `vsAdvTeamOf`, `vsSidesDefault`, `vsViewFor`, `vsAdvSees`, `VS.notes`, `mem.ready` | ✅ tests/seats.test.js; the title menu's versus run in a real browser |
 | DEVOURED screen: its buttons, the fade, the music | `btnDeathAch`, `btnDeathLb`, `silenceRunSounds(cut, fadeSec)`, `DEATH_FADE_S`, `deathMusic` | ✅ tests/devoured.test.js; buttons tapped and clicked in a real browser; the sound not heard by a person yet |
@@ -3224,7 +3225,8 @@ Finding eight people at once is hard for a small game. Because bots fill every s
 | R1 | Commands: every action a person takes goes through one door. **Built 20 Dec 2026** (see "As built: step R1") | Fable |
 | R1b | An adventurer in another seat: fire, interact, the held actions (dig, defuse, hide, open), the backpack. **Built 20 Dec 2026** (see "As built: step R1b") | Fable |
 | R2 | Seats and controllers; team views; the merchant for any seat; the SIDES setting. **Built 20 Dec 2026** (see "As built: step R2") | Fable |
-| R3 | Snapshots, plus the loopback `Net` and a test of two games agreeing through a bad connection | Fable |
+| R3 | Snapshots, plus the loopback `Net` and a test of two games agreeing through a bad connection. **Built 20 Dec 2026** (see "As built: step R3") | Fable |
+| R3b | What a joined device does not show yet: trap rooms' moving parts, sounds, other figures' walk and attack motions, toasts, moving its own figure at once | Fable |
 | R4 | The relay and room codes; one human a side; drop-out to a bot | Fable |
 | R5 | The seat board lobby (co-op, pack, versus, any mix up to eight people), ready check, spectating a teammate, quick pings | Fable |
 
@@ -3298,6 +3300,22 @@ Tests: `tests/seats.test.js` (10). The versus on the title menu (one person, sev
 - **The Seeing Stone for another seat** is his own (`pl._seeMs`, run down in `otherHoldTick`): it is spent from his pack and changes his view, not this screen.
 - **Honest limits.** This screen is still drawn the old way, not from `vsViewFor`; the two use the same rules (`vsSeesFor`, the exit find) but an adventurer's view is a rule of thumb (the light's radius and a line of sight), not the fog picture itself, and it does not yet carry items, traps, the map he has explored or sounds. Those come with the snapshots (R3). There is no lobby screen: the seat board is data and functions only (R5). Gold another person's adventurer picks up in the maze goes where a bot's does.
 
+#### As built: step R3, snapshots and the pretend network (branch `snapshots-r3`, 20 Dec 2026)
+
+Tests: `tests/net.test.js` (9), run over `tests/netloop.js`, a pretend network that joins a hosting game and joined games in one process and can add delay, jitter and lost messages from a seeded dice. Also run for real: three browser pages (a host, an adventurer on a PC sized page, a Minotaur on a phone sized touch page) passed messages by hand and stayed in step, and both joined pages drew their own side. Nothing on the title menu has changed and nothing here can be reached from a button yet.
+
+- **Who does what.** `netHost()` makes this device the host: it runs the whole game as before. `netJoin(name, seat)` makes it a joined device: its own game does not run at all (`update` hands over to `netClientFrame`), every record it makes goes to the host (`cmdSend` hands it to `netClientCmd`), and it shows what the host says.
+- **The messages** are plain JSON text: `hello` (with `NET_PROTO` and the game version), `welcome` (the seat), `no` (why: `version`, `round`, `full`, `nomatch`), `cmd` (a numbered record), `hb` (still here), `snap` (a numbered picture, and the number of the last record the host has), `bye`. How the text travels is not this code's business: whatever carries it takes `Net.out` and hands arrivals to `netIn(from, data)`. Step R4 puts a web socket there.
+- **Joining.** A `hello` at a merchant stop is given the seat asked for, or the first bot's seat (`seatTake`); in the middle of a round it is told `round` and asks again until the stop; another version is told `version` and stops asking. **A bot's shopping is undone when a person takes its seat** (`mem.shopGold`): he gets the full purse and chooses for himself.
+- **The same maze from a seed.** `vsStartRound` now seeds each deal (`_rand = mulberry32(seed)`, as the Daily does) and keeps `VS.deal = {seed, perks, round}`; the joined device builds the identical maze, trap rooms and all, with its own `initGame`. Walls dug or fallen since are sent as `cuts` against the maze as dealt (`VS.grid0`). The maze itself is never sent.
+- **A snapshot** (`netSnapshot(seat)`, about 15 a second, `NET_SNAP_MS`) is `vsViewFor(seat)` plus what is needed to draw: the deal, the cuts, his own purse and purchases, and near him the items, mines and arrows in flight; for an adventurer his weapons and bar. Nothing beyond what the seat may know: **no message to a Minotaur's device ever carries the exit** (a test reads every one), and its game holds the exit as off the map.
+- **Showing it** (`netClientApply`): the seat board, scores and the stop (the ordinary merchant screen, whose buttons already make records); in a round the figures the picture names, glided toward where the last picture put them (`netClientFrame`, which also keeps the camera, the fog and this device's own walk cycle going).
+- **A bad line.** Pictures are whole, so a lost one is replaced by the next and an old one is dropped. Records are numbered: the joined device sends again what the host has not said it has (`NET_RESEND_MS`), and the host carries each out once, in order. Tested with 120 ms delay, 90 ms jitter and three messages in ten lost: two shots were two shots, and her screen ended where the host had her.
+- **Whose seat.** The host stamps every record with the sender's own seat, whatever seat it names (the gap noted in the check below is closed).
+- **Leaving.** `bye`, or eight seconds of silence (`NET_LOST_MS`): a bot has the seat (`netDrop`, `seatLeave`). Leaving a match as a joined device restores this device's own game (`netLeave`).
+- **Tests that named mazes by seed** (`vs_rooms`, one each in `versus` and `bot_tools`) were moved to seeds that fit the new dealing; the rules they check did not change.
+- **Not built (R3b and later), said plainly:** a joined device does not yet show trap rooms' moving parts (doors, plates, blades, pits), hear any sound from the host's maze, see other figures' walk, attack or stun motions, or get the host's toasts; its own figure moves when the next picture arrives, not at once (no prediction), so it will feel a little behind on a slow line. A whole maze's layout can be worked out from the seed by someone who alters his copy of the game (the host is trusted among friends; a server is the cure). The seat board screen and HOST and JOIN buttons are step R5, the relay step R4.
+
 #### Check of 20 Dec 2026 (bugs and balance, branch `audit-dec20`)
 
 Asked for by Alex after steps R1, R1b and R2, "especially what we just made with regards to multiplayer". Tests: `tests/audit_dec20.test.js` (2), one more in `tests/commands.test.js`, one line more in `tests/seats.test.js`.
@@ -3317,7 +3335,7 @@ Asked for by Alex after steps R1, R1b and R2, "especially what we just made with
 
 **Known, not changed.**
 - A person's adventurer in another seat carries at most what a bot may (`WITS.MAX_WEAPONS`), and his score tallies for achievements are not kept (there is no profile for him on this device).
-- Who may send records for which seat is not checked yet: that belongs to the connection (step R4), where the host will stamp each record with the sender's own seat.
+- Who may send records for which seat was not checked then: it is since step R3, where the host stamps each record with the sender's own seat.
 
 **Balance: 200 rounds of bots against bots (seeds 201 to 250, after the fixes above were not yet in; they do not touch bots' own attacks).**
 
@@ -4248,7 +4266,10 @@ Needs: Node 22 or higher (Alex had 22.20.0), Git, Android Studio with the "Andro
 
 Until step 9 is done the phone app shows the Android status bar and the navigation buttons around the game.
 
-##### Bug and balance check (20 Dec 2026)
+##### Two devices in step (20 Dec 2026)
+- Groundwork, step R3: one game can host and others join. A joined game builds the same maze from the host's seed, sends only what its player does, and shows what the host tells its seat. It survives a bad line (lost and late messages). Tested with a pretend network and with three real browser pages. No button reaches it yet, and a joined screen does not yet show trap room parts, sounds or other figures' motions.
+
+#### Bug and balance check (20 Dec 2026)
 - Fixed: arrows were judged half a square off the Minotaur's body (they hit air to its right and below, and missed its top left). Fixed: a blade's reach was lopsided (too short from above and the left, too long from the right and below).
 - Online groundwork made safer: a bot's seat takes no records. Whole matches with people in the seats were fed thousands of random records with no crash.
 - Versus measured over 200 bot rounds: points are close (46% to 54%) but half the rounds end with nobody out. Numbers and suggestions are in `MULTIPLAYER_DESIGN`, "Check of 20 Dec 2026". Nothing was tuned.

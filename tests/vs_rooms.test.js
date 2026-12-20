@@ -2,7 +2,7 @@
 // vs_rooms.test.js: versus: the key lies in a trap room (MULTIPLAYER_DESIGN, "the key's room")
 const { createGame } = require('./env');
 const { test, assert, assertEq } = require('./t');
-const KINDS = { arrow_wall: [660, 662], pitfall: [661, 664], fire_vents: [669, 670] }; // seeds whose key room is of each kind
+const KINDS = { arrow_wall: [661, 662], pitfall: [660, 666], fire_vents: [663, 664] }; // seeds whose key room is of each kind
 function round(seed, opts) {
   const g = createGame({ seed }); g.eval('gold=77; totalRuns=3; tier=1; score=5; vsStart(' + JSON.stringify(opts || { auto: true }) + ')'); g.eval('vsNextRound()');
   g.eval('var K=VS.keyRoom, O=K&&vsRoomDoorOut(K), EN=K&&vsRoomEntry(K), KT=K&&vsRoomKeyTile(K); enemies.forEach(e=>{ e.stunned=true; e.stunTimer=9e9; }); VS.t=VS_HEAD_MS+1;');
@@ -88,7 +88,7 @@ test('rooms: with the key, a bot waits inside while a Minotaur it knows of stand
 });
 
 test('rooms: the Arrow Wall acts on whoever stands on the plate, and its arrow hurts whoever stands in the lane', () => {
-  const g = round(660, {}); assertEq(g.eval('K.kind'), 'arrow_wall');
+  const g = round(661, {}); assertEq(g.eval('K.kind'), 'arrow_wall');
   g.eval('players.forEach(p=>{ p.bot=false; p.hp=3; }); var A=players[1], C=players[2], PL=K.st.plates.find(p=>p.dc!==0)||K.st.plates[0];' + SET('A', 'PL.r', 'PL.c'));
   tick(g, 3); assert(g.eval('PL.t>=0'), 'another adventurer on a plate starts its tell');
   g.eval(SET('A', 'EN[0]', 'EN[1]') + 'var L=PL.dc?[PL.r,PL.dc>0?K.c1:K.c0]:[PL.dr>0?K.r1:K.r0,PL.c];' + SET('C', 'L[0]', 'L[1]'));
@@ -97,7 +97,7 @@ test('rooms: the Arrow Wall acts on whoever stands on the plate, and its arrow h
 });
 
 test('rooms: the Pitfall drops the one who stood on the hole, and holds only him while he climbs', () => {
-  const g = round(661, {}); assertEq(g.eval('K.kind'), 'pitfall');
+  const g = round(660, {}); assertEq(g.eval('K.kind'), 'pitfall');
   g.eval('players.forEach(p=>{ p.bot=false; p.hp=3; }); var A=players[1], H=K.st.tiles.find(t=>t.k===2); H.k=4;' + SET('A', 'H.r', 'H.c'));
   tick(g, 3);
   assertEq(g.eval('A.hp'), 2, 'he fell'); assert(g.eval('K.st.fall&&K.st.fall.who===A'), 'and it is he who climbs');
@@ -110,7 +110,7 @@ test('rooms: the Pitfall drops the one who stood on the hole, and holds only him
 });
 
 test('rooms: the Fire Vents burn whoever stands on a burning grate', () => {
-  const g = round(669, {}); assertEq(g.eval('K.kind'), 'fire_vents');
+  const g = round(663, {}); assertEq(g.eval('K.kind'), 'fire_vents');
   g.eval('players.forEach(p=>{ p.bot=false; p.hp=3; }); var A=players[1], V=K.st.vents[0];' + SET('A', 'V.r', 'V.c'));
   let hit = false; for (let i = 0; i < 400 && !hit; i++) { g.tick(16); g.eval(SET('A', 'V.r', 'V.c')); hit = g.eval('A.hp<3'); }
   assert(hit, 'burned'); assertEq(g.eval('ME.hp'), 3, 'only him');

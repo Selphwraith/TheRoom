@@ -1668,6 +1668,7 @@ let players=[], ME=null;
 function multiOn(){ return players.length>1; }
 function isMe(){ return players.length<=1||P===ME; } // is the adventurer being worked on the one on this screen?
 function playersSync(){ // single player: whatever P is, is the list (tests and old code replace P freely)
+  if(VS&&VS.client) return; // a joined device: the list is whatever the host's last picture held
   if(players.length<=1){ if(players[0]!==P) players=[P]; ME=P; }
 }
 function playerIn(pl){ return !!pl&&pl.alive&&!pl.out; } // still in the maze: not caught, not escaped
@@ -3835,6 +3836,7 @@ function cmd(type,data){ const c=Object.assign({},data||{}); c.seat=Cmd.me; c.ty
 function cmdSend(c){
   Cmd.count++; Cmd.last=c;
   for(const f of Cmd.taps){ try{ f(c); }catch(e){} }
+  if(Net.role==='client') return netClientCmd(c); // a joined device does nothing itself: the host carries it out
   return cmdApply(c);
 }
 function cmdNum(v){ return (typeof v==='number'&&isFinite(v))?v:undefined; }
@@ -4015,7 +4017,8 @@ function seatTake(seat,ctl,name){
   if(!(vsMode&&VS)||phase!=='VS'||!ctl||ctl==='me'||ctl==='bot') return false;
   const m=cmdMember(seat|0); if(!m||!m.bot||(seat|0)===Cmd.me) return false;
   if(VS.teams.some(t=>t.m.some(x=>x.ctl===ctl))) return false; // one seat a person
-  m.bot=false; m.ctl=String(ctl); m.name=String(name||('PLAYER '+((seat|0)+1))).slice(0,14); m.ready=false; m.bought=null;
+  if(typeof m.shopGold==='number'){ m.gold=m.shopGold; m.perks={}; m.abil={}; m.kind='classic'; } // the bot's shopping is undone: he spends his own gold his own way
+  m.shopGold=undefined; m.bot=false; m.ctl=String(ctl); m.name=String(name||('PLAYER '+((seat|0)+1))).slice(0,14); m.ready=false; m.bought=null;
   return true;
 }
 // A person leaves (or his connection drops): a bot has the seat at once, in the middle of a round too.
@@ -4071,6 +4074,215 @@ function vsViewFor(seat){
   }
   return v;
 }
+// ═══ SNAPSHOTS AND THE NET (docs/HORNFALL_MASTER.md (MULTIPLAYER_DESIGN), step R3) ═══
+// One device hosts: it runs the whole game. A joined device sends only its player's records (cmd) and shows what the
+// host tells its seat (vsViewFor, plus what is needed to draw). Messages are plain JSON text. How the text travels is
+// not this code's business: whatever carries it takes Net.out ({to, data}) and hands arrivals to netIn(from, data).
+// A lost message is survived: snapshots are whole (the next one replaces it), records are numbered and sent again
+// until the host says it has them, and the host carries each out once, in order.
+const NET_PROTO=1, NET_SNAP_MS=66, NET_RESEND_MS=250, NET_HB_MS=250, NET_LOST_MS=8000;
+const Net={role:null,out:[],conns:{},c:null,gridVer:1,cutsAt:0,cuts:[]};
+function netReset(){ Net.role=null; Net.out=[]; Net.conns={}; Net.c=null; }
+function netSend(to,msg){ Net.out.push({to:to,data:JSON.stringify(msg)}); }
+function netLoopOn(){ try{ if(typeof afId==='undefined'||!afId){ lastT=performance.now(); afId=requestAnimationFrame(loop); } }catch(e){} } // the frame loop carries netTick
+function netHost(){ netReset(); Net.role='host'; netLoopOn(); return true; }
+// ── the host ──
+function netHostHello(from,m){
+  if(m.proto!==NET_PROTO){ netSend(from,{t:'no',why:'version',proto:NET_PROTO,ver:GAME_VERSION}); return; } // an older or newer game: told to update
+  const had=Net.conns[from];
+  if(had){ netSend(from,{t:'welcome',seat:had.seat,proto:NET_PROTO}); return; } // (his welcome was lost: said again)
+  if(!(vsMode&&VS)){ netSend(from,{t:'no',why:'nomatch'}); return; }
+  if(phase!=='VS'){ netSend(from,{t:'no',why:'round'}); return; } // a seat is taken at a merchant stop only: he asks again
+  let seat=-1; const want=(typeof m.seat==='number')?(m.seat|0):-1;
+  if(want>=0&&seatTake(want,from,m.name)) seat=want;
+  else for(let i=0;i<8&&seat<0;i++){ const mm=cmdMember(i); if(mm&&mm.bot&&i!==Cmd.me&&seatTake(i,from,m.name)) seat=i; }
+  if(seat<0){ netSend(from,{t:'no',why:'full'}); return; }
+  Net.conns[from]={seat:seat,ack:0,n:0,at:0,mv:-1,seen:performance.now()};
+  netSend(from,{t:'welcome',seat:seat,proto:NET_PROTO});
+  try{ if(phase==='VS') vsStop(); }catch(e){}
+}
+function netDrop(from){ const k=Net.conns[from]; if(!k) return false; delete Net.conns[from]; seatLeave(k.seat); try{ if(phase==='VS') vsStop(); }catch(e){} return true; }
+function netHostIn(from,m){
+  if(m.t==='hello'){ netHostHello(from,m); return; }
+  const k=Net.conns[from]; if(!k) return;
+  k.seen=performance.now();
+  if(m.t==='bye'){ netDrop(from); return; }
+  if(typeof m.mv==='number') k.mv=m.mv; // which maze he has built
+  if(m.t==='cmd'&&m.c&&typeof m.seq==='number'){
+    if(m.seq!==k.ack+1) return; // one he has sent before, or one out of turn: he sends again what I have not said I have
+    k.ack=m.seq;
+    const c=Object.assign({},m.c); c.seat=k.seat; // whatever he wrote, a record acts only for his own seat
+    try{ cmdApply(c); }catch(e){ crashLog('netcmd',e&&e.message,e&&e.stack); }
+  }
+}
+// What a seat's device needs beyond what it may know: the deal (to build the maze), what has changed in it, and the
+// loose things near enough to be drawn.
+function netCuts(){
+  if(Net.cutsAt===Net.gridVer&&Net.cutsRound===VS.round) return Net.cuts;
+  const out=[], g0=VS.grid0||[];
+  for(let r=0;r<g0.length&&r<grid.length;r++){ const row=g0[r], now=grid[r]; for(let c=0;c<row.length;c++) if((row.charCodeAt(c)-48)!==now[c]) out.push([r,c,now[c]]); }
+  Net.cuts=out; Net.cutsAt=Net.gridVer; Net.cutsRound=VS.round; return out;
+}
+function netSnapshot(seat){
+  const v=vsViewFor(seat); if(!v) return null;
+  const a=cmdActor(seat), mem=a&&a.mem;
+  v.adv=VS.advTeam; v.mine=mem?{gold:mem.gold,perks:Object.assign({},mem.perks),abil:Object.assign({},mem.abil),kind:mem.kind}:null;
+  if(phase!=='PLAY'){ v.hist=VS.history; return v; }
+  v.deal=VS.deal||null; v.cuts=netCuts(); v.clockMs=VS_CLOCK_MS; v.head=VS_HEAD_MS;
+  const me=a.E||a.pl, near=(r,c,d)=>!!me&&Math.abs(r-me.r)+Math.abs(c-me.c)<=d, light=Math.ceil(vsViewLight())+2;
+  v.items=[]; v.traps=[]; v.shots=[];
+  if(v.side==='adv'){
+    for(const it of items) if(near(it.r,it.c,light)) v.items.push(it.type==='gold'?{r:it.r,c:it.c,type:'gold',amount:it.amount}:{r:it.r,c:it.c,type:it.type});
+    for(const pu of powerupItems) if(near(pu.r,pu.c,light)) v.items.push({r:pu.r,c:pu.c,type:pu.type,pu:1});
+    for(const t of traps) if(t.owner==='player'||near(t.r,t.c,light)) v.traps.push({r:t.r,c:t.c,owner:t.owner,hidden:!!t.hidden});
+    if(a.pl){ v.self.weapons=a.pl.weapons.map(w=>({type:w.type,left:w._shotsLeft,reload:Math.round(w._reloadTimer||0)})); v.self.bar=a.pl.hotbar.map(w=>w?a.pl.weapons.indexOf(w):-1); v.self.active=a.pl.weapons.indexOf(a.pl.activeWeapon); v.self.perks=Object.assign({},a.pl.perks); }
+  } else {
+    for(const t of traps) if(t.owner==='enemy'||(!t.hidden&&near(t.r,t.c,light))) v.traps.push({r:t.r,c:t.c,owner:t.owner,hidden:!!t.hidden});
+    if(a.E){ v.self.abil=Object.assign({},a.E.abil); v.self.mineAim=!!a.E._mineAim; v.self.mineReady=Math.max(0,Math.round((a.E._mineReady||0)-VS.t)); }
+  }
+  for(const pr of projectiles) if(me&&Math.hypot(pr.x-me.rx,pr.y-me.ry)<=light*T) v.shots.push({x:Math.round(pr.x),y:Math.round(pr.y),a:Math.round(pr.angle*1000)/1000,o:pr.owner,w:pr.def&&pr.def.type});
+  return v;
+}
+function netHostTick(now){
+  for(const id of Object.keys(Net.conns)){
+    const k=Net.conns[id];
+    if(now-k.seen>NET_LOST_MS){ netDrop(id); continue; } // not heard from: a bot has his seat
+    if(now-k.at<NET_SNAP_MS) continue;
+    k.at=now;
+    const v=netSnapshot(k.seat); if(!v) continue;
+    netSend(id,{t:'snap',n:++k.n,ack:k.ack,v:v});
+  }
+}
+// ── a joined device ──
+function netJoin(name,seat){
+  netReset(); Net.role='client';
+  Net.c={name:String(name||'PLAYER').slice(0,14),want:(typeof seat==='number')?seat:-1,seat:-1,seq:0,un:[],n:0,view:null,deal:null,figs:{},sentAt:0,hbAt:0,helloAt:0,refused:null,stick:null,stop:''};
+  netClientHello(); netLoopOn(); return true;
+}
+function netClientHello(){ const C=Net.c; C.helloAt=performance.now(); const m={t:'hello',proto:NET_PROTO,ver:GAME_VERSION,name:C.name}; if(C.want>=0) m.seat=C.want; netSend('host',m); }
+function netLeave(){ if(Net.role==='client'){ netSend('host',{t:'bye'}); const out=Net.out.slice(); const was=vsMode; netReset(); Net.out=out; if(was) try{ vsRestore(); }catch(e){} Net.out=out; } }
+function netClientCmd(c){
+  const C=Net.c; if(!C||C.seat<0) return false;
+  const rec=Object.assign({},c); delete rec.seat;
+  if(rec.type==='move'&&C.un.length&&C.un[C.un.length-1].c.type==='move'&&C.un[C.un.length-1].seq>C.sent){ C.un[C.un.length-1].c=rec; return true; } // a newer stick replaces one not sent yet
+  C.un.push({seq:++C.seq,c:rec}); return true;
+}
+function netClientIn(m){
+  const C=Net.c; if(!C) return;
+  if(m.t==='no'){ C.refused=m.why; if(m.why==='round') C.helloAt=performance.now(); return; }
+  if(m.t==='welcome'){ C.seat=m.seat|0; C.refused=null; Cmd.me=C.seat; return; }
+  if(m.t==='snap'&&m.v&&C.seat>=0){
+    if(m.n<=C.n) return; // an older picture than the one shown
+    C.n=m.n; C.heard=performance.now();
+    while(C.un.length&&C.un[0].seq<=m.ack) C.un.shift();
+    try{ netClientApply(m.v); }catch(e){ crashLog('netsnap',e&&e.message,e&&e.stack); }
+  }
+}
+function netClientTick(now){
+  const C=Net.c; if(!C) return;
+  if(C.seat<0){ if(now-C.helloAt>(C.refused==='round'?1500:NET_RESEND_MS*2)&&C.refused!=='version'&&C.refused!=='full') netClientHello(); return; }
+  if(C.un.length&&now-C.sentAt>=(C.un[C.un.length-1].seq>(C.sent||0)?0:NET_RESEND_MS)){ // new ones at once, old ones again after a wait
+    C.sentAt=now; for(const u of C.un) netSend('host',{t:'cmd',seq:u.seq,c:u.c,mv:C.deal?C.deal.seed:-1}); C.sent=C.un[C.un.length-1].seq;
+  } else if(now-C.hbAt>=NET_HB_MS){ C.hbAt=now; netSend('host',{t:'hb',mv:C.deal?C.deal.seed:-1}); }
+}
+function netIn(from,data){
+  let m=null; try{ m=JSON.parse(data); }catch(e){ return; }
+  if(!m||typeof m.t!=='string') return;
+  if(Net.role==='host') netHostIn(String(from),m); else if(Net.role==='client') netClientIn(m);
+}
+function netTick(){ const now=performance.now(); if(Net.role==='host') netHostTick(now); else if(Net.role==='client') netClientTick(now); }
+// This device's stick while joined: read here, because its own game does not run (the same keys as movePlayer reads)
+function netClientFrame(dt){
+  const C=Net.c; if(!C||C.seat<0||phase!=='PLAY') return;
+  let ix=0,iy=0;
+  if(KEYS['arrowleft']||KEYS['a']) ix-=1;
+  if(KEYS['arrowright']||KEYS['d']) ix+=1;
+  if(KEYS['arrowup']||KEYS['w']) iy-=1;
+  if(KEYS['arrowdown']||KEYS['s']) iy+=1;
+  if(JOY.active){ const ax=Math.abs(JOY.dx),ay=Math.abs(JOY.dy); if(ax>DEAD||ay>DEAD){ix=JOY.dx;iy=JOY.dy;} }
+  if(GP.moving){ ix=GP.mx; iy=GP.my; }
+  const run=localRun(), k=ix+','+iy+','+run;
+  if(C.stick!==k){ C.stick=k; cmd('move',{x:ix,y:iy,run:run}); }
+  // glide every figure toward where the last picture put it
+  const f=Math.min(1,dt/NET_SNAP_MS);
+  const own=VS.myMino||P, ox=own.rx, oy=own.ry;
+  for(const o of players.concat(enemies,ME&&players.indexOf(ME)<0?[ME]:[])){ if(typeof o._nx!=='number') continue; o.rx+=(o._nx-o.rx)*f; o.ry+=(o._ny-o.ry)*f; }
+  // the upkeep of the picture that update() does on a device running its own game: the walk cycle, the camera, the fog
+  try{
+    P.movedThisFrame=Math.hypot(own.rx-ox,own.ry-oy)>0.05; tickAnims(dt);
+    updateCamera(); const cs=1-Math.pow(0.001,dt/1000); camX=lr(camX,camTX,cs); camY=lr(camY,camTY,cs);
+    const fs=1-Math.pow(0.004,dt/1000), fa=viewActor(); fogX=lr(fogX,fa.rx-camX,fs); fogY=lr(fogY,fa.ry-camY,fs);
+    if(VS.myMino) vsSlotsTick();
+  }catch(e){ crashLog('netframe',e&&e.message,e&&e.stack); }
+}
+// Make this device show what the host says its seat may know
+function netClientApply(v){
+  const C=Net.c; C.view=v; Cmd.me=v.seat;
+  if(!vsMode){ _vsSnap={score,tier,totalRuns,runs,gold,highScore}; vsMode=true; }
+  if(!VS||!VS.client){ VS={client:true,auto:false,history:[],teams:[{name:'',m:[]},{name:'',m:[]}]}; vsOwnState(VS); }
+  for(const st of v.seats){ const t=VS.teams[st.team], old=t.m[st.place]||{gold:0,perks:{},abil:{},caps:0,escapes:0,rescues:0};
+    t.m[st.place]=Object.assign(old,{name:st.me?'YOU':st.name,bot:st.bot,ctl:st.ctl,ready:st.ready,kind:st.kind}); }
+  const mt=v.team; VS.teams[mt].name='YOUR TEAM'; VS.teams[1-mt].name='THE RIVALS';
+  const me=vsMe(); if(v.mine){ me.gold=v.mine.gold; me.perks=v.mine.perks; me.abil=v.mine.abil; me.kind=v.mine.kind; gold=v.mine.gold; }
+  VS.round=v.round; VS.rounds=v.rounds; VS.sides=v.sides; VS.total=v.total; VS.advTeam=v.adv; VS.t=v.t;
+  if(v.hist) VS.history=v.hist;
+  if(v.phase!=='PLAY'){
+    const sig=v.round+'|'+JSON.stringify(v.mine)+'|'+v.seats.map(x=>x.name+(x.ready?1:0)).join();
+    if(phase!=='VS'||C.stop!==sig){ C.stop=sig; phase='VS'; C.deal=null; try{ silenceRunSounds(true); }catch(e){} try{ if(v.round>=v.rounds&&v.hist&&v.hist.length>=v.rounds) vsFinal(); else vsStop(); }catch(e){} }
+    return;
+  }
+  C.stop='';
+  // ── a round: the same maze, built here from the host's seed ──
+  if(v.deal&&(!C.deal||C.deal.seed!==v.deal.seed||C.deal.round!==v.round)){
+    score=0; tier=VS_TIER; totalRuns=VS_RUNS; runs=0;
+    _rand=mulberry32(v.deal.seed); pendingPerks=Object.assign({},v.deal.perks); pendingLoadout=[]; pendingContracts=[]; runContracts=[];
+    try{ document.getElementById('ov').style.display='none'; }catch(e){}
+    initGame(); _rand=Math.random;
+    C.deal={seed:v.deal.seed,round:v.round}; C.grid0=grid.map(row=>row.join('')); C.figs={}; C.cutN=-1;
+    items=[]; powerupItems=[]; traps=[]; projectiles.length=0; enemies=[]; players=[P]; ME=P; VS.myMino=null;
+    VS.over=false; VS.pings=[]; VS.notes=[]; VS.dots=[]; VS.cells=[]; VS.watch=null; VS.keyBot=null; VS.keyAt=null; VS.shrinks=0; VS.cryAt=0; VS._headSaid=0; VS.exitDist=null; VS.minoKnows=false;
+    mpHooks=null;
+    if(v.side==='mino'){ const g=newPlayer(P.r,P.c,1,{}); g.ghost=true; g.name=''; ME=g; players=[]; P=g; } // (P is set outright: nothing is simulated here, so no adventurer's own state needs swapping)
+    C.fresh=true;
+  }
+  if(!C.deal) return;
+  phase='PLAY';
+  // what has been dug, fallen or opened since the deal
+  if(v.cuts&&v.cuts.length!==C.cutN){ for(let r=0;r<C.grid0.length;r++){ const row=C.grid0[r]; for(let c=0;c<row.length;c++) grid[r][c]=row.charCodeAt(c)-48; }
+    for(const k of v.cuts) if(grid[k[0]]) grid[k[0]][k[1]]=k[2]; C.cutN=v.cuts.length; invalidateFloorCache(); }
+  VS.disc=v.disc; VS.exitFound=!!v.exit; VS.keyBy=v.key?(v.key.held===true?'?':v.key.held):'';
+  if(v.exit){ EXIT.r=v.exit.r; EXIT.c=v.exit.c; } else if(v.side==='mino'){ EXIT.r=-99; EXIT.c=-99; } // a Minotaur's device is never told where it is
+  VS.pings=(v.pings||[]).map(q=>({r:q.r,c:q.c,until:VS.t+400}));
+  // ── the figures ──
+  const place=(o,d)=>{ o.r=d.r; o.c=d.c; o._nx=d.x; o._ny=d.y; if(o._seen!==C.n-1&&o._seen!==C.n){ o.rx=d.x; o.ry=d.y; } o._seen=C.n; if(d.dir){ o.dir8=d.dir; o.dir=String(d.dir).split('-')[0]; } };
+  const advFig=(d,own)=>{ let o=own||C.figs[d.seat];
+    if(!o){ o=newPlayer(d.r||0,d.c||0,d.hp||1,{}); o.input={x:0,y:0}; C.figs[d.seat]=o; }
+    o.bot=false; o.name=d.name; o.vs=cmdMember(d.seat); o.hp=d.hp; o.alive=d.alive; o.out=d.out; o.escaped=d.escaped; o.lost=d.lost; o.captive=d.captive; o.hasExitKey=d.hasKey;
+    if(typeof d.r==='number') place(o,d); return o; };
+  const minoFig=d=>{ let o=C.figs[d.seat];
+    if(!o||o.variant!==d.kind){ o=makeEnemy(d.r,d.c,d.kind); o.rx=d.x; o.ry=d.y; C.figs[d.seat]=o; }
+    o.vs=cmdMember(d.seat); o.alive=d.alive; o.stunned=d.stunned; o.moving=false; place(o,d); return o; };
+  if(v.side==='adv'){
+    const mine=advFig(v.self,P); ME=mine; mine.stam=v.self.stam; mine.perks=v.self.perks||mine.perks;
+    if(v.self.weapons){ mine.weapons=v.self.weapons.map(w=>({r:-1,c:-1,type:w.type,def:WEAPONS[w.type],_shotsLeft:w.left,_reloadTimer:w.reload})); mine.hotbar=v.self.bar.map(i=>i>=0?mine.weapons[i]:null); mine.activeWeapon=v.self.active>=0?mine.weapons[v.self.active]:null; }
+    mine._hold=v.self.hold||null; mine._seeMs=v.self.glass?1:0;
+    players=[mine].concat(v.mates.map(d=>advFig(d)).filter(o=>typeof o._nx==='number'&&!o.captive&&!o.lost&&!o.escaped));
+    enemies=v.foes.map(minoFig); VS.myMino=null;
+    P=mine;
+    const sig=(v.self.weapons||[]).map(w=>w.type+(w.left||'')).join()+'|'+v.self.active+'|'+v.self.bar+'|'+v.self.hp; if(C.hud!==sig){ C.hud=sig; try{ updateHUD(); updateHealthHUD(); }catch(e){} }
+  } else {
+    const mineE=minoFig(v.self); mineE._human=true; mineE._weary=v.self.weary; mineE.abil=v.self.abil||{}; mineE._mineAim=!!v.self.mineAim; mineE._stoneUntil=v.self.stone?VS.t+1000:0; mineE._mineReady=VS.t+(v.self.mineReady||0);
+    enemies=[mineE].concat(v.mates.map(minoFig)); VS.myMino=mineE;
+    players=v.foes.map(d=>advFig(d));
+    if(ME&&ME.ghost){ ME.r=mineE.r; ME.c=mineE.c; ME._nx=mineE._nx; ME._ny=mineE._ny; ME.rx=mineE.rx; ME.ry=mineE.ry; }
+  }
+  if(C.fresh){ C.fresh=false; C.hud=''; try{ updateRosterDisplay(); updateHUD(); updateCamera(); camX=camTX; camY=camTY; }catch(e){} }
+  // ── loose things ──
+  items=[]; powerupItems=[];
+  for(const it of (v.items||[])){ if(it.pu) powerupItems.push({r:it.r,c:it.c,type:it.type}); else items.push(it.type==='gold'?{r:it.r,c:it.c,type:'gold',amount:it.amount}:{r:it.r,c:it.c,type:it.type,def:it.type==='exitkey'?EXIT_KEY_DEF:WEAPONS[it.type]}); }
+  traps=(v.traps||[]).map(t=>({r:t.r,c:t.c,owner:t.owner,hidden:t.hidden,def:WEAPONS.mine}));
+  projectiles.length=0; for(const q of (v.shots||[])) projectiles.push({x:q.x,y:q.y,ox:q.x,oy:q.y,angle:q.a,speed:0,owner:q.o,def:WEAPONS[q.w]||WEAPONS.bow,rangeMult:1});
+}
 function vsMember(name,bot){ return {name:name,bot:bot,gold:VS_GOLD_START,perks:{},kind:'classic',abil:{},caps:0,escapes:0,rescues:0}; }
 function vsStart(opts){
   if(vsMode||hunterMode) return false;
@@ -4104,7 +4316,7 @@ function vsOwnState(V){
 }
 function vsSeesFor(E,pl){ return !!(E&&playerIn(pl)&&((E._stoneUntil||0)>VS.t||vsNotices(E,pl))); } // what a person steering this Minotaur may be shown
 function vsRestore(){
-  Cmd.me=0;
+  Cmd.me=0; netReset();
   if(_vsSnap){ score=_vsSnap.score;tier=_vsSnap.tier;totalRuns=_vsSnap.totalRuns;runs=_vsSnap.runs;gold=_vsSnap.gold;highScore=_vsSnap.highScore; _vsSnap=null; }
   vsMode=false; VS=null; mpHooks={down:null,escape:null};
   if(players.length>1||players.indexOf(P)<0){ const keep=players[0]||P; players=[keep]; ME=keep; P=keep; }
@@ -4153,12 +4365,15 @@ function vsStartRound(){
   const k0=iAmAdv?(Cmd.me&3):0; // which of the four adventurers the first figure (the one initGame makes) is: mine, when I am one
   for(const t of VS.teams) for(const m of t.m) m.ready=false;
   score=0;tier=VS_TIER;totalRuns=VS_RUNS;runs=0;gold=me.gold;
-  const deal=()=>{ pendingPerks=Object.assign({},advT.m[k0].perks); pendingLoadout=[];pendingContracts=[];runContracts=[]; initGame(); }; // initGame uses the perks up: each maze drawn is dealt them again
+  let dealSeed=0;
+  const deal=()=>{ dealSeed=Math.floor(Math.random()*0x7fffffff)|0; _rand=mulberry32(dealSeed); // the maze is built from a seed, so another device can build the same one (step R3); initGame hands _rand back when the maze is made
+    pendingPerks=Object.assign({},advT.m[k0].perks); pendingLoadout=[];pendingContracts=[];runContracts=[]; initGame(); _rand=Math.random; }; // initGame uses the perks up: each maze drawn is dealt them again
   try{document.getElementById('ov').style.display='none';}catch(e){}
   deal();
   let seat=null, keyRoom=null;
   for(let a=1;;a++){ const d=vsDistMap(EXIT.r,EXIT.c)[P.r][P.c]; seat=vsMinoSeats([P.r,P.c],d>0?d:1); keyRoom=vsKeyRoomPick([P.r,P.c],seat.seats); if((d>=VS_EXIT_MIN&&d<=VS_EXIT_MAX&&seat.fair&&keyRoom)||a>=VS_EXIT_TRIES) break; deal(); } // a maze whose exit is too short or too long a walk, or that cannot seat four Minotaurs fairly, is drawn again
   const spawn=[P.r,P.c];
+  VS.deal={seed:dealSeed,perks:Object.assign({},advT.m[k0].perks),round:VS.round}; VS.grid0=grid.map(row=>row.join('')); // as dealt: what has changed since is sent as cuts
   for(const pl of players) pl.hasExitKey=false;
   VS.keyRoom=keyRoom; VS.keyBot=null;
   VS.keyAt=keyRoom?vsKeyIntoRoom(keyRoom):vsPlaceKey(spawn,seat.seats); VS.keyBy=''; // (a maze with no room that fits, after every try: the key lies in the open, as before)
@@ -5301,6 +5516,7 @@ function vsBotPlanMino(m,seat){
 function vsBotsShop(){
   VS.teams.forEach((t,ti)=>{ const side=vsNextSide(ti);
     t.m.forEach((m,seat)=>{ if(!m.bot) return;
+      m.shopGold=m.gold; // what it had before it shopped: handed back if a person takes the seat at this stop (seatTake)
       m.bought=side==='mino'?vsBotPlanMino(m,seat):vsBotPlanAdv(m,seat); // kept for the tests and the balance pass
     }); });
 }
@@ -5367,7 +5583,7 @@ function vsStop(){
   if(!vsStop._armed){ vsStop._armed=true; clearTimeout(vsStop._t); const rd=VS.round; vsStop._t=setTimeout(()=>{ if(vsMode&&VS&&VS.round===rd&&phase==='VS') vsNextRound(); },VS_STOP_MS); }
 }
 function vsNextRound(){
-  if(!vsMode||!VS||phase!=='VS'||VS.round>=VS.rounds) return;
+  if(!vsMode||!VS||VS.client||phase!=='VS'||VS.round>=VS.rounds) return; // (on a joined device the host starts the round)
   vsStop._armed=false; clearTimeout(vsStop._t);
   vsStartRound();
 }
@@ -8519,7 +8735,7 @@ function floorTiles(){
 }
 // Floor tiles with 2×2 clearance — cached, rebuilt on maze/wall change
 var _comp2x2Cache=null;
-function invalidateFloorCache(){ _floorTiles2x2Cache=null; _comp2x2Cache=null; _exitPathGen++; } // also stales the player→exit path cache (P3)
+function invalidateFloorCache(){ _floorTiles2x2Cache=null; _comp2x2Cache=null; _exitPathGen++; Net.gridVer++; } // also stales the player→exit path cache (P3)
 function floorTiles2x2(){
   if(_floorTiles2x2Cache) return _floorTiles2x2Cache;
   const ft=[];
@@ -15423,6 +15639,7 @@ function loop(ts){
     if(phase==='PLAY') _runSilenced=false;
     syncHudBars();
     veilTick(ts);
+    netTick();
   }catch(err){
     crashLog('frame',err&&err.message,err&&err.stack); // self-deduping; never throws
     if(!loop._lastErr||ts-loop._lastErr>1000){loop._lastErr=ts;console.error('frame error:',err);}
@@ -15442,6 +15659,7 @@ function heartbeatTick(dt){
 function update(dt){
   // Backpack open = game paused (sim freeze; rendering continues)
   pxWarmTick(); // lazy sheets: ask for what is in this maze
+  if(Net.role==='client'){ netClientFrame(dt); return; } // a joined device shows the host's game: it runs none of its own
   if(backpackOpen||pauseOpen||tutorialFrozen()) return; // (the tutorial stops the world while a Minotaur lesson is read)
   // Reset per-frame movement flag (set by movePlayer if player has active input)
   replayTrackFoes(); // Ghost Replay: where the Minotaurs are
