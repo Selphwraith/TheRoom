@@ -3901,6 +3901,7 @@ Built. The 90 second Hornfall cinematic plays before the profile screen and can 
 - Nothing skips it for the first 0.6 s, so the tap that began it cannot also end it.
 - If the file is missing, cannot play, errors, or has not started within 15 s (no network), the game carries on to the profile screen by itself. A video that is playing is never cut off.
 - It pauses when the page is hidden and resumes when it is shown again.
+- **No play button flash (20 Dec 2026).** The video element is hidden (`visibility:hidden`) until the `playing` event, and carries a clear one pixel `poster`. Without both, the Android app's WebView drew its own big white and black round play button for a fraction of a second before the first frame. The black overlay and the LOADING word show meanwhile. Test in `tests/opening_video.test.js`; not yet seen on a phone.
 
 #### Sound
 - The video carries its own sound at the MASTER volume. The menu music does not start until the video ends or is skipped, then starts as it always did.
@@ -4062,7 +4063,10 @@ Needs: Node 22 or higher (Alex had 22.20.0), Git, Android Studio with the "Andro
 
 Until step 9 is done the phone app shows the Android status bar and the navigation buttons around the game.
 
-##### Full screen on the phone (20 Dec 2026)
+##### Opening video: no play button flash (20 Dec 2026)
+- The big white and black play button that flashed before the opening video on the phone is hidden: the video stays invisible until it is really playing. Not yet seen on a phone.
+
+#### Full screen on the phone (20 Dec 2026)
 
 The app hides the status bar and the navigation bar (or gesture bar) so the game has the whole screen. `mobile/MainActivity.java.template` is a small `MainActivity` that calls the AndroidX insets controller: `hide(systemBars())` at start and again whenever the window regains focus (after the keyboard, a notification, or another app), with `BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE`, so a swipe from the edge shows the bars for a moment and they hide by themselves. The Back button or gesture still works as before. Like `app-build.gradle.signed`, the file is copied over the generated one after `npx cap add android`, because the `android` folder is not in the repo. No new plugin: Capacitor 8 ships a SystemBars plugin whose `hidden` setting hides the bars once, but does not bring them back after a keyboard or a swipe, so the activity does it.
 
