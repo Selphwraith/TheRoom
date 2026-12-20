@@ -3610,12 +3610,15 @@ function minoFreeStep(E,nr,nc,ox,oy){
 function minoFreeMove(E,dt){
   E._freeWalk=false;
   let ix=0,iy=0;
-  if(KEYS['arrowleft']||KEYS['a']) ix-=1;
-  if(KEYS['arrowright']||KEYS['d']) ix+=1;
-  if(KEYS['arrowup']||KEYS['w']) iy-=1;
-  if(KEYS['arrowdown']||KEYS['s']) iy+=1;
-  if(JOY.active){ const ax=Math.abs(JOY.dx),ay=Math.abs(JOY.dy); if(ax>DEAD||ay>DEAD){ix=JOY.dx;iy=JOY.dy;} }
-  if(GP.moving){ ix=GP.mx; iy=GP.my; }
+  if(E===minoSideE()){ // this device's own Minotaur: its keys and stick, sent through the door (cmd 'move')
+    if(KEYS['arrowleft']||KEYS['a']) ix-=1;
+    if(KEYS['arrowright']||KEYS['d']) ix+=1;
+    if(KEYS['arrowup']||KEYS['w']) iy-=1;
+    if(KEYS['arrowdown']||KEYS['s']) iy+=1;
+    if(JOY.active){ const ax=Math.abs(JOY.dx),ay=Math.abs(JOY.dy); if(ax>DEAD||ay>DEAD){ix=JOY.dx;iy=JOY.dy;} }
+    if(GP.moving){ ix=GP.mx; iy=GP.my; }
+    const inp=localMove(E,ix,iy,false); ix=inp.x; iy=inp.y;
+  } else if(E.input){ ix=E.input.x; iy=E.input.y; } // a Minotaur another seat steers: what its last 'move' said
   if(Math.abs(ix)<0.01&&Math.abs(iy)<0.01) return;
   const len=Math.hypot(ix,iy), nx=ix/len, ny=iy/len;
   const d8=((Math.round(Math.atan2(ny,nx)/(Math.PI/4))%8)+8)%8;
@@ -3802,6 +3805,93 @@ function viewActor(){
   }
   return (players.length>1&&ME)?ME:P; // never `P` while another adventurer is taking his turn: the ears and the eyes stay with this screen
 }
+// ═══ COMMANDS (docs/HORNFALL_MASTER.md (MULTIPLAYER_DESIGN), step R1) ═══
+// One door for everything a person does in the game. A key, a touch or a controller on this device makes a small plain
+// record {seat, type, ...} with cmd(); cmdApply() carries it out for whoever sits in that seat. A record that arrives
+// from another device (later) is applied by the same function, so nothing a person can do exists only as a local call.
+// Bots do not send commands: the host's game runs them directly.
+// Seats: in versus, team * 4 + place (this device is seat 0). Outside versus there is one seat, 0.
+// Types: move {x,y,run} · fire {ang?} · interact · interactUp {quiet?} · cancel · weapon {i} · slot {id} · mineAt {r,c}
+//        · buy {id} · pickKind {kind} · ready
+const CMD_TYPES=['move','fire','interact','interactUp','cancel','weapon','slot','mineAt','buy','pickKind','ready'];
+// What cannot yet be done for a seat that is not this device's (step R1b): an adventurer's fire, interact and cancel.
+const CMD_LOCAL_ONLY=['fire','interact','interactUp','cancel'];
+const Cmd={me:0,count:0,last:null,taps:[],quiet:false};
+function cmdMember(seat){ if(!(vsMode&&VS)) return null; const t=VS.teams[seat>>2]; return (t&&t.m[seat&3])||null; }
+function cmdSeatOf(mem){ if(!(vsMode&&VS)||!mem) return -1; for(let t=0;t<VS.teams.length;t++){ const i=VS.teams[t].m.indexOf(mem); if(i>=0) return t*4+i; } return -1; }
+// Who sits in a seat right now: his merchant record (versus), and the Minotaur or the adventurer he steers
+function cmdActor(seat){
+  if(vsMode&&VS){
+    const mem=cmdMember(seat); if(!mem) return null;
+    const E=enemies.find(e=>e.vs===mem)||null, pl=E?null:(players.find(q=>q.vs===mem)||null);
+    return {seat:seat,mem:mem,E:E,pl:pl,local:seat===Cmd.me};
+  }
+  if(seat!==0) return null;
+  if(hunterMode){ const E=enemies[0]; return {seat:0,mem:null,E:(E&&E._human)?E:null,pl:null,local:true}; }
+  return {seat:0,mem:null,E:null,pl:ME||P,local:true};
+}
+function cmd(type,data){ const c=Object.assign({},data||{}); c.seat=Cmd.me; c.type=type; return cmdSend(c); }
+function cmdSend(c){
+  Cmd.count++; Cmd.last=c;
+  for(const f of Cmd.taps){ try{ f(c); }catch(e){} }
+  return cmdApply(c);
+}
+function cmdNum(v){ return (typeof v==='number'&&isFinite(v))?v:undefined; }
+function cmdApply(c){
+  if(!c||CMD_TYPES.indexOf(c.type)<0) return false;
+  const a=cmdActor(c.seat|0); if(!a) return false;
+  const was=Cmd.quiet; Cmd.quiet=!a.local; // what is said on screen is for the one who did it
+  try{ return cmdDo(a,c); } finally { Cmd.quiet=was; }
+}
+function cmdDo(a,c){
+  switch(c.type){
+    case 'move': { // the stick: kept on the figure, read when it next moves
+      const o=a.E||a.pl; if(!o) return false;
+      const x=Math.max(-1,Math.min(1,cmdNum(c.x)||0)), y=Math.max(-1,Math.min(1,cmdNum(c.y)||0));
+      o.input={x:x,y:y,run:!!c.run};
+      if(a.pl&&!a.local&&!a.pl.bot) a.pl._wantRun=!!c.run;
+      return true; }
+    case 'fire':
+      if(vsMode||hunterMode){ if(a.E) return a.E._human?!!minoSwing(a.E,cmdNum(c.ang)):false; if(hunterMode||!a.pl) return false; }
+      if(!a.local) return false;
+      advFire(cmdNum(c.ang)); return true;
+    case 'interact':
+      if(a.E){ if(!a.E._human) return false; if(vsMode){ vsMinoAct('use',a.E); return true; } if(a.E.vDef) minoCharge(a.E); return true; }
+      if(hunterMode||!a.local) return false;
+      advInteract(); return true;
+    case 'interactUp':
+      if(!a.local||a.E) return false;
+      advInteractUp(!!c.quiet); return true;
+    case 'cancel':
+      if(!a.local||a.E) return false;
+      cancelDefuse(); cancelHide(); return true;
+    case 'weapon': { // choose what he holds from his bar
+      const pl=a.pl; if(!pl||a.E||!pl.hotbar) return false;
+      const w=pl.hotbar[c.i|0]; if(!w) return false;
+      pl.activeWeapon=w; if(a.local) updateHUD(); return true; }
+    case 'slot':
+      if(!a.E||!a.E._human||typeof c.id!=='string') return false;
+      vsMinoAct(c.id,a.E); return true;
+    case 'mineAt':
+      if(!a.E||!a.E._human||!vsMode) return false;
+      if(vsLayMine(a.E,c.r|0,c.c|0)) return true;
+      showToast('💣 TOO FAR. PICK A LIT SQUARE',900); return false;
+    case 'buy': return !!(vsMode&&VS&&phase==='VS'&&a.mem&&vsBuy(c.id,a.mem));
+    case 'pickKind': return !!(vsMode&&VS&&phase==='VS'&&a.mem&&vsPickKind(c.kind,a.mem));
+    case 'ready': if(!(vsMode&&VS&&phase==='VS'&&a.local)) return false; vsNextRound(); return true;
+  }
+  return false;
+}
+// This device's stick or keys, sent through the door when they change; what the figure then holds is what moves it
+function localMove(o,ix,iy,run){
+  const i=o.input;
+  if(!i||i.x!==ix||i.y!==iy||i.run!==run){
+    cmd('move',{x:ix,y:iy,run:run});
+    const j=o.input; if(!j||j.x!==ix||j.y!==iy) o.input={x:ix,y:iy,run:run}; // (a seat that could not be found: he still moves)
+  }
+  return o.input;
+}
+function localRun(){ return !!(KEYS['shift']||GP.run||RUNBTN.on); }
 function vsMember(name,bot){ return {name:name,bot:bot,gold:VS_GOLD_START,perks:{},kind:'classic',abil:{},caps:0,escapes:0,rescues:0}; }
 function vsStart(opts){
   if(vsMode||hunterMode) return false;
@@ -3810,10 +3900,20 @@ function vsStart(opts){
   VS={round:0,rounds:VS_ROUNDS,total:[0,0],history:[],auto:!!(opts&&opts.auto), // auto: a bot plays my seat too (to watch, to test, to tune)
     teams:[{name:'YOUR TEAM',m:[vsMember('YOU',false),vsMember('ASH',true),vsMember('BRIAR',true),vsMember('CORIN',true)]},
            {name:'THE RIVALS',m:[vsMember('DRAVEN',true),vsMember('ELKE',true),vsMember('FENN',true),vsMember('GARR',true)]}]};
+  vsOwnState(VS);
   try{ if(typeof afId==='undefined'||!afId){ lastT=performance.now(); afId=requestAnimationFrame(loop); } }catch(e){}
   phase='VS'; vsBotsShop(); vsStop(); // the merchant first: everyone spends from the same allowance
   return true;
 }
+// The mine choice and the Tracker's Stone belong to the Minotaur that uses them (E._mineAim, E._stoneUsed, E._stoneUntil),
+// so two people can each have their own. VS.mineAim, VS.stoneUsed and VS.stoneUntil still read and write this device's own.
+function vsOwnState(V){
+  const own=(key,dflt)=>({configurable:true,enumerable:false,get(){ const E=V.myMino; return E?(E[key]===undefined?dflt:E[key]):dflt; },set(v){ const E=V.myMino; if(E) E[key]=v; }});
+  Object.defineProperty(V,'mineAim',own('_mineAim',false));
+  Object.defineProperty(V,'stoneUsed',own('_stoneUsed',false));
+  Object.defineProperty(V,'stoneUntil',own('_stoneUntil',0));
+}
+function vsSeesFor(E,pl){ return !!(E&&playerIn(pl)&&((E._stoneUntil||0)>VS.t||vsNotices(E,pl))); } // what a person steering this Minotaur may be shown
 function vsRestore(){
   if(_vsSnap){ score=_vsSnap.score;tier=_vsSnap.tier;totalRuns=_vsSnap.totalRuns;runs=_vsSnap.runs;gold=_vsSnap.gold;highScore=_vsSnap.highScore; _vsSnap=null; }
   vsMode=false; VS=null; mpHooks={down:null,escape:null};
@@ -3945,9 +4045,7 @@ function vsNotices(E,pl){
 }
 // Does the person steering a Minotaur see this adventurer?
 function vsMinoSees(pl){
-  const E=VS.myMino; if(!E||!playerIn(pl)) return false;
-  if(VS.stoneUntil>VS.t) return true;
-  return vsNotices(E,pl);
+  return vsSeesFor(VS.myMino,pl);
 }
 function vsMinoRate(E){ return (E._weary?VS_WEARY_RATE:1)*((E._rushUntil||0)>VS.t?VS_RUSH_RATE:1); }
 // What a bot Minotaur believes the exit to be: a floor tile somewhere in the hint disc, drawn again now and then
@@ -4694,7 +4792,7 @@ function minoRanged(E){ return !!(E&&E.weapon&&E.weapon.def&&E.weapon.def.proj);
 function minoAimTargets(E){
   if(hunterMode) return (P&&P.alive)?[P]:[];
   const all=players.length>1?players:[P];
-  return all.filter(pl=>pl&&!pl.ghost&&playerIn(pl)&&!(vsMode&&VS&&VS.myMino===E&&!vsMinoSees(pl)));
+  return all.filter(pl=>pl&&!pl.ghost&&playerIn(pl)&&!(vsMode&&VS&&E._human&&!vsSeesFor(E,pl)));
 }
 function minoShotClear(sx,sy,ex,ey){
   const d=Math.hypot(ex-sx,ey-sy), n=Math.max(1,Math.ceil(d/(T*MINO_AIM.STEP)));
@@ -4790,15 +4888,15 @@ function vsSlotReady(E,id){
   if(id==='mine') return (E._mineReady||0)<=VS.t;
   if(id==='charge') return minoChargeReady(E)&&E.state!=='CHARGING'&&E.state!=='LANE';
   if(id==='rush') return (E._rushReady||0)<=VS.t;
-  if(id==='stone') return !VS.stoneUsed;
+  if(id==='stone') return !E._stoneUsed;
   if(MINO_TRICKS[id]) return trickLeft(E,id)>0&&!trickActive(E,id)&&trickWait(E,id)<=0&&!(vsMode&&VS&&VS.t<VS_HEAD_MS);
   return false;
 }
 function vsSlotLabel(E,s){
-  if(s.id==='mine') return VS.mineAim?'WHERE?':vsSlotReady(E,'mine')?'MINE':Math.ceil((E._mineReady-VS.t)/1000)+'s';
+  if(s.id==='mine') return E._mineAim?'WHERE?':vsSlotReady(E,'mine')?'MINE':Math.ceil((E._mineReady-VS.t)/1000)+'s';
   if(s.id==='charge') return (E.state==='CHARGING'||E.state==='LANE')?'CHARGING':minoChargeReady(E)?'CHARGE':Math.ceil((E._chargeReady-performance.now())/1000)+'s';
   if(s.id==='rush') return (E._rushUntil||0)>VS.t?'RUSHING':vsSlotReady(E,'rush')?'RUSH':Math.ceil((E._rushReady-VS.t)/1000)+'s';
-  if(s.id==='stone') return VS.stoneUntil>VS.t?'LIT':VS.stoneUsed?'SPENT':'STONE';
+  if(s.id==='stone') return (E._stoneUntil||0)>VS.t?'LIT':E._stoneUsed?'SPENT':'STONE';
   if(MINO_TRICKS[s.id]){ const n=trickLeft(E,s.id), max=trickDef(E,s.id).uses; return trickActive(E,s.id)?Math.ceil((trickBox(E,s.id).until-trkNow())/1000)+'s':n<=0?'SPENT':trickWait(E,s.id)>0?Math.ceil(trickWait(E,s.id)/1000)+'s':((max>1&&isFinite(max))?s.name+' '+n:s.name); }
   return s.name;
 }
@@ -4811,7 +4909,7 @@ function vsRenderSlots(){
     const s=list[i], el=document.createElement('div');
     el.className='wslot'+(s?'':' empty');
     el.innerHTML='<span class="wkey">'+(i+1)+'</span>'+(s?'<span class="vsSlotIcon" style="font-size:20px;line-height:1.1;">'+s.icon+'</span><span class="wlabel" id="vsSlot_'+s.id+'" style="--lf:.85">'+vsSlotLabel(E,s)+'</span>':'·');
-    if(s){ let last=0; const use=e=>{ if(e){ e.preventDefault(); e.stopPropagation(); } const n=Date.now(); if(n-last<350) return; last=n; vsMinoAct(s.id); };
+    if(s){ let last=0; const use=e=>{ if(e){ e.preventDefault(); e.stopPropagation(); } const n=Date.now(); if(n-last<350) return; last=n; cmd('slot',{id:s.id}); };
       el.addEventListener('click',use); el.addEventListener('touchend',use,{passive:false}); }
     hud.appendChild(el);
   }
@@ -4838,9 +4936,9 @@ function vsMineFront(E){
 }
 function vsLayMine(E,r,c){
   if(!vsMineSpots(E).some(k=>k[0]===r&&k[1]===c)) return false;
-  traps.push({r:r,c:c,owner:'enemy',def:WEAPONS.mine}); E._mineReady=VS.t+10000; VS.mineAim=false;
+  traps.push({r:r,c:c,owner:'enemy',def:WEAPONS.mine}); E._mineReady=VS.t+10000; E._mineAim=false;
   try{ playSoundAt('mine_place',0.6,0,r,c); }catch(e){} showToast('💣 MINE LAID',900);
-  VS._slotAt=0; vsSlotsTick(); return true;
+  if(E===VS.myMino){ VS._slotAt=0; vsSlotsTick(); } return true;
 }
 // A tap or click on the map while choosing: true when it was used
 function vsMineTap(clientX,clientY){
@@ -4848,7 +4946,7 @@ function vsMineTap(clientX,clientY){
   const rect=cv.getBoundingClientRect();
   const mx=(clientX-rect.left)*(cv.width/(rect.width||cv.width))/viewZ+camX,my=(clientY-rect.top)*(cv.height/(rect.height||cv.height))/viewZ+camY;
   const r=Math.floor(my/T), c=Math.floor(mx/T);
-  if(!vsLayMine(E,r,c)) showToast('💣 TOO FAR. PICK A LIT SQUARE',900);
+  cmd('mineAt',{r:r,c:c});
   return true;
 }
 function vsDrawMineAim(){
@@ -4858,8 +4956,9 @@ function vsDrawMineAim(){
   for(const k of vsMineSpots(E)){ ctx.fillStyle='rgba(255,170,60,'+pulse+')'; ctx.fillRect(k[1]*T+2,k[0]*T+2,T-4,T-4); ctx.strokeStyle='rgba(255,190,90,.8)'; ctx.lineWidth=Math.max(1,T*0.05); ctx.strokeRect(k[1]*T+2,k[0]*T+2,T-4,T-4); }
   ctx.restore();
 }
-function vsMinoAct(what){
-  const E=minoSideE(); if(!E||phase!=='PLAY') return;
+function vsMinoAct(what,E0){
+  const E=E0||minoSideE(); if(!E||phase!=='PLAY') return;
+  const mine=(E===minoSideE());
   if(what==='use'){ // INTERACT: the first thing on the bar that is ready
     const list=vsSlots(E);
     if(!list.length){ showToast('NOTHING TO USE YET. FIRE SWINGS',1300); return; }
@@ -4868,11 +4967,11 @@ function vsMinoAct(what){
   if(what==='mine'){
     if(!(E.vDef&&E.vDef.mineLayer)) return;
     if(!vsSlotReady(E,'mine')){ showToast('💣 NEXT MINE IN '+Math.ceil((E._mineReady-VS.t)/1000)+'s',900); return; }
-    if(!VS.mineAim){ // first press: choose the square. Tap or click one that is lit; MINE again lays it in front
+    if(!E._mineAim){ // first press: choose the square. Tap or click one that is lit; MINE again lays it in front
       if(!vsMineSpots(E).length){ showToast('💣 NO ROOM FOR A MINE HERE',900); return; }
-      VS.mineAim=true; showToast(isTouchDevice?'💣 TAP A LIT SQUARE. MINE AGAIN: IN FRONT':'💣 CLICK A LIT SQUARE. MINE AGAIN: IN FRONT',1800); VS._slotAt=0; vsSlotsTick(); return;
+      E._mineAim=true; showToast(isTouchDevice?'💣 TAP A LIT SQUARE. MINE AGAIN: IN FRONT':'💣 CLICK A LIT SQUARE. MINE AGAIN: IN FRONT',1800); if(mine){ VS._slotAt=0; vsSlotsTick(); } return;
     }
-    const f=vsMineFront(E); if(!f){ VS.mineAim=false; showToast('💣 NO ROOM IN FRONT',900); return; }
+    const f=vsMineFront(E); if(!f){ E._mineAim=false; showToast('💣 NO ROOM IN FRONT',900); return; }
     vsLayMine(E,f[0],f[1]);
   } else if(what==='charge'){
     minoCharge(E);
@@ -4891,9 +4990,10 @@ function vsMinoAct(what){
     else if(what==='rubble'&&E._trkWhy) showToast('🪨 '+E._trkWhy,1200);
   } else if(what==='stone'){
     if(!E.abil.stone) return;
-    if(VS.stoneUsed){ showToast('🔮 THE STONE IS SPENT FOR THIS ROUND',1000); return; }
-    VS.stoneUsed=true; VS.stoneUntil=VS.t+VS_STONE_MS; showToast('🔮 THE STONE SHOWS THEM ALL',1600);
+    if(E._stoneUsed){ showToast('🔮 THE STONE IS SPENT FOR THIS ROUND',1000); return; }
+    E._stoneUsed=true; E._stoneUntil=VS.t+VS_STONE_MS; showToast('🔮 THE STONE SHOWS THEM ALL',1600);
   }
+  if(!mine) return;
   if(vsMode&&VS) VS._slotAt=0; else TRK.slotAt=0; vsSlotsTick();
 }
 // An adventurer's footstep, as a Minotaur with the Listening Horn hears it: a dot on the edge of the screen
@@ -4953,8 +5053,8 @@ function vsEndRound(why){
 }
 function vsNextSide(teamIdx){ return (((VS.round+1)%2===1)?0:1)===teamIdx?'adv':'mino'; } // which side a team plays next round
 function vsKindsOpen(round){ return Object.keys(VS_KIND_ROUND).filter(k=>VS_KIND_ROUND[k]<=round); }
-function vsBuy(id){
-  const me=VS.teams[0].m[0], side=vsNextSide(0);
+function vsBuy(id,mem){
+  const me=mem||VS.teams[0].m[0], mine=me===VS.teams[0].m[0], side=vsNextSide(Math.max(0,cmdSeatOf(me))>>2);
   if(side==='adv'){
     const it=SHOP_ITEMS.find(i=>i.id===id); if(!it||VS_ADV_SHOP.indexOf(id)<0||me.perks[id]||me.gold<it.cost) return false;
     me.gold-=it.cost; me.perks[id]=true;
@@ -4963,11 +5063,11 @@ function vsBuy(id){
     if(MINO_TRICKS[id]){ const lv=(me.abil[id]|0); if(lv>=TRICK_MAX_LV) return false; me.gold-=a.cost; me.abil[id]=lv+1; } // a trick bought again is its next level
     else { if(me.abil[id]) return false; me.gold-=a.cost; me.abil[id]=true; }
   }
-  gold=me.gold; try{ playSound('cha_ching',0.7); }catch(e){}
+  if(mine){ gold=me.gold; try{ playSound('cha_ching',0.7); }catch(e){} }
   return true;
 }
-function vsPickKind(kind){
-  const me=VS.teams[0].m[0];
+function vsPickKind(kind,mem){
+  const me=mem||VS.teams[0].m[0];
   if(vsKindsOpen(VS.round+1).indexOf(kind)<0) return false;
   me.kind=kind; return true;
 }
@@ -5065,10 +5165,10 @@ function vsStop(){
   const _old=document.getElementById('vsList'), _st=_old?_old.scrollTop:0; // a purchase redraws the list: stay where he had scrolled to
   ov.innerHTML=h; ov.style.display='flex';
   { const l=document.getElementById('vsList'); if(l) l.scrollTop=_st; }
-  if(side==='adv') for(const id of VS_ADV_SHOP) vsWire('vsBuy_'+id,()=>{ if(vsBuy(id)) vsStop(); });
-  else { for(const k of Object.keys(VS_KIND_ROUND)) vsWire('vsKind_'+k,()=>{ if(vsPickKind(k)) vsStop(); });
-         for(const a of VS_ABIL) vsWire('vsBuy_'+a.id,()=>{ if(vsBuy(a.id)) vsStop(); }); }
-  vsWire('vsNext',vsNextRound); vsWire('vsQuit',vsLeave);
+  if(side==='adv') for(const id of VS_ADV_SHOP) vsWire('vsBuy_'+id,()=>{ if(cmd('buy',{id:id})) vsStop(); });
+  else { for(const k of Object.keys(VS_KIND_ROUND)) vsWire('vsKind_'+k,()=>{ if(cmd('pickKind',{kind:k})) vsStop(); });
+         for(const a of VS_ABIL) vsWire('vsBuy_'+a.id,()=>{ if(cmd('buy',{id:a.id})) vsStop(); }); }
+  vsWire('vsNext',()=>cmd('ready')); vsWire('vsQuit',vsLeave);
   if(!vsStop._armed){ vsStop._armed=true; clearTimeout(vsStop._t); const rd=VS.round; vsStop._t=setTimeout(()=>{ if(vsMode&&VS&&VS.round===rd&&phase==='VS') vsNextRound(); },VS_STOP_MS); }
 }
 function vsNextRound(){
@@ -12587,7 +12687,7 @@ function updateHUD(){
       function equipThis(e){
         e.preventDefault();e.stopPropagation();
         playSound('equip_click',0.5,0.05);
-        P.activeWeapon=w;updateHUD();
+        cmd('weapon',{i:i});
       }
       el.addEventListener('click',equipThis);
       el.addEventListener('touchend',equipThis,{passive:false});
@@ -12615,6 +12715,7 @@ function showToastHead(kind,msg,dur=1400){
   _toastOn(t,dur);
 }
 function showToast(msg,dur=1400){
+  if(Cmd.quiet) return; // something another seat did: not said on this screen
   const t=document.getElementById('toast');
   t.textContent=msg;
   _toastOn(t,dur);
@@ -13368,6 +13469,7 @@ function movePlayer(dt){
   // (human input drives the minotaur instead, in the enemy loop).
   if(hunterMode){ Wits.fight(P); const bz=Wits.busy(P), pv=bz?(bz===true?{x:0,y:0}:bz):huntPreyInput(); ix=pv.x; iy=pv.y; }
   // Another adventurer: a bot thinks for itself, anyone else is steered by pl.input (never this device's keys)
+  else if(isMe()&&!P.bot){ const inp=localMove(P,ix,iy,localRun()); ix=inp.x; iy=inp.y; } // this device's own adventurer: through the door (cmd 'move')
   else if(!isMe()||P.bot){ if(P.bot) Wits.fight(P); const bz=P.bot?Wits.busy(P):false, pv=P.bot?(bz?(bz===true?{x:0,y:0}:bz):huntPreyInput()):(P.input||{x:0,y:0}); ix=pv.x; iy=pv.y; }
   if(ix===0&&iy===0) return;
 
@@ -13799,9 +13901,9 @@ function drawAimLine(){
   }
   ctx.restore();
 }
-function playerFire(aimAng){
-  if(vsMinoSide()){ minoSwing(VS.myMino,aimAng); return; }
-  if(hunterMode){ if(enemies[0]&&enemies[0]._human) minoSwing(enemies[0],aimAng); return; }
+// FIRE on this device, whatever he steers: it goes through the door (cmd 'fire'). advFire is what it does for his own adventurer.
+function playerFire(aimAng){ cmd('fire',(typeof aimAng==='number'&&isFinite(aimAng))?{ang:aimAng}:null); }
+function advFire(aimAng){
   if(!P.alive||phase!=='PLAY') return;
   if(!P.activeWeapon) return;
   const w=P.activeWeapon.def;
@@ -13892,9 +13994,15 @@ function blinkBarred(r,c){
 }
 // Interact = defuse enemy mines or start hide mode for player mines
 // Triggered by E key or the dedicated interact button — never fires weapons
-function playerInteract(){
-  if(vsMinoSide()){ vsMinoAct('use'); return; }
-  if(hunterMode){ const E=enemies[0]; if(E&&E._human&&E.vDef) minoCharge(E); return; } // a hunter has nothing else to interact with
+// INTERACT on this device: through the door (cmd 'interact'). A Minotaur uses the first thing on its bar that is ready
+// (versus) or charges (Hunter Mode: a hunter has nothing else to interact with); advInteract is his own adventurer's.
+function playerInteract(){ cmd('interact'); }
+function advInteractUp(quiet){ // the button let go: what he was holding to do stops
+  if(digging){cancelDig();if(!quiet)showToast('DIG CANCELLED',600);}
+  if(hidingMine){cancelHide();if(!quiet)showToast('CANCELLED',600);}
+  if(doorOpening){cancelDoorOpen();if(!quiet)showToast('DOOR CANCELLED',600);}
+}
+function advInteract(){
   if(!P.alive||phase!=='PLAY') return;
   // Don't start a new action if one is already running — keyup/release cancels
   if(defusing||hidingMine||digging||doorOpening) return;
@@ -14760,25 +14868,20 @@ document.addEventListener('keydown',e=>{
   else if(k==='escape'){
     if(backpackOpen){toggleBackpack(false);}
     else if(phase==='PLAY'){togglePause();}
-    cancelDefuse();cancelHide();
+    cmd('cancel');
   }
   else{
     const num=parseInt(e.key);
-    if(!isNaN(num)&&num>=1&&num<=9&&minoSideE()){ const s=vsSlots(minoSideE())[num-1]; if(s) vsMinoAct(s.id); }
+    if(!isNaN(num)&&num>=1&&num<=9&&minoSideE()){ const s=vsSlots(minoSideE())[num-1]; if(s) cmd('slot',{id:s.id}); }
     else if(!isNaN(num)&&num>=1&&num<=5){
-      const w=P.hotbar[num-1];
-      if(w){P.activeWeapon=w;updateHUD();}
+      cmd('weapon',{i:num-1});
     }
   }
 });
 document.addEventListener('keyup',e=>{
   KEYS[e.key.toLowerCase()]=false;
   // Cancel hold actions when E is released
-  if(e.key.toLowerCase()==='e'){
-    if(digging){cancelDig();showToast('DIG CANCELLED',600);}
-    if(hidingMine){cancelHide();showToast('CANCELLED',600);}
-    if(doorOpening){cancelDoorOpen();showToast('DOOR CANCELLED',600);}
-  }
+  if(e.key.toLowerCase()==='e') cmd('interactUp');
 });
 
 // Tap or click the playfield: a ranged shot at that point. While the finger or button is held
@@ -15018,15 +15121,11 @@ interactBtn.addEventListener('touchstart',e=>{
 },{passive:false});
 interactBtn.addEventListener('touchend',e=>{
   e.preventDefault();interactButtonHeld=false;
-  if(digging){cancelDig();showToast('DIG CANCELLED',600);}
-  if(hidingMine){cancelHide();showToast('CANCELLED',600);}
-  if(doorOpening){cancelDoorOpen();showToast('DOOR CANCELLED',600);}
+  cmd('interactUp');
 },{passive:false});
 interactBtn.addEventListener('touchcancel',e=>{
   interactButtonHeld=false;
-  if(digging) cancelDig();
-  if(hidingMine) cancelHide();
-  if(doorOpening) cancelDoorOpen();
+  cmd('interactUp',{quiet:true});
 });
 interactBtn.addEventListener('click',()=>{if(interactTouched){interactTouched=false;return;}playerInteract();});
 
@@ -17885,7 +17984,7 @@ function gpLetGo(){
 function gpHotbarStep(dir){
   if(!P||!P.hotbar) return;
   const n=P.hotbar.length; let i=P.hotbar.indexOf(P.activeWeapon); if(i<0) i=dir>0?-1:n;
-  for(let k=0;k<n;k++){ i=(i+dir+n)%n; if(P.hotbar[i]){ P.activeWeapon=P.hotbar[i]; updateHUD(); try{playSound('equip_click',0.5);}catch(e){} return; } }
+  for(let k=0;k<n;k++){ i=(i+dir+n)%n; if(P.hotbar[i]){ cmd('weapon',{i:i}); try{playSound('equip_click',0.5);}catch(e){} return; } }
 }
 function gpStep(pad,now){
   const B=i=>{ const b=pad.buttons[i]; return !!(b&&(b.pressed||b.value>0.5)); };
@@ -17911,15 +18010,13 @@ function gpStep(pad,now){
     if(hit(0)){ GP.holdA=true; interactButtonHeld=true; playerInteract(); }
     else if(GP.holdA&&!B(0)){
       GP.holdA=false; interactButtonHeld=false;
-      if(digging){cancelDig();showToast('DIG CANCELLED',600);}
-      if(hidingMine){cancelHide();showToast('CANCELLED',600);}
-      if(doorOpening){cancelDoorOpen();showToast('DOOR CANCELLED',600);}
+      cmd('interactUp');
     }
     if(hit(2)||hit(7)) playerFire(GP.aim?AIM.ptr:undefined);
     if(hit(4)) gpHotbarStep(-1);
     if(hit(5)) gpHotbarStep(1);
     if(hit(3)) toggleBackpack();
-    if(hit(1)){ cancelDefuse(); cancelHide(); }
+    if(hit(1)) cmd('cancel');
     if(hit(9)) togglePause();
   }
   for(let i=0;i<pad.buttons.length;i++) GP.prev[i]=B(i);
