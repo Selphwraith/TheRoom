@@ -508,6 +508,7 @@ enemies) · Aegis rare (30%/run): +1 HP + haste ✅.
 | Hunter exit never found | `HUNT_EXIT.FINDS` | ✅ tests/hunter_balance.test.js |
 | Weapon sounds by kind | `weaponFireSound`, `weaponSwingSound`, `crossbow_fire`, `knife_swing` | ✅ tests/weapon_sounds.test.js; not heard by me |
 | Bundled fonts | `fonts/`, the `@font-face` rules in `labyrinth.html`, `scripts/build-www.js` | ✅ tests/fonts.test.js; checked in a browser with no outside request |
+| Phone app full screen | `mobile/MainActivity.java.template`, `hideSystemBars` | ✅ tests/android_shell.test.js (file checks only); not yet built or run on a phone |
 | Android app build (Capacitor 8, API 36, signed) | `mobile/app-build.gradle.signed`, `mobile/capacitor.config.json`, `scripts/build-www.js` | ✅ built and run on a real phone 20 Dec 2026; no automated test; chapter SHIPPING |
 | Sideways layout | `isLandscape`, `phoneRoomFor`, `PH_SIDE`, `PH_HOT`, `html.ls` | ✅ tests/landscape_layout.test.js; not yet on a real phone or tablet |
 | Escape pay | `ESCAPE_FEE`, `PILE_SHARE`, `escapePayOn`, `escapeFee`, `goldAmount`, `_escFee` in `showOverlay` | ✅ tests/escape_pay.test.js; not yet played by a person |
@@ -2550,7 +2551,7 @@ Status: **built 18 Dec 2026** (branch explosions-fullscreen, `tests/explosions_f
 
 #### Rules to remember
 - A new blast goes through `boomAt` beside its sound. `tests/explosions_fullscreen.test.js` fails if a `mine_explode` line (other than the 0.4 volume defuse pop) has no `boomAt` after it.
-- The phone app will need its own window mode choice (windowed, borderless, fullscreen). That is part of the app conversion, not built here.
+- The phone app has no window mode choice: it is always full screen (chapter `SHIPPING`, Full screen on the phone).
 - No dashes in anything written.
 
 #### Decisions (Alex, 18 Dec 2026)
@@ -4057,7 +4058,17 @@ Needs: Node 22 or higher (Alex had 22.20.0), Git, Android Studio with the "Andro
 7. **Icons:** `cd desktop`, `npm.cmd install`, `npx.cmd electron make-android-icons.js` (centre square of `splash.jpg`, every density), and `npx.cmd electron make-icon.js` for the PC icon. Then sync and build again. Without this the launcher shows Capacitor's white and blue placeholder.
 8. **Phone:** copy `app-release.apk` over, allow installs from that source, choose Install anyway on the Play Protect warning. An APK signed with the same key installs over the old copy and keeps the save (tried: it did). The first run was checked by Alex: splash, opening video, profile screen, play, close and reopen all worked.
 
-The phone app shows the Android status bar and the navigation buttons around the game. That is normal for now; hiding them (immersive mode, and the window choice noted in chapter `EXPLOSIONS_DESIGN`) is a later small job.
+9. **Full screen (step 4b, written 20 Dec 2026, not yet run on the PC):** copy `mobile/MainActivity.java.template` over `mobile/android/app/src/main/java/com/hornfall/labyrinth/MainActivity.java`, then build as usual. See "Full screen on the phone" below.
+
+Until step 9 is done the phone app shows the Android status bar and the navigation buttons around the game.
+
+##### Full screen on the phone (20 Dec 2026)
+
+The app hides the status bar and the navigation bar (or gesture bar) so the game has the whole screen. `mobile/MainActivity.java.template` is a small `MainActivity` that calls the AndroidX insets controller: `hide(systemBars())` at start and again whenever the window regains focus (after the keyboard, a notification, or another app), with `BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE`, so a swipe from the edge shows the bars for a moment and they hide by themselves. The Back button or gesture still works as before. Like `app-build.gradle.signed`, the file is copied over the generated one after `npx cap add android`, because the `android` folder is not in the repo. No new plugin: Capacitor 8 ships a SystemBars plugin whose `hidden` setting hides the bars once, but does not bring them back after a keyboard or a swipe, so the activity does it.
+
+- **The notch.** Capacitor's own insets handling pads the page by the notch, so the game is never drawn under a camera cut-out. With the bars hidden, a sideways phone may show a thin strip on the notch side. That is the safe choice; drawing under the notch would need the game to read `env(safe-area-inset-*)` everywhere.
+- **No setting.** The phone app is always full screen; the old note in `EXPLOSIONS_DESIGN` about a window mode choice (windowed, borderless, fullscreen) is answered: there is none on the phone. The PC app keeps its own fullscreen switch.
+- **Not run here.** There is no Android SDK in the working environment: the Java was compiled against stand-ins for its five imports, and the real build and the look on a phone are Alex's to confirm. Test: `tests/android_shell.test.js` (the template's package, behaviour and calls; the signed `build.gradle`'s app id).
 
 ##### Fonts (bundled 20 Dec 2026)
 
@@ -4864,6 +4875,9 @@ The machinery for dungeon trap rooms is in (`registerTrapKind`, `stampTrapRooms`
 
 #### Hunter Mode: the exit is never found (19 Dec 2026)
 - The person's Minotaur keeps the hint disc and never has the exit shown, the same as versus. Chapter GAME_MODES (Hunter Mode).
+
+#### Full screen on the phone (20 Dec 2026)
+- The phone app hides the status bar and the navigation bar. A swipe from the edge shows them for a moment; they hide again by themselves, and after the keyboard or another app. Needs one extra file copied in on the PC (`mobile/MainActivity.java.template`, chapter `SHIPPING`). Not yet run on a phone.
 
 #### Fonts bundled (20 Dec 2026)
 - Cinzel and Cinzel Decorative now come from `fonts/` inside the game, not from Google. The game makes no web request at all; the privacy page lost its Google paragraph (effective date 20 Dec 2026). Chapter `SHIPPING`, Fonts. Test: `tests/fonts.test.js`.

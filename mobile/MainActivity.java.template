@@ -1,0 +1,32 @@
+package com.hornfall.labyrinth;
+
+import android.os.Bundle;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
+import com.getcapacitor.BridgeActivity;
+
+// Hornfall plays full screen: the status bar and the navigation bar are hidden.
+// A swipe from the edge of the screen shows them for a moment, then they hide again by themselves.
+// They are hidden again whenever the window gets focus back (after the keyboard, a notification or another app).
+// Copy this file over mobile/android/app/src/main/java/com/hornfall/labyrinth/MainActivity.java after "npx cap add android".
+// Chapter SHIPPING, "Full screen on the phone".
+public class MainActivity extends BridgeActivity {
+    @Override
+    public void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        hideSystemBars();
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) hideSystemBars();
+    }
+
+    private void hideSystemBars() {
+        WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+        controller.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+        controller.hide(WindowInsetsCompat.Type.systemBars());
+    }
+}
