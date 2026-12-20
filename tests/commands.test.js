@@ -111,7 +111,7 @@ test('commands, versus: the merchant serves any seat from its own purse, only at
   assertEq(g.eval('cmdApply({seat:1,type:"buy",id:"startSpeed"})'), false, 'no buying in the maze');
 });
 
-test('commands, versus: another seat\'s adventurer walks and chooses a weapon by record; what waits for step R1b is refused, not half done', () => {
+test('commands, versus: another seat\'s adventurer walks, runs and chooses a weapon by record', () => {
   const g = createGame({ seed: 5008 }); g.eval('gold=77; totalRuns=3; tier=1; score=5; vsStart({}); vsNextRound(); VS.t=VS_HEAD_MS+1;' + tap);
   g.eval(HALL + 'enemies.forEach(e=>{ e.stunned=true; e.stunTimer=9e9; }); var B=players.find(p=>p.vs===VS.teams[0].m[1]); B.bot=false;' + SET('B', 16, 20) + SET('P', 12, 12));
   const x0 = g.eval('B.rx');
@@ -121,6 +121,93 @@ test('commands, versus: another seat\'s adventurer walks and chooses a weapon by
   g.eval('var W1={r:-1,c:-1,type:"knife",def:WEAPONS.knife}, W2={r:-1,c:-1,type:"club",def:WEAPONS.club}; B.weapons=[W1,W2]; B.hotbar=[W1,W2,null,null,null]; B.activeWeapon=W1;');
   assertEq(g.eval('cmdApply({seat:1,type:"weapon",i:1})'), true); assert(g.eval('B.activeWeapon===W2'));
   assertEq(g.eval('cmdApply({seat:1,type:"weapon",i:4})'), false, 'an empty slot');
-  for (const t of JSON.parse(g.eval('JSON.stringify(CMD_LOCAL_ONLY)'))) assertEq(g.eval(`cmdApply({seat:1,type:"${t}"})`), false, t + ' waits for R1b');
-  assert(g.eval('B.activeWeapon===W2&&B.weapons.length===2'), 'and nothing of his was spent');
+  assertEq(g.eval('CMD_LOCAL_ONLY.length'), 0, 'since step R1b nothing is this device only');
+});
+
+// ── step R1b: an adventurer in another seat fires, interacts and holds ──
+// versus round 1: this device is an adventurer (seat 0, P); B is seat 1, made a person; the Minotaurs stand stunned far off
+function coop(seed) {
+  const g = createGame({ seed }); g.eval('gold=77; totalRuns=3; tier=1; score=5; vsStart({}); vsNextRound(); VS.t=VS_HEAD_MS+1;' + tap);
+  g.eval(HALL + 'enemies.forEach((e,i)=>{ e.stunned=true; e.stunTimer=9e9; e.r=30+i*3; e.c=60; e.rx=tx(60); e.ry=ty(30+i*3); }); traps=[]; var B=players.find(p=>p.vs===VS.teams[0].m[1]); B.bot=false; B.perks={};' + SET('B', 16, 20) + SET('P', 12, 12) +
+    'B.dir="right"; B.dir8="right"; B.weapons=[]; B.hotbar=[null,null,null,null,null]; B.activeWeapon=null; globalThis.arm=function(t){ const w={r:-1,c:-1,type:t,def:WEAPONS[t]}; B.weapons.push(w); for(let i=0;i<5;i++) if(!B.hotbar[i]){ B.hotbar[i]=w; break; } B.activeWeapon=w; return w; };' +
+    'var _toasts=0,_st=showToast; showToast=function(m,d){ if(!Cmd.quiet) _toasts++; return _st(m,d); }; var _hud=0,_uh=updateHUD; updateHUD=function(){ _hud++; return _uh(); };');
+  g.tick(16); g.eval('_toasts=0; _hud=0;' + SET('B', 16, 20)); // (the round's own THE MINOTAURS ARE LOOSE is said first)
+  return g;
+}
+const hold = (g, done, max) => { for (let i = 0; i < (max || 500) && !g.eval(done); i++) g.tick(16); return g.eval(done); };
+
+test('commands R1b: another seat\'s adventurer shoots where the record says, from his own hands, and nothing of mine changes', () => {
+  const g = coop(5101);
+  g.eval('arm("bow"); projectiles.length=0; var mine0=JSON.stringify([P.weapons.length,P.activeWeapon&&P.activeWeapon.type]); _hud=0;');
+  assertEq(g.eval('cmdApply({seat:1,type:"fire",ang:0.5})'), true);
+  assert(g.eval('projectiles.length===1&&projectiles[0].by===B&&Math.abs(projectiles[0].angle-0.5)<1e-9&&projectiles[0].x===B.rx&&projectiles[0].rangeMult===1'), 'his arrow, his angle, no help and no perk of mine');
+  assert(g.eval('B.weapons.length===0&&B.activeWeapon===null'), 'the bow is spent from his pack');
+  assertEq(g.eval('JSON.stringify([P.weapons.length,P.activeWeapon&&P.activeWeapon.type])'), g.eval('mine0'), 'my pack is untouched');
+  assertEq(g.eval('_toasts'), 0, 'nothing said on my screen'); assertEq(g.eval('_hud'), 0, 'my bar is not redrawn');
+  assert(g.eval('P===ME'), 'and the game is pointed back at me');
+  g.eval('arm("bow"); cmdApply({seat:1,type:"fire"});');
+  assert(Math.abs(g.eval('projectiles[projectiles.length-1].angle')) < 1e-9, 'with no angle: the way he faces');
+});
+
+test('commands R1b: his blade stuns the Minotaur beside him and the stun is his; the Seeing Stone waits and is not spent', () => {
+  const g = coop(5102);
+  g.eval('var F=enemies[0]; F.stunned=false; F.stunTimer=0;' + SET('F', 16, 22) + 'arm("knife"); var _by=null,_se=stunEnemy; stunEnemy=function(E,ms,why,by){ _by=by; return _se(E,ms,why,by); };');
+  assertEq(g.eval('cmdApply({seat:1,type:"fire"})'), true);
+  assert(g.eval('F.stunned===true&&_by===B'), 'stunned, and by him'); assert(g.eval('B.weapons.length===0'));
+  g.eval('var S=arm("seeingstone"); cmdApply({seat:1,type:"fire"});');
+  assert(g.eval('B.activeWeapon===S&&B.weapons.length===1'), 'kept for step R2'); assert(!g.eval('seeingOn()'), 'and my walls did not turn to glass');
+});
+
+test('commands R1b: he lays a mine and camouflages it by holding; letting go early leaves it in plain sight', () => {
+  const g = coop(5103);
+  g.eval('arm("mine"); cmdApply({seat:1,type:"fire"});');
+  assert(g.eval('traps.length===1&&traps[0].owner==="player"&&traps[0].r===B.r&&traps[0].c===B.c&&!traps[0].hidden'), 'laid where he stands');
+  assertEq(g.eval('cmdApply({seat:1,type:"interact"})'), true); assertEq(g.eval('B._hold.kind'), 'hide');
+  for (let i = 0; i < 20; i++) g.tick(16);
+  g.eval('cmdApply({seat:1,type:"interactUp"})'); for (let i = 0; i < 200; i++) g.tick(16);
+  assert(!g.eval('traps[0].hidden'), 'let go early: not hidden'); assertEq(g.eval('B._hold'), null);
+  g.eval('cmdApply({seat:1,type:"interact"})');
+  assert(hold(g, 'traps[0].hidden===true'), 'held to the end: hidden'); assertEq(g.eval('B._hold'), null);
+  assert(g.eval('!hidingMine&&!defusing&&!digging&&!doorOpening'), 'my own holds were never touched'); assertEq(g.eval('_toasts'), 0);
+});
+
+test('commands R1b: he defuses a Minotaur\'s mine by holding; a step away calls it off', () => {
+  const g = coop(5104);
+  g.eval('traps.push({r:16,c:21,owner:"enemy",def:WEAPONS.mine});');
+  assertEq(g.eval('cmdApply({seat:1,type:"interact"})'), true); assertEq(g.eval('B._hold.kind'), 'defuse');
+  g.tick(16); g.eval('cmdApply({seat:1,type:"move",x:-1,y:0})'); g.tick(16); g.tick(16);
+  assertEq(g.eval('B._hold'), null, 'he moved: called off'); assertEq(g.eval('traps.length'), 1);
+  g.eval('cmdApply({seat:1,type:"move",x:0,y:0});' + SET('B', 16, 20) + 'cmdApply({seat:1,type:"interactUp"}); cmdApply({seat:1,type:"interact"});');
+  assert(hold(g, 'traps.length===0'), 'held to the end: the mine is gone');
+  g.eval('traps.push({r:16,c:21,owner:"enemy",def:WEAPONS.mine}); cmdApply({seat:1,type:"interactUp"}); cmdApply({seat:1,type:"interact"}); cmdApply({seat:1,type:"cancel"});');
+  assertEq(g.eval('B._hold'), null, 'cancel ends it');
+});
+
+test('commands R1b: with a pickaxe he digs through the wall he faces, and it costs him what it costs me', () => {
+  const g = coop(5105);
+  g.eval('B.perks.pickaxe=true; B.stam=stamMax(B); B.pk=null; grid[16][21]=WALL; invalidateFloorCache();');
+  assertEq(g.eval('cmdApply({seat:1,type:"interact"})'), true); assertEq(g.eval('B._hold.kind'), 'dig');
+  assert(hold(g, 'grid[16][21]===FLOOR', 900), 'the wall is broken');
+  assert(g.eval('B.pk.uses===1&&B._winded===true'), 'one of its charges, and out of breath');
+  assert(g.eval('!digging&&(!P.pk||!P.pk.uses)'), 'my own pickaxe is untouched');
+  g.eval('grid[16][21]=WALL; invalidateFloorCache(); cmdApply({seat:1,type:"interactUp"});');
+  assertEq(g.eval('cmdApply({seat:1,type:"interact"})'), false, 'too winded to dig again at once');
+});
+
+test('commands R1b: the backpack is a record too: a weapon onto a slot of the bar, and off it', () => {
+  const g = coop(5106);
+  g.eval('var K=arm("knife"), C=arm("club"); B.hotbar=[K,null,null,null,null]; B.activeWeapon=K;');
+  assertEq(g.eval('cmdApply({seat:1,type:"bar",i:2,w:1})'), true); assert(g.eval('B.hotbar[2]===C'));
+  assertEq(g.eval('cmdApply({seat:1,type:"bar",i:3,w:1})'), false, 'already on the bar');
+  assertEq(g.eval('cmdApply({seat:1,type:"bar",i:0,w:-1})'), true); assert(g.eval('B.hotbar[0]===null&&B.activeWeapon===C'), 'cleared, and he holds what is left');
+  assertEq(g.eval('cmdApply({seat:1,type:"bar",i:9,w:0})'), false);
+  assert(/cmd\('bar',\{i:i,w:-1\}\)/.test(HTML) && /cmd\('bar',\{i:i,w:P\.weapons\.indexOf\(_bpSelected\)\}\)/.test(HTML), 'this device\'s backpack uses the door');
+});
+
+test('commands R1b: a bot\'s seat, or one who is caught, does nothing by record', () => {
+  const g = coop(5107);
+  g.eval('arm("bow"); B.bot=true; projectiles.length=0;');
+  assertEq(g.eval('cmdApply({seat:1,type:"fire",ang:0})'), false); assertEq(g.eval('projectiles.length'), 0);
+  g.eval('B.bot=false; B.out=true;'); assertEq(g.eval('cmdApply({seat:1,type:"fire",ang:0})'), false, 'out of the round');
+  assertEq(g.eval('cmdApply({seat:1,type:"interact"})'), false);
 });

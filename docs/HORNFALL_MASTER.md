@@ -509,7 +509,7 @@ enemies) · Aegis rare (30%/run): +1 HP + haste ✅.
 | Weapon sounds by kind | `weaponFireSound`, `weaponSwingSound`, `crossbow_fire`, `knife_swing` | ✅ tests/weapon_sounds.test.js; not heard by me |
 | Bundled fonts | `fonts/`, the `@font-face` rules in `labyrinth.html`, `scripts/build-www.js` | ✅ tests/fonts.test.js; checked in a browser with no outside request |
 | DEVOURED screen: its buttons, the fade, the music | `btnDeathAch`, `btnDeathLb`, `silenceRunSounds(cut, fadeSec)`, `DEATH_FADE_S`, `deathMusic` | ✅ tests/devoured.test.js; buttons tapped and clicked in a real browser; the sound not heard by a person yet |
-| The command door (online groundwork, R1) | `cmd`, `cmdSend`, `cmdApply`, `cmdActor`, `Cmd`, `CMD_TYPES`, `CMD_LOCAL_ONLY`, `localMove`, `advFire`, `advInteract`, `vsOwnState`, `vsSeesFor` | ✅ tests/commands.test.js; real browser run of keys and merchant |
+| The command door (online groundwork, R1) | `cmd`, `cmdSend`, `cmdApply`, `cmdActor`, `Cmd`, `CMD_TYPES`, `CMD_LOCAL_ONLY`, `localMove`, `advFire`, `advInteract`, `vsOwnState`, `vsSeesFor` | ✅ tests/commands.test.js (R1 and R1b: `asOther`, `otherInteract`, `otherHoldTick`, `defuseFinish`, `hideFinish`, `digFinish`, `bar`); real browser run of keys, merchant and backpack |
 | Aim help | `aimHelp`, `AIM_HELP`, `aimAssist`, `minoAim(E, given)`, `minoAimFrom`, `fireAims`, `faceAngle`, `#setAimHelp` | ✅ tests/aim_help.test.js; not yet tried on a phone |
 | Phone app full screen | `mobile/MainActivity.java.template`, `hideSystemBars` | ✅ tests/android_shell.test.js (file checks only); not yet built or run on a phone |
 | Android app build (Capacitor 8, API 36, signed) | `mobile/app-build.gradle.signed`, `mobile/capacitor.config.json`, `scripts/build-www.js` | ✅ built and run on a real phone 20 Dec 2026; no automated test; chapter SHIPPING |
@@ -3220,7 +3220,7 @@ Finding eight people at once is hard for a small game. Because bots fill every s
 | Step | What | Model |
 |---|---|---|
 | R1 | Commands: every action a person takes goes through one door. **Built 20 Dec 2026** (see "As built: step R1") | Fable |
-| R1b | An adventurer in another seat: fire, interact, the held actions (dig, defuse, hide, open), the backpack | Fable |
+| R1b | An adventurer in another seat: fire, interact, the held actions (dig, defuse, hide, open), the backpack. **Built 20 Dec 2026** (see "As built: step R1b") | Fable |
 | R2 | Seats and controllers; team views; the merchant for any seat; the SIDES setting | Fable |
 | R3 | Snapshots, plus the loopback `Net` and a test of two games agreeing through a bad connection | Fable |
 | R4 | The relay and room codes; one human a side; drop-out to a bot | Fable |
@@ -3265,7 +3265,19 @@ Tests: `tests/commands.test.js` (8). Nothing a player sees or feels has changed;
 - **What had to become each Minotaur's own.** The mine choice and the Tracker's Stone were kept once for the whole match (`VS.mineAim`, `VS.stoneUsed`, `VS.stoneUntil`); they are now on the Minotaur (`E._mineAim`, `E._stoneUsed`, `E._stoneUntil`) and the old names still read and write this device's own (`vsOwnState`). `vsSeesFor(E, pl)` is what a person steering that Minotaur may be shown; `vsMinoSees` is the same for this device. `vsBuy(id, mem)` and `vsPickKind(kind, mem)` take the seat's record.
 - **Nothing is said on the wrong screen.** While a record for another seat is carried out, `Cmd.quiet` is set and `showToast` says nothing.
 - **Different from the design: bots do not send commands.** The host's game runs its bots directly, as now. A command is for a seat a person holds, so making bots talk through the door would add work every frame for no gain.
-- **Not built (step R1b, `CMD_LOCAL_ONLY`):** for an adventurer in another seat, `fire`, `interact`, `interactUp` and `cancel` are refused (a test holds the list). Those run on globals that belong to this device's adventurer (the held dig, defuse, hide and door timers, the HUD, the run tallies). The backpack and the pause are still plain local calls. Held INTERACT is still read from this device's key each frame.
+- **Left for step R1b, and built there (below):** an adventurer in another seat could not fire, interact, hold or cancel, and the backpack was a plain local call.
+
+#### As built: step R1b, an adventurer in another seat (branch `commands-r1b`, 20 Dec 2026)
+
+Tests: `tests/commands.test.js` (15 in all, 7 of them for this step). Nothing a player sees or feels has changed.
+
+- **Fire.** `cmdApply` points `P` at him (`asOther(pl, fn)`, which hands `P` back) and runs the same `advFire` this device's adventurer uses. Inside it, what belongs to this screen is skipped for anyone else (`isMe()`): the HUD, the run tallies, aim help (another seat's angle arrives already helped by its own device) and this profile's range perk. His arrow carries `by` (him), and his blade's stun is his (`stunEnemy(..., P)`). Bows, crossbows with their reloads, blades, clubs, mines, dynamite and the bell all work.
+- **Interact and the held actions.** This device's own adventurer keeps his in the old globals with their bars on the screen. Another seat's are kept on him: `pl._holdE` (his button is down) and `pl._hold = {kind, t, need, ...}` for `defuse`, `hide`, `dig` (pickaxe or bare hands on rubble) and `door`. `otherInteract` starts one by the same rules and in the same order as `advInteract` (a puzzle room's press first); `otherHoldTick` runs each frame in `othersTick` and ends it when he lets go (`interactUp`), walks (`move`), cancels (`cancel`) or the thing is gone. It also rests his pickaxe and reloads his bow.
+- **One set of results.** What a finished hold does to the maze is now shared code used by both: `defuseFinish`, `hideFinish`, `digFinish` (and `trapDoorOpen`, which was shared already). This device's own ticks call them too, so the two cannot drift apart.
+- **The backpack** is a record: `bar {i, w}` puts weapon number `w` of what he carries on slot `i` of his bar, and `w` below 0 clears the slot. This device's backpack screen uses it.
+- **`CMD_LOCAL_ONLY` is empty**, and a test holds it so.
+- **Refused:** a seat a bot holds, and an adventurer who is caught, lost or out.
+- **Not built:** the **Seeing Stone** for another seat (it changes what a screen shows; it is kept, not spent, and waits for the team views of step R2). Another seat's hold has no bar on any screen yet (his own device will draw it from the snapshot, step R3). The pause and opening the backpack are local screens, not records. Held INTERACT for this device's own adventurer is still read from its key each frame.
 
 #### Next
 
@@ -4175,6 +4187,7 @@ Until step 9 is done the phone app shows the Android status bar and the navigati
 
 #### The command door (20 Dec 2026)
 - Groundwork for online play, step R1: everything a person does (move, fire, interact, slots, weapons, the merchant) now goes through one door as a small record. Nothing looks or plays differently. A second person can already steer a Minotaur or shop at the merchant by records alone (tested, no network yet).
+- Step R1b: a second person's adventurer can now shoot, strike, lay and hide mines, defuse, dig, open doors and sort his backpack by records too. Only the Seeing Stone waits (step R2).
 
 #### Aim help (20 Dec 2026)
 - New setting AIM HELP: OFF / LOW / HIGH (LOW by default on a phone). A plain press of FIRE turns to the nearest target you can see; a dragged shot is pulled a little onto a near miss. For your bow, the Scout's crossbow and a Minotaur's swing.
