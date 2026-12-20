@@ -506,13 +506,13 @@ enemies) · Aegis rare (30%/run): +1 HP + haste ✅.
 | Save backup and restore | `backupMake`, `backupText`, `backupRead`, `backupApply`, `backupFreeze`, `#backupOv` | ✅ tests/save_backup.test.js + a browser run; not tried on a phone |
 | Hunter exit never found | `HUNT_EXIT.FINDS` | ✅ tests/hunter_balance.test.js |
 | Weapon sounds by kind | `weaponFireSound`, `weaponSwingSound`, `crossbow_fire`, `knife_swing` | ✅ tests/weapon_sounds.test.js; not heard by me |
-| Colourblind modes (colour table) | `COLOURS`, `cbc`, `cbCol`, `colShade`, `colMode`, `coloursApply`, `coloursCycle`, `kindGlow`, `CSS_COLS`, `SETTINGS.colours` | ✅ tests/colourblind.test.js; not yet seen by a colourblind person; shapes are part 2 |
 | Sideways layout | `isLandscape`, `phoneRoomFor`, `PH_SIDE`, `PH_HOT`, `html.ls` | ✅ tests/landscape_layout.test.js; not yet on a real phone or tablet |
 | Escape pay | `ESCAPE_FEE`, `PILE_SHARE`, `escapePayOn`, `escapeFee`, `goldAmount`, `_escFee` in `showOverlay` | ✅ tests/escape_pay.test.js; not yet played by a person |
 | Footsteps on the feet | `PX_FOOT`, `pxFootTick`, `pxPlayerFoot`, `pxEnemyFoot`, `pxWalkRate`, `PX_STEP_FRAC`, `PX_FOOT_GAP_MIN`, `otherStep`, `scripts/gen_foot_frames.py` | `tests/foot_sync.test.js` (10); not heard or watched by a person |
 | Explosions | `boomAt`, `drawBooms`, `booms`, `BOOM_SPRITE`, `BOOM_MS`, `BOOM_MAX`, `fsShown`, `fsApi`, `fsActive` | ✅ tests/explosions_fullscreen.test.js; not yet seen on a phone |
 | Minotaur footsteps | `MINO_STEP_KEYS`, `MINO_STEP_RATE`, `step_mino1` to `step_mino4`, `playMinoStep`, `playMinoStepFar` | ✅ tests/player_steps.test.js; not yet heard by a person |
 | Phone view size | `phoneView(mw,mh)`, `phoneRoom`, `PH_VIEW_ROWS`, `VIEW_TILES_H`, `calcTile`, `resizeCanvas` | ✅ tests/phone_view.test.js; seen in a browser at 360 wide, not yet on Alex's phone |
+| Colourblind modes (colour table) | `COLOURS`, `cbc`, `cbCol`, `colShade`, `colMode`, `coloursApply`, `coloursCycle`, `kindGlow`, `CSS_COLS`, `SETTINGS.colours` | ✅ tests/colourblind.test.js; not yet seen by a colourblind person; shapes are part 2 |
 | Never left in a wall | `rescaleWorld(k)` in `resizeCanvas`, `soloUnstick()`, `vsUnstick(pl)` | ✅ tests/resume_unstick.test.js; not yet seen on Alex's phone |
 | Bots' brain, step A | `Wits`, `WITS`, `pl.wits`, `Wits.look/loot/frontier/pickup`, `applyPowerupOther`: the Hunter Mode prey and the versus bots see, remember, fetch and take things, and explore unseen floor | ✅ tests/prey_ai.test.js; not yet played by a person |
 | Game pace | `SETTINGS.pace` fixed at 0.75, `loop` passes `sdt`, projectile step, swing and charge waits; one number for the whole world in every mode | ✅ tests/game_pace.test.js; chosen by feel on a phone |
@@ -4836,14 +4836,14 @@ The machinery for dungeon trap rooms is in (`registerTrapKind`, `stampTrapRooms`
 #### Pickaxe stamina and rest (18 Dec 2026)
 - A pickaxe dig needs a full stamina bar and empties it. Two digs, then the pickaxe rests 60 s. The chip shows the charges and the countdown. Chapter `PICKAXE_DESIGN`. Test: `tests/pickaxe_limit.test.js`.
 
+#### Colourblind mode, part 1 (20 Dec 2026)
+- SETTINGS, GAME, COLOURS: NORMAL, RED-GREEN SAFE or BLUE-YELLOW SAFE. Every colour that means something (health, danger, the exit, mines, arrows, stamina, solved puzzle marks, each Minotaur kind) comes from one table with a value per mode; NORMAL is unchanged. The values are held apart by a sight simulation test. Shapes and badges are part 2. Chapter `COLOURBLIND_DESIGN`. Test: `tests/colourblind.test.js`.
+
 #### New sounds with sources (19 Dec 2026)
 - Eleven sounds replaced or traced, each with its row in CREDITS_ATTRIBUTIONS and on the CREDITS screen. The bow and the crossbow now sound different, and the knife has its own swing.
 
 #### Hunter Mode: the exit is never found (19 Dec 2026)
 - The person's Minotaur keeps the hint disc and never has the exit shown, the same as versus. Chapter GAME_MODES (Hunter Mode).
-
-#### Colourblind mode, part 1 (20 Dec 2026)
-- SETTINGS, GAME, COLOURS: NORMAL, RED-GREEN SAFE or BLUE-YELLOW SAFE. Every colour that means something (health, danger, the exit, mines, arrows, stamina, solved puzzle marks, each Minotaur kind) comes from one table with a value per mode; NORMAL is unchanged. The values are held apart by a sight simulation test. Shapes and badges are part 2. Chapter `COLOURBLIND_DESIGN`. Test: `tests/colourblind.test.js`.
 
 #### Save backup (19 Dec 2026)
 - SETTINGS, INFO, BACKUP SAVES: every profile and unlock in one file or one text to paste, and a restore with one undo. Chapter `SAVE_BACKUP`.
