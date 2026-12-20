@@ -57,8 +57,10 @@ h1{font-family:'Cinzel Decorative',serif;font-size:clamp(20px,4.5vw,40px);letter
 #sbWeapItem{min-width:94px;justify-content:flex-start;}
 /* Health pips */
 #healthWrap{display:flex;gap:4px;align-items:center;}
-.hpip{width:12px;height:12px;border-radius:50%;background:rgb(var(--c-hp));border:1px solid rgba(var(--c-hp-rim),.5);box-shadow:0 0 6px rgba(var(--c-hp-glow),.6);transition:background .2s,box-shadow .2s;}
-.hpip.empty{background:#1a0a0a;border-color:#3a1a1a;box-shadow:none;}
+/* Hearts, full, half and hollow: shape as well as colour (COLOURBLIND_DESIGN, part 2). The shape is a mask; the colour is still --c-hp. */
+#healthWrap{filter:drop-shadow(0 0 3px rgba(var(--c-hp-glow),.55));}
+.hpip{width:15px;height:15px;background:rgb(var(--c-hp));-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 21 C5 15.5 2 12 2 8 C2 5 4.2 3 7 3 C9 3 10.8 4 12 5.8 C13.2 4 15 3 17 3 C19.8 3 22 5 22 8 C22 12 19 15.5 12 21 Z'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 21 C5 15.5 2 12 2 8 C2 5 4.2 3 7 3 C9 3 10.8 4 12 5.8 C13.2 4 15 3 17 3 C19.8 3 22 5 22 8 C22 12 19 15.5 12 21 Z'/%3E%3C/svg%3E") center/contain no-repeat;transition:background .2s;}
+.hpip.empty{background:rgba(var(--c-hp-rim),.5);-webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 21 C5 15.5 2 12 2 8 C2 5 4.2 3 7 3 C9 3 10.8 4 12 5.8 C13.2 4 15 3 17 3 C19.8 3 22 5 22 8 C22 12 19 15.5 12 21 Z' fill='none' stroke='%23000' stroke-width='2.4'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 21 C5 15.5 2 12 2 8 C2 5 4.2 3 7 3 C9 3 10.8 4 12 5.8 C13.2 4 15 3 17 3 C19.8 3 22 5 22 8 C22 12 19 15.5 12 21 Z' fill='none' stroke='%23000' stroke-width='2.4'/%3E%3C/svg%3E");}
 /* Active powerup bar — fixed, above fire button, never overlapping canvas */
 #powerupBar{
   /* Touch: stacked in the open gap BETWEEN the joystick (left, ~150px)
@@ -567,7 +569,7 @@ canvas{display:block}
 #levelUpMsg{font-size:9px;letter-spacing:2px;color:#e8a0a0;min-height:12px;text-align:center;}
 #levelUpMsg.shake{animation:luShake .35s;}
 @keyframes luShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
-.hpip.half{background:linear-gradient(90deg,rgb(var(--c-hp)) 50%,#1a0a0a 50%);border-color:rgba(var(--c-hp-rim),.4);box-shadow:0 0 4px rgba(var(--c-hp-glow),.4);}
+.hpip.half{background:rgb(var(--c-hp));-webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3CclipPath id='h'%3E%3Crect width='12' height='24'/%3E%3C/clipPath%3E%3Cpath d='M12 21 C5 15.5 2 12 2 8 C2 5 4.2 3 7 3 C9 3 10.8 4 12 5.8 C13.2 4 15 3 17 3 C19.8 3 22 5 22 8 C22 12 19 15.5 12 21 Z' clip-path='url(%23h)'/%3E%3Cpath d='M12 21 C5 15.5 2 12 2 8 C2 5 4.2 3 7 3 C9 3 10.8 4 12 5.8 C13.2 4 15 3 17 3 C19.8 3 22 5 22 8 C22 12 19 15.5 12 21 Z' fill='none' stroke='%23000' stroke-width='2.4'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3CclipPath id='h'%3E%3Crect width='12' height='24'/%3E%3C/clipPath%3E%3Cpath d='M12 21 C5 15.5 2 12 2 8 C2 5 4.2 3 7 3 C9 3 10.8 4 12 5.8 C13.2 4 15 3 17 3 C19.8 3 22 5 22 8 C22 12 19 15.5 12 21 Z' clip-path='url(%23h)'/%3E%3Cpath d='M12 21 C5 15.5 2 12 2 8 C2 5 4.2 3 7 3 C9 3 10.8 4 12 5.8 C13.2 4 15 3 17 3 C19.8 3 22 5 22 8 C22 12 19 15.5 12 21 Z' fill='none' stroke='%23000' stroke-width='2.4'/%3E%3C/svg%3E");}
 
 /* ── UI SIZE on phones (docs/HORNFALL_MASTER.md (UI_SCALE)) ──────────────────────────────
    html.uiS is set by applyUiScale() on touch devices when the size is above
@@ -15636,6 +15638,48 @@ function drawMaze(){
   }
 }
 
+// Shape as well as colour (docs/HORNFALL_MASTER.md (COLOURBLIND_DESIGN), part 2). These three are for everyone.
+// The exit: an arched doorway drawn round its tile, so it reads as a door with no colour at all.
+function doorMark(x,y,style){
+  const w=T*0.44, top=T*0.5, foot=T*0.46;
+  ctx.save(); ctx.strokeStyle=style; ctx.lineWidth=Math.max(2,T*0.07); ctx.lineJoin='round';
+  ctx.beginPath(); ctx.moveTo(x-w,y+foot); ctx.lineTo(x-w,y-top+w); ctx.arc(x,y-top+w,w,Math.PI,0); ctx.lineTo(x+w,y+foot); ctx.stroke();
+  ctx.restore();
+}
+// A Minotaur's mine: a cross over its core. A player's own mine: a ring. Told apart with no colour at all.
+function mineMark(x,y,foe,style){
+  const k=T*0.17;
+  ctx.save(); ctx.strokeStyle='rgba(0,0,0,0.75)'; ctx.lineCap='round';
+  for(let pass=0;pass<2;pass++){ // a dark line under a bright one, so the mark holds on any floor
+    ctx.lineWidth=Math.max(pass?1.5:3,T*(pass?0.05:0.1)); if(pass) ctx.strokeStyle=style;
+    ctx.beginPath();
+    if(foe){ ctx.moveTo(x-k,y-k); ctx.lineTo(x+k,y+k); ctx.moveTo(x+k,y-k); ctx.lineTo(x-k,y+k); }
+    else ctx.arc(x,y,k*1.15,0,Math.PI*2);
+    ctx.stroke(); }
+  ctx.restore();
+}
+// The badge over a Minotaur's head, only in a colourblind mode (the Minotaurs stay unlabelled in NORMAL).
+// The Tactician has none: it is meant to pass for a Classic until it acts (Alex, 20 Dec 2026).
+const KIND_BADGE={classic:'horns',bruiser:'fist',scout:'arrow',blind:'ear'};
+function kindBadgeFor(v){ return colMode()==='n'?null:(KIND_BADGE[v&&v.id]||null); }
+function kindBadge(shape,x,y,r,style){
+  ctx.save();
+  ctx.fillStyle='rgba(10,8,6,0.82)'; ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fill();
+  ctx.strokeStyle=style; ctx.fillStyle=style; ctx.lineWidth=Math.max(1.5,r*0.2); ctx.lineCap='round'; ctx.lineJoin='round';
+  ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.stroke();
+  const u=r*0.55;
+  if(shape==='horns'){ // two horns curving up from a brow
+    ctx.beginPath(); ctx.moveTo(x-u*1.1,y-u*0.9); ctx.quadraticCurveTo(x-u*1.2,y+u*0.7,x,y+u*0.6); ctx.quadraticCurveTo(x+u*1.2,y+u*0.7,x+u*1.1,y-u*0.9); ctx.stroke();
+  } else if(shape==='fist'){ // a solid block
+    ctx.fillRect(x-u*0.8,y-u*0.8,u*1.6,u*1.6);
+  } else if(shape==='arrow'){ // an arrow, pointing right
+    ctx.beginPath(); ctx.moveTo(x-u,y); ctx.lineTo(x+u,y); ctx.moveTo(x+u*0.2,y-u*0.8); ctx.lineTo(x+u,y); ctx.lineTo(x+u*0.2,y+u*0.8); ctx.stroke();
+  } else if(shape==='ear'){ // a dot and two rings of sound: it hunts by hearing
+    ctx.beginPath(); ctx.arc(x-u*0.8,y,u*0.28,0,Math.PI*2); ctx.fill();
+    for(const q of [0.75,1.5]){ ctx.beginPath(); ctx.arc(x-u*0.8,y,u*q,-Math.PI/3.2,Math.PI/3.2); ctx.stroke(); }
+  }
+  ctx.restore();
+}
 function drawExit(){
   if(vsMinoSide()&&!VS.minoKnows) return; // a Minotaur is not shown the exit: it has the hint disc
   if(hunterExitHidden()) return; // Hunter Mode too
@@ -15653,6 +15697,7 @@ function drawExit(){
   g.addColorStop(1,'rgba(0,0,0,0)');
   ctx.fillStyle=g;ctx.fillRect(x-T*1.8,y-T*1.8,T*3.6,T*3.6);
   if(revealed){
+    doorMark(x,y,sealed?'rgba(240,200,80,'+(0.75*p)+')':cbc('safe',80,255,60,0.75*p)); // shape as well as colour: a doorway round the tile
     if(sealed){
       ctx.fillStyle=`rgba(240,200,80,${0.9*p})`;
       ctx.font=`bold ${T*.42}px Cinzel,serif`;ctx.textAlign='center';ctx.textBaseline='middle';
@@ -15780,6 +15825,7 @@ function drawTraps(){
     ctx.beginPath();ctx.arc(x,y,T*.28,0,Math.PI*2);ctx.fill();
     ctx.fillStyle=owned?cbc('mineOwn',255,80,80,0.6+0.4*pulse):cbc('mineFoe',180,100,220,0.6+0.4*pulse);
     ctx.beginPath();ctx.arc(x,y-T*.12,T*.08,0,Math.PI*2);ctx.fill();
+    mineMark(x,y,owned,owned?cbc('mineOwn',255,170,170,0.95):cbc('mineFoe',215,170,240,0.95)); // a cross on a Minotaur's mine, a ring on a player's
     if(defuseTarget===trap&&defusing){
       ctx.strokeStyle=cbc('mineFoe',180,100,220,0.9);ctx.lineWidth=2;
       ctx.beginPath();ctx.arc(x,y,T*.45,0,Math.PI*2*Math.min(1,defuseTimer/defuseNeededMs()));ctx.stroke();
@@ -16188,6 +16234,9 @@ function drawMinotaurBody(E){
     ctx.restore();
   }
 
+  { const bs=kindBadgeFor(E.vDef||VARIANTS.classic); // the kind badge, in a colourblind mode only
+    if(bs){ const id=(E.vDef&&E.vDef.id)||'classic', e=COLOURS[KIND_COL[id]].n;
+      kindBadge(bs,x,y-drawSize*.58-T*(id==='classic'?0.26:0.6),T*0.26,cbc(KIND_COL[id],id==='classic'?235:e[0],id==='classic'?90:e[1],id==='classic'?90:e[2])); } }
   // Variant name label — shown above non-classic enemies
   if(E.vDef&&E.vDef.id!=='classic'){
     ctx.save();
