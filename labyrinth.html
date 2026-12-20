@@ -3812,10 +3812,11 @@ function viewActor(){
 // Bots do not send commands: the host's game runs them directly.
 // Seats: in versus, team * 4 + place (this device is seat 0). Outside versus there is one seat, 0.
 // Types: move {x,y,run} · fire {ang?} · interact · interactUp {quiet?} · cancel · weapon {i} · slot {id} · mineAt {r,c}
-//        · buy {id} · pickKind {kind} · ready
-const CMD_TYPES=['move','fire','interact','interactUp','cancel','weapon','slot','mineAt','buy','pickKind','ready'];
-// What cannot yet be done for a seat that is not this device's (step R1b): an adventurer's fire, interact and cancel.
-const CMD_LOCAL_ONLY=['fire','interact','interactUp','cancel'];
+//        · bar {i,w} · buy {id} · pickKind {kind} · ready
+const CMD_TYPES=['move','fire','interact','interactUp','cancel','weapon','bar','slot','mineAt','buy','pickKind','ready'];
+// What cannot yet be done for a seat that is not this device's: nothing since step R1b (an adventurer's fire, interact,
+// interactUp and cancel were the last). The list stays so a test can hold it empty.
+const CMD_LOCAL_ONLY=[];
 const Cmd={me:0,count:0,last:null,taps:[],quiet:false};
 function cmdMember(seat){ if(!(vsMode&&VS)) return null; const t=VS.teams[seat>>2]; return (t&&t.m[seat&3])||null; }
 function cmdSeatOf(mem){ if(!(vsMode&&VS)||!mem) return -1; for(let t=0;t<VS.teams.length;t++){ const i=VS.teams[t].m.indexOf(mem); if(i>=0) return t*4+i; } return -1; }
@@ -3853,18 +3854,26 @@ function cmdDo(a,c){
       return true; }
     case 'fire':
       if(vsMode||hunterMode){ if(a.E) return a.E._human?!!minoSwing(a.E,cmdNum(c.ang)):false; if(hunterMode||!a.pl) return false; }
-      if(!a.local) return false;
+      if(!a.local) return asOther(a.pl,()=>{ advFire(cmdNum(c.ang)); return true; });
       advFire(cmdNum(c.ang)); return true;
     case 'interact':
       if(a.E){ if(!a.E._human) return false; if(vsMode){ vsMinoAct('use',a.E); return true; } if(a.E.vDef) minoCharge(a.E); return true; }
-      if(hunterMode||!a.local) return false;
+      if(hunterMode||!a.pl) return false;
+      if(!a.local) return asOther(a.pl,otherInteract);
       advInteract(); return true;
     case 'interactUp':
-      if(!a.local||a.E) return false;
+      if(a.E||!a.pl) return false;
+      if(!a.local){ a.pl._holdE=false; a.pl._hold=null; return true; }
       advInteractUp(!!c.quiet); return true;
     case 'cancel':
-      if(!a.local||a.E) return false;
+      if(a.E||!a.pl) return false;
+      if(!a.local){ a.pl._hold=null; return true; }
       cancelDefuse(); cancelHide(); return true;
+    case 'bar': { // the backpack: put weapon number w of what he carries on slot i of his bar, or clear the slot (w below 0)
+      const pl=a.pl, i=c.i|0; if(!pl||a.E||!pl.hotbar||i<0||i>=pl.hotbar.length) return false;
+      if((c.w|0)<0||c.w===undefined){ const w=pl.hotbar[i]; if(!w) return false; pl.hotbar[i]=null; if(pl.activeWeapon===w) pl.activeWeapon=pl.hotbar.find(x=>x)||null; }
+      else { const w=pl.weapons[c.w|0]; if(!w||pl.hotbar.indexOf(w)>=0) return false; pl.hotbar[i]=w; if(!pl.activeWeapon) pl.activeWeapon=w; }
+      if(a.local) updateHUD(); return true; }
     case 'weapon': { // choose what he holds from his bar
       const pl=a.pl; if(!pl||a.E||!pl.hotbar) return false;
       const w=pl.hotbar[c.i|0]; if(!w) return false;
@@ -3881,6 +3890,97 @@ function cmdDo(a,c){
     case 'ready': if(!(vsMode&&VS&&phase==='VS'&&a.local)) return false; vsNextRound(); return true;
   }
   return false;
+}
+// Do something as an adventurer in another seat: P is pointed at him for the call and handed back after
+function asOther(pl,fn){
+  if(!pl||!playerIn(pl)||pl.bot) return false;
+  const back=P; usePlayer(pl);
+  try{ return !!fn(); } finally { usePlayer(back); }
+}
+// ── The held actions of an adventurer in another seat (step R1b) ──
+// This device's own adventurer keeps his in the old globals (defusing, digging, hidingMine, doorOpening) with their
+// bars on the screen. Another seat's are kept on him: pl._holdE (his button is down) and pl._hold = {kind, t, need, ...}.
+// The rules and the times are the same, and what a finished hold does to the maze is the same code (defuseFinish,
+// hideFinish, digFinish, trapDoorOpen). Called with P pointed at him.
+function otherInteract(){
+  const pl=P; if(!pl.alive||phase!=='PLAY') return false;
+  pl._holdE=true;
+  if(pl._hold) return false; // one thing at a time; letting go ends it
+  if(trapInteract()) return true; // a puzzle room uses the press
+  const adj=[[0,0],[0,1],[0,-1],[1,0],[-1,0]];
+  for(const[dr,dc] of adj){ const mine=traps.find(t=>t.r===pl.r+dr&&t.c===pl.c+dc&&t.owner==='enemy');
+    if(mine){ pl._hold={kind:'defuse',t:0,need:defuseNeededMs(),mine:mine}; return true; } }
+  const n=trapDoorNear();
+  if(n){ const ty_=DOOR_TYPES[n.d.lock]||DOOR_TYPES.heavy;
+    pl._hold={kind:'door',t:0,need:ty_.holdMs*(pl.perks&&pl.perks.quickDefuse?0.5:1)*permSteadyMult(),room:n.room,d:n.d,r:n.r,c:n.c};
+    try{ playSoundAt('door_creak',0.7,0.04,n.r,n.c,10); }catch(e){} return true; }
+  const v=({right:[0,1],left:[0,-1],down:[1,0],up:[-1,0]})[pl.dir]||[0,1], wr=pl.r+v[0], wc=pl.c+v[1];
+  if(!hasPickaxe()){
+    if(rubbleAt(wr,wc)){ pl._hold={kind:'dig',t:0,need:RUBBLE.DIG_MS,hand:true,wr:wr,wc:wc,tink:DIG_TINK_MS}; return true; }
+  } else {
+    if(inB(wr,wc)&&grid[wr][wc]===WALL&&trapWallLocked(wr,wc)) return false;
+    if(inB(wr,wc)&&grid[wr][wc]===WALL&&wr>0&&wr<ROWS-1&&wc>0&&wc<COLS-1){
+      if(pickWhyNot()) return false;
+      pl._hold={kind:'dig',t:0,need:(pl.perks&&pl.perks.quickDefuse?DIG_TIME*0.5:DIG_TIME)*permSteadyMult(),hand:false,wr:wr,wc:wc,tink:DIG_TINK_MS}; return true;
+    }
+  }
+  for(const[dr,dc] of adj){ const mine=traps.find(t=>t.r===pl.r+dr&&t.c===pl.c+dc&&t.owner==='player'&&!t.hidden);
+    if(mine){ pl._hold={kind:'hide',t:0,need:(pl.perks&&pl.perks.quickDefuse?HIDE_TIME*0.5:HIDE_TIME)*permSteadyMult(),mine:mine}; return true; } }
+  return false;
+}
+// Every frame, for an adventurer another seat steers (P is pointed at him): his pickaxe's rest, a reloading bow, his hold
+function otherHoldTick(dt){
+  const pl=P;
+  pickTick(dt);
+  if(pl.activeWeapon&&pl.activeWeapon._reloadTimer>0) pl.activeWeapon._reloadTimer=Math.max(0,pl.activeWeapon._reloadTimer-dt);
+  const h=pl._hold; if(!h) return;
+  const moving=!!(pl.input&&(pl.input.x||pl.input.y));
+  if(!pl._holdE||moving||!pl.alive){ pl._hold=null; return; } // let go, or walked off
+  if(h.kind==='defuse'){
+    if(traps.indexOf(h.mine)<0){ pl._hold=null; return; }
+    h.t+=dt; if(h.t>=h.need){ defuseFinish(h.mine); pl._hold=null; }
+  } else if(h.kind==='hide'){
+    if(traps.indexOf(h.mine)<0||Math.hypot(pl.rx-tx(h.mine.c),pl.ry-ty(h.mine.r))>T*1.6){ pl._hold=null; return; }
+    h.t+=dt; if(h.t>=h.need){ hideFinish(h.mine); pl._hold=null; }
+  } else if(h.kind==='door'){
+    if(!trapDoorShut(h.d)||Math.abs(h.r-pl.r)+Math.abs(h.c-pl.c)!==1){ pl._hold=null; return; }
+    h.t+=dt; if(h.t>=h.need){ pl._hold=null; trapDoorOpen(h.room,h.d); lockGatesSync(); }
+  } else if(h.kind==='dig'){
+    const v=({right:[0,1],left:[0,-1],down:[1,0],up:[-1,0]})[pl.dir]||[0,1];
+    if(pl.r+v[0]!==h.wr||pl.c+v[1]!==h.wc||!inB(h.wr,h.wc)||grid[h.wr][h.wc]!==WALL){ pl._hold=null; return; }
+    h.t+=dt; h.tink+=dt;
+    if(h.tink>=DIG_TINK_MS&&h.t<h.need){ h.tink-=DIG_TINK_MS; h.alt=!h.alt;
+      try{ if(h.hand) playSoundAt('stone_break',0.3,0.1,h.wr,h.wc,14,h.alt?1.5:1.7); else playSoundAt('pickaxe_tink',0.75,0.04,h.wr,h.wc,18,h.alt?1.0:1.12); }catch(e){} }
+    if(!h.hand){ pl.stam=Math.max(0,stamMax(pl)*(1-Math.min(h.t/h.need,1))); pl._restMs=0; }
+    if(h.t>=h.need){ pl._hold=null; digFinish(h.wr,h.wc,h.hand); }
+  }
+}
+// What a finished hold does to the maze, whoever held it (P is the one who did)
+function defuseFinish(mine){
+  const idx=traps.indexOf(mine); if(idx<0) return false;
+  traps.splice(idx,1); playSoundAt('mine_explode',0.4,0,mine.r,mine.c);
+  for(const e of enemies) e.pathStale=true;
+  return true;
+}
+function hideFinish(mine){
+  mine.hidden=true;
+  // every Minotaur thinks again at once, now treating the hidden tile as open floor
+  for(const e of enemies){ e.pathStale=true; e.cachedPath=[]; e.stateTimer=0; e.pathAge=9999; }
+}
+function digFinish(wr,wc,hand){
+  const _wasRub=rubbleAt(wr,wc);
+  if(wr>0&&wr<ROWS-1&&wc>0&&wc<COLS-1&&!trapWallLocked(wr,wc)){grid[wr][wc]=FLOOR;invalidateFloorCache();}
+  if(_wasRub) rubbleClear(wr,wc);
+  playSoundAt('stone_break',0.8,0.05,wr,wc);
+  loudNoise(wr,wc,NOISE_RANGE.dig);
+  showToast(hand?'🪨 RUBBLE CLEARED':'⛏️ WALL BROKEN',900);
+  if(!hand){
+    P.stam=0; P._winded=true; // out of breath: no running until a quarter of the bar is back
+    const k=P.pk||(P.pk={uses:0,cool:0}); k.uses++;
+    if(k.uses>=DIG_USES){ k.cool=DIG_REST_MS; showToast('⛏️ PICKAXE NEEDS A REST: '+(DIG_REST_MS/1000)+'S',1600); }
+    if(isMe()){ try{renderRunMods();}catch(e){} }
+  }
+  for(const e of enemies){e.pathStale=true;}
 }
 // This device's stick or keys, sent through the door when they change; what the figure then holds is what moves it
 function localMove(o,ix,iy,run){
@@ -12634,11 +12734,10 @@ function renderBackpack(){
       if(_bpSelected||w) playSound('equip_click',0.5,0.05);
       if(!_bpSelected) {
         // No selection — tapping an occupied slot unequips it to backpack
-        if(w){ P.hotbar[i]=null; if(P.activeWeapon===w){P.activeWeapon=P.hotbar.find(x=>x)||null;} renderBackpack(); updateHUD(); }
+        if(w){ cmd('bar',{i:i,w:-1}); renderBackpack(); updateHUD(); }
         return;
       }
-      P.hotbar[i]=_bpSelected; // displaced item (if any) returns to backpack automatically
-      if(!P.activeWeapon) P.activeWeapon=_bpSelected;
+      cmd('bar',{i:i,w:P.weapons.indexOf(_bpSelected)}); // displaced item (if any) returns to backpack automatically
       _bpSelected=null;
       renderBackpack();
       updateHUD();
@@ -13922,6 +14021,7 @@ function advFire(aimAng){
   }
 
   if(w.isSeeing){
+    if(!isMe()) return; // the Seeing Stone changes what a screen shows: for another seat it waits for the team views (step R2)
     if(!losOn()){ showToast('NOTHING HIDES FROM YOUR LIGHT ALREADY',1200); return; }
     if(seeingOn()){ showToast('THE WALLS ARE ALREADY GLASS',900); return; }
     removePlayerWeapon(); seeingStart(); updateHUD();
@@ -13949,7 +14049,7 @@ function advFire(aimAng){
     } else {
       const placed={r:P.r,c:P.c,owner:'player',def:w,hidden:false};
       traps.push(placed);
-      _runWarden.mines++;
+      if(isMe()) _runWarden.mines++;
       pxSet('mine');
       removePlayerWeapon();
       playSoundAt('mine_place',0.7,0,P.r,P.c);
@@ -13961,8 +14061,8 @@ function advFire(aimAng){
   if(w.proj){
     // An angle handed in (a drag from the fire button, a tap on the playfield) or the way he
     // faces, 8 ways. See docs/HORNFALL_MASTER.md (AIMING).
-    const pointed=(typeof aimAng==='number'&&isFinite(aimAng)), angle=aimAssist(pointed?aimAng:aimAngle8(),pointed,w);
-    fireProjectileAngle(P.rx,P.ry,angle,'player',w);
+    const pointed=(typeof aimAng==='number'&&isFinite(aimAng)), base=pointed?aimAng:aimAngle8(), angle=isMe()?aimAssist(base,pointed,w):base; // aim help is this device's own setting: another seat's angle comes already helped
+    fireProjectileAngle(P.rx,P.ry,angle,'player',w,isMe()?undefined:P);
     pxAttack(angle);
     playSoundAt(weaponFireSound(w),0.8,0.06,P.r,P.c);
     if(w.isStunBow||w.reloads){
@@ -13986,7 +14086,8 @@ function advFire(aimAng){
     if(dist<=Math.ceil(w.range)){
       pxAttack(Math.atan2(ne.r-P.r,ne.c-P.c)); // swing at the one he hits
       playSoundAt(weaponSwingSound(w),0.75,0.08,P.r,P.c);
-      stunMinotaur(w.stunMs,'WEAPON: '+w.name);removePlayerWeapon();
+      if(isMe()) stunMinotaur(w.stunMs,'WEAPON: '+w.name); else stunEnemy(ne,w.stunMs,'WEAPON: '+w.name,P);
+      removePlayerWeapon();
     }
     else showToast('OUT OF RANGE ('+Math.ceil(w.range)+' tiles)',1000);
   }
@@ -14133,7 +14234,7 @@ function removePlayerWeapon(){
     if(bag.length) P.hotbar[freedSlot]=bag[0];
   }
   P.activeWeapon=(freedSlot>=0&&P.hotbar[freedSlot])?P.hotbar[freedSlot]:(P.hotbar.find(w=>w)||P.weapons[0]||null);
-  updateHUD();
+  if(isMe()) updateHUD();
 }
 
 function nearestEnemy(){
@@ -14224,9 +14325,10 @@ function fireProjectile(sr,sc,tr,tc,owner,wDef,dmg=1){
   projectiles.push({x:sx,y:sy,ox:sx,oy:sy,angle:ang,speed:T*0.32,owner,def:wDef,rangeMult,dmg});
 }
 
-function fireProjectileAngle(sx,sy,angle,owner,wDef){
-  const rangeMult=owner==='player'?permRangeBonus():1;
-  projectiles.push({x:sx,y:sy,ox:sx,oy:sy,angle,speed:T*0.32,owner,def:wDef,rangeMult});
+function fireProjectileAngle(sx,sy,angle,owner,wDef,by){ // by: the adventurer who loosed it, when he is not this device's own
+  const rangeMult=(owner==='player'&&!by)?permRangeBonus():1;
+  const pr={x:sx,y:sy,ox:sx,oy:sy,angle,speed:T*0.32,owner,def:wDef,rangeMult}; if(by) pr.by=by;
+  projectiles.push(pr);
 }
 
 // ═══════════════════════════════════════
@@ -14276,6 +14378,7 @@ function othersTick(dt){
     P.movedThisFrame=false;
     try{ movePlayer(dt); }catch(e){ crashLog('other',e&&e.message,e&&e.stack); }
     if(P!==pl){ usePlayer(pl); }
+    if(!pl.bot){ const q=Cmd.quiet; Cmd.quiet=true; try{ otherHoldTick(dt); }catch(e){ crashLog('hold',e&&e.message,e&&e.stack); } finally { Cmd.quiet=q; } } // a person in another seat: his held actions
     const a=anim.player; // a plain walk cycle (the sheet actions belong to the one on this screen)
     if(pl.movedThisFrame){ a.timer+=dt; if(a.timer>=ANIM_FRAME_MS){ a.timer=0; const wf=a.frame<1?1:a.frame; a.frame=(wf%(SPRITE.player.cols-1))+1; } pxTick(a,true,dt,1); }
     else { a.frame=0; a.timer=0; pxTick(a,false,dt,1); }
@@ -15432,18 +15535,11 @@ function update(dt){
         document.getElementById('hideCountdown').textContent=Math.max(0,(hideNeeded-hideTimer)/1000).toFixed(1);
         document.getElementById('hideLabel').textContent='🫥 CAMOUFLAGING…';
         if(hideTimer>=hideNeeded){
-          hideTarget.hidden=true;
+          const _hm=hideTarget;
           _runWarden.mines++; // camouflage counts double — the strongest trapper signal
           cancelHide();
           showToast('MINE CAMOUFLAGED — MINOTAUR CANNOT SEE IT',1600);
-          // Force immediate full recompute — enemies must recalculate
-          // now treating the hidden tile as open floor
-          for(const e of enemies){
-            e.pathStale=true;
-            e.cachedPath=[];  // discard stale route that avoided the mine
-            e.stateTimer=0;   // re-evaluate this frame, not after cooldown
-            e.pathAge=9999;   // guarantee recompute
-          }
+          hideFinish(_hm); // hidden, and every Minotaur thinks again at once
         }
       } else {
         // Released — reset timer but stay in hide mode
@@ -15472,8 +15568,7 @@ function update(dt){
       const secsLeft=Math.max(0,(defuseNeeded-defuseTimer)/1000);
       document.getElementById('defuseCountdown').textContent=secsLeft.toFixed(1);
       if(defuseTimer>=defuseNeeded){
-        const idx=traps.indexOf(defuseTarget);
-        if(idx>=0){traps.splice(idx,1);_runWarden.defuses++;playSoundAt('mine_explode',0.4,0,defuseTarget.r,defuseTarget.c);showToast('MINE DEFUSED',1400);}
+        if(defuseFinish(defuseTarget)){_runWarden.defuses++;showToast('MINE DEFUSED',1400);}
         cancelDefuse();for(const e of enemies) e.pathStale=true;
       }
     }
@@ -15504,20 +15599,7 @@ function update(dt){
       document.getElementById('digFill').style.width=(pct*100)+'%';
       document.getElementById('digCountdown').textContent=Math.max(0,(digNeeded-digTimer)/1000).toFixed(1);
       if(digTimer>=digNeeded){
-        // Break the wall
-        const _wasRub=rubbleAt(wr,wc);
-        if(wr>0&&wr<ROWS-1&&wc>0&&wc<COLS-1&&!trapWallLocked(wr,wc)){grid[wr][wc]=FLOOR;invalidateFloorCache();}
-        if(_wasRub) rubbleClear(wr,wc);
-        playSoundAt('stone_break',0.8,0.05,wr,wc);
-        loudNoise(wr,wc,NOISE_RANGE.dig);
-        showToast(_digHand?'🪨 RUBBLE CLEARED':'⛏️ WALL BROKEN',900);
-        if(!_digHand){
-          P.stam=0; P._winded=true; // out of breath: no running until a quarter of the bar is back
-          const k=P.pk||(P.pk={uses:0,cool:0}); k.uses++;
-          if(k.uses>=DIG_USES){ k.cool=DIG_REST_MS; showToast('⛏️ PICKAXE NEEDS A REST: '+(DIG_REST_MS/1000)+'S',1600); }
-          try{renderRunMods();}catch(e){}
-        }
-        for(const e of enemies){e.pathStale=true;}
+        digFinish(wr,wc,_digHand); // break the wall
         cancelDig();
       }
     }
