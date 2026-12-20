@@ -74,7 +74,7 @@ test('mino aim: aim assist in versus only helps toward an adventurer the Minotau
   const g = vsMino(9106);
   g.eval('var A=players.find(p=>playerIn(p)); players.forEach(p=>{ if(p!==A){ p.r=2; p.c=2; p.rx=tx(2); p.ry=ty(2); } });' + SET('A', 17, 20));
   assert(g.eval('minoAim(E).lock===A'), 'seen: helped');
-  g.eval('A._ctx=A._ctx||[]; var _vs=vsMinoSees; vsMinoSees=function(){ return false; };');
+  g.eval('A._ctx=A._ctx||[]; vsSeesFor=function(){ return false; };');
   assert(g.eval('minoAim(E).lock===null'), 'not seen (in shadow, say): no help');
 });
 

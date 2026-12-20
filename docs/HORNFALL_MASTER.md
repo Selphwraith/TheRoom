@@ -508,6 +508,7 @@ enemies) · Aegis rare (30%/run): +1 HP + haste ✅.
 | Hunter exit never found | `HUNT_EXIT.FINDS` | ✅ tests/hunter_balance.test.js |
 | Weapon sounds by kind | `weaponFireSound`, `weaponSwingSound`, `crossbow_fire`, `knife_swing` | ✅ tests/weapon_sounds.test.js; not heard by me |
 | Bundled fonts | `fonts/`, the `@font-face` rules in `labyrinth.html`, `scripts/build-www.js` | ✅ tests/fonts.test.js; checked in a browser with no outside request |
+| The command door (online groundwork, R1) | `cmd`, `cmdSend`, `cmdApply`, `cmdActor`, `Cmd`, `CMD_TYPES`, `CMD_LOCAL_ONLY`, `localMove`, `advFire`, `advInteract`, `vsOwnState`, `vsSeesFor` | ✅ tests/commands.test.js; real browser run of keys and merchant |
 | Aim help | `aimHelp`, `AIM_HELP`, `aimAssist`, `minoAim(E, given)`, `minoAimFrom`, `fireAims`, `faceAngle`, `#setAimHelp` | ✅ tests/aim_help.test.js; not yet tried on a phone |
 | Phone app full screen | `mobile/MainActivity.java.template`, `hideSystemBars` | ✅ tests/android_shell.test.js (file checks only); not yet built or run on a phone |
 | Android app build (Capacitor 8, API 36, signed) | `mobile/app-build.gradle.signed`, `mobile/capacitor.config.json`, `scripts/build-www.js` | ✅ built and run on a real phone 20 Dec 2026; no automated test; chapter SHIPPING |
@@ -3217,7 +3218,8 @@ Finding eight people at once is hard for a small game. Because bots fill every s
 
 | Step | What | Model |
 |---|---|---|
-| R1 | Commands: every action through one door, local keys and bots both use it | Fable |
+| R1 | Commands: every action a person takes goes through one door. **Built 20 Dec 2026** (see "As built: step R1") | Fable |
+| R1b | An adventurer in another seat: fire, interact, the held actions (dig, defuse, hide, open), the backpack | Fable |
 | R2 | Seats and controllers; team views; the merchant for any seat; the SIDES setting | Fable |
 | R3 | Snapshots, plus the loopback `Net` and a test of two games agreeing through a bad connection | Fable |
 | R4 | The relay and room codes; one human a side; drop-out to a bot | Fable |
@@ -3248,6 +3250,21 @@ Crossplay puts a thumb against a mouse. The problem has two halves, and the answ
 - **A Minotaur's swing.** A swing hits only inside 60 degrees of the way it faces (`minoStrike`), which a thumb on a stick can easily miss. Touch players get the turn-to-nearest on SWING and charge; a mouse player already aims.
 - **Setting:** AIM HELP: OFF / LOW / HIGH, one switch for the facing turn and the pull. The default is LOW on a touch screen and OFF with a mouse and keyboard, and it is shown in the roster so nobody is surprised. In versus it is the same strength for both sides' touch players, and a lobby setting can switch it off for a match (for people who want a strict fight).
 - **Built 20 Dec 2026** for the bow, the Scout's crossbow and the swing (chapter `AIMING`, "Aim help"). Alex's answer: the bow was the hard one, the Scout most of all. The charge, the roster mark and the lobby switch are not built.
+
+#### As built: step R1, the command door (branch `commands-r1`, 20 Dec 2026)
+
+Tests: `tests/commands.test.js` (8). Nothing a player sees or feels has changed; the full suite passes as before.
+
+- **The door.** `cmd(type, data)` makes a plain record `{seat, type, ...}` for this device, `cmdSend` shows it to any listener (`Cmd.taps`, where a network will hook on) and `cmdApply` carries it out for whoever sits in that seat (`cmdActor(seat)`: his merchant record, and the Minotaur or adventurer he steers). A record from another device will be handed to the same `cmdApply`.
+- **Seats.** In versus a seat is team times 4 plus place, and this device is seat 0 (`Cmd.me`). Outside versus there is one seat, 0. Seats that change hands are step R2.
+- **The types** (`CMD_TYPES`): `move {x, y, run}`, `fire {ang}`, `interact`, `interactUp {quiet}`, `cancel`, `weapon {i}`, `slot {id}`, `mineAt {r, c}`, `buy {id}`, `pickKind {kind}`, `ready`.
+- **Every handler uses it.** The keys, the fire and interact buttons, the hotbar, the Minotaur's slot bar, the mine tap, the controller and the merchant's buttons call `cmd` (or `playerFire` and `playerInteract`, which are now one line each: the door). What they used to do is `advFire`, `advInteract` and `advInteractUp`. A test fails if a handler goes round the door.
+- **Walking.** `movePlayer` and `minoFreeMove` still read this device's keys and stick for its own figure, but pass them through `localMove`, which sends a `move` only when the stick changes and then moves by what the figure holds (`pl.input`, `E.input`). A held key is one record, not sixty a second.
+- **Works for a seat that is not this device's, proven with no network:** steering a Minotaur (`move`), its attack (`fire`, with an angle for a Scout), INTERACT and every slot (mine, charge, rush, stone, the tricks), a mine laid on a chosen square, an adventurer's walking and running, his choice of weapon, and the merchant (each seat pays from its own purse, only at the stop).
+- **What had to become each Minotaur's own.** The mine choice and the Tracker's Stone were kept once for the whole match (`VS.mineAim`, `VS.stoneUsed`, `VS.stoneUntil`); they are now on the Minotaur (`E._mineAim`, `E._stoneUsed`, `E._stoneUntil`) and the old names still read and write this device's own (`vsOwnState`). `vsSeesFor(E, pl)` is what a person steering that Minotaur may be shown; `vsMinoSees` is the same for this device. `vsBuy(id, mem)` and `vsPickKind(kind, mem)` take the seat's record.
+- **Nothing is said on the wrong screen.** While a record for another seat is carried out, `Cmd.quiet` is set and `showToast` says nothing.
+- **Different from the design: bots do not send commands.** The host's game runs its bots directly, as now. A command is for a seat a person holds, so making bots talk through the door would add work every frame for no gain.
+- **Not built (step R1b, `CMD_LOCAL_ONLY`):** for an adventurer in another seat, `fire`, `interact`, `interactUp` and `cancel` are refused (a test holds the list). Those run on globals that belong to this device's adventurer (the held dig, defuse, hide and door timers, the HUD, the run tallies). The backpack and the pause are still plain local calls. Held INTERACT is still read from this device's key each frame.
 
 #### Next
 
@@ -4147,7 +4164,10 @@ Needs: Node 22 or higher (Alex had 22.20.0), Git, Android Studio with the "Andro
 
 Until step 9 is done the phone app shows the Android status bar and the navigation buttons around the game.
 
-##### Aim help (20 Dec 2026)
+##### The command door (20 Dec 2026)
+- Groundwork for online play, step R1: everything a person does (move, fire, interact, slots, weapons, the merchant) now goes through one door as a small record. Nothing looks or plays differently. A second person can already steer a Minotaur or shop at the merchant by records alone (tested, no network yet).
+
+#### Aim help (20 Dec 2026)
 - New setting AIM HELP: OFF / LOW / HIGH (LOW by default on a phone). A plain press of FIRE turns to the nearest target you can see; a dragged shot is pulled a little onto a near miss. For your bow, the Scout's crossbow and a Minotaur's swing.
 - The Scout you steer can now aim anywhere: drag from the fire button or tap the playfield.
 - Fixed: the Scout's bolt was often blocked by a wall corner beside his own body. Not yet tried on a phone.
