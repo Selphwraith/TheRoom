@@ -508,6 +508,7 @@ enemies) · Aegis rare (30%/run): +1 HP + haste ✅.
 | Hunter exit never found | `HUNT_EXIT.FINDS` | ✅ tests/hunter_balance.test.js |
 | Weapon sounds by kind | `weaponFireSound`, `weaponSwingSound`, `crossbow_fire`, `knife_swing` | ✅ tests/weapon_sounds.test.js; not heard by me |
 | Bundled fonts | `fonts/`, the `@font-face` rules in `labyrinth.html`, `scripts/build-www.js` | ✅ tests/fonts.test.js; checked in a browser with no outside request |
+| Seats, SIDES and views (online groundwork, R2) | `vsStart({seats,names,sides})`, `vsMe`, `vsMyTeam`, `vsSeats`, `seatTake`, `seatLeave`, `vsAdvTeamOf`, `vsSidesDefault`, `vsViewFor`, `vsAdvSees`, `VS.notes`, `mem.ready` | ✅ tests/seats.test.js; the title menu's versus run in a real browser |
 | DEVOURED screen: its buttons, the fade, the music | `btnDeathAch`, `btnDeathLb`, `silenceRunSounds(cut, fadeSec)`, `DEATH_FADE_S`, `deathMusic` | ✅ tests/devoured.test.js; buttons tapped and clicked in a real browser; the sound not heard by a person yet |
 | The command door (online groundwork, R1) | `cmd`, `cmdSend`, `cmdApply`, `cmdActor`, `Cmd`, `CMD_TYPES`, `CMD_LOCAL_ONLY`, `localMove`, `advFire`, `advInteract`, `vsOwnState`, `vsSeesFor` | ✅ tests/commands.test.js (R1 and R1b: `asOther`, `otherInteract`, `otherHoldTick`, `defuseFinish`, `hideFinish`, `digFinish`, `bar`); real browser run of keys, merchant and backpack |
 | Aim help | `aimHelp`, `AIM_HELP`, `aimAssist`, `minoAim(E, given)`, `minoAimFrom`, `fireAims`, `faceAngle`, `#setAimHelp` | ✅ tests/aim_help.test.js; not yet tried on a phone |
@@ -3221,7 +3222,7 @@ Finding eight people at once is hard for a small game. Because bots fill every s
 |---|---|---|
 | R1 | Commands: every action a person takes goes through one door. **Built 20 Dec 2026** (see "As built: step R1") | Fable |
 | R1b | An adventurer in another seat: fire, interact, the held actions (dig, defuse, hide, open), the backpack. **Built 20 Dec 2026** (see "As built: step R1b") | Fable |
-| R2 | Seats and controllers; team views; the merchant for any seat; the SIDES setting | Fable |
+| R2 | Seats and controllers; team views; the merchant for any seat; the SIDES setting. **Built 20 Dec 2026** (see "As built: step R2") | Fable |
 | R3 | Snapshots, plus the loopback `Net` and a test of two games agreeing through a bad connection | Fable |
 | R4 | The relay and room codes; one human a side; drop-out to a bot | Fable |
 | R5 | The seat board lobby (co-op, pack, versus, any mix up to eight people), ready check, spectating a teammate, quick pings | Fable |
@@ -3277,7 +3278,24 @@ Tests: `tests/commands.test.js` (15 in all, 7 of them for this step). Nothing a 
 - **The backpack** is a record: `bar {i, w}` puts weapon number `w` of what he carries on slot `i` of his bar, and `w` below 0 clears the slot. This device's backpack screen uses it.
 - **`CMD_LOCAL_ONLY` is empty**, and a test holds it so.
 - **Refused:** a seat a bot holds, and an adventurer who is caught, lost or out.
-- **Not built:** the **Seeing Stone** for another seat (it changes what a screen shows; it is kept, not spent, and waits for the team views of step R2). Another seat's hold has no bar on any screen yet (his own device will draw it from the snapshot, step R3). The pause and opening the backpack are local screens, not records. Held INTERACT for this device's own adventurer is still read from its key each frame.
+- **Left for step R2, and built there:** the **Seeing Stone** for another seat. Another seat's hold has no bar on any screen yet (his own device will draw it from the snapshot, step R3). The pause and opening the backpack are local screens, not records. Held INTERACT for this device's own adventurer is still read from its key each frame.
+
+#### As built: step R2, seats, SIDES and what a seat may know (branch `seats-r2`, 20 Dec 2026)
+
+Tests: `tests/seats.test.js` (10). The versus on the title menu (one person, seven bots, sides swapping) is unchanged: with no seat list everything is as it was.
+
+- **Seats.** `vsStart({seats, names, sides})`: `seats` is a list of eight (team times 4 plus place). `'me'` is this device, any other word is another person (his controller's id, kept as `mem.ctl`), nothing or `'bot'` is a bot. This device can sit in any seat (`Cmd.me`; `vsMe()` is its record, `vsMyTeam()` its team); a bot in seat 0 is HOLT (`VS_BOT_NAMES`). `vsSeats()` gives the board as plain data. Leaving the match puts this device back in seat 0.
+- **A round with people in it.** `vsStartRound` gives every adventurer seat a person holds a figure steered by records (`bot:false`), and marks every Minotaur a person holds `_human`. The figure `initGame` makes is this device's own adventurer when it is one (whatever its place), and seat 0's otherwise. A person's figure stands still until a record moves it.
+- **SIDES** (`VS.sides`): `'swap'` (the teams change sides every round, as now) or `'stay'` (team 0 are always the adventurers, so team 0 is the adventurer row of the seat board and team 1 the Minotaur row). Asked for in `vsStart`, or by `vsSidesDefault(seats)`: swap when both rows hold people, stay when only one does. `vsAdvTeamOf(round)` and `vsNextSide(team)` read it. The score screens speak from this device's own team.
+- **Ready.** The round starts when every person at the stop has sent `ready` (`mem.ready`), or when the stop's clock runs out as before. With one person it starts at once, as now. A bot's seat cannot say it.
+- **Taking and leaving a seat.** `seatTake(seat, ctl, name)`: a person sits in a bot's seat, **only at a merchant stop**, one seat a person, never this device's. `seatLeave(seat)`: a bot has the seat at once and takes its bot name back; in the middle of a round the Minotaur goes back to the AI and the adventurer to the bots' brain, and records for that seat stop acting. One who leaves at the stop does not hold the round up.
+- **What a seat may know** (`vsViewFor(seat)`, plain data, the stuff of the snapshots in step R3):
+  - Everyone: the round, the clock, the scores, his own gold, the seat board.
+  - A **Minotaur's seat**: the hint disc and **never the exit** (not even after the adventurers find it); his pack in full; an adventurer only if he himself notices him or his own Tracker's Stone is lit (`vsSeesFor`); a ping where a packmate first noticed one (`VS.notes`, kept beside the old `VS.pings`, which are this device's only); how many are held.
+  - An **adventurer's seat**: the exit only once his team has found it; never the disc; his team, but **not a captive's cell**; a Minotaur only within the light with a line to any of its four squares, or through glass while his Seeing Stone lasts (`vsAdvSees`); his own stamina and held action, for his bars.
+  - At the stop: gold and the seat board, nothing of the maze.
+- **The Seeing Stone for another seat** is his own (`pl._seeMs`, run down in `otherHoldTick`): it is spent from his pack and changes his view, not this screen.
+- **Honest limits.** This screen is still drawn the old way, not from `vsViewFor`; the two use the same rules (`vsSeesFor`, the exit find) but an adventurer's view is a rule of thumb (the light's radius and a line of sight), not the fog picture itself, and it does not yet carry items, traps, the map he has explored or sounds. Those come with the snapshots (R3). There is no lobby screen: the seat board is data and functions only (R5). Gold another person's adventurer picks up in the maze goes where a bot's does.
 
 #### Next
 
@@ -4181,7 +4199,10 @@ Needs: Node 22 or higher (Alex had 22.20.0), Git, Android Studio with the "Andro
 
 Until step 9 is done the phone app shows the Android status bar and the navigation buttons around the game.
 
-##### The DEVOURED screen fixed (20 Dec 2026)
+##### Seats for online play (20 Dec 2026)
+- Groundwork, step R2: any of the eight versus seats can be held by a person or a bot, people can take a bot's seat at the merchant stop and a bot takes over at once when one leaves. SIDES can swap or stay (stay is co-op). Each seat is only told what the rules let it see: a Minotaur is never told the exit. Nothing on the title menu's versus has changed, and there is no lobby screen yet.
+
+#### The DEVOURED screen fixed (20 Dec 2026)
 - ACHIEVEMENTS and LEADERBOARD on the DEVOURED screen now open. Two causes: their screens lay under the death screen, and on a phone no click reached the buttons. Closing either comes back to DEVOURED.
 - At a death every sound of the maze fades out, the Minotaur's rumble included (it used to go on), and the dungeon music plays on instead of the menu music.
 

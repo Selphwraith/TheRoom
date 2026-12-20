@@ -3887,7 +3887,11 @@ function cmdDo(a,c){
       showToast('💣 TOO FAR. PICK A LIT SQUARE',900); return false;
     case 'buy': return !!(vsMode&&VS&&phase==='VS'&&a.mem&&vsBuy(c.id,a.mem));
     case 'pickKind': return !!(vsMode&&VS&&phase==='VS'&&a.mem&&vsPickKind(c.kind,a.mem));
-    case 'ready': if(!(vsMode&&VS&&phase==='VS'&&a.local)) return false; vsNextRound(); return true;
+    case 'ready': // the round starts when every person at the stop has said so (or the stop's clock runs out)
+      if(!(vsMode&&VS&&phase==='VS'&&a.mem&&(!a.mem.bot||a.local))) return false;
+      a.mem.ready=true;
+      if(VS.teams.every(t=>t.m.every(m=>m.bot||m.ready||(m===vsMe()&&VS.auto)))) vsNextRound();
+      return true;
   }
   return false;
 }
@@ -3933,6 +3937,7 @@ function otherHoldTick(dt){
   const pl=P;
   pickTick(dt);
   if(pl.activeWeapon&&pl.activeWeapon._reloadTimer>0) pl.activeWeapon._reloadTimer=Math.max(0,pl.activeWeapon._reloadTimer-dt);
+  if(pl._seeMs>0) pl._seeMs=Math.max(0,pl._seeMs-dt);
   const h=pl._hold; if(!h) return;
   const moving=!!(pl.input&&(pl.input.x||pl.input.y));
   if(!pl._holdE||moving||!pl.alive){ pl._hold=null; return; } // let go, or walked off
@@ -3992,14 +3997,97 @@ function localMove(o,ix,iy,run){
   return o.input;
 }
 function localRun(){ return !!(KEYS['shift']||GP.run||RUNBTN.on); }
+const VS_BOT_NAMES=['HOLT','ASH','BRIAR','CORIN','DRAVEN','ELKE','FENN','GARR']; // a bot's name by seat (seat 0 is HOLT when no person sits there)
+// ═══ SEATS (docs/HORNFALL_MASTER.md (MULTIPLAYER_DESIGN), step R2) ═══
+// Eight seats: team * 4 + place. Each is held by this device ('me'), another person (his controller's id) or a bot.
+function vsMe(){ return cmdMember(Cmd.me)||(VS&&VS.teams[0].m[0])||null; }      // this device's own record
+function vsMyTeam(){ return (Cmd.me>>2)&1; }
+function vsAdvTeamOf(round){ return (VS&&VS.sides==='stay')?0:((round%2===1)?0:1); } // which team are the adventurers in a round
+function vsSidesDefault(spec){ const row=t=>spec.slice(t*4,t*4+4).some(c=>c&&c!=='bot'); return (row(0)&&row(1))?'swap':'stay'; }
+function vsSeats(){ // the seat board, as plain data (the lobby and the snapshots read this)
+  if(!(vsMode&&VS)) return [];
+  const out=[]; VS.teams.forEach((t,ti)=>t.m.forEach((m,i)=>out.push({seat:ti*4+i,team:ti,place:i,name:m.name,bot:!!m.bot,ctl:m.ctl||null,me:ti*4+i===Cmd.me,ready:!!m.ready,side:vsNextSide(ti),kind:m.kind})));
+  return out;
+}
+// A person sits down in a bot's seat. Only at a merchant stop: a round is never changed under the ones playing it.
+function seatTake(seat,ctl,name){
+  if(!(vsMode&&VS)||phase!=='VS'||!ctl||ctl==='me'||ctl==='bot') return false;
+  const m=cmdMember(seat|0); if(!m||!m.bot||(seat|0)===Cmd.me) return false;
+  if(VS.teams.some(t=>t.m.some(x=>x.ctl===ctl))) return false; // one seat a person
+  m.bot=false; m.ctl=String(ctl); m.name=String(name||('PLAYER '+((seat|0)+1))).slice(0,14); m.ready=false; m.bought=null;
+  return true;
+}
+// A person leaves (or his connection drops): a bot has the seat at once, in the middle of a round too.
+function seatLeave(seat){
+  if(!(vsMode&&VS)) return false;
+  const m=cmdMember(seat|0); if(!m||m.bot||(seat|0)===Cmd.me) return false;
+  m.bot=true; m.ctl=null; m.name=m.botName||m.name; m.ready=false;
+  if(phase==='PLAY'){
+    const a=cmdActor(seat|0);
+    if(a&&a.E){ const E=a.E; E._human=false; E.input=null; E._mineAim=false; E._freeWalk=false; E.cachedPath=[]; E.pathStale=true; E.moving=false; E.sx=E.tx=E.rx=tx(E.c); E.sy=E.ty=E.ry=ty(E.r); if(E.state!=='CHARGING'&&E.state!=='LANE') E.state='HUNT'; }
+    if(a&&a.pl){ const pl=a.pl; pl.bot=true; pl._hold=null; pl._holdE=false; pl.input={x:0,y:0}; pl._wantRun=false; }
+  } else if(phase==='VS'){ vsBotsShop(); if(VS.teams.every(t=>t.m.every(x=>x.bot||x.ready))&&VS.teams.some(t=>t.m.some(x=>!x.bot&&x.ready))) vsNextRound(); }
+  return true;
+}
+// ═══ WHAT A SEAT MAY KNOW (step R2) ═══
+// Plain data for one seat: itself, its own side in full, and of the other side only what the rules let it see.
+// A Minotaur's seat is never given the exit (only the hint disc) and sees an adventurer only by its own notice or stone,
+// or as a teammate's ping. An adventurer's seat is never given the disc or a captive's cell, and sees a Minotaur only
+// in the light with a line to it (or through glass with a Seeing Stone). The snapshots of step R3 are made from this.
+function vsViewLight(){ return FOG_OUTER_TILES; } // how far an adventurer's light reaches, in tiles (the fog's outer edge)
+function vsAdvSees(pl,E){
+  if(!pl||!playerIn(pl)||!E||!E.alive) return false;
+  const d=Math.hypot(E.rx-T*0.5-pl.rx,E.ry-T*0.5-pl.ry)/T; if(d>vsViewLight()+1) return false;
+  if((pl._seeMs||0)>0||(pl===ME&&seeingOn())) return true; // the walls are glass
+  return [[E.r,E.c],[E.r-1,E.c],[E.r,E.c-1],[E.r-1,E.c-1]].some(t=>hasLOS(pl.r,pl.c,t[0],t[1]));
+}
+function vsViewFor(seat){
+  if(!(vsMode&&VS)) return null;
+  const a=cmdActor(seat|0); if(!a) return null;
+  const team=(seat>>2)&1, side=(phase==='PLAY'||VS.round>0)&&team===VS.advTeam?'adv':'mino';
+  const v={seat:seat|0,team:team,side:side,phase:phase,round:VS.round,rounds:VS.rounds,sides:VS.sides,t:Math.round(VS.t||0),total:VS.total.slice(),
+    gold:a.mem.gold,seats:vsSeats(),exit:null,disc:null,key:null,mates:[],foes:[],pings:[],self:null};
+  if(phase!=='PLAY') return v;
+  const advOf=pl=>({seat:cmdSeatOf(pl.vs),name:pl.name,hp:pl.hp,alive:!!pl.alive,out:!!pl.out,escaped:!!pl.escaped,lost:!!pl.lost,captive:!!pl.captive,hasKey:!!pl.hasExitKey});
+  const minoOf=E=>({seat:cmdSeatOf(E.vs),name:E.vs?E.vs.name:'',kind:E.variant,r:E.r,c:E.c,x:Math.round(E.rx),y:Math.round(E.ry),dir:getDir8Enemy(E),stunned:!!E.stunned,alive:E.alive!==false});
+  if(side==='adv'){
+    const me=a.pl;
+    if(VS.exitFound) v.exit={r:EXIT.r,c:EXIT.c,open:!!(typeof doorOpen==='function'&&doorOpen())};
+    v.key=VS.keyBy?{held:VS.keyBy}:null;
+    for(const pl of players){ if(pl.ghost||!pl.vs) continue; const o=advOf(pl);
+      if(!pl.captive&&!pl.lost&&!pl.escaped){ o.r=pl.r; o.c=pl.c; o.x=Math.round(pl.rx); o.y=Math.round(pl.ry); o.dir=pl.dir8||pl.dir; } // a captive's cell is not told: his team must find him
+      if(pl===me){ o.stam=pl.stam; o.hold=pl._hold?{kind:pl._hold.kind,t:Math.round(pl._hold.t),need:Math.round(pl._hold.need)}:null; o.glass=(pl._seeMs||0)>0; v.self=o; } else v.mates.push(o); }
+    for(const E of enemies){ if(players.some(pl=>pl===me&&vsAdvSees(pl,E))) v.foes.push(minoOf(E)); }
+  } else {
+    const me=a.E;
+    v.disc=VS.disc?{r:VS.disc.r,c:VS.disc.c,rad:VS.disc.rad}:null; // the hint, never the exit itself
+    v.key=VS.keyBy?{held:true}:null;
+    for(const E of enemies){ const o=minoOf(E); if(E===me){ o.weary=!!E._weary; o.stone=(E._stoneUntil||0)>VS.t; v.self=o; } else v.mates.push(o); }
+    for(const pl of players){ if(pl.ghost||!pl.vs||!playerIn(pl)) continue;
+      if(me&&vsSeesFor(me,pl)){ const o=advOf(pl); o.r=pl.r; o.c=pl.c; o.x=Math.round(pl.rx); o.y=Math.round(pl.ry); o.dir=pl.dir8||pl.dir; v.foes.push(o); } }
+    for(const n of (VS.notes||[])) if(n.until>VS.t&&n.by!==me) v.pings.push({r:n.r,c:n.c}); // where a packmate first noticed one
+    v.caught=players.filter(pl=>pl.vs&&pl.captive).length;
+  }
+  return v;
+}
 function vsMember(name,bot){ return {name:name,bot:bot,gold:VS_GOLD_START,perks:{},kind:'classic',abil:{},caps:0,escapes:0,rescues:0}; }
 function vsStart(opts){
   if(vsMode||hunterMode) return false;
   _vsSnap={score,tier,totalRuns,runs,gold,highScore};
   vsMode=true;
+  // opts.seats: who holds each of the eight seats (step R2). 'me' is this device, any other word is another person
+  // (his controller's id), nothing or 'bot' is a bot. With no list it is as it always was: this device in seat 0, bots in the rest.
+  const spec=(opts&&Array.isArray(opts.seats))?opts.seats.slice(0,8):['me']; while(spec.length<8) spec.push(null);
+  let mine=spec.indexOf('me'); if(mine<0){ mine=0; spec[0]='me'; }
+  Cmd.me=mine;
+  const mk=i=>{ const c=spec[i], bot=!c||c==='bot', m=vsMember(bot?VS_BOT_NAMES[i]:(c==='me'?'YOU':String((opts.names&&opts.names[i])||('PLAYER '+(i+1))).slice(0,14)),bot);
+    m.ctl=bot?null:c; m.botName=VS_BOT_NAMES[i]; m.ready=false; return m; };
   VS={round:0,rounds:VS_ROUNDS,total:[0,0],history:[],auto:!!(opts&&opts.auto), // auto: a bot plays my seat too (to watch, to test, to tune)
-    teams:[{name:'YOUR TEAM',m:[vsMember('YOU',false),vsMember('ASH',true),vsMember('BRIAR',true),vsMember('CORIN',true)]},
-           {name:'THE RIVALS',m:[vsMember('DRAVEN',true),vsMember('ELKE',true),vsMember('FENN',true),vsMember('GARR',true)]}]};
+    teams:[{name:mine<4?'YOUR TEAM':'THE RIVALS',m:[mk(0),mk(1),mk(2),mk(3)]},
+           {name:mine<4?'THE RIVALS':'YOUR TEAM',m:[mk(4),mk(5),mk(6),mk(7)]}]};
+  // SIDES: 'swap' (the teams change sides every round) or 'stay' (team 0 are always the adventurers). Asked for, or by
+  // the seats: swap when both rows hold people, stay when only one does. With no seat list it swaps, as it always did.
+  VS.sides=(opts&&(opts.sides==='swap'||opts.sides==='stay'))?opts.sides:((opts&&Array.isArray(opts.seats))?vsSidesDefault(spec):'swap');
   vsOwnState(VS);
   try{ if(typeof afId==='undefined'||!afId){ lastT=performance.now(); afId=requestAnimationFrame(loop); } }catch(e){}
   phase='VS'; vsBotsShop(); vsStop(); // the merchant first: everyone spends from the same allowance
@@ -4015,6 +4103,7 @@ function vsOwnState(V){
 }
 function vsSeesFor(E,pl){ return !!(E&&playerIn(pl)&&((E._stoneUntil||0)>VS.t||vsNotices(E,pl))); } // what a person steering this Minotaur may be shown
 function vsRestore(){
+  Cmd.me=0;
   if(_vsSnap){ score=_vsSnap.score;tier=_vsSnap.tier;totalRuns=_vsSnap.totalRuns;runs=_vsSnap.runs;gold=_vsSnap.gold;highScore=_vsSnap.highScore; _vsSnap=null; }
   vsMode=false; VS=null; mpHooks={down:null,escape:null};
   if(players.length>1||players.indexOf(P)<0){ const keep=players[0]||P; players=[keep]; ME=keep; P=keep; }
@@ -4058,10 +4147,12 @@ function vsMinoSeats(spawn,dA){
 }
 function vsStartRound(){
   VS.round++;
-  VS.advTeam=(VS.round%2===1)?0:1; // my team are the adventurers in rounds 1 and 3
-  const me=VS.teams[0].m[0], advT=VS.teams[VS.advTeam], minoT=VS.teams[1-VS.advTeam], iAmAdv=VS.advTeam===0;
+  VS.advTeam=vsAdvTeamOf(VS.round); // sides swap: team 0 are the adventurers in rounds 1 and 3. Sides stay: always
+  const me=vsMe(), advT=VS.teams[VS.advTeam], minoT=VS.teams[1-VS.advTeam], iAmAdv=VS.advTeam===vsMyTeam();
+  const k0=iAmAdv?(Cmd.me&3):0; // which of the four adventurers the first figure (the one initGame makes) is: mine, when I am one
+  for(const t of VS.teams) for(const m of t.m) m.ready=false;
   score=0;tier=VS_TIER;totalRuns=VS_RUNS;runs=0;gold=me.gold;
-  const deal=()=>{ pendingPerks=iAmAdv?Object.assign({},me.perks):Object.assign({},advT.m[0].perks); pendingLoadout=[];pendingContracts=[];runContracts=[]; initGame(); }; // initGame uses the perks up: each maze drawn is dealt them again
+  const deal=()=>{ pendingPerks=Object.assign({},advT.m[k0].perks); pendingLoadout=[];pendingContracts=[];runContracts=[]; initGame(); }; // initGame uses the perks up: each maze drawn is dealt them again
   try{document.getElementById('ov').style.display='none';}catch(e){}
   deal();
   let seat=null, keyRoom=null;
@@ -4071,13 +4162,14 @@ function vsStartRound(){
   VS.keyRoom=keyRoom; VS.keyBot=null;
   VS.keyAt=keyRoom?vsKeyIntoRoom(keyRoom):vsPlaceKey(spawn,seat.seats); VS.keyBy=''; // (a maze with no room that fits, after every try: the key lies in the open, as before)
   // ── the four adventurers ──
-  P.vs=advT.m[0]; P.name=advT.m[0].name; P.seat=0; P.bot=!iAmAdv||VS.auto;
+  P.vs=advT.m[k0]; P.name=advT.m[k0].name; P.seat=0; P.bot=iAmAdv?!!VS.auto:!!advT.m[k0].bot;
   const near=[]; { const D=vsDistMap(spawn[0],spawn[1]);
     for(let r=0;r<ROWS;r++) for(let c=0;c<COLS;c++){ const dd=D[r][c]; if(dd>=1&&dd<=4&&!(r===EXIT.r&&c===EXIT.c)) near.push([dd,r,c]); }
     near.sort((a,b)=>a[0]-b[0]); }
-  for(let i=1;i<4;i++){
-    const s=near[(i-1)%Math.max(1,near.length)]||[0,spawn[0],spawn[1]], mem=advT.m[i];
-    const pl=addPlayer(s[1],s[2],{bot:true,name:mem.name,hp:1+(mem.perks.extraHP?1:0),perks:Object.assign({},mem.perks)});
+  for(let i=0,n=0;i<4;i++){
+    if(i===k0) continue;
+    const s=near[n%Math.max(1,near.length)]||[0,spawn[0],spawn[1]], mem=advT.m[i]; n++;
+    const pl=addPlayer(s[1],s[2],{bot:!!mem.bot,name:mem.name,hp:1+(mem.perks.extraHP?1:0),perks:Object.assign({},mem.perks)}); // a person in another seat is steered by records (cmd)
     pl.vs=mem; vsKit(pl);
   }
   if(!iAmAdv&&!VS.auto){ // I steer a Minotaur: the adventurer on "this screen" is a stand-in that is not in the maze
@@ -4097,10 +4189,11 @@ function vsStartRound(){
     if(E.abil.far) E.vDef=Object.assign({},E.vDef,{visionRadius:E.vDef.visionRadius+3});
     enemies.push(E);
   }
-  if(!iAmAdv&&enemies[0]&&!VS.auto){ enemies[0]._human=true; VS.myMino=enemies[0]; }
+  for(const E of enemies){ if(E.vs&&!E.vs.bot&&!(E.vs===me&&VS.auto)) E._human=true; } // every Minotaur a person holds
+  if(!iAmAdv&&!VS.auto){ const mineE=enemies.find(E=>E.vs===me); if(mineE){ mineE._human=true; VS.myMino=mineE; } }
   // ── the round ──
   VS.t=0; VS.over=false; VS.firstOut=false; VS.caps=0; VS.rescues=0; VS.exitFound=false; VS.minoKnows=false;
-  VS.watch=null; VS._headSaid=-1; VS.mineAim=false; VS.shrinks=0; VS.stoneUsed=false; VS.stoneUntil=0; VS.pings=[]; VS.cryAt=0; VS.dots=[];
+  VS.watch=null; VS._headSaid=-1; VS.mineAim=false; VS.shrinks=0; VS.stoneUsed=false; VS.stoneUntil=0; VS.pings=[]; VS.notes=[]; VS.cryAt=0; VS.dots=[];
   for(const pl of players) vsUnstick(pl);
   VS.cells=vsCells(spawn);
   VS.disc=vsDiscAround(EXIT.r,EXIT.c,Math.max(6,Math.round(Math.min(ROWS,COLS)*VS_DISC_FRAC)),null);
@@ -4471,7 +4564,8 @@ function vsTick(dt){
     const dd=VS.exitDist[pl.r]?VS.exitDist[pl.r][pl.c]:-1;
     if(dd>=0&&dd<pl.minD) pl.minD=dd;
     if(!VS.exitFound&&!pl.bot&&md(pl.r,pl.c,EXIT.r,EXIT.c)<=sightT&&hasLOS(pl.r,pl.c,EXIT.r,EXIT.c)) vsTeamFoundExit(pl);
-    let seen=false; for(const e of enemies){ if(e.alive&&vsNotices(e,pl)){ seen=true; if(!pl._noticed&&e!==myE&&myE) VS.pings.push({r:pl.r,c:pl.c,until:VS.t+VS_PING_MS}); } }
+    let seen=false; for(const e of enemies){ if(e.alive&&vsNotices(e,pl)){ seen=true; if(!pl._noticed&&e!==myE&&myE) VS.pings.push({r:pl.r,c:pl.c,until:VS.t+VS_PING_MS});
+      if(!pl._noticed&&VS.notes){ VS.notes.push({r:pl.r,c:pl.c,until:VS.t+VS_PING_MS,by:e}); if(VS.notes.length>24) VS.notes.shift(); } } } // (notes: every first notice, for the view of any seat, vsViewFor)
     pl._noticed=seen;
     const tr=pl.trail, last=tr[tr.length-1];
     if(!last||last.r!==pl.r||last.c!==pl.c){ pl._movedAt=VS.t; tr.push({r:pl.r,c:pl.c,t:VS.t,n:!!(myE&&vsMinoSees(pl))}); if(tr.length>60) tr.shift(); }
@@ -5139,7 +5233,7 @@ function vsEndRound(why){
   VS.over=true;
   const res=vsScoreRound(); res.why=why;
   VS.total[0]+=res.pts[0]; VS.total[1]+=res.pts[1]; VS.history.push(res);
-  const me=VS.teams[0].m[0];
+  const me=vsMe();
   me.gold=gold; // what I found in the maze is mine
   me.perks={}; for(const t of VS.teams) for(const m of t.m){ if(m!==me) m.perks={}; m.abil={}; } // what was bought was for that round
   phase='VS'; silenceRunSounds(true); try{ startMusicTrack('menu'); }catch(e){}
@@ -5151,10 +5245,10 @@ function vsEndRound(why){
   vsBotsShop();
   vsStop();
 }
-function vsNextSide(teamIdx){ return (((VS.round+1)%2===1)?0:1)===teamIdx?'adv':'mino'; } // which side a team plays next round
+function vsNextSide(teamIdx){ return vsAdvTeamOf(VS.round+1)===teamIdx?'adv':'mino'; } // which side a team plays next round
 function vsKindsOpen(round){ return Object.keys(VS_KIND_ROUND).filter(k=>VS_KIND_ROUND[k]<=round); }
 function vsBuy(id,mem){
-  const me=mem||VS.teams[0].m[0], mine=me===VS.teams[0].m[0], side=vsNextSide(Math.max(0,cmdSeatOf(me))>>2);
+  const me=mem||vsMe(), mine=me===vsMe(), side=vsNextSide(Math.max(0,cmdSeatOf(me))>>2);
   if(side==='adv'){
     const it=SHOP_ITEMS.find(i=>i.id===id); if(!it||VS_ADV_SHOP.indexOf(id)<0||me.perks[id]||me.gold<it.cost) return false;
     me.gold-=it.cost; me.perks[id]=true;
@@ -5167,7 +5261,7 @@ function vsBuy(id,mem){
   return true;
 }
 function vsPickKind(kind,mem){
-  const me=mem||VS.teams[0].m[0];
+  const me=mem||vsMe();
   if(vsKindsOpen(VS.round+1).indexOf(kind)<0) return false;
   me.kind=kind; return true;
 }
@@ -5220,13 +5314,13 @@ function vsKit(pl){
 }
 function vsEsc(s){ return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
 function vsResultHTML(res){
-  const mine=res.advTeam===0;
+  const mt=vsMyTeam(), mine=res.advTeam===mt;
   let h='<div style="font-size:10px;letter-spacing:2px;color:var(--gold);margin:4px 0 6px;">ROUND '+res.round+': '+(res.why==='TIME'?'TIME RAN OUT':'ALL ACCOUNTED FOR')+'</div>';
   h+='<div style="font-size:9px;letter-spacing:1px;line-height:1.8;color:#e8dcc0;">';
   for(const r of res.rows) h+=vsEsc(r.name)+': '+r.how+' <span style="color:var(--gold)">'+r.pts+'</span><br>';
   h+='CAPTURES '+res.caps+' · RESCUES '+res.rescues+'</div>';
-  h+='<div style="font-size:10px;letter-spacing:2px;margin:6px 0;">'+(mine?'YOUR ADVENTURERS':'YOUR MINOTAURS')+' <span style="color:var(--gold)">'+res.pts[0]+'</span> · '+(mine?'THEIR MINOTAURS':'THEIR ADVENTURERS')+' <span style="color:var(--gold)">'+res.pts[1]+'</span></div>';
-  h+='<div style="font-size:11px;letter-spacing:3px;margin-bottom:6px;">MATCH: YOU <span style="color:var(--gold)">'+VS.total[0]+'</span> · THEM <span style="color:var(--gold)">'+VS.total[1]+'</span></div>';
+  h+='<div style="font-size:10px;letter-spacing:2px;margin:6px 0;">'+(mine?'YOUR ADVENTURERS':'YOUR MINOTAURS')+' <span style="color:var(--gold)">'+res.pts[mt]+'</span> · '+(mine?'THEIR MINOTAURS':'THEIR ADVENTURERS')+' <span style="color:var(--gold)">'+res.pts[1-mt]+'</span></div>';
+  h+='<div style="font-size:11px;letter-spacing:3px;margin-bottom:6px;">MATCH: YOU <span style="color:var(--gold)">'+VS.total[mt]+'</span> · THEM <span style="color:var(--gold)">'+VS.total[1-mt]+'</span></div>';
   return h;
 }
 const VS_BTN='display:block;width:270px;max-width:86vw;margin:4px auto;padding:7px 10px;background:rgba(201,168,76,.08);border:1px solid rgba(201,168,76,.5);color:#e8dcc0;font-family:\'Cinzel\',serif;font-size:9px;letter-spacing:1px;cursor:pointer;border-radius:3px;text-align:left;';
@@ -5244,7 +5338,7 @@ function vsWire(id,fn){
 // The merchant stop between rounds: the last round's result, and what I spawn with next
 function vsStop(){
   const ov=document.getElementById('ov'); if(!ov) return;
-  const me=VS.teams[0].m[0], side=vsNextSide(0), res=VS.history[VS.history.length-1];
+  const me=vsMe(), side=vsNextSide(vsMyTeam()), res=VS.history[VS.history.length-1];
   let h='<h2 style="margin-bottom:2px;">VERSUS</h2>'+(res?vsResultHTML(res):'<p style="font-size:9px;letter-spacing:1px;line-height:1.8;max-width:290px;">Four adventurers against four Minotaurs, bots in every other seat. '+VS.rounds+' rounds, sides swap each round. Escape, or get close, to score. A caught adventurer is held in a cell until a teammate frees him.</p>');
   h+='<div style="font-size:10px;letter-spacing:2px;color:var(--gold);margin:8px 0 2px;">THE MERCHANT · ROUND '+(VS.round+1)+': YOU PLAY '+(side==='adv'?'AN ADVENTURER':'A MINOTAUR')+'</div>';
   h+='<div id="vsGold" style="font-size:10px;letter-spacing:2px;margin-bottom:4px;">GOLD '+me.gold+'</div><div id="vsList" style="max-height:38vh;overflow-y:auto;overflow-x:hidden;touch-action:pan-y;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;border-top:1px solid rgba(201,168,76,.25);border-bottom:1px solid rgba(201,168,76,.25);padding:2px 0;">';
@@ -5278,10 +5372,10 @@ function vsNextRound(){
 }
 function vsFinal(){
   const ov=document.getElementById('ov'); if(!ov) return;
-  const res=VS.history[VS.history.length-1], a=VS.total[0], b=VS.total[1];
+  const res=VS.history[VS.history.length-1], mt=vsMyTeam(), a=VS.total[mt], b=VS.total[1-mt];
   let h='<h2 style="margin-bottom:2px;">'+(a>b?'YOUR TEAM WINS':a<b?'THE RIVALS WIN':'A DRAW')+'</h2>'+vsResultHTML(res);
   h+='<div style="font-size:9px;letter-spacing:1px;line-height:1.8;color:#cdb978;">';
-  for(const r of VS.history) h+='ROUND '+r.round+' ('+(r.advTeam===0?'YOU ESCAPING':'YOU HUNTING')+'): '+r.pts[0]+' to '+r.pts[1]+'<br>';
+  for(const r of VS.history) h+='ROUND '+r.round+' ('+(r.advTeam===mt?'YOU ESCAPING':'YOU HUNTING')+'): '+r.pts[mt]+' to '+r.pts[1-mt]+'<br>';
   h+='</div><button id="vsAgain" style="margin-top:8px;">PLAY AGAIN</button>'+
      '<button id="vsQuit" style="margin-top:4px;padding:6px 16px;background:transparent;border:1px solid var(--dim);color:var(--dim);font-family:\'Cinzel\',serif;font-size:9px;letter-spacing:2px;cursor:pointer;border-radius:3px;">MAIN MENU</button>';
   ov.innerHTML=h; ov.style.display='flex';
@@ -14021,7 +14115,7 @@ function advFire(aimAng){
   }
 
   if(w.isSeeing){
-    if(!isMe()) return; // the Seeing Stone changes what a screen shows: for another seat it waits for the team views (step R2)
+    if(!isMe()){ if((P._seeMs||0)>0) return; removePlayerWeapon(); P._seeMs=SEEING_MS; return; } // another seat: his own glass walls (what he is then shown: vsAdvSees, vsViewFor)
     if(!losOn()){ showToast('NOTHING HIDES FROM YOUR LIGHT ALREADY',1200); return; }
     if(seeingOn()){ showToast('THE WALLS ARE ALREADY GLASS',900); return; }
     removePlayerWeapon(); seeingStart(); updateHUD();

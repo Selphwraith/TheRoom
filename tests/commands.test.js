@@ -149,13 +149,15 @@ test('commands R1b: another seat\'s adventurer shoots where the record says, fro
   assert(Math.abs(g.eval('projectiles[projectiles.length-1].angle')) < 1e-9, 'with no angle: the way he faces');
 });
 
-test('commands R1b: his blade stuns the Minotaur beside him and the stun is his; the Seeing Stone waits and is not spent', () => {
+test('commands R1b: his blade stuns the Minotaur beside him and the stun is his; his Seeing Stone is his own', () => {
   const g = coop(5102);
   g.eval('var F=enemies[0]; F.stunned=false; F.stunTimer=0;' + SET('F', 16, 22) + 'arm("knife"); var _by=null,_se=stunEnemy; stunEnemy=function(E,ms,why,by){ _by=by; return _se(E,ms,why,by); };');
   assertEq(g.eval('cmdApply({seat:1,type:"fire"})'), true);
   assert(g.eval('F.stunned===true&&_by===B'), 'stunned, and by him'); assert(g.eval('B.weapons.length===0'));
   g.eval('var S=arm("seeingstone"); cmdApply({seat:1,type:"fire"});');
-  assert(g.eval('B.activeWeapon===S&&B.weapons.length===1'), 'kept for step R2'); assert(!g.eval('seeingOn()'), 'and my walls did not turn to glass');
+  assert(g.eval('B.weapons.length===0&&B._seeMs===SEEING_MS'), 'his Seeing Stone is used, for him (step R2)'); assert(!g.eval('seeingOn()'), 'and my walls did not turn to glass');
+  for (let i = 0; i < 30; i++) g.tick(16);
+  assert(g.eval('B._seeMs<SEEING_MS&&B._seeMs>0'), 'and it runs down');
 });
 
 test('commands R1b: he lays a mine and camouflages it by holding; letting go early leaves it in plain sight', () => {
