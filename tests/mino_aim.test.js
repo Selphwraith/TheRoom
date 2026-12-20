@@ -44,16 +44,16 @@ test('mino aim: an adventurer a little off the way he faces is aimed at; one far
 
 test('mino aim: the attack button looses the bolt along the line, once, and then the crossbow is wound again', () => {
   const g = hunt(9103);
-  g.eval(SET('P', 18, 20) + 'projectiles.length=0; E.shootCooldown=0; E._swingAt=-1e9; var A0=minoAim(E).ang; playerFire(0);');
+  g.eval(SET('P', 18, 20) + 'projectiles.length=0; E.shootCooldown=0; E._swingAt=-1e9; var A0=minoAim(E).ang; playerFire();');
   assertEq(g.eval('projectiles.length'), 1);
   assert(g.eval('projectiles[0].owner==="enemy"&&projectiles[0].byHand&&projectiles[0].assist&&Math.abs(projectiles[0].angle-A0)<1e-9'), 'it flies where the line pointed');
   assert(g.eval('E.shootCooldown>0'), 'winding');
-  g.eval('E._swingAt=-1e9; playerFire(0);'); assertEq(g.eval('projectiles.length'), 1, 'no second bolt while it winds');
+  g.eval('E._swingAt=-1e9; playerFire();'); assertEq(g.eval('projectiles.length'), 1, 'no second bolt while it winds');
 });
 
 test('mino aim: in Hunter Mode the aimed bolt brings the prey down', () => {
   const g = hunt(9104);
-  g.eval(SET('P', 18, 20) + 'P.bot=false; huntPreyInput=function(){ return {x:0,y:0}; }; projectiles.length=0; E.shootCooldown=0; E._swingAt=-1e9; playerFire(0);');
+  g.eval(SET('P', 18, 20) + 'P.bot=false; huntPreyInput=function(){ return {x:0,y:0}; }; projectiles.length=0; E.shootCooldown=0; E._swingAt=-1e9; playerFire();');
   for (let i = 0; i < 200 && g.eval('hunterMode&&phase==="PLAY"'); i++) g.tick(16);
   assert(!g.eval('hunterMode&&phase==="PLAY"'), 'the hunt ended');
 });
@@ -65,7 +65,7 @@ test('mino aim: in versus a Scout I steer never shoots by itself, however long a
   for (let i = 0; i < 250; i++) { g.eval(SET('A', 16, 20) + SET('E', 16, 14) + 'E.dir8="right"; E.dir="right";'); g.tick(16); }
   assertEq(g.eval('_shots'), 0, 'four seconds, not one bolt');
   assert(g.eval('A.alive&&!A.captive'), 'and he is unhurt');
-  g.eval(SET('A', 17, 20) + 'E._swingAt=-1e9; E.shootCooldown=0; playerFire(0);');
+  g.eval(SET('A', 17, 20) + 'E._swingAt=-1e9; E.shootCooldown=0; playerFire();');
   assertEq(g.eval('_shots'), 1, 'the button shoots');
   assert(g.eval('projectiles[projectiles.length-1].assist'), 'with aim assist onto the adventurer I can see');
 });

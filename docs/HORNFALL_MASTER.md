@@ -508,6 +508,7 @@ enemies) · Aegis rare (30%/run): +1 HP + haste ✅.
 | Hunter exit never found | `HUNT_EXIT.FINDS` | ✅ tests/hunter_balance.test.js |
 | Weapon sounds by kind | `weaponFireSound`, `weaponSwingSound`, `crossbow_fire`, `knife_swing` | ✅ tests/weapon_sounds.test.js; not heard by me |
 | Bundled fonts | `fonts/`, the `@font-face` rules in `labyrinth.html`, `scripts/build-www.js` | ✅ tests/fonts.test.js; checked in a browser with no outside request |
+| Aim help | `aimHelp`, `AIM_HELP`, `aimAssist`, `minoAim(E, given)`, `minoAimFrom`, `fireAims`, `faceAngle`, `#setAimHelp` | ✅ tests/aim_help.test.js; not yet tried on a phone |
 | Phone app full screen | `mobile/MainActivity.java.template`, `hideSystemBars` | ✅ tests/android_shell.test.js (file checks only); not yet built or run on a phone |
 | Android app build (Capacitor 8, API 36, signed) | `mobile/app-build.gradle.signed`, `mobile/capacitor.config.json`, `scripts/build-www.js` | ✅ built and run on a real phone 20 Dec 2026; no automated test; chapter SHIPPING |
 | Sideways layout | `isLandscape`, `phoneRoomFor`, `PH_SIDE`, `PH_HOT`, `html.ls` | ✅ tests/landscape_layout.test.js; not yet on a real phone or tablet |
@@ -656,6 +657,18 @@ line says is what the arrow does.
   (`aimSeesEnemy`). One he cannot see is passed over, so the line never tells what the dark holds.
 - It is dimmer while the weapon reloads. Not drawn in Hunter Mode.
 - Pause menu: `AIM LINE: ON / OFF` (`#pbAim`, stored in `labyrinth_aim_line`).
+
+#### Aim help (built 20 Dec 2026)
+Alex, on his phone: "bows are hard, especially playing as scout. Hitting a player is almost impossible." Tests: `tests/aim_help.test.js` (8).
+- **Setting AIM HELP: OFF / LOW / HIGH** (SETTINGS, GAME tab, `#setAimHelp`, `SETTINGS.aimHelp`, `aimHelp()`). With nothing saved it is LOW on a touch screen and OFF with a mouse and keys.
+- **A plain press of FIRE turns to a target** (`AIM_HELP.CONE`): the nearest one he can see, in range, that the shot really reaches, within 100 degrees either side of the way he faces on LOW, all round on HIGH. With none, it shoots the way he faces, as before.
+- **A dragged or pointed shot gets a small pull** (`AIM_HELP.PULL`): 8 degrees on LOW, 16 on HIGH, measured from the edge of the target. A wide miss is still his own miss.
+- **His own bow:** `aimAssist(base, pointed, def)`, used by `playerFire` and by `drawAimLine`, so the line still shows exactly what the button will do. A shot that already hits is left alone. Only a Minotaur that `aimSeesEnemy` allows, and only if `aimTrace` at the new angle hits it.
+- **The Minotaur he steers (the Scout):** `minoAim(E, given)`. With help OFF a plain press keeps the old 40 degree cone. **New for everyone: he can drag from the fire button, or tap or click the playfield, to send the bolt at any angle** (`fireAims()`, `minoAimGiven()`, `playerFire(angle)` hands the angle to `minoSwing`), and he turns to face where the bolt goes (`faceAngle`).
+- **A real fault fixed, at every setting:** the bolt left from the middle of his body, which is a corner point of the grid, so the corner of a wall often blocked the line to an adventurer in plain view. It may now leave from the middle of any of his four squares that has a clear line (`minoAimFrom`).
+- **A swing:** with help on, a person's Minotaur strikes inside the wider cone and turns to the one it strikes (`minoStrike`). One the game steers keeps the 60 degree arc.
+- **Never tells what he cannot see:** targets come only from `aimSeesEnemy` (his bow) and `minoAimTargets` (in versus, an adventurer the Minotaur notices).
+- **Not built:** the charge is not helped; the setting is not shown in a roster and has no lobby switch (those wait for online play). Not yet tried on a phone.
 
 #### Rules that changed, and those that did not
 - A player's shot can now fly at any angle, so it may not slip diagonally between two walls that
@@ -3234,7 +3247,7 @@ Crossplay puts a thumb against a mouse. The problem has two halves, and the answ
 - **Aim.** The drag-to-aim already gives any angle (chapter `AIMING`). Add **a soft pull**: a shot that would miss by less than a few degrees a target that can be seen is bent onto it. The pull is small and the same for everyone who turns it on.
 - **A Minotaur's swing.** A swing hits only inside 60 degrees of the way it faces (`minoStrike`), which a thumb on a stick can easily miss. Touch players get the turn-to-nearest on SWING and charge; a mouse player already aims.
 - **Setting:** AIM HELP: OFF / LOW / HIGH, one switch for the facing turn and the pull. The default is LOW on a touch screen and OFF with a mouse and keyboard, and it is shown in the roster so nobody is surprised. In versus it is the same strength for both sides' touch players, and a lobby setting can switch it off for a match (for people who want a strict fight).
-- **To check first:** on a phone, which of these felt wrong, the bow, the Minotaur swing or the charge? The answer decides what is built first. It is a small job (Sonnet) for the bow and the swing, and it can be built before any of the network work.
+- **Built 20 Dec 2026** for the bow, the Scout's crossbow and the swing (chapter `AIMING`, "Aim help"). Alex's answer: the bow was the hard one, the Scout most of all. The charge, the roster mark and the lobby switch are not built.
 
 #### Next
 
@@ -4134,7 +4147,12 @@ Needs: Node 22 or higher (Alex had 22.20.0), Git, Android Studio with the "Andro
 
 Until step 9 is done the phone app shows the Android status bar and the navigation buttons around the game.
 
-##### Opening video: no play button flash (20 Dec 2026)
+##### Aim help (20 Dec 2026)
+- New setting AIM HELP: OFF / LOW / HIGH (LOW by default on a phone). A plain press of FIRE turns to the nearest target you can see; a dragged shot is pulled a little onto a near miss. For your bow, the Scout's crossbow and a Minotaur's swing.
+- The Scout you steer can now aim anywhere: drag from the fire button or tap the playfield.
+- Fixed: the Scout's bolt was often blocked by a wall corner beside his own body. Not yet tried on a phone.
+
+#### Opening video: no play button flash (20 Dec 2026)
 - The big white and black play button that flashed before the opening video on the phone is hidden: the video stays invisible until it is really playing. Not yet seen on a phone.
 
 #### Full screen on the phone (20 Dec 2026)

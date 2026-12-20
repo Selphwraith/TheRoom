@@ -1060,6 +1060,7 @@ html.ls #defuseWrap,html.ls #hideWrap,html.ls #digWrap{min-width:0;width:100%;bo
       <button class="pauseBtn" id="pbUiSize" style="display:none">UI SIZE: LARGE</button>
       <div class="setNote" id="setDifficulty" style="text-align:center;letter-spacing:2px;color:#cdb978;">DIFFICULTY: NORMAL · CHOSEN AT NEW GAME</div>
       <button class="pauseBtn" id="pbAim">AIM LINE: ON</button>
+      <button class="pauseBtn" id="setAimHelp">AIM HELP: OFF</button>
       <button class="pauseBtn" id="setFs">FULLSCREEN: OFF</button>
       <button class="pauseBtn" id="setIntro">OPENING VIDEO: ALWAYS</button>
       <button class="pauseBtn" id="setHornDots">SOUND DOTS: ON</button>
@@ -1616,6 +1617,20 @@ function coloursLabel(){
   s.innerHTML=sw('danger','DANGER')+sw('safe','SAFE')+sw('health','HEALTH')+sw('done','SOLVED')+'<br>'+sw('kClassic','MINOTAUR')+sw('kBruiser','BRUISER')+sw('kScout','SCOUT')+sw('kBlind','BLIND ONE')+sw('kTact','TACTICIAN');
 }
 function coloursCycle(){ SETTINGS.colours=COLOUR_MODES[(COLOUR_MODES.indexOf(colMode())+1)%COLOUR_MODES.length]; settingsSave(); coloursApply(); }
+// ─── Aim help (chapter AIMING, "Aim help") ───
+// OFF, LOW or HIGH. With no choice saved it is LOW on a touch screen and OFF with a mouse and keys.
+// CONE: how far from the way he faces a plain press of FIRE will turn to a target he can see. PULL: how far a dragged or
+// pointed shot is bent onto one. It never picks a target he cannot see.
+const AIM_HELP_MODES=['off','low','high'], AIM_HELP_NAMES=['OFF','LOW','HIGH'];
+const AIM_HELP={CONE:[0,Math.PI*100/180,Math.PI], PULL:[0,Math.PI*8/180,Math.PI*16/180]};
+function aimHelp(){ let i=AIM_HELP_MODES.indexOf(SETTINGS.aimHelp); if(i<0) i=(typeof isTouchDevice!=='undefined'&&isTouchDevice)?1:0; return i; }
+function aimHelpLabel(){ const b=document.getElementById('setAimHelp'); if(b) b.textContent='AIM HELP: '+AIM_HELP_NAMES[aimHelp()]; }
+function aimHelpCycle(){ SETTINGS.aimHelp=AIM_HELP_MODES[(aimHelp()+1)%AIM_HELP_MODES.length]; settingsSave(); aimHelpLabel(); }
+function angDiff(a,b){ const d=a-b; return Math.atan2(Math.sin(d),Math.cos(d)); }
+function faceAngle(o,ang){ // turn a figure to the nearest of the eight ways
+  const i=((Math.round(ang/(Math.PI/4))%8)+8)%8, j=((Math.round(ang/(Math.PI/2))%4)+4)%4;
+  o.dir8=DIR8_NAMES[i]; o.dir=['right','down','left','up'][j];
+}
 function settingsSave(){ try{ localStorage.setItem(SETTINGS_KEY,JSON.stringify(SETTINGS)); }catch(e){} }
 function applyVolumes(){ try{ if(masterGain) masterGain.gain.value=SETTINGS.master; if(sfxGain) sfxGain.gain.value=SETTINGS.sfx; if(musicGain) musicGain.gain.value=MUSIC_BASE_GAIN*SETTINGS.music; }catch(e){} }
 // A controller (see the GAMEPAD block lower down). mx,my: the left stick this frame. moving: it is pushed.
@@ -4664,8 +4679,9 @@ function minoStrike(E){
     if(!pl||!pl.alive||pl.invincible||pl.ghost) continue;
     const dx=pl.rx-cx, dy=pl.ry-cy, dist=Math.hypot(dx,dy); if(dist>reach) continue;
     let da=Math.atan2(dy,dx)-fa; while(da>Math.PI) da-=2*Math.PI; while(da<-Math.PI) da+=2*Math.PI;
-    if(dist>T*1.1&&Math.abs(da)>MINO_SWING_ARC) continue; // right against it counts whichever way it faces
+    if(dist>T*1.1&&Math.abs(da)>Math.max(MINO_SWING_ARC,E._human?AIM_HELP.CONE[aimHelp()]:0)) continue; // right against it counts whichever way it faces; aim help widens the arc for a person
     if(![[E.r,E.c],[E.r-1,E.c],[E.r,E.c-1],[E.r-1,E.c-1]].some(t=>hasLOS(t[0],t[1],pl.r,pl.c))) continue;
+    if(E._human&&aimHelp()&&Math.abs(da)>Math.PI/8&&dist>T*0.3) faceAngle(E,Math.atan2(dy,dx)); // he turns to the one he strikes
     return pl;
   }
   return null;
@@ -4685,25 +4701,41 @@ function minoShotClear(sx,sy,ex,ey){
   for(let i=1;i<n;i++){ const x=sx+(ex-sx)*i/n, y=sy+(ey-sy)*i/n; if(!wk(Math.floor(y/T),Math.floor(x/T))) return false; }
   return true;
 }
-function minoAim(E){
+// given: an angle a person dragged or pointed (any angle). Without one the bolt goes the way he faces.
+// The bolt may leave from the middle of his body or from the middle of any of his four squares, whichever has a clear
+// line (the middle of the body is a corner point of the grid, and from there a wall's corner often hid an adventurer in a
+// narrow passage). Aim help (aimHelp) widens the cone for a person and takes the nearest target instead of the best lined up.
+function minoAimFrom(E){
+  const out=[[E.rx-T*0.5,E.ry-T*0.5]];
+  for(const o of [[0,0],[-1,0],[0,-1],[-1,-1]]) if(wk(Math.floor((E.ry+o[1]*T)/T),Math.floor((E.rx+o[0]*T)/T))) out.push([E.rx+o[0]*T,E.ry+o[1]*T]);
+  return out;
+}
+function minoAim(E,given){
+  const typed=(typeof given==='number'&&isFinite(given));
   const dir=getDir8Enemy(E); let i=DIR8_NAMES.indexOf(dir); if(i<0) i=({right:0,down:2,left:4,up:6})[dir]||0;
-  const base=i*Math.PI/4, def=E.weapon.def, sx=E.rx-T*0.5, sy=E.ry-T*0.5, max=def.range*T*1.3; // from the middle of his body (as minoStrike)
-  let ang=base, lock=null, best=MINO_AIM.CONE;
+  const base=typed?given:i*Math.PI/4, def=E.weapon.def, max=def.range*T*1.3;
+  const h=E._human?aimHelp():0, cone=typed?AIM_HELP.PULL[h]:(h?AIM_HELP.CONE[h]:MINO_AIM.CONE), from=minoAimFrom(E);
+  let sx=from[0][0], sy=from[0][1]; // from the middle of his body (as minoStrike) unless a target needs another square
+  let ang=base, lock=null, best=1e18;
   for(const pl of minoAimTargets(E)){
-    const dx=pl.rx-sx, dy=pl.ry-sy, d=Math.hypot(dx,dy); if(d>max||d<T*0.3) continue;
-    let da=Math.atan2(dy,dx)-base; da=Math.atan2(Math.sin(da),Math.cos(da));
-    if(Math.abs(da)>best||!minoShotClear(sx,sy,pl.rx,pl.ry)) continue;
-    best=Math.abs(da); ang=base+da; lock=pl;
+    for(const o of from){
+      const dx=pl.rx-o[0], dy=pl.ry-o[1], d=Math.hypot(dx,dy); if(d>max||d<T*0.3) continue;
+      const da=angDiff(Math.atan2(dy,dx),base), score=h?d:Math.abs(da);
+      if(Math.abs(da)>cone+1e-9||score>=best||!minoShotClear(o[0],o[1],pl.rx,pl.ry)) continue;
+      best=score; ang=base+da; lock=pl; sx=o[0]; sy=o[1]; break;
+    }
   }
   let x=sx, y=sy, wall=false; const cs=Math.cos(ang), sn=Math.sin(ang), step=T*MINO_AIM.STEP;
   if(lock){ x=lock.rx; y=lock.ry; }
   else for(let n=0;n<600;n++){ const nx=x+cs*step, ny=y+sn*step; if(!wk(Math.floor(ny/T),Math.floor(nx/T))){ wall=true; break; } x=nx; y=ny; if(Math.hypot(x-sx,y-sy)>max) break; }
-  return {ang:ang,lock:lock,x:x,y:y,wall:wall,sx:sx,sy:sy};
+  return {ang:ang,lock:lock,x:x,y:y,wall:wall,sx:sx,sy:sy,typed:typed};
 }
+// The angle a person is dragging or pointing for his Minotaur's bolt, if any
+function minoAimGiven(){ return (AIM.held&&AIM.out)?Math.atan2(AIM.dy,AIM.dx):(AIM.ptr!==null?AIM.ptr:undefined); }
 function drawMinoAimLine(){
   if(!aimLineOn()||phase!=='PLAY') return;
   const E=minoSideE(); if(!E||!E._human||E.alive===false||E.stunned||!minoRanged(E)) return;
-  const a=minoAim(E), len=Math.hypot(a.x-a.sx,a.y-a.sy), from=T*MINO_AIM.FROM; if(len<=from) return;
+  const a=minoAim(E,minoAimGiven()), len=Math.hypot(a.x-a.sx,a.y-a.sy), from=T*MINO_AIM.FROM; if(len<=from) return;
   const cs=Math.cos(a.ang), sn=Math.sin(a.ang), wound=!(E.shootCooldown>0);
   ctx.save(); ctx.lineCap='round';
   ctx.strokeStyle='rgba('+(a.lock?'255,72,60':'255,236,170')+','+((a.lock?0.95:0.6)*(wound?1:0.4))+')'; ctx.fillStyle=ctx.strokeStyle;
@@ -4714,22 +4746,25 @@ function drawMinoAimLine(){
   else { ctx.beginPath(); ctx.arc(a.x,a.y,T*0.11,0,Math.PI*2); if(a.wall) ctx.fill(); else ctx.stroke(); }
   ctx.restore();
 }
-function minoSwing(E){
+function minoSwing(E,aimAng){
   if(!E||!E.alive||E.stunned||phase!=='PLAY') return false;
   const now=performance.now(); if((E._swingAt||-1e9)+MINO_SWING_MS/SETTINGS.pace>now) return false;
   E._swingAt=now;
-  const dir=getDir8Enemy(E), ranged=!!(E.weapon&&E.weapon.def&&E.weapon.def.proj);
+  const ranged=!!(E.weapon&&E.weapon.def&&E.weapon.def.proj);
+  let a=null, struck=null;
+  if(ranged){ a=minoAim(E,aimAng); if((a.lock||a.typed)&&E._human){ E._turnMs=0; faceAngle(E,a.ang); } } // he turns to where the bolt goes
+  else struck=minoStrike(E); // (a helped swing turns him before the motion is chosen)
+  const dir=getDir8Enemy(E);
   try{ const id=pxEnemyId(E);
     if(id){ const row=(!E.weapon&&PX.frames(id,'punch'))?'punch':(PX.frames(id,'attack')?'attack':'punch'); pxEnemyAct(E,id,row,{rate:PX_E_ATTACK_RATE,dir:DIR8_NAMES.indexOf(dir)>=0?dir:null}); } }catch(e){}
   if(ranged){
     if(E.shootCooldown>0) return true; // the motion, but the crossbow is not wound yet
-    const a=minoAim(E);
     try{ playSoundAt(weaponFireSound(E.weapon.def),0.7,0.08,E.r,E.c); }catch(e){}
     projectiles.push({x:a.sx,y:a.sy,ox:a.sx,oy:a.sy,angle:a.ang,speed:T*0.32,owner:'enemy',def:E.weapon.def,rangeMult:1,dmg:(E.vDef&&E.vDef.dmg)||1,byHand:true,assist:!!a.lock});
     E.shootCooldown=2000;
   } else {
     try{ playSoundAt('melee_swing',0.7,0.08,E.r,E.c); }catch(e){}
-    const pl=minoStrike(E);
+    const pl=struck;
     if(pl){
       if(hunterMode){ endHunter(true,'YOU STRUCK IT DOWN'); return true; }
       const back=P, name=(E.vDef&&E.vDef.id!=='classic')?E.vDef.name:'MINOTAUR';
@@ -13665,6 +13700,8 @@ function toggleAimLine(){ try{ localStorage.setItem(AIM_KEY,aimLineOn()?'off':'o
 function aimLabel(){ try{ const b=document.getElementById('pbAim'); if(b) b.textContent='AIM LINE: '+(aimLineOn()?'ON':'OFF'); }catch(e){} }
 function aimDeadPx(){ return 14*((typeof _uiFit!=='undefined'&&_uiFit&&_uiFit.ui)||1); }
 function aimRanged(){ return !!(P&&P.activeWeapon&&P.activeWeapon.def&&P.activeWeapon.def.proj); }
+// Does FIRE aim a shot on this device right now: his own bow, or the crossbow of the Minotaur he steers
+function fireAims(){ const E=minoSideE(); if(E||hunterMode) return !!(E&&E._human&&E.alive!==false&&minoRanged(E)); return aimRanged(); }
 // The way he is drawn facing, as an angle. P.dir8 is trusted only while it agrees with the
 // 4-way P.dir (it is a drawing value and can be stale: then the 4-way facing is used).
 function aimAngle8(){
@@ -13717,9 +13754,28 @@ function aimTrace(ang,def){
   }
   return {x,y,hit,wall,ang};
 }
+// Aim help for his own bow. base: where the shot would go without help. pointed: he dragged or pointed it (a small pull),
+// otherwise it is a plain press (it turns to the nearest Minotaur he can see inside the cone). A shot that already hits
+// is left alone, and a target counts only if the helped shot really reaches it (aimTrace), so it tells nothing new.
+function aimAssist(base,pointed,def){
+  const h=aimHelp(); if(!h||!def) return base;
+  if(aimTrace(base,def).hit) return base;
+  const cone=pointed?AIM_HELP.PULL[h]:AIM_HELP.CONE[h], max=def.range*T*1.3*permRangeBonus();
+  let best=base, bd=1e18;
+  for(const E of enemies){
+    if(!E.alive||E.stunned||!aimSeesEnemy(E)) continue;
+    for(const o of [[-0.5,-0.5],[0,0],[-1,0],[0,-1],[-1,-1]]){
+      const dx=E.rx+o[0]*T-P.rx, dy=E.ry+o[1]*T-P.ry, d=Math.hypot(dx,dy); if(d>max+T||d>=bd) continue;
+      const ang=Math.atan2(dy,dx); if(Math.abs(angDiff(ang,base))>cone+Math.atan2(T*0.9,d)) continue; // the pull is measured from the edge of its body, not its middle
+      if(aimTrace(ang,def).hit!==E) continue;
+      best=ang; bd=d; break;
+    }
+  }
+  return best;
+}
 function drawAimLine(){
-  if(!aimLineOn()||hunterMode||!P.alive||phase!=='PLAY'||!aimRanged()) return;
-  const w=P.activeWeapon, tr=aimTrace(aimAngle(),w.def);
+  if(!aimLineOn()||hunterMode||minoSideE()||!P.alive||phase!=='PLAY'||!aimRanged()) return;
+  const w=P.activeWeapon, tr=aimTrace(aimAssist(aimAngle(),(AIM.held&&AIM.out)||AIM.ptr!==null,w.def),w.def);
   const len=Math.hypot(tr.x-P.rx,tr.y-P.ry), from=T*0.7;
   if(len<=from) return;
   const cs=Math.cos(tr.ang), sn=Math.sin(tr.ang);
@@ -13744,8 +13800,8 @@ function drawAimLine(){
   ctx.restore();
 }
 function playerFire(aimAng){
-  if(vsMinoSide()){ minoSwing(VS.myMino); return; }
-  if(hunterMode){ if(enemies[0]&&enemies[0]._human) minoSwing(enemies[0]); return; }
+  if(vsMinoSide()){ minoSwing(VS.myMino,aimAng); return; }
+  if(hunterMode){ if(enemies[0]&&enemies[0]._human) minoSwing(enemies[0],aimAng); return; }
   if(!P.alive||phase!=='PLAY') return;
   if(!P.activeWeapon) return;
   const w=P.activeWeapon.def;
@@ -13795,7 +13851,7 @@ function playerFire(aimAng){
   if(w.proj){
     // An angle handed in (a drag from the fire button, a tap on the playfield) or the way he
     // faces, 8 ways. See docs/HORNFALL_MASTER.md (AIMING).
-    const angle=(typeof aimAng==='number'&&isFinite(aimAng))?aimAng:aimAngle8();
+    const pointed=(typeof aimAng==='number'&&isFinite(aimAng)), angle=aimAssist(pointed?aimAng:aimAngle8(),pointed,w);
     fireProjectileAngle(P.rx,P.ry,angle,'player',w);
     pxAttack(angle);
     playSoundAt(weaponFireSound(w),0.8,0.06,P.r,P.c);
@@ -14730,16 +14786,17 @@ document.addEventListener('keyup',e=>{
 function aimAngleAt(clientX,clientY){
   const rect=cv.getBoundingClientRect();
   const mx=(clientX-rect.left)*(cv.width/(rect.width||cv.width))/viewZ+camX,my=(clientY-rect.top)*(cv.height/(rect.height||cv.height))/viewZ+camY;
+  const E=minoSideE(); if(E) return Math.atan2(my-(E.ry-T*0.5),mx-(E.rx-T*0.5)); // his Minotaur's bolt leaves the middle of its body
   return Math.atan2(my-P.ry,mx-P.rx);
 }
 cv.addEventListener('click',e=>{
   AIM.ptr=null;
   if(vsMineTap(e.clientX,e.clientY)) return;
-  if(phase!=='PLAY'||!aimRanged()) return;
+  if(phase!=='PLAY'||!fireAims()) return;
   playerFire(aimAngleAt(e.clientX,e.clientY));
 });
 (function(){
-  const at=(x,y)=>{ AIM.ptr=(phase==='PLAY'&&aimRanged())?aimAngleAt(x,y):null; };
+  const at=(x,y)=>{ AIM.ptr=(phase==='PLAY'&&fireAims())?aimAngleAt(x,y):null; };
   const off=()=>{ AIM.ptr=null; };
   cv.addEventListener('mousedown',e=>at(e.clientX,e.clientY));
   cv.addEventListener('mousemove',e=>{ if(AIM.ptr!==null) at(e.clientX,e.clientY); });
@@ -14919,7 +14976,7 @@ let fireTouched=false;
 // dragging out and back to where the thumb started calls the shot off.
 function fireTouchStart(t){
   fireTouched=true;
-  if(phase!=='PLAY'||!aimRanged()){ playerFire(); return; }
+  if(phase!=='PLAY'||!fireAims()){ playerFire(); return; }
   aimReset(); AIM.held=true; AIM.tid=t?t.identifier:null; AIM.sx=t?t.clientX:0; AIM.sy=t?t.clientY:0;
   fireBtn.classList.add('aiming');
 }
@@ -17693,7 +17750,7 @@ function fsSet(on){
 }
 function fsToggle(){ fsSet(!_fsOn); }
 function settingsFill(){
-  try{ introLabel(); hornDotsLabel(); coloursLabel(); }catch(e){}
+  try{ introLabel(); hornDotsLabel(); coloursLabel(); aimHelpLabel(); }catch(e){}
   for(const k of ['master','music','sfx','steps']){
     const id='set'+k[0].toUpperCase()+k.slice(1), el=document.getElementById(id), v=document.getElementById(id+'V');
     if(el) el.value=Math.round(SETTINGS[k]*100);
@@ -17741,6 +17798,7 @@ function closeSettings(){
   on('setIntro',introCycle);
   on('setHornDots',hornDotsToggle);
   on('setColours',coloursCycle);
+  on('setAimHelp',aimHelpCycle);
   try{ coloursApply(); }catch(e){} // the kept colour mode, put on the page's styles at start
   on('setDone',closeSettings);
   for(const b of document.querySelectorAll('.setTab')) on2(b,()=>settingsTab(b.dataset.tab));
@@ -17847,7 +17905,7 @@ function gpStep(pad,now){
     if(lm>GP_DEAD){ GP.mx=lx; GP.my=ly; GP.moving=true; } else { GP.mx=0; GP.my=0; GP.moving=false; }
     GP.run=B(6); // left trigger: run
     // aim a ranged weapon with the right stick
-    if(rm>0.5&&aimRanged()){ AIM.ptr=Math.atan2(ry,rx); GP.aim=true; }
+    if(rm>0.5&&fireAims()){ AIM.ptr=Math.atan2(ry,rx); GP.aim=true; }
     else if(GP.aim){ GP.aim=false; AIM.ptr=null; }
     // A: the interact button. Held, it lifts, digs, opens and defuses just as E does.
     if(hit(0)){ GP.holdA=true; interactButtonHeld=true; playerInteract(); }
