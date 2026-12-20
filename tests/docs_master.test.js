@@ -45,7 +45,7 @@ test('master: code, scripts and tests point at the master, not at a doc that is 
 });
 
 test('root: only the tidy set of files and folders is there', () => {
-  const ok = new Set(['.git', '.gitignore', 'CLAUDE.md', 'README.md', 'labyrinth.html', 'splash.jpg', 'desktop', 'docs', 'mobile', 'pixellab', 'scripts', 'sounds', 'sprites', 'store', 'tests', 'video', 'node_modules']);
+  const ok = new Set(['.git', '.gitignore', 'CLAUDE.md', 'README.md', 'labyrinth.html', 'splash.jpg', 'desktop', 'docs', 'fonts', 'mobile', 'pixellab', 'scripts', 'sounds', 'sprites', 'store', 'tests', 'video', 'node_modules']);
   for (const f of fs.readdirSync(ROOT)) assert(ok.has(f), 'unexpected at the root: ' + f);
   assertEq(fs.readdirSync(path.join(ROOT, 'docs')).sort().join(','), 'HORNFALL_MASTER.md,privacy-policy.html,support.html', 'docs holds the master, the privacy page and the support page');
 });

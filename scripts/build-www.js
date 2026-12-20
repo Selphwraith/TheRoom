@@ -1,7 +1,7 @@
 'use strict';
 // Assembles the deployable web bundle from the single-file source of truth.
 //   node scripts/build-www.js <targetDir> [...moreTargetDirs]
-// labyrinth.html → index.html, plus sounds/, sprites/, video/, splash.jpg, video/.
+// labyrinth.html → index.html, plus sounds/, sprites/, video/, fonts/, splash.jpg.
 // Both the Electron wrapper (desktop/www) and the Capacitor wrapper
 // (mobile/www) consume the output — labyrinth.html stays the only source.
 const fs = require('fs');
@@ -32,5 +32,6 @@ for (const t of targets) {
   copyDir(path.join(ROOT, 'sounds'), path.join(out, 'sounds'));
   copyDir(path.join(ROOT, 'video'), path.join(out, 'video')); // the opening video (docs/HORNFALL_MASTER.md (OPENING_VIDEO))
   copyDir(path.join(ROOT, 'sprites'), path.join(out, 'sprites'));
+  copyDir(path.join(ROOT, 'fonts'), path.join(out, 'fonts')); // the two display fonts (docs/HORNFALL_MASTER.md (FONTS))
   console.log('built', out);
 }
