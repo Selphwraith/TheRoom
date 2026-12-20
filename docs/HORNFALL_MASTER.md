@@ -3165,6 +3165,68 @@ The team saw 27 of about 45 rooms and looked into 24. A bot was hurt by a room t
 
 **Not built, or different from the design:** no heavy doors in versus; a bot's mistake is a roll, it does not step on a wrong tile; the Minotaur bots do not look for the key's room or wait at its door on purpose (they come to a room's noise as they come to any trap noise); a person who finds a room is not announced to the bots unless he walks in. **Not played by a person at all.**
 
+#### Design: getting ready for human players (20 Dec 2026, design only, nothing built)
+
+Alex asked how to set the game up for a human 4 v 4 later. The answer: **build the seams now and the network later.** Each seam below is useful on one device first (cleaner bots, easier tests, a spectator view), so none of it is wasted if online play is delayed. Single player and bot versus must look and play exactly as they do.
+
+**What blocks a human today.** Versus is written for one person at this device. His actions are direct calls on his own pieces (`minoSwing(VS.myMino)`, `vsBuy(id)`, `vsPickKind(kind)`, the slot bar), the merchant answers only to "me", and the player list has one `ME`. Movement already has its door (`pl.input = {x, y}`, chapter step 1a), but nothing else does.
+
+##### The seven seams
+
+1. **One door for every action (commands).** Every thing a seat can do becomes a small plain record: `{seat, type, ...}` with types `move` (the stick), `fire`, `interact`, `slot` (n), `buy` (id), `pickKind`, `ready`, `ping`. A key or a touch on this device makes a command, a bot makes a command, and later a command arriving from the net is applied the same way. Anything a person can do that is not a command cannot be done by a remote person. This is the main piece of work and the riskiest, so it is its own branch behind the existing tests.
+2. **Seats instead of "me and the bots".** Eight seats (`team`, `kind`: person or bot, a `controller` id). A seat can change controller at any time: a bot takes over a dropped person at once, and a person takes a bot's seat at the next merchant stop (already in the rules). Today team 0 is "me plus three bots"; it becomes "four seats, one of which happens to be the local person".
+3. **Team views (what each side is allowed to know).** One function builds what a team may see: the Minotaur team's view has the hint disc but **never the true exit** and only adventurers inside the notice distance; the adventurer team's view has its own shared map. The local game uses it too, so a test can prove the Minotaurs' view leaks nothing. The same function later decides what the host sends each team, so a hacked client cannot read the exit.
+4. **Snapshots.** `vsSnapshot(view)` returns plain data (seat positions and facing, hp, who is a captive and where, items, the clock, the disc, scores) and `vsApplySnapshot` makes another game show it. About 15 a second, a few KB. The maze is **not** sent: it is built from a seed (the daily mode already builds a maze from a seed with `mulberry32`), so the host sends the seed, the settings and the round number. A client predicts only its own movement and is corrected by the next snapshot; everyone else is shown a little behind, smoothed.
+5. **A pretend network first.** A `Net` object with `send` and `onMessage`, and a **loopback** version that joins two or more headless games in one test run, with a delay, jitter and dropped packets set by the test. The whole of the netcode (join, host, commands, snapshots, drop-out, bot takeover) is then built and tested with no real network at all. The test harness already runs the game without a screen, so the same thing is a server later if a trusted authority is wanted.
+6. **One real transport first: a web socket relay with room codes** (as chosen: a free cloud tier, a code like `HORN-4K7Q`, the relay only passes messages). It works the same in a browser, the Android app and the PC app, so phone and PC players can share a match. The Steam PC build can use Steam lobbies later; the match rules and the seams do not change.
+7. **A version check.** The room handshake carries the game version and a protocol number; a phone on an older build is told to update instead of joining and desyncing.
+
+**What is not needed.** Lockstep, a fixed simulation step, or syncing the random numbers. The host alone runs the game and everyone else only shows snapshots, so exact agreement between devices is not required. A fixed step is only wanted if a headless server is built.
+
+##### Seat choice: co-op, versus, and any mix (Alex, 20 Dec 2026)
+
+Alex wants co-op as well as versus, and any combination between: for example four people as two adventurers and two Minotaurs, or all four as adventurers, or all four as Minotaurs. This is exactly what the seats in seam 2 already allow, so it needs no new machinery, only a lobby.
+
+- **The lobby is a seat board.** Eight seats in two rows: four adventurer seats and four Minotaur seats. Each person taps any open seat; every seat nobody takes is a bot. The host can also move or clear a seat. Up to eight people can join; four is the usual number.
+- **Co-op and versus are not two modes, only two shapes of the same board.** All the people on the adventurer seats is co-op (against bot Minotaurs). All the people on the Minotaur seats is the reverse (a pack of people against bot adventurers). People on both rows is versus. Any split is allowed (three adventurers and one Minotaur, two and two, and so on). The lobby shows a plain label from what was chosen: CO-OP, PACK, or VERSUS.
+- **Always four a side**, whatever the number of people, so the rules, the maze and the points do not change. Bots are never an extra.
+- **Swapping the sides needs a rule.** With people on both rows, swapping every round (the default in chapter "Swapping the sides") puts each person on the other row the next round. With people on one row only, swapping would turn a co-op team into the Minotaurs, which is not wanted. So the host has a setting **SIDES: SWAP EACH ROUND or STAY**: the default is SWAP when both rows hold people and STAY when only one does. With STAY the match is plain rounds of the same side, and the points are kept per person as well as per team.
+- **Mixed teams.** A team may be half people and half bots. Points count the same: a person's tally is his own, and the team's sum is the team's.
+- **Choosing a seat is free of cost.** A person who picks a Minotaur seat picks a kind from those open at that round, as in the rules; a person on an adventurer seat buys from the merchant as in the rules.
+- **Joining late.** A person who joins mid match takes an open seat (a bot's) at the next merchant stop, and a person who leaves hands the seat to a bot at once (seam 2).
+- **To measure when it exists:** with one row all people and the other all bots, the bots' skill sets how hard co-op is, so a bot difficulty setting for the opposing row (the tier of the Minotaur AI, the skill of the bot adventurers) should be on the lobby board.
+
+##### A friendlier first online release
+
+Finding eight people at once is hard for a small game. Because bots fill every seat, **the first online release can be the seat board with a few people on it**: co-op, one to four people on the adventurer seats against bot Minotaurs, or a person steering a Minotaur among bots. Full 4 v 4 is the same code with more seats taken, so nothing is thrown away.
+
+##### Order
+
+| Step | What | Model |
+|---|---|---|
+| R1 | Commands: every action through one door, local keys and bots both use it | Fable |
+| R2 | Seats and controllers; team views; the merchant for any seat; the SIDES setting | Fable |
+| R3 | Snapshots, plus the loopback `Net` and a test of two games agreeing through a bad connection | Fable |
+| R4 | The relay and room codes; one human a side; drop-out to a bot | Fable |
+| R5 | The seat board lobby (co-op, pack, versus, any mix up to eight people), ready check, spectating a teammate, quick pings | Fable |
+
+R1 to R3 change no player-facing behaviour and can be done and played for weeks before any server exists. They fit between the current steps 2 (tuning) and 3.
+
+##### Store and privacy (do not forget)
+
+- **Ship 1.0 without online play.** The Play Data safety answers, the privacy page and the Steam survey are all "no data leaves the device" today. Online play changes them (a name and an address seen by the relay, user interaction in the age rating), so it comes as an update with `STORE_LISTING`, the privacy page and the credits changed in the same commit.
+- **No chat in the first version**, only preset pings: free text brings reporting and moderation duties from the stores.
+- A host who cheats is accepted for friends and codes only (see "How it is built"): no ranked play and no leaderboard until a server decides what is true.
+
+##### Questions for Alex
+
+1. Is it right to ship 1.0 offline and add online later? (recommended)
+2. Should the first online release be humans against bots, with full 4 v 4 after? (recommended)
+3. Should phone and PC players be able to share a match? (recommended: yes, one relay for all)
+4. Should the lobby be the seat board above, with CO-OP, PACK and VERSUS only as labels? (recommended)
+5. Should SIDES default to SWAP with people on both rows and STAY with people on one row? (recommended)
+6. Should R1 start after the bug and balance check, or before? (recommended after: R1 touches every input path, so it should start from a quiet, tested game)
+
 #### Next
 
 | Step | What | Model |
