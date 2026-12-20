@@ -506,6 +506,7 @@ enemies) · Aegis rare (30%/run): +1 HP + haste ✅.
 | Save backup and restore | `backupMake`, `backupText`, `backupRead`, `backupApply`, `backupFreeze`, `#backupOv` | ✅ tests/save_backup.test.js + a browser run; not tried on a phone |
 | Hunter exit never found | `HUNT_EXIT.FINDS` | ✅ tests/hunter_balance.test.js |
 | Weapon sounds by kind | `weaponFireSound`, `weaponSwingSound`, `crossbow_fire`, `knife_swing` | ✅ tests/weapon_sounds.test.js; not heard by me |
+| Android app build (Capacitor 8, API 36, signed) | `mobile/app-build.gradle.signed`, `mobile/capacitor.config.json`, `scripts/build-www.js` | ✅ built and run on a real phone 20 Dec 2026; no automated test; chapter SHIPPING |
 | Sideways layout | `isLandscape`, `phoneRoomFor`, `PH_SIDE`, `PH_HOT`, `html.ls` | ✅ tests/landscape_layout.test.js; not yet on a real phone or tablet |
 | Escape pay | `ESCAPE_FEE`, `PILE_SHARE`, `escapePayOn`, `escapeFee`, `goldAmount`, `_escFee` in `showOverlay` | ✅ tests/escape_pay.test.js; not yet played by a person |
 | Footsteps on the feet | `PX_FOOT`, `pxFootTick`, `pxPlayerFoot`, `pxEnemyFoot`, `pxWalkRate`, `PX_STEP_FRAC`, `PX_FOOT_GAP_MIN`, `otherStep`, `scripts/gen_foot_frames.py` | `tests/foot_sync.test.js` (10); not heard or watched by a person |
@@ -3972,9 +3973,9 @@ Notes:
 **Rebuild after a game change:**
 ```
 cd mobile
-npm run sync                       # rebuild www/ + copy into the native project
+npm.cmd run sync                   # rebuild www/ + copy into the native project
 cd android
-$env:JAVA_HOME="C:\Users\Alex\Desktop\TheRoom\tools\jdk\jdk-21.0.11+10"
+$env:JAVA_HOME="E:\TheRoom\tools\jdk\jdk-21.0.13.1+2"
 .\gradlew.bat assembleRelease bundleRelease
 ```
 (The portable JDK in `tools/jdk/` is the only toolchain dependency; the Android
@@ -3989,24 +3990,27 @@ open it; allow "install unknown apps" when prompted. Or with USB debugging:
 1. **Application ID**, `com.hornfall.labyrinth` since 19 Dec 2026 (it was `com.theroom.labyrinth`; nothing had been uploaded). Google Play keys your
    app to this forever; change it NOW if you want something else (it appears in
    `mobile/capacitor.config.json` and `mobile/android/app/build.gradle`, `namespace` + `applicationId`, then `npx cap sync android` and rebuild).
-2. **Signing keystore**, `mobile/keystore/release.keystore` +
+2. **Signing keystore**, `mobile/keystore/release.keystore` (made 20 Dec 2026, alias `hornfall`) +
    `keystore.properties`. **Back both up off this machine.** Lose them and you
    can never update the app again. (Play's "app signing by Google" enrolls your
    upload key at first submission and softens this, but back it up anyway.)
 
-##### Android 16 (API level 36) and the new application ID: steps on the PC
+##### Making the Android project on a PC that has none (done 20 Dec 2026)
 
-Written 19 Dec 2026, not yet run. Google Play takes a new app only if it targets API level 36. The repo now asks for Capacitor 8 (`mobile/package.json`), which is made for 36, and the new ID `com.hornfall.labyrinth`. The `mobile/android` folder is made on the PC and is not in the repo, so it is made again. Do one step, then send Claude what the window printed before the next.
+Built and run on a real phone on 20 Dec 2026, from a fresh clone at `E:\TheRoom` (the old project on the Desktop was gone). The `mobile/android` folder, `mobile/keystore`, `tools/jdk` and every `node_modules` are not in the repo, so a fresh clone has none of them. Use `npm.cmd` and `npx.cmd` in PowerShell: plain `npm` is blocked by the default script policy ("running scripts is disabled"), and the `.cmd` form changes no setting.
 
-1. **Look first.** In PowerShell: `node -v` (must say v22 or higher; if not, install the current LTS from nodejs.org). Then send Claude these two files from the old project so nothing set by hand is lost: `mobile/android/app/build.gradle` and `mobile/android/app/src/main/AndroidManifest.xml`.
-2. **Get the new code.** `git pull` in the repo folder.
-3. **Keep the old project.** Rename `mobile/android` to `mobile/android-old`. Do not delete it: the icons and the signing lines come from it. `mobile/keystore` is not touched.
-4. **Install.** `cd mobile`, then `npm install`.
-5. **Make the new project.** `npx cap add android`, then `npm run sync`.
-6. **Put back what was set by hand** (Claude says exactly what, from the two files of step 1): the signing lines in `app/build.gradle`, `versionCode` and `versionName`, the icons in `app/src/main/res/mipmap-*`, and any line added to the manifest.
-7. **Check the numbers.** `mobile/android/variables.gradle` must say `compileSdkVersion = 36` and `targetSdkVersion = 36`. In Android Studio's SDK Manager, install "Android 16 (API 36)" if it is not there.
-8. **Build.** The Gradle command above. Read the first error, not the last, and send it.
-9. **Try it.** Install the debug APK on the phone. It installs beside the old app (the ID changed), so the old one can be removed after a save backup is moved over (SETTINGS, INFO, BACKUP SAVES).
+Needs: Node 22 or higher (Alex had 22.20.0), Git, Android Studio with the "Android 16 (API 36)" platform (Quail 4 had `android-36` already), and a JDK 21 unzipped into `tools/jdk` (Temurin 21.0.13.1 from `https://api.adoptium.net/v3/binary/latest/21/ga/windows/x64/jdk/hotspot/normal/eclipse`). Android Studio's own Java is 25, too new for Gradle 8.14, so the build always sets `JAVA_HOME` to the Temurin 21 folder.
+
+1. `git pull` in the repo folder. Then `cd mobile`, `npm.cmd install`, `npm.cmd run www` (makes `mobile/www`, which `cap add` needs first).
+2. `npx.cmd cap add android`, then `npm.cmd run sync`. The new project already has `compileSdkVersion = 36`, `targetSdkVersion = 36`, application ID `com.hornfall.labyrinth`, Gradle 8.14.3, AGP 8.13.0.
+3. **Signing key (once):** `$env:JAVA_HOME` set to the JDK, `mkdir keystore` in `mobile`, then `keytool -genkeypair -v -keystore keystore\release.keystore -alias hornfall -keyalg RSA -keysize 2048 -validity 10000` (name `Natural 20`, country `US`, same password for key and store). Make `mobile/keystore/keystore.properties` in Notepad (Save as type All files) with the lines `storePassword=...`, `keyPassword=...`, `keyAlias=hornfall`. A backslash in a password is typed twice there. The password is never put in chat or in the repo.
+4. **Put the signing lines in:** copy `mobile/app-build.gradle.signed` over `mobile/android/app/build.gradle`. It is the Capacitor 8 template plus a `signingConfigs.release` block that reads `keystore.properties`, and `versionName "1.0.0"` (`versionCode 1`; raise it by one for every Play upload). If Capacitor is ever upgraded and its template changes, diff the two files before copying.
+5. **Tell Gradle where the SDK is:** from `mobile`, `Set-Content -Encoding ASCII android\local.properties "sdk.dir=C:/Users/Alex/AppData/Local/Android/Sdk"`. Check `%LOCALAPPDATA%\Android\Sdk\platforms` holds `android-36`.
+6. **Build:** `cd android`, set `$env:JAVA_HOME`, then `.\gradlew.bat assembleDebug` (first run downloads Gradle and the libraries, 55 seconds here) and `.\gradlew.bat assembleRelease bundleRelease`. Result: `app-release.apk` (59.8 MB) and `app-release.aab` (59.1 MB), both signed. If a build fails, read the first `What went wrong`, not the last lines.
+7. **Icons:** `cd desktop`, `npm.cmd install`, `npx.cmd electron make-android-icons.js` (centre square of `splash.jpg`, every density), and `npx.cmd electron make-icon.js` for the PC icon. Then sync and build again. Without this the launcher shows Capacitor's white and blue placeholder.
+8. **Phone:** copy `app-release.apk` over, allow installs from that source, choose Install anyway on the Play Protect warning. An APK signed with the same key installs over the old copy and keeps the save (tried: it did). The first run was checked by Alex: splash, opening video, profile screen, play, close and reopen all worked.
+
+The phone app shows the Android status bar and the navigation buttons around the game. That is normal for now; hiding them (immersive mode, and the window choice noted in chapter `EXPLOSIONS_DESIGN`) is a later small job.
 
 ##### Google Play release steps (yours)
 
@@ -4241,8 +4245,8 @@ Nothing else needs paying for 1.0. A code signing certificate for the Windows ex
 2. **The opening video:** settled. Made by Alex with AI on OpenArt (the Seedance 2.5 model) under a Pro licence (Alex, 19 Dec 2026).
 3. **Pixellab:** settled. Every sprite was made with Pixellab from Alex's direction under a Pro licence (Alex, 19 Dec 2026).
 4. **AI disclosure:** the music, the opening video and the sprites are all AI created (Alex, 19 Dec 2026). The sentence for Steam's content survey and itch.io: "The sprites (Pixellab), the opening video and the title art (OpenArt) and the music (Suno) were made by the developer with AI tools before release. Nothing is generated while the game runs." The music is Alex's (Wraithbound Sounds), made with AI on Suno under a Pro licence. The splash picture is AI too: OpenArt with Gemini, then Seedance for the subtitle.
-5. **Android target level** (steps: chapter `SHIPPING`, Android 16). Google Play takes a new app only if it targets Android 16 (API level 36) since 31 Aug 2026. The phone wrapper is Capacitor 6, which was made for API 34. Before the first upload, on the PC: raise `targetSdkVersion` and `compileSdkVersion` to 36 in `mobile/android/variables.gradle` (or move to the Capacitor release that targets 36), rebuild, and test on a phone. Not tried: the `android` folder is not in the repo.
-6. **Application ID:** settled. `com.hornfall.labyrinth` (Alex, 19 Dec 2026), in `mobile/capacitor.config.json` and `desktop/package.json`. The Android project on the PC takes it when it is made again (chapter `SHIPPING`, Android 16).
+5. **Android target level:** settled and built on 20 Dec 2026. The project targets Android 16 (API level 36) with Capacitor 8, builds signed (`app-release.apk` and `app-release.aab`), and runs on a real phone (steps: chapter `SHIPPING`). **Still to do by Alex: back up `mobile/keystore` (the .keystore file and its password) off the PC.** Not yet seen: the home screen icon after the icon step on every launcher, a sideways play, sound levels in the app.
+6. **Application ID:** settled. `com.hornfall.labyrinth` (Alex, 19 Dec 2026), in `mobile/capacitor.config.json` and `desktop/package.json`; the Android project on the PC carries it (built 20 Dec 2026).
 7. **Fonts from Google.** Bundle the two font files so the game makes no web request at all. Then the privacy page loses its Google paragraph and the Data safety answers are plain. A small build, not done yet.
 8. **Contact email:** settled. `selphwraith@gmail.com`, on both pages.
 9. **Web address for the two pages.** GitHub Pages already serves this repo, so they are at `https://selphwraith.github.io/TheRoom/docs/privacy-policy.html` and `.../docs/support.html` once merged. Open both once to be sure.
@@ -4808,6 +4812,9 @@ The machinery for dungeon trap rooms is in (`registerTrapKind`, `stampTrapRooms`
 
 #### Hunter Mode: the exit is never found (19 Dec 2026)
 - The person's Minotaur keeps the hint disc and never has the exit shown, the same as versus. Chapter GAME_MODES (Hunter Mode).
+
+#### Android 16 build on a fresh PC (20 Dec 2026)
+- Branch `android-build-notes`, docs only plus `mobile/app-build.gradle.signed`. The Android project was made again from a clean clone (Capacitor 8.7.1, API 36, new ID, new signing key) and run on Alex's phone. Steps: chapter `SHIPPING`. Blockers 5 and 6 in `RELEASE_READINESS` are settled; the keystore backup is Alex's to do.
 
 #### Save backup (19 Dec 2026)
 - SETTINGS, INFO, BACKUP SAVES: every profile and unlock in one file or one text to paste, and a restore with one undo. Chapter `SAVE_BACKUP`.
