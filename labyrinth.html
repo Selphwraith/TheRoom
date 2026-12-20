@@ -15638,7 +15638,8 @@ function drawMaze(){
   }
 }
 
-// Shape as well as colour (docs/HORNFALL_MASTER.md (COLOURBLIND_DESIGN), part 2). These three are for everyone.
+// Shape as well as colour (docs/HORNFALL_MASTER.md (COLOURBLIND_DESIGN), part 2). These are for everyone, in every colour mode.
+// The Minotaurs get no badge: their sprites differ in shape and size, and each kind but the Classic has its name over its head.
 // The exit: an arched doorway drawn round its tile, so it reads as a door with no colour at all.
 function doorMark(x,y,style){
   const w=T*0.44, top=T*0.5, foot=T*0.46;
@@ -15656,28 +15657,6 @@ function mineMark(x,y,foe,style){
     if(foe){ ctx.moveTo(x-k,y-k); ctx.lineTo(x+k,y+k); ctx.moveTo(x+k,y-k); ctx.lineTo(x-k,y+k); }
     else ctx.arc(x,y,k*1.15,0,Math.PI*2);
     ctx.stroke(); }
-  ctx.restore();
-}
-// The badge over a Minotaur's head, only in a colourblind mode (the Minotaurs stay unlabelled in NORMAL).
-// The Tactician has none: it is meant to pass for a Classic until it acts (Alex, 20 Dec 2026).
-const KIND_BADGE={classic:'horns',bruiser:'fist',scout:'arrow',blind:'ear'};
-function kindBadgeFor(v){ return colMode()==='n'?null:(KIND_BADGE[v&&v.id]||null); }
-function kindBadge(shape,x,y,r,style){
-  ctx.save();
-  ctx.fillStyle='rgba(10,8,6,0.82)'; ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fill();
-  ctx.strokeStyle=style; ctx.fillStyle=style; ctx.lineWidth=Math.max(1.5,r*0.2); ctx.lineCap='round'; ctx.lineJoin='round';
-  ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.stroke();
-  const u=r*0.55;
-  if(shape==='horns'){ // two horns curving up from a brow
-    ctx.beginPath(); ctx.moveTo(x-u*1.1,y-u*0.9); ctx.quadraticCurveTo(x-u*1.2,y+u*0.7,x,y+u*0.6); ctx.quadraticCurveTo(x+u*1.2,y+u*0.7,x+u*1.1,y-u*0.9); ctx.stroke();
-  } else if(shape==='fist'){ // a solid block
-    ctx.fillRect(x-u*0.8,y-u*0.8,u*1.6,u*1.6);
-  } else if(shape==='arrow'){ // an arrow, pointing right
-    ctx.beginPath(); ctx.moveTo(x-u,y); ctx.lineTo(x+u,y); ctx.moveTo(x+u*0.2,y-u*0.8); ctx.lineTo(x+u,y); ctx.lineTo(x+u*0.2,y+u*0.8); ctx.stroke();
-  } else if(shape==='ear'){ // a dot and two rings of sound: it hunts by hearing
-    ctx.beginPath(); ctx.arc(x-u*0.8,y,u*0.28,0,Math.PI*2); ctx.fill();
-    for(const q of [0.75,1.5]){ ctx.beginPath(); ctx.arc(x-u*0.8,y,u*q,-Math.PI/3.2,Math.PI/3.2); ctx.stroke(); }
-  }
   ctx.restore();
 }
 function drawExit(){
@@ -16234,9 +16213,6 @@ function drawMinotaurBody(E){
     ctx.restore();
   }
 
-  { const bs=kindBadgeFor(E.vDef||VARIANTS.classic); // the kind badge, in a colourblind mode only
-    if(bs){ const id=(E.vDef&&E.vDef.id)||'classic', e=COLOURS[KIND_COL[id]].n;
-      kindBadge(bs,x,y-drawSize*.58-T*(id==='classic'?0.26:0.6),T*0.26,cbc(KIND_COL[id],id==='classic'?235:e[0],id==='classic'?90:e[1],id==='classic'?90:e[2])); } }
   // Variant name label — shown above non-classic enemies
   if(E.vDef&&E.vDef.id!=='classic'){
     ctx.save();
