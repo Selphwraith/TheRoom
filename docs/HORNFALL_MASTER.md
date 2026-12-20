@@ -75,6 +75,7 @@ It ships as a web page (selphwraith.github.io/TheRoom/labyrinth.html), a PC app 
 | `labyrinth.html` | The whole game: CSS, markup and JavaScript. Must stay at the root, it is the web address. |
 | `splash.jpg` | The title picture. Must stay at the root, the page loads it by that name. |
 | `sounds/` | **Drop sound effects and music here** (mp3). See PART 2. |
+| `fonts/` | The two display fonts (Cinzel, Cinzel Decorative) as woff2 files, and `OFL.txt`. Loaded by the `@font-face` rules at the top of `labyrinth.html`. |
 | `sprites/` | **Drop art here** (png and webp). Pixellab imports write to `sprites/px/`. |
 | `pixellab/` | **Drop Pixellab spritesheet zips here**, then run the importer. |
 | `video/` | **Drop the opening video here** (`hornfall_intro.mp4`). |
@@ -122,7 +123,7 @@ Each kind of thing you add has one folder. The game finds it by file name and fa
 
 **Not changed by hand:** `sprites/px/` (written by the importer), `desktop/www/` and `mobile/www/` (written by `scripts/build-www.js`).
 
-**Why `labyrinth.html`, `sounds/`, `sprites/`, `video/` and `splash.jpg` stay at the root:** the web address ends in `labyrinth.html`, and the page loads the others by relative path. Moving them would change the address and break every saved link, the PC app and the phone apps.
+**Why `labyrinth.html`, `sounds/`, `sprites/`, `video/`, `fonts/` and `splash.jpg` stay at the root:** the web address ends in `labyrinth.html`, and the page loads the others by relative path. Moving them would change the address and break every saved link, the PC app and the phone apps.
 
 
 ---
@@ -506,6 +507,7 @@ enemies) · Aegis rare (30%/run): +1 HP + haste ✅.
 | Save backup and restore | `backupMake`, `backupText`, `backupRead`, `backupApply`, `backupFreeze`, `#backupOv` | ✅ tests/save_backup.test.js + a browser run; not tried on a phone |
 | Hunter exit never found | `HUNT_EXIT.FINDS` | ✅ tests/hunter_balance.test.js |
 | Weapon sounds by kind | `weaponFireSound`, `weaponSwingSound`, `crossbow_fire`, `knife_swing` | ✅ tests/weapon_sounds.test.js; not heard by me |
+| Bundled fonts | `fonts/`, the `@font-face` rules in `labyrinth.html`, `scripts/build-www.js` | ✅ tests/fonts.test.js; checked in a browser with no outside request |
 | Android app build (Capacitor 8, API 36, signed) | `mobile/app-build.gradle.signed`, `mobile/capacitor.config.json`, `scripts/build-www.js` | ✅ built and run on a real phone 20 Dec 2026; no automated test; chapter SHIPPING |
 | Sideways layout | `isLandscape`, `phoneRoomFor`, `PH_SIDE`, `PH_HOT`, `html.ls` | ✅ tests/landscape_layout.test.js; not yet on a real phone or tablet |
 | Escape pay | `ESCAPE_FEE`, `PILE_SHARE`, `escapePayOn`, `escapeFee`, `goldAmount`, `_escFee` in `showOverlay` | ✅ tests/escape_pay.test.js; not yet played by a person |
@@ -3924,7 +3926,7 @@ The one list of every third party asset (sound, music, image, font, code) that n
 | Title | Author | Source | Licence | What it became | Changed? |
 |---|---|---|---|---|---|
 | Monster Growls and Grunt | LaurenPonder | https://freesound.org/s/638897/ | Attribution 4.0 (CC BY 4.0, https://creativecommons.org/licenses/by/4.0/) | The ten Minotaur voice files: `mino_snort1..3`, `mino_growl1..3`, `mino_notice1..2`, `mino_roar1..2` | Yes: cut into ten short sounds, faded in and out, levelled to one loudness, saved as mono mp3. `scripts/cut_minotaur_voices.py` lists each cut by time. |
-| Cinzel and Cinzel Decorative | Natanael Gama | https://fonts.google.com/specimen/Cinzel | SIL Open Font License 1.1 (https://openfontlicense.org/) | All the lettering in the game, loaded from Google Fonts | No |
+| Cinzel and Cinzel Decorative | Natanael Gama | https://fonts.google.com/specimen/Cinzel | SIL Open Font License 1.1 (https://openfontlicense.org/) | All the lettering in the game, bundled in `fonts/` (Latin subsets, as packaged by Fontsource), unchanged | No |
 | Footstep concrete walking running scuff clean concrete dry hard 001 | freesound_community (Pixabay) | https://pixabay.com/users/freesound_community-46691455/ | Pixabay Content License (https://pixabay.com/service/license-summary/) | The adventurer's footsteps: `step_player1` to `step_player4` | Yes: four single steps cut out of a 2.5 minute recording of walking, running and scuffing on concrete, faded, made the same loudness. `scripts/cut_player_steps.py` lists each cut by time. |
 | Giant Walking | u_83ynl5kta9 (Pixabay) | https://pixabay.com/sound-effects/film-special-effects-giant-walking-149155/ | Pixabay Content License (https://pixabay.com/service/license-summary/) | The Minotaur's footsteps: `step_mino1` to `step_mino4` | Yes: four single steps cut out of the 16 s recording (0.62 s each), mono, faded, 7 dB quieter |
 | Cartoon bomb explosion storyboard, clouds boom set (Explosion Vectors) | Vecteezy | https://www.vecteezy.com/free-vector/explosion | Vecteezy Free License, credit "Vecteezy.com" with a link (https://www.vecteezy.com/licensing-agreement) | The explosion: `sprites/fx/explosion.png` | Yes: cut into six frames, centred, background made clear (`scripts/make_explosion_sheet.py`) |
@@ -3946,7 +3948,7 @@ The one list of every third party asset (sound, music, image, font, code) that n
 
 The sound licence asks for the author's name, a link to the source, a link to the licence and a note of any changes. The CREDITS screen shows all four. It must stay in every build (web, PC app, phone apps).
 
-The fonts: the OFL does not require a credit in the game, but they are another person's work, so they are listed anyway. Before the stores, bundle the font files in the app instead of loading them from Google Fonts (STORE_LISTING chapter); an OFL font may be bundled and sold with software if each copy carries the licence and the copyright line (Copyright 2012 Natanael Gama, Reserved Font Name Cinzel).
+The fonts: the OFL does not require a credit in the game, but they are another person's work, so they are listed anyway. Bundled in `fonts/` since 20 Dec 2026 (chapter `SHIPPING`, Fonts): an OFL font may be bundled and sold with software if each copy carries the licence and the copyright line, which `fonts/OFL.txt` holds (Copyright 2012 Natanael Gama, Reserved Font Name Cinzel).
 
 #### No credit needed
 
@@ -4056,6 +4058,10 @@ Needs: Node 22 or higher (Alex had 22.20.0), Git, Android Studio with the "Andro
 8. **Phone:** copy `app-release.apk` over, allow installs from that source, choose Install anyway on the Play Protect warning. An APK signed with the same key installs over the old copy and keeps the save (tried: it did). The first run was checked by Alex: splash, opening video, profile screen, play, close and reopen all worked.
 
 The phone app shows the Android status bar and the navigation buttons around the game. That is normal for now; hiding them (immersive mode, and the window choice noted in chapter `EXPLOSIONS_DESIGN`) is a later small job.
+
+##### Fonts (bundled 20 Dec 2026)
+
+`fonts/` holds four woff2 files (Cinzel 400, 700 and 900, Cinzel Decorative 700, Latin subsets from the Fontsource packages, SIL OFL 1.1) and `OFL.txt` with the copyright lines. Four `@font-face` rules at the top of the `<style>` in `labyrinth.html` load them by relative path with `font-display:swap`, so text shows at once in a fallback and takes the real face a moment later. `scripts/build-www.js` copies `fonts/` into both apps, so a change to the folder needs no other step. The game makes no network request now (checked in a browser: no request leaves the machine). Characters outside Latin (the game's emoji and symbols) come from the device's own fonts, as before. Test: `tests/fonts.test.js`.
 
 ##### Google Play release steps (yours)
 
@@ -4292,7 +4298,7 @@ Nothing else needs paying for 1.0. A code signing certificate for the Windows ex
 4. **AI disclosure:** the music, the opening video and the sprites are all AI created (Alex, 19 Dec 2026). The sentence for Steam's content survey and itch.io: "The sprites (Pixellab), the opening video and the title art (OpenArt) and the music (Suno) were made by the developer with AI tools before release. Nothing is generated while the game runs." The music is Alex's (Wraithbound Sounds), made with AI on Suno under a Pro licence. The splash picture is AI too: OpenArt with Gemini, then Seedance for the subtitle.
 5. **Android target level:** settled and built on 20 Dec 2026. The project targets Android 16 (API level 36) with Capacitor 8, builds signed (`app-release.apk` and `app-release.aab`), and runs on a real phone (steps: chapter `SHIPPING`). **Still to do by Alex: back up `mobile/keystore` (the .keystore file and its password) off the PC.** Not yet seen: the home screen icon after the icon step on every launcher, a sideways play, sound levels in the app.
 6. **Application ID:** settled. `com.hornfall.labyrinth` (Alex, 19 Dec 2026), in `mobile/capacitor.config.json` and `desktop/package.json`; the Android project on the PC carries it (built 20 Dec 2026).
-7. **Fonts from Google.** Bundle the two font files so the game makes no web request at all. Then the privacy page loses its Google paragraph and the Data safety answers are plain. A small build, not done yet.
+7. **Fonts from Google:** settled 20 Dec 2026. Bundled in `fonts/`; the game makes no web request, and the privacy page has no Google paragraph.
 8. **Contact email:** settled. `selphwraith@gmail.com`, on both pages.
 9. **Web address for the two pages.** GitHub Pages already serves this repo, so they are at `https://selphwraith.github.io/TheRoom/docs/privacy-policy.html` and `.../docs/support.html` once merged. Open both once to be sure.
 10. **Play-test** of the December builds, and the audit (a Fable job) after the older items.
@@ -4466,12 +4472,7 @@ the blood and gore question.
 | Can users request data deletion? | Nothing is stored off the device. Uninstalling or clearing app data deletes it. |
 | Privacy policy URL | **TODO:** host `docs/privacy-policy.html` (see section 4). |
 
-**Pre-launch fix to consider:** `labyrinth.html` loads its two display fonts from Google
-Fonts when the device is online. The developer still receives nothing, but Google receives
-the device's IP address with the request, and the game is not truly offline-clean until the
-fonts are bundled. The privacy policy discloses it. Bundling the Cinzel and Cinzel
-Decorative files into the app and dropping the `<link>` on line 7 removes the request and
-makes the Data safety answer unambiguous. It is a small change; ask for it as its own branch.
+**Fonts (done 20 Dec 2026):** the two display fonts are bundled in `fonts/` and the Google Fonts link is gone, so the game makes no web request at all and the Data safety answers above are plain. The privacy page no longer has a Google paragraph.
 
 #### 3. itch.io
 
@@ -4863,6 +4864,9 @@ The machinery for dungeon trap rooms is in (`registerTrapKind`, `stampTrapRooms`
 
 #### Hunter Mode: the exit is never found (19 Dec 2026)
 - The person's Minotaur keeps the hint disc and never has the exit shown, the same as versus. Chapter GAME_MODES (Hunter Mode).
+
+#### Fonts bundled (20 Dec 2026)
+- Cinzel and Cinzel Decorative now come from `fonts/` inside the game, not from Google. The game makes no web request at all; the privacy page lost its Google paragraph (effective date 20 Dec 2026). Chapter `SHIPPING`, Fonts. Test: `tests/fonts.test.js`.
 
 #### Android 16 build on a fresh PC (20 Dec 2026)
 - Branch `android-build-notes`, docs only plus `mobile/app-build.gradle.signed`. The Android project was made again from a clean clone (Capacitor 8.7.1, API 36, new ID, new signing key) and run on Alex's phone. Steps: chapter `SHIPPING`. Blockers 5 and 6 in `RELEASE_READINESS` are settled; the keystore backup is Alex's to do.
