@@ -508,6 +508,7 @@ enemies) · Aegis rare (30%/run): +1 HP + haste ✅.
 | Hunter exit never found | `HUNT_EXIT.FINDS` | ✅ tests/hunter_balance.test.js |
 | Weapon sounds by kind | `weaponFireSound`, `weaponSwingSound`, `crossbow_fire`, `knife_swing` | ✅ tests/weapon_sounds.test.js; not heard by me |
 | Bundled fonts | `fonts/`, the `@font-face` rules in `labyrinth.html`, `scripts/build-www.js` | ✅ tests/fonts.test.js; checked in a browser with no outside request |
+| DEVOURED screen: its buttons, the fade, the music | `btnDeathAch`, `btnDeathLb`, `silenceRunSounds(cut, fadeSec)`, `DEATH_FADE_S`, `deathMusic` | ✅ tests/devoured.test.js; buttons tapped and clicked in a real browser; the sound not heard by a person yet |
 | The command door (online groundwork, R1) | `cmd`, `cmdSend`, `cmdApply`, `cmdActor`, `Cmd`, `CMD_TYPES`, `CMD_LOCAL_ONLY`, `localMove`, `advFire`, `advInteract`, `vsOwnState`, `vsSeesFor` | ✅ tests/commands.test.js; real browser run of keys and merchant |
 | Aim help | `aimHelp`, `AIM_HELP`, `aimAssist`, `minoAim(E, given)`, `minoAimFrom`, `fireAims`, `faceAngle`, `#setAimHelp` | ✅ tests/aim_help.test.js; not yet tried on a phone |
 | Phone app full screen | `mobile/MainActivity.java.template`, `hideSystemBars` | ✅ tests/android_shell.test.js (file checks only); not yet built or run on a phone |
@@ -3744,6 +3745,10 @@ the Minotaur's own sounds are enough.
 When the player reaches the exit (`phase='WIN'`), `silenceRunSounds(true)` runs before the menu music starts: the Minotaur rumble loop fades to 0, a ringing noisemaker is stopped, the heartbeat timer is cleared, and every one-shot still playing (steps, thuds, a far wall smash) fades out in about 0.1 s. One-shots are remembered in `_liveSrc` by `trackSrc(src,gain)`; **a new place that plays a one-shot by hand should call `trackSrc`**. Music is not tracked, so it is not cut here.
 Death, quitting to the menu and any other end of PLAY cut the loops (not the one-shots, so a death sound or an explosion still plays): the main loop calls `silenceRunSounds(false)` on the first frame that is not PLAY (`_runSilenced`). The win jingle plays after the cut. Test: `tests/sound_cutoff.test.js`.
 
+**A death fades them (20 Dec 2026; Alex: the rumble went on under the DEVOURED screen).** The cause: after a death his body's last frame is kept (`P.pxOver`), so the main loop stayed in its "death animation" branch for good and never reached the `silenceRunSounds(false)` above; the rumble held whatever volume it had when he fell. `killPlayer` now calls `silenceRunSounds(true, DEATH_FADE_S)` itself: the rumble, a bell, the heartbeat and every sound still playing fade out over about 0.9 s (the second argument is a fade time; without it the cut is as quick as before). The blow that killed him is played after the call, so it is heard. Not in versus, where a caught adventurer goes to a cell and the round goes on.
+
+**The music at a death (Alex, 20 Dec 2026).** `deathMusic()`: the danger music is switched off and the run's own dungeon track plays on under the DEVOURED screen (it was the menu music before). TRY AGAIN keeps that track; QUIT TO TITLE goes to the menu music as before. Test: `tests/devoured.test.js`.
+
 
 #### Music
 
@@ -4164,7 +4169,11 @@ Needs: Node 22 or higher (Alex had 22.20.0), Git, Android Studio with the "Andro
 
 Until step 9 is done the phone app shows the Android status bar and the navigation buttons around the game.
 
-##### The command door (20 Dec 2026)
+##### The DEVOURED screen fixed (20 Dec 2026)
+- ACHIEVEMENTS and LEADERBOARD on the DEVOURED screen now open. Two causes: their screens lay under the death screen, and on a phone no click reached the buttons. Closing either comes back to DEVOURED.
+- At a death every sound of the maze fades out, the Minotaur's rumble included (it used to go on), and the dungeon music plays on instead of the menu music.
+
+#### The command door (20 Dec 2026)
 - Groundwork for online play, step R1: everything a person does (move, fire, interact, slots, weapons, the merchant) now goes through one door as a small record. Nothing looks or plays differently. A second person can already steer a Minotaur or shop at the merchant by records alone (tested, no network yet).
 
 #### Aim help (20 Dec 2026)

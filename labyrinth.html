@@ -6668,15 +6668,16 @@ function trackSrc(src,g){
 }
 // Cut what belongs to the map that just ended: the rumble, a ringing noisemaker, the heartbeat.
 // cutShots also fades out every sound still playing (steps, thuds, a far wall smash).
-function silenceRunSounds(cutShots){
+// fadeSec: fade them out over about that long instead of cutting them (a death: nothing is chopped off).
+function silenceRunSounds(cutShots,fadeSec){
   if(!audioCtx) return;
-  const now=audioCtx.currentTime;
-  try{ if(minoGain){ minoGain.gain.cancelScheduledValues(now); minoGain.gain.setTargetAtTime(0,now,0.05); } }catch(e){}
+  const now=audioCtx.currentTime, f=fadeSec>0?fadeSec:0;
+  try{ if(minoGain){ minoGain.gain.cancelScheduledValues(now); minoGain.gain.setTargetAtTime(0,now,f?f/3:0.05); } }catch(e){}
   try{ stopNoisemakerLoop(); }catch(e){}
   _hbLeft=0;
   if(!cutShots) return;
   for(const src of Array.from(_liveSrc)){
-    try{ if(src._g){ src._g.gain.cancelScheduledValues(now); src._g.gain.setTargetAtTime(0,now,0.02); } src.stop(now+0.12); }catch(e){}
+    try{ if(src._g){ src._g.gain.cancelScheduledValues(now); src._g.gain.setTargetAtTime(0,now,f?f/3:0.02); } src.stop(now+(f?f+0.2:0.12)); }catch(e){}
   }
   _liveSrc.clear();
 }
@@ -7483,6 +7484,13 @@ function musicLanded(name){
   }
   // the run's own track is in: bring the danger track too, so the first danger does not wait for a download
   if(currentTrack==='game'&&MUSIC_SLOTS.game.key===name&&MUSIC_SLOTS.danger.key&&!sounds[MUSIC_SLOTS.danger.key]) loadSound(MUSIC_SLOTS.danger.key);
+}
+// Devoured: the danger music lets go and the run's own dungeon music plays on under the screen (Alex, 20 Dec 2026).
+// Outside a run's music (none started yet) it is the menu music, as before.
+const DEATH_FADE_S=0.9;
+function deathMusic(){
+  if(currentTrack!=='game'){ startMusicTrack('menu'); return; }
+  musicDangerReset(); musicSync();
 }
 function startMusicTrack(track){
   // track: 'game' | 'menu'
@@ -14328,10 +14336,11 @@ function killPlayer(reason,dmg=1){
   }
   if(vsMode){ flashHit(); cancelDefuse();cancelHide(); shk=18; playerDown(reason); return; } // versus: taken to a cell, the round goes on
   flashHit();
+  silenceRunSounds(true,DEATH_FADE_S); // everything of the maze fades out: the Minotaur's rumble, steps, a bell, the heartbeat (the blow itself is played after, so it is heard)
   playSoundAt('hit_player',1.0,0,P.r,P.c);
   cancelDefuse();cancelHide(); // hide any active progress bars before death overlay
   P.alive=false;phase='DEAD';shk=22;rumble=0;glitchIntensity=0;
-  startMusicTrack('menu');
+  deathMusic();
   const _deathMs=pxDeath(); // the death animation plays out before the overlay covers it
   setTimeout(()=>showOverlay('dead',reason),_deathMs?Math.round(_deathMs+350):500);
 }
@@ -14844,8 +14853,12 @@ function showOverlay(type,reason=''){
       `</div>`+`<button id="btnEndTitle" style="margin-top:8px;padding:6px 18px;background:transparent;border:1px solid rgba(255,255,255,.2);color:var(--dim);font-family:'Cinzel',serif;font-size:9px;letter-spacing:3px;cursor:pointer;border-radius:3px;">QUIT TO TITLE</button>`;
     const dAch=document.getElementById('btnDeathAch');
     const dLb=document.getElementById('btnDeathLb');
-    if(dAch) dAch.addEventListener('click',()=>openAchievements());
-    if(dLb)  dLb.addEventListener('click',()=>openLeaderboard());
+    // (the two screens lie under this one in the page, so this one steps aside and comes back when they close)
+    if(dAch) dAch.addEventListener('click',()=>{ ov.style.display='none'; openAchievements(()=>{ ov.style.display='flex'; }); });
+    if(dLb)  dLb.addEventListener('click',()=>{ ov.style.display='none'; openLeaderboard(()=>{ ov.style.display='flex'; }); });
+    // (on a touch screen no click reaches these buttons, so the touch itself opens them, as it does the merchant's)
+    if(dAch) dAch.addEventListener('touchend',e=>{ e.preventDefault(); ov.style.display='none'; openAchievements(()=>{ ov.style.display='flex'; }); });
+    if(dLb)  dLb.addEventListener('touchend',e=>{ e.preventDefault(); ov.style.display='none'; openLeaderboard(()=>{ ov.style.display='flex'; }); });
     // Wire shop button on death screen
     document.getElementById('btnShopDeath').addEventListener('click',()=>{ov.style.display='none';openShop();});
     document.getElementById('btnShopDeath').addEventListener('touchend',e=>{e.preventDefault();ov.style.display='none';openShop();});
