@@ -512,6 +512,7 @@ enemies) · Aegis rare (30%/run): +1 HP + haste ✅.
 | Explosions | `boomAt`, `drawBooms`, `booms`, `BOOM_SPRITE`, `BOOM_MS`, `BOOM_MAX`, `fsShown`, `fsApi`, `fsActive` | ✅ tests/explosions_fullscreen.test.js; not yet seen on a phone |
 | Minotaur footsteps | `MINO_STEP_KEYS`, `MINO_STEP_RATE`, `step_mino1` to `step_mino4`, `playMinoStep`, `playMinoStepFar` | ✅ tests/player_steps.test.js; not yet heard by a person |
 | Phone view size | `phoneView(mw,mh)`, `phoneRoom`, `PH_VIEW_ROWS`, `VIEW_TILES_H`, `calcTile`, `resizeCanvas` | ✅ tests/phone_view.test.js; seen in a browser at 360 wide, not yet on Alex's phone |
+| Colourblind modes (colour table) | `COLOURS`, `cbc`, `cbCol`, `colShade`, `colMode`, `coloursApply`, `coloursCycle`, `kindGlow`, `CSS_COLS`, `SETTINGS.colours` | ✅ tests/colourblind.test.js; not yet seen by a colourblind person; shapes are part 2 |
 | Never left in a wall | `rescaleWorld(k)` in `resizeCanvas`, `soloUnstick()`, `vsUnstick(pl)` | ✅ tests/resume_unstick.test.js; not yet seen on Alex's phone |
 | Bots' brain, step A | `Wits`, `WITS`, `pl.wits`, `Wits.look/loot/frontier/pickup`, `applyPowerupOther`: the Hunter Mode prey and the versus bots see, remember, fetch and take things, and explore unseen floor | ✅ tests/prey_ai.test.js; not yet played by a person |
 | Game pace | `SETTINGS.pace` fixed at 0.75, `loop` passes `sdt`, projectile step, swing and charge waits; one number for the whole world in every mode | ✅ tests/game_pace.test.js; chosen by feel on a phone |
@@ -2590,7 +2591,7 @@ Status: **built 18 Dec 2026** (branch explosions-fullscreen, `tests/explosions_f
 
 *Hornfall: colourblind mode*
 
-Status: design only, 19 Dec 2026. No code until Alex says go. (Alex: "a colorblind mode that changes colors across the board for the two types that are most common".)
+Status: **part 1 built 20 Dec 2026** (branch `colourblind-table`, `tests/colourblind.test.js`): the colour table, the setting and the test. Part 2 (shapes and the Minotaur badge) is not built. Not yet seen by a colourblind person. Designed 19 Dec 2026. (Alex: "a colorblind mode that changes colors across the board for the two types that are most common".)
 
 #### What it is and why
 
@@ -2663,9 +2664,41 @@ The values are picked by a test, not by eye (section 5). Decorative colours (sto
 
 A Fable job, in two builds: (1) the table, the setting and the test, with every meaning colour moved onto the table; (2) the shapes and the badge. The first is the risky one: many small edits across the drawing code.
 
+#### As built: part 1 (20 Dec 2026)
+
+Alex said yes to the design on 19 Dec and "go" on 20 Dec. The three decisions went the way of the advice: three modes, plain names, and (for part 2) shapes for everyone with the badge only in the safe modes.
+
+- **The setting.** SETTINGS, GAME: `COLOURS: NORMAL`, then `RED-GREEN SAFE`, then `BLUE-YELLOW SAFE` (`setColours`, `coloursCycle`). Kept in `labyrinth_settings` as `colours` (`n`, `rg`, `by`), for every profile on the device. A row of sample dots under the button shows the change at once (`setColourSwatches`).
+- **The table.** `COLOURS` names 16 meaning colours, each with a value per mode: `danger`, `safe`, `health`, `done`, `stamOk`, `stamRun`, `stamOut`, `mineOwn`, `mineFoe`, `shotMine`, `shotFoe`, and the kinds `kClassic`, `kBruiser`, `kScout`, `kBlind`, `kTact`.
+- **How a draw call uses it.** `cbc(name,r,g,b,a)` takes the shade that was written there before. In NORMAL it hands the same shade back, so NORMAL looks exactly as it did (a test holds this). In a safe mode `colShade` gives the shade the mode's hue and keeps its place between dark and light, so a glow still fades and a dark core stays dark. `cbCol(name,a)` is the name's own colour. (The design called these `col`; that name was taken by loop counters.)
+- **The page's styles** use ten CSS variables (`CSS_COLS`, such as `--c-hp`, `--c-good`, `--c-bad`, `--c-hit`), set again by `coloursApply` when the mode changes and once at start.
+- **What moved onto the table:** the health dots; the exit glow, its EXIT word and arrow, and the exit on the replay map; the hint disc; the hit flash; the status bar's danger look and the Hunter and versus pill; good and bad numbers on the end screens and the shop marks; a foe's aim line; sound dots, the Minotaur arrow and distance, the noticed halo, footprints and pings; the Blind One's hearts; mines (a Minotaur's, a player's, a hidden one, the hiding and defusing rings, the mine detect perk); arrows in flight; the stamina bar; armed and unarmed doors; the sealed room bar; the solved marks of every puzzle; each Minotaur kind's glow and the name over its head (`kindGlow`).
+
+**The values, and where they differ from the design table.** They were picked by the test, as the design said:
+
+| Name | Normal | Red-green safe | Blue-yellow safe |
+|---|---|---|---|
+| danger | red | vivid rose (255, 60, 120) | red |
+| safe | green | bright blue (70, 160, 255) | green |
+| health | red | white | red |
+| solved | pale green | pale blue | stronger green |
+| stamina (rest, run, winded) | teal, yellow, red | sky blue, yellow, rose | as normal |
+| a Minotaur's mine, a player's mine | red, purple | rose, violet | as normal |
+| my arrow, a foe's arrow | green, orange | blue, rose | as normal |
+| Classic, Bruiser, Scout, Blind One, Tactician (name) | red, orange, blue, green, orange | rose, orange, blue, white, grey | red, orange, blue, white, violet |
+
+- **Danger is rose, not orange.** The design said vivid orange. To red-green sight an orange sits 14 to 19 from the gold lettering and the gold piles (CIE Lab distance; the bar is 25), so a warning would read as gold. Rose stays 30 or more from gold, the lettering, the floor and the blue of safe.
+- **The Tactician keeps the Classic's glow in every mode**, as it does in NORMAL: it is meant to pass for a Classic. Only its name differs. A cog badge in part 2 would give it away at a glance; that is a question for Alex before part 2.
+- **Blue-yellow safe changes little**, as section 1 foretold: only the Blind One's name (green sat 26 from the Scout's blue), the Tactician's name and the solved green.
+- **Not moved, on purpose:** gold and the lettering (they pass the test as they are in every mode); stun (it is yellow here, not blue, and has its stars); trap tells (already orange and moving); the hiding panel and the interact button (words say what they are); menu buttons such as DELETE (the word says it). Versus has no side colours to change: the sides are the sprites.
+
+**The test** (`tests/colourblind.test.js`, 9 tests, sight simulations in `tests/cvd.js`): every pair in `COLOUR_MUST_DIFFER` (22 pairs: danger and safe, each against gold, the lettering and the floor, the stamina states, the two mines, the two arrows, the kinds) must be 25 or more apart in the mode made for that sight and in full sight. It also proves the modes are needed (NORMAL's worst pair for red-green sight is 7: the exit green against gold), that NORMAL changes nothing, that the setting is kept, and that the old hand-written colours are gone from the drawing code. Worst pair now: 30 in red-green safe, 44 in blue-yellow safe.
+
 #### Not built or open
 
-All of it.
+- **Part 2:** the door mark on the exit, the cross and tick on mines, heart shaped health, the kind badge. Ask Alex about the Tactician's badge first.
+- Not seen by a colourblind person. The simulations are a model of sight, not the thing itself.
+- Any colour drawn in later that means danger or safety should go through `cbc` with one of the names; the test only knows the names in the table.
 
 ### MINOTAUR_MOVE_DESIGN
 
@@ -4066,7 +4099,7 @@ On a PC the words, bars and menus grow with the window: `pcZoom()` is the window
   - **SOUND**: MASTER, MUSIC, EFFECTS and YOUR STEPS, each 0 to 100 in steps of 5. All start at 100, so nothing sounds different until a slider is moved. YOUR STEPS changes only what the player hears of his own footsteps; the Minotaur's steps follow EFFECTS, and what the Minotaur hears is never changed.
   - **Walking beat**: his footsteps come once per stride of ground really covered (`walkBeat`, one tile, lengthened by a speed boost so taps are never closer than 140 ms), not once per tile edge crossed. Before, diagonal walks and wobbling over a tile edge tapped in quick bunches. A step sound is a two part heel and toe recording about 0.4 s long, so a step sounds like two close taps by design.
   - **CONTROLS**: a touch list on a touch screen, then keys and controller side by side.
-  - **GAME**: UI SIZE (phones), AIM LINE (moved here from the pause menu, same ids), a DIFFICULTY line (the SIGHT switch became the difficulty choice, see chapter `DIFFICULTY`), FULLSCREEN (shown on the PC app and in a phone browser that has the fullscreen call, hidden in the phone app and on an iPhone browser, see chapter `EXPLOSIONS_DESIGN`), and SHOW THE FIRST RUN TIPS AGAIN, which clears `labyrinth_tutorial_seen`.
+  - **GAME**: UI SIZE (phones), AIM LINE (moved here from the pause menu, same ids), a DIFFICULTY line (the SIGHT switch became the difficulty choice, see chapter `DIFFICULTY`), COLOURS (the colourblind modes, chapter `COLOURBLIND_DESIGN`), FULLSCREEN (shown on the PC app and in a phone browser that has the fullscreen call, hidden in the phone app and on an iPhone browser, see chapter `EXPLOSIONS_DESIGN`), and SHOW THE FIRST RUN TIPS AGAIN, which clears `labyrinth_tutorial_seen`.
   - **INFO**: the name, the version (`GAME_VERSION`, kept equal to `desktop/package.json` by a test), where saves are kept, HOW TO PLAY, and DIAGNOSTICS (moved from the pause menu).
 - Kept per machine in `labyrinth_settings`, not per profile.
 - The pause menu is now CONTINUE, HOW TO PLAY, SETTINGS, QUIT TO TITLE.
@@ -4802,6 +4835,9 @@ The machinery for dungeon trap rooms is in (`registerTrapKind`, `stampTrapRooms`
 
 #### Pickaxe stamina and rest (18 Dec 2026)
 - A pickaxe dig needs a full stamina bar and empties it. Two digs, then the pickaxe rests 60 s. The chip shows the charges and the countdown. Chapter `PICKAXE_DESIGN`. Test: `tests/pickaxe_limit.test.js`.
+
+#### Colourblind mode, part 1 (20 Dec 2026)
+- SETTINGS, GAME, COLOURS: NORMAL, RED-GREEN SAFE or BLUE-YELLOW SAFE. Every colour that means something (health, danger, the exit, mines, arrows, stamina, solved puzzle marks, each Minotaur kind) comes from one table with a value per mode; NORMAL is unchanged. The values are held apart by a sight simulation test. Shapes and badges are part 2. Chapter `COLOURBLIND_DESIGN`. Test: `tests/colourblind.test.js`.
 
 #### New sounds with sources (19 Dec 2026)
 - Eleven sounds replaced or traced, each with its row in CREDITS_ATTRIBUTIONS and on the CREDITS screen. The bow and the crossbow now sound different, and the knife has its own swing.

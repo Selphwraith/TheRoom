@@ -304,7 +304,7 @@ test('versus: the roster pill reads VERSUS in the red of Hunter Mode, on both si
   const g = match(622); g.eval('vsNextRound()');
   const el = 'document.getElementById("sRun")';
   assert(/VERSUS/.test(g.eval(el + '.innerHTML')) && /R1\/4/.test(g.eval(el + '.innerHTML')), 'adventurer side');
-  assert(/220,80,80/.test(g.eval(el + '.style.color')), 'red');
+  assert(/--c-hunt/.test(g.eval(el + '.style.color')), 'red (the danger colour of the colour mode)');
   g.eval('players.forEach(p=>{ p.alive=false; p.out=true; p.lost=true; });'); g.tick(16); g.eval('vsNextRound()');
   assert(/VERSUS/.test(g.eval(el + '.innerHTML')) && /MINOTAUR/.test(g.eval(el + '.innerHTML')) && /R2\/4/.test(g.eval(el + '.innerHTML')), 'Minotaur side names my kind');
 });

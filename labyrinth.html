@@ -15,6 +15,7 @@ html{
 :root{
   --stone:#1a1410;--wall:#2d2418;--floor:#0e0c09;
   --gold:#e8c050;--red:#cc2828;--dim:#6a5c40;
+  --c-hp:204,40,40;--c-hp-rim:255,80,80;--c-hp-glow:200,30,30;--c-good:128,232,96;--c-bad:224,96,80;--c-hit:220,30,30;--c-warn-bg:120,22,22;--c-warn-rim:224,80,80;--c-warn-ink:255,154,154;--c-hunt:220,80,80; /* colourblind modes set these again: COLOURBLIND_DESIGN */
   --fg:#ecdcb0;--accent:#f0e090;
 }
 body{
@@ -51,12 +52,12 @@ h1{font-family:'Cinzel Decorative',serif;font-size:clamp(20px,4.5vw,40px);letter
 #sbPaceItem{min-width:66px;}
 #sbStatusItem{min-width:152px;max-width:260px;}
 #sbStatusItem #sStatus{overflow:hidden;text-overflow:ellipsis;}
-#sbStatusItem.danger{background:rgba(120,22,22,.30);border-color:rgba(224,80,80,.55);}
-#sbStatusItem.danger #sStatus{color:#ff9a9a;}
+#sbStatusItem.danger{background:rgba(var(--c-warn-bg),.30);border-color:rgba(var(--c-warn-rim),.55);}
+#sbStatusItem.danger #sStatus{color:rgb(var(--c-warn-ink));}
 #sbWeapItem{min-width:94px;justify-content:flex-start;}
 /* Health pips */
 #healthWrap{display:flex;gap:4px;align-items:center;}
-.hpip{width:12px;height:12px;border-radius:50%;background:var(--red);border:1px solid rgba(255,80,80,.5);box-shadow:0 0 6px rgba(200,30,30,.6);transition:background .2s,box-shadow .2s;}
+.hpip{width:12px;height:12px;border-radius:50%;background:rgb(var(--c-hp));border:1px solid rgba(var(--c-hp-rim),.5);box-shadow:0 0 6px rgba(var(--c-hp-glow),.6);transition:background .2s,box-shadow .2s;}
 .hpip.empty{background:#1a0a0a;border-color:#3a1a1a;box-shadow:none;}
 /* Active powerup bar — fixed, above fire button, never overlapping canvas */
 #powerupBar{
@@ -473,7 +474,7 @@ canvas{display:block}
 .splash-btn.secondary{border-color:rgba(255,255,255,.2);color:var(--dim);font-size:clamp(9px,2.2vw,11px);}
 .splash-btn.secondary:hover,.splash-btn.secondary:active{border-color:rgba(255,255,255,.4);color:var(--fg);background:rgba(255,255,255,.04);}
 /* Hit flash overlay — red pulse when player is hit */
-#hitFlash{position:fixed;inset:0;pointer-events:none;z-index:490;opacity:0;background:rgba(220,30,30,.6);}
+#hitFlash{position:fixed;inset:0;pointer-events:none;z-index:490;opacity:0;background:rgba(var(--c-hit),.6);}
 /* High score in status bar */
 #highScoreDisplay{font-size:9px;letter-spacing:2px;color:rgba(201,168,76,.65);}
 /* Save info block on title screen */
@@ -566,7 +567,7 @@ canvas{display:block}
 #levelUpMsg{font-size:9px;letter-spacing:2px;color:#e8a0a0;min-height:12px;text-align:center;}
 #levelUpMsg.shake{animation:luShake .35s;}
 @keyframes luShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
-.hpip.half{background:linear-gradient(90deg,var(--red) 50%,#1a0a0a 50%);border-color:rgba(255,80,80,.4);box-shadow:0 0 4px rgba(200,30,30,.4);}
+.hpip.half{background:linear-gradient(90deg,rgb(var(--c-hp)) 50%,#1a0a0a 50%);border-color:rgba(var(--c-hp-rim),.4);box-shadow:0 0 4px rgba(var(--c-hp-glow),.4);}
 
 /* ── UI SIZE on phones (docs/HORNFALL_MASTER.md (UI_SCALE)) ──────────────────────────────
    html.uiS is set by applyUiScale() on touch devices when the size is above
@@ -1056,6 +1057,8 @@ html.ls #defuseWrap,html.ls #hideWrap,html.ls #digWrap{min-width:0;width:100%;bo
       <button class="pauseBtn" id="setFs">FULLSCREEN: OFF</button>
       <button class="pauseBtn" id="setIntro">OPENING VIDEO: ALWAYS</button>
       <button class="pauseBtn" id="setHornDots">SOUND DOTS: ON</button>
+      <button class="pauseBtn" id="setColours">COLOURS: NORMAL</button>
+      <div class="setNote" id="setColourSwatches" style="text-align:center;font-size:8px;letter-spacing:1px;line-height:1.9;"></div>
       <button class="pauseBtn" id="setTips">SHOW THE FIRST RUN TIPS AGAIN</button>
     </div>
     <div class="setSec" id="setSec-info" style="display:none">
@@ -1539,8 +1542,74 @@ const wk=(r,c)=>inB(r,c)&&(grid[r]?.[c]!==WALL||(_enemyPathing&&_secretDoorCells
 const SETTINGS_KEY='labyrinth_settings';
 const MUSIC_BASE_GAIN=0.35; // the music bus at full MUSIC volume
 const GAME_VERSION='1.1.0'; // shown in SETTINGS, INFO. Keep in step with desktop/package.json.
-const SETTINGS={master:1,music:1,sfx:1,steps:1,intro:'always',introSeen:false,hornDots:true,pace:0.75}; // pace: GAME PACE, the speed of the whole world, fixed at 75 percent (docs/HORNFALL_MASTER.md (GAME_PACE)); not read from storage // intro: the opening video (docs/HORNFALL_MASTER.md (OPENING_VIDEO))
-(function(){ try{ const o=JSON.parse(localStorage.getItem(SETTINGS_KEY)||'{}'); for(const k of ['master','music','sfx','steps']) if(typeof o[k]==='number'&&isFinite(o[k])) SETTINGS[k]=Math.max(0,Math.min(1,o[k])); if(o.intro==='first'||o.intro==='off') SETTINGS.intro=o.intro; if(o.introSeen===true) SETTINGS.introSeen=true; if(o.hornDots===false) SETTINGS.hornDots=false; }catch(e){} })();
+const SETTINGS={master:1,music:1,sfx:1,steps:1,intro:'always',introSeen:false,hornDots:true,colours:'n',pace:0.75}; // pace: GAME PACE, the speed of the whole world, fixed at 75 percent (docs/HORNFALL_MASTER.md (GAME_PACE)); not read from storage // intro: the opening video (docs/HORNFALL_MASTER.md (OPENING_VIDEO))
+(function(){ try{ const o=JSON.parse(localStorage.getItem(SETTINGS_KEY)||'{}'); for(const k of ['master','music','sfx','steps']) if(typeof o[k]==='number'&&isFinite(o[k])) SETTINGS[k]=Math.max(0,Math.min(1,o[k])); if(o.intro==='first'||o.intro==='off') SETTINGS.intro=o.intro; if(o.introSeen===true) SETTINGS.introSeen=true; if(o.hornDots===false) SETTINGS.hornDots=false; if(o.colours==='rg'||o.colours==='by') SETTINGS.colours=o.colours; }catch(e){} })();
+
+// ── Colourblind modes (docs/HORNFALL_MASTER.md (COLOURBLIND_DESIGN)) ──
+// Every colour that MEANS something has a name here. n: as designed. rg: red-green safe (both common kinds).
+// by: blue-yellow safe. A draw call passes its own shade through cbc(name,r,g,b,a): in NORMAL it comes back
+// untouched, so nothing looks different; in a safe mode the shade keeps its light and dark and takes the mode's hue.
+// tests/colourblind.test.js puts COLOUR_MUST_DIFFER through the sight simulations and fails if a pair comes out too close.
+const COLOURS={
+  danger:  {n:[220,60,60],   rg:[255,60,120],  by:[220,60,60]},   // Minotaur marks, the hit flash, a foe's aim, an armed door
+  safe:    {n:[100,255,80],  rg:[70,160,255],  by:[100,255,80]},  // the exit, the hint disc, a good number, a hidden mine of mine
+  health:  {n:[204,40,40],   rg:[245,245,245], by:[204,40,40]},   // the health dots
+  done:    {n:[159,224,160], rg:[120,190,255], by:[110,235,130]}, // a puzzle part that is solved or seated
+  stamOk:  {n:[112,200,160], rg:[110,190,255], by:[112,200,160]}, // the run bar: resting, running, winded
+  stamRun: {n:[240,208,96],  rg:[240,208,96],  by:[240,208,96]},
+  stamOut: {n:[192,80,64],   rg:[255,60,120],  by:[192,80,64]},
+  mineOwn: {n:[255,80,80],   rg:[255,60,120],  by:[255,80,80]},   // a Minotaur's mine and a player's mine
+  mineFoe: {n:[180,100,220], rg:[150,110,255], by:[180,100,220]},
+  shotMine:{n:[170,255,96],  rg:[110,190,255], by:[170,255,96]},  // my arrow and a foe's
+  shotFoe: {n:[255,96,32],   rg:[255,60,120],  by:[255,96,32]},
+  kClassic:{n:[160,25,25],   rg:[220,50,110],  by:[160,25,25]},   // each Minotaur kind: its glow and the name over its head
+  kBruiser:{n:[255,136,68],  rg:[255,150,40],  by:[255,136,68]},
+  kScout:  {n:[68,170,255],  rg:[70,170,255],  by:[68,170,255]},
+  kBlind:  {n:[136,255,136], rg:[255,255,255], by:[255,255,255]},
+  kTact:   {n:[255,102,0],   rg:[150,150,150], by:[190,80,255]},
+};
+const COLOUR_FIXED={gold:[232,192,80],lettering:[201,168,76],cream:[232,220,192],floor:[58,44,28]}; // not changed by a mode; the test measures against them
+const COLOUR_MUST_DIFFER=[['danger','safe'],['danger','gold'],['danger','lettering'],['danger','floor'],['safe','gold'],['safe','lettering'],['safe','floor'],
+  ['health','lettering'],['done','cream'],['done','lettering'],['stamOk','stamRun'],['stamRun','stamOut'],['stamOk','stamOut'],['mineOwn','mineFoe'],['mineOwn','gold'],
+  ['shotMine','shotFoe'],['kBruiser','kScout'],['kBruiser','kBlind'],['kBruiser','kTact'],['kScout','kBlind'],['kScout','kTact'],['kBlind','kTact']];
+const COLOUR_MODES=['n','rg','by'], COLOUR_MODE_NAMES={n:'NORMAL',rg:'RED-GREEN SAFE',by:'BLUE-YELLOW SAFE'};
+function colMode(){ return COLOUR_MODES.indexOf(SETTINGS.colours)>0?SETTINGS.colours:'n'; }
+function _colHsl(r,g,b){ r/=255; g/=255; b/=255; const mx=Math.max(r,g,b), mn=Math.min(r,g,b), l=(mx+mn)/2, d=mx-mn; let h=0, s=0;
+  if(d>1e-9){ s=d/(1-Math.abs(2*l-1)); h=mx===r?((g-b)/d+6)%6:mx===g?(b-r)/d+2:(r-g)/d+4; h/=6; } return [h,s,l]; }
+function _colRgb(h,s,l){ const f=n=>{ const k=(n+h*12)%12, a=s*Math.min(l,1-l); return Math.round(255*(l-a*Math.max(-1,Math.min(k-3,9-k,1)))); }; return [f(0),f(8),f(4)]; }
+// One shade of a named colour, as the mode shows it: the hue becomes the mode's, and light and dark keep their place
+// (black stays black, the name's own colour lands on the mode's colour, white stays white).
+function colShade(name,r,g,b,mode){
+  const e=COLOURS[name]; if(!e||mode==='n'||!e[mode]) return [r,g,b];
+  const B=e.n, G=e[mode]; if(B[0]===G[0]&&B[1]===G[1]&&B[2]===G[2]) return [r,g,b];
+  const hb=_colHsl(B[0],B[1],B[2]), hg=_colHsl(G[0],G[1],G[2]), hx=_colHsl(r,g,b);
+  const l=hx[2]<=hb[2]?(hb[2]>0?hx[2]*hg[2]/hb[2]:hx[2]):hg[2]+(hx[2]-hb[2])/Math.max(1e-6,1-hb[2])*(1-hg[2]);
+  const s=Math.max(0,Math.min(1,hb[1]>0.05?hx[1]*hg[1]/hb[1]:hg[1]));
+  return _colRgb(hg[0],s,Math.max(0,Math.min(1,l)));
+}
+const _colCache=new Map();
+function cbc(name,r,g,b,a){
+  const m=colMode();
+  if(m!=='n'){ const k=m+name+((r<<16)|(g<<8)|b); let t=_colCache.get(k); if(!t){ t=colShade(name,r,g,b,m); _colCache.set(k,t); } r=t[0]; g=t[1]; b=t[2]; }
+  return a===undefined?'rgb('+r+','+g+','+b+')':'rgba('+r+','+g+','+b+','+a+')';
+}
+function cbCol(name,a){ const e=COLOURS[name].n; return cbc(name,e[0],e[1],e[2],a); }
+// The same for the page's styles: each of these is a CSS variable holding "r,g,b", set again when the mode changes.
+const CSS_COLS=[['--c-hp','health',204,40,40],['--c-hp-rim','health',255,80,80],['--c-hp-glow','health',200,30,30],
+  ['--c-good','safe',128,232,96],['--c-bad','danger',224,96,80],['--c-hit','danger',220,30,30],
+  ['--c-warn-bg','danger',120,22,22],['--c-warn-rim','danger',224,80,80],['--c-warn-ink','danger',255,154,154],['--c-hunt','danger',220,80,80]];
+function coloursApply(){
+  const m=colMode();
+  try{ const st=document.documentElement.style; for(const v of CSS_COLS){ const t=colShade(v[1],v[2],v[3],v[4],m); st.setProperty(v[0],t[0]+','+t[1]+','+t[2]); } }catch(e){}
+  try{ coloursLabel(); }catch(e){}
+}
+function coloursLabel(){
+  const b=document.getElementById('setColours'); if(b) b.textContent='COLOURS: '+COLOUR_MODE_NAMES[colMode()];
+  const s=document.getElementById('setColourSwatches'); if(!s) return;
+  const sw=(name,label)=>'<span style="display:inline-block;margin:2px 5px;white-space:nowrap;"><span style="display:inline-block;width:11px;height:11px;border-radius:50%;vertical-align:-1px;border:1px solid rgba(0,0,0,.6);background:'+cbCol(name)+'"></span> '+label+'</span>';
+  s.innerHTML=sw('danger','DANGER')+sw('safe','SAFE')+sw('health','HEALTH')+sw('done','SOLVED')+'<br>'+sw('kClassic','MINOTAUR')+sw('kBruiser','BRUISER')+sw('kScout','SCOUT')+sw('kBlind','BLIND ONE')+sw('kTact','TACTICIAN');
+}
+function coloursCycle(){ SETTINGS.colours=COLOUR_MODES[(COLOUR_MODES.indexOf(colMode())+1)%COLOUR_MODES.length]; settingsSave(); coloursApply(); }
 function settingsSave(){ try{ localStorage.setItem(SETTINGS_KEY,JSON.stringify(SETTINGS)); }catch(e){} }
 function applyVolumes(){ try{ if(masterGain) masterGain.gain.value=SETTINGS.master; if(sfxGain) sfxGain.gain.value=SETTINGS.sfx; if(musicGain) musicGain.gain.value=MUSIC_BASE_GAIN*SETTINGS.music; }catch(e){} }
 // A controller (see the GAMEPAD block lower down). mx,my: the left stick this frame. moving: it is pushed.
@@ -2539,7 +2608,7 @@ function showDailyResult(type,reason){
   ov.innerHTML=
     `<div class="rune">${won?'🏛️':'💀'}</div>`+
     `<h2>DAILY ${won?'CONQUERED':'CLAIMED YOU'}</h2>`+
-    `<p>${won?('Escaped in <span style="color:#80e860">'+survived+'s</span>.'):((reason?reason+'<br>':'')+'You survived '+survived+'s.')}<br>`+
+    `<p>${won?('Escaped in <span style="color:rgb(var(--c-good))">'+survived+'s</span>.'):((reason?reason+'<br>':'')+'You survived '+survived+'s.')}<br>`+
     `<span style="font-size:9px;color:var(--dim);letter-spacing:2px">ONE ATTEMPT PER DAY — RETURN TOMORROW</span></p>`+
     `<button id="btnShare">📋 COPY RESULT</button>`+
     `<button id="btnDailyBack" style="margin-top:4px;padding:7px 20px;background:transparent;border:1px solid var(--dim);color:var(--dim);font-family:'Cinzel',serif;font-size:10px;letter-spacing:3px;cursor:pointer;">BACK TO TITLE</button>`;
@@ -2761,8 +2830,8 @@ function hunterDrawDisc(){
   if(!hunterExitHidden()||!HUNT_EXIT.disc) return;
   const d=HUNT_EXIT.disc; ctx.save();
   ctx.beginPath(); ctx.arc(tx(d.c),ty(d.r),d.rad*T,0,Math.PI*2);
-  ctx.fillStyle='rgba(100,255,80,0.05)'; ctx.fill();
-  ctx.setLineDash([T*0.5,T*0.5]); ctx.lineWidth=2; ctx.strokeStyle='rgba(100,255,80,0.45)'; ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle=cbc('safe',100,255,80,0.05); ctx.fill();
+  ctx.setLineDash([T*0.5,T*0.5]); ctx.lineWidth=2; ctx.strokeStyle=cbc('safe',100,255,80,0.45); ctx.stroke(); ctx.setLineDash([]);
   ctx.restore();
 }
 function hunterSpawnFarFrom(pr,pc){
@@ -3256,7 +3325,7 @@ const Wits={
   drawAims(){
     for(const pl of players){ const a=pl.wits&&pl.wits.aim; if(!a||!a.wp.def.proj||!Wits.mine(a.E)||!playerIn(pl)) continue;
       const k=Math.min(1,(performance.now()-a.at)/Math.max(1,a.fireAt-a.at));
-      ctx.save(); ctx.strokeStyle='rgba(255,90,60,'+(0.25+0.5*k).toFixed(2)+')'; ctx.lineWidth=Math.max(1,T*0.06); ctx.setLineDash([T*0.25,T*0.2]);
+      ctx.save(); ctx.strokeStyle=cbc('danger',255,90,60,(0.25+0.5*k).toFixed(2)); ctx.lineWidth=Math.max(1,T*0.06); ctx.setLineDash([T*0.25,T*0.2]);
       ctx.beginPath(); ctx.moveTo(pl.rx,pl.ry); ctx.lineTo(a.E.rx-T/2,a.E.ry-T/2); ctx.stroke(); ctx.restore(); }
   },
   // A bot (or the Hunter Mode prey) standing on something takes it, as a person does, without the person's screen
@@ -4800,7 +4869,7 @@ function vsDrawDots(){
   for(const o of VS.dots){
     const q=hornDotPos(o,vw,vh), a=1-(now-o.t)/(HORN_DOT_MS*2);
     fogCtx.save(); fogCtx.globalCompositeOperation='source-over'; fogCtx.globalAlpha=0.85*a;
-    fogCtx.fillStyle='rgba(220,60,60,1)';
+    fogCtx.fillStyle=cbc('danger',220,60,60,1);
     fogCtx.beginPath(); fogCtx.arc(q.x+bleed,q.y+bleed,Math.max(3,T*0.13),0,Math.PI*2); fogCtx.fill();
     fogCtx.restore();
   }
@@ -4940,15 +5009,15 @@ function vsStop(){
   h+='<div id="vsGold" style="font-size:10px;letter-spacing:2px;margin-bottom:4px;">GOLD '+me.gold+'</div><div id="vsList" style="max-height:38vh;overflow-y:auto;overflow-x:hidden;touch-action:pan-y;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;border-top:1px solid rgba(201,168,76,.25);border-bottom:1px solid rgba(201,168,76,.25);padding:2px 0;">';
   if(side==='adv'){
     for(const id of VS_ADV_SHOP){ const it=SHOP_ITEMS.find(i=>i.id===id); if(!it) continue; const own=!!me.perks[id];
-      h+='<button id="vsBuy_'+id+'" style="'+VS_BTN+(own?'border-color:#80e860;':me.gold<it.cost?'opacity:.45;':'')+'">'+it.icon+' '+vsEsc(it.name)+' <span style="color:var(--gold)">'+(own?'BOUGHT':it.cost)+'</span><br><span style="font-size:8px;color:#9d9070;">'+vsEsc(it.desc)+'</span></button>'; }
+      h+='<button id="vsBuy_'+id+'" style="'+VS_BTN+(own?'border-color:rgb(var(--c-good));':me.gold<it.cost?'opacity:.45;':'')+'">'+it.icon+' '+vsEsc(it.name)+' <span style="color:var(--gold)">'+(own?'BOUGHT':it.cost)+'</span><br><span style="font-size:8px;color:#9d9070;">'+vsEsc(it.desc)+'</span></button>'; }
   } else {
     h+='<div style="font-size:9px;letter-spacing:2px;color:#cdb978;margin:4px 0;">YOUR KIND (FREE)</div>';
     for(const k of Object.keys(VS_KIND_ROUND)){ const open=VS_KIND_ROUND[k]<=VS.round+1, v=VARIANTS[k], sel=me.kind===k;
-      h+='<button id="vsKind_'+k+'" style="'+VS_BTN+(sel?'border-color:#80e860;':open?'':'opacity:.4;')+'">'+headHTML(k,14)+' '+vsEsc(v.name)+(sel?' <span style="color:#80e860">CHOSEN</span>':open?'':' <span style="color:#9d9070">OPENS IN ROUND '+VS_KIND_ROUND[k]+'</span>')+'<br><span style="font-size:8px;color:#9d9070;">'+vsEsc(v.desc)+'</span></button>'; }
+      h+='<button id="vsKind_'+k+'" style="'+VS_BTN+(sel?'border-color:rgb(var(--c-good));':open?'':'opacity:.4;')+'">'+headHTML(k,14)+' '+vsEsc(v.name)+(sel?' <span style="color:rgb(var(--c-good))">CHOSEN</span>':open?'':' <span style="color:#9d9070">OPENS IN ROUND '+VS_KIND_ROUND[k]+'</span>')+'<br><span style="font-size:8px;color:#9d9070;">'+vsEsc(v.desc)+'</span></button>'; }
     h+='<div style="font-size:9px;letter-spacing:2px;color:#cdb978;margin:6px 0 4px;">ABILITIES</div>';
     for(const a of VS_ABIL){ const own=!!me.abil[a.id], trk=!!MINO_TRICKS[a.id], lv=trk?(me.abil[a.id]|0):0, top=trk&&lv>=TRICK_MAX_LV;
       const tag=trk?(top?'LEVEL 3':lv?'LEVEL '+lv+' · NEXT '+a.cost:a.cost):(own?'BOUGHT':a.cost), line=trk&&lv&&!top?TRICK_UP[a.id][lv]:a.desc;
-      h+='<button id="vsBuy_'+a.id+'" style="'+VS_BTN+(own?'border-color:#80e860;':'')+(((trk&&!top)||!own)&&me.gold<a.cost?'opacity:.45;':'')+'">'+a.icon+' '+vsEsc(a.name)+' <span style="color:var(--gold)">'+tag+'</span><br><span style="font-size:8px;color:#9d9070;">'+vsEsc(line)+'</span></button>'; }
+      h+='<button id="vsBuy_'+a.id+'" style="'+VS_BTN+(own?'border-color:rgb(var(--c-good));':'')+(((trk&&!top)||!own)&&me.gold<a.cost?'opacity:.45;':'')+'">'+a.icon+' '+vsEsc(a.name)+' <span style="color:var(--gold)">'+tag+'</span><br><span style="font-size:8px;color:#9d9070;">'+vsEsc(line)+'</span></button>'; }
   }
   h+='</div><button id="vsNext" style="margin-top:8px;">START ROUND '+(VS.round+1)+'</button>'+
      '<button id="vsQuit" style="margin-top:4px;padding:6px 16px;background:transparent;border:1px solid var(--dim);color:var(--dim);font-family:\'Cinzel\',serif;font-size:9px;letter-spacing:2px;cursor:pointer;border-radius:3px;">LEAVE THE MATCH</button>';
@@ -4992,12 +5061,12 @@ function vsDrawWorld(){
   ctx.save();
   if(myE&&!VS.minoKnows){ const d=VS.disc;
     ctx.beginPath(); ctx.arc(tx(d.c),ty(d.r),d.rad*T,0,Math.PI*2);
-    ctx.fillStyle='rgba(100,255,80,0.05)'; ctx.fill();
-    ctx.setLineDash([T*0.5,T*0.5]); ctx.lineWidth=2; ctx.strokeStyle='rgba(100,255,80,0.45)'; ctx.stroke(); ctx.setLineDash([]); }
+    ctx.fillStyle=cbc('safe',100,255,80,0.05); ctx.fill();
+    ctx.setLineDash([T*0.5,T*0.5]); ctx.lineWidth=2; ctx.strokeStyle=cbc('safe',100,255,80,0.45); ctx.stroke(); ctx.setLineDash([]); }
   if(myE){
     const keep=myE.abil&&myE.abil.scent?12000:4000;
     for(const pl of players){ for(const k of (pl.trail||[])){ if(!k.n||now-k.t>keep) continue;
-      ctx.globalAlpha=(1-(now-k.t)/keep)*0.6; ctx.fillStyle='rgba(220,60,60,0.9)'; ctx.beginPath(); ctx.arc(tx(k.c),ty(k.r),T*0.18,0,Math.PI*2); ctx.fill(); } } // Hunter Mode's red footprints
+      ctx.globalAlpha=(1-(now-k.t)/keep)*0.6; ctx.fillStyle=cbc('danger',220,60,60,0.9); ctx.beginPath(); ctx.arc(tx(k.c),ty(k.r),T*0.18,0,Math.PI*2); ctx.fill(); } } // Hunter Mode's red footprints
     ctx.globalAlpha=1;
     for(const pl of players){ // and its pulsing red halo on an adventurer I have noticed, fading over 4 s once he slips away
       if(playerIn(pl)&&vsMinoSees(pl)) pl._haloAt=now;
@@ -5006,12 +5075,12 @@ function vsDrawWorld(){
       const pulse=0.5+0.5*Math.sin(performance.now()/180);
       ctx.globalAlpha=0.7*pulse*Math.max(0,1-age/4000);
       const grd=ctx.createRadialGradient(hx,hy,0,hx,hy,T*1.3);
-      grd.addColorStop(0,'rgba(255,80,80,1)'); grd.addColorStop(0.45,'rgba(220,40,40,0.5)'); grd.addColorStop(1,'rgba(180,20,20,0)');
+      grd.addColorStop(0,cbc('danger',255,80,80,1)); grd.addColorStop(0.45,cbc('danger',220,40,40,0.5)); grd.addColorStop(1,cbc('danger',180,20,20,0));
       ctx.fillStyle=grd; ctx.beginPath(); ctx.arc(hx,hy,T*1.3,0,Math.PI*2); ctx.fill();
     }
     ctx.globalAlpha=1;
     for(const k of VS.pings){ const f=(k.until-now)/VS_PING_MS;
-      ctx.strokeStyle='rgba(255,90,70,'+(0.8*f).toFixed(3)+')'; ctx.lineWidth=3; ctx.beginPath(); ctx.arc(tx(k.c),ty(k.r),T*(1.6-f),0,Math.PI*2); ctx.stroke(); }
+      ctx.strokeStyle=cbc('danger',255,90,70,(0.8*f).toFixed(3)); ctx.lineWidth=3; ctx.beginPath(); ctx.arc(tx(k.c),ty(k.r),T*(1.6-f),0,Math.PI*2); ctx.stroke(); }
     for(const E of enemies){ if(E.alive&&E._weary){ ctx.fillStyle='rgba(190,190,210,0.85)'; ctx.font='bold '+Math.round(T*0.5)+'px sans-serif'; ctx.textAlign='center'; ctx.fillText('WEARY',E.rx-T/2,E.ry-T*1.9); } }
   }
   for(const pl of players){ if(!pl.captive) continue;
@@ -5019,7 +5088,7 @@ function vsDrawWorld(){
     const x=pl.rx,y=pl.ry;
     ctx.strokeStyle='rgba(230,200,120,0.9)'; ctx.lineWidth=2; ctx.strokeRect(x-T*0.42,y-T*0.42,T*0.84,T*0.84);
     for(let i=-1;i<=1;i++){ ctx.beginPath(); ctx.moveTo(x+i*T*0.21,y-T*0.42); ctx.lineTo(x+i*T*0.21,y+T*0.42); ctx.stroke(); }
-    if(pl.resT>0){ ctx.strokeStyle='#80e860'; ctx.lineWidth=3; ctx.beginPath(); ctx.arc(x,y,T*0.7,-Math.PI/2,-Math.PI/2+Math.PI*2*Math.min(1,pl.resT/VS_RESCUE_MS)); ctx.stroke(); }
+    if(pl.resT>0){ ctx.strokeStyle=cbc('safe',128,232,96); ctx.lineWidth=3; ctx.beginPath(); ctx.arc(x,y,T*0.7,-Math.PI/2,-Math.PI/2+Math.PI*2*Math.min(1,pl.resT/VS_RESCUE_MS)); ctx.stroke(); }
     const f=1-pl.capT/VS_LOST_MS; ctx.fillStyle='rgba(0,0,0,0.6)'; ctx.fillRect(x-T*0.42,y+T*0.5,T*0.84,3); ctx.fillStyle='#e0a030'; ctx.fillRect(x-T*0.42,y+T*0.5,T*0.84*Math.max(0,f),3);
   }
   ctx.restore();
@@ -8633,14 +8702,14 @@ function updateRosterDisplay(){
     const gearStr=(_preyGear&&_preyGear.length?' · PREY '+_preyGear.map(g=>gearIcons[g]||'?').join(''):'')+(_pg?' · 💰'+_pg:''); // what the prey has gathered
     const depthStr=hunterDepth>0?' D'+(hunterDepth+1):'';
     el.innerHTML='🗡 HUNT · '+headHTML(cls.id,14)+' '+cls.name+depthStr+gearStr;
-    el.style.color='rgba(220,80,80,0.9)';
+    el.style.color='rgba(var(--c-hunt),0.9)';
     return;
   }
   if(vsMode&&VS){ // versus wears Hunter Mode's red pill: the side, the kind I steer or the pack I face, the round
     const mine=VS.myMino, heads=enemies.filter(E=>E.alive!==false).map(E=>headHTML(E.variant||'classic',14)).join('');
     el.innerHTML=mine?('🗡 VERSUS · '+headHTML(mine.variant||'classic',14)+' '+((VARIANTS[mine.variant]||VARIANTS.classic).name)+' · R'+VS.round+'/'+VS.rounds)
                      :('🗡 VERSUS · '+heads+' · R'+VS.round+'/'+VS.rounds);
-    el.style.color='rgba(220,80,80,0.9)';
+    el.style.color='rgba(var(--c-hunt),0.9)';
     return;
   }
   const ids=enemies.filter(E=>E.alive!==false).map(E=>E.variant||'classic');
@@ -9156,7 +9225,7 @@ function drawTutorial(){
   }
   const E=enemies[0];
   if(t.room===6&&E&&E.alive&&!E.stunned&&E.cachedPath&&E.cachedPath.length){
-    ctx.save(); ctx.strokeStyle=E.scentR>=0?'rgba(255,90,80,.75)':'rgba(240,216,96,.55)';
+    ctx.save(); ctx.strokeStyle=E.scentR>=0?cbc('danger',255,90,80,.75):'rgba(240,216,96,.55)';
     ctx.lineWidth=Math.max(2,T*0.07); ctx.setLineDash([T*0.18,T*0.22]); ctx.lineDashOffset=-now/40;
     ctx.beginPath(); ctx.moveTo(E.rx-T/2,E.ry-T/2);
     for(const[r,c] of E.cachedPath.slice(0,14)) ctx.lineTo(tx(c)-T/2,ty(r)-T/2);
@@ -9781,9 +9850,9 @@ function drawTrapRooms(){
       if(!d.open) continue;
       for(const[r,c] of d.cells){
         const x=c*T,y=r*T;
-        ctx.fillStyle=d.vault?'rgba(230,190,90,0.26)':armed?'rgba(190,70,50,0.22)':'rgba(120,150,110,0.18)';
+        ctx.fillStyle=d.vault?'rgba(230,190,90,0.26)':armed?cbc('danger',190,70,50,0.22):cbc('safe',120,150,110,0.18);
         ctx.fillRect(x,y,T,T);
-        ctx.strokeStyle=d.vault?'rgba(245,210,120,0.85)':armed?'rgba(220,110,80,0.7)':'rgba(150,180,140,0.6)';
+        ctx.strokeStyle=d.vault?'rgba(245,210,120,0.85)':armed?cbc('danger',220,110,80,0.7):cbc('safe',150,180,140,0.6);
         ctx.lineWidth=2;
         ctx.beginPath();
         if(d.side==='n'||d.side==='s'){ ctx.moveTo(x+3,y+T/2);ctx.lineTo(x+T-3,y+T/2); }
@@ -10799,7 +10868,7 @@ function puzzleGasDraw(room){
 function puzzlePlaque(room,clueFn){
   const st=room.st, ex=tx(st.entry[1]), ey=ty(st.entry[0]);
   ctx.fillStyle='rgba(20,16,12,0.85)'; ctx.fillRect(ex-T*0.48,ey-T*0.3,T*0.96,T*0.6);
-  ctx.strokeStyle=st.solved?'rgba(150,200,150,0.8)':'rgba(215,170,110,0.8)'; ctx.lineWidth=1.5; ctx.strokeRect(ex-T*0.48,ey-T*0.3,T*0.96,T*0.6);
+  ctx.strokeStyle=st.solved?cbc('done',150,200,150,0.8):'rgba(215,170,110,0.8)'; ctx.lineWidth=1.5; ctx.strokeRect(ex-T*0.48,ey-T*0.3,T*0.96,T*0.6);
   ctx.save(); ctx.translate(ex,ey); clueFn(ctx,T*0.14,T*0.9); ctx.restore();
 }
 // On the screen while the player is in the room: the clue, large, and (once sealed) the gas meter, over the fog in screen
@@ -10816,7 +10885,7 @@ function puzzleHud(room,c,w,h,clueFn,warn){
     c.fillText(warn||'THE DOOR WILL SEAL BEHIND YOU',w/2,y0+R*3.65); return;
   }
   c.fillStyle='rgba(40,50,30,0.9)'; c.fillRect(x0,y0+R*3.2,bw,R*0.9);
-  c.fillStyle=low?(Math.sin(now/90)>0?'#ff6a4a':'#c8402a'):'#7fd060'; c.fillRect(x0,y0+R*3.2,bw*k,R*0.9);
+  c.fillStyle=low?(Math.sin(now/90)>0?cbc('danger',255,106,74):cbc('danger',200,64,42)):cbc('safe',127,208,96); c.fillRect(x0,y0+R*3.2,bw*k,R*0.9);
   c.strokeStyle='rgba(232,220,192,0.8)'; c.lineWidth=1.5; c.strokeRect(x0,y0+R*3.2,bw,R*0.9);
 }
 
@@ -10945,7 +11014,7 @@ function statuesDraw(room){
     const u0=s.turn>0?s.turn/STATUE_TURN_MS:0, ang0=(s.d-u0*u0*(3-2*u0))*Math.PI/2;
     // the imported statue: the view nearest its facing, so a turn passes through the in-between views. Its pedestal sits on the tile.
     if(TrapArt.ready(sName)){
-      const col=inPair?'#9fe0a0':STATUE_SIGN_COL[s.g], k8=((Math.round(ang0/(Math.PI/4))%8)+8)%8;
+      const col=inPair?cbCol('done'):STATUE_SIGN_COL[s.g], k8=((Math.round(ang0/(Math.PI/4))%8)+8)%8;
       ctx.fillStyle='rgba(0,0,0,0.38)'; ctx.beginPath(); ctx.ellipse(cx,cy+T*0.3,T*0.42,T*0.2,0,0,Math.PI*2); ctx.fill();
       TrapArt.draw(sName,STATUE_VIEW[k8],cx,cy+T*0.46,{cell:T*1.5,pivot:[0.5,0.93]});
       // which way it faces, in the sign's colour on the floor in front of it: the pair is read from this, so it must not hide in the art
@@ -10953,13 +11022,13 @@ function statuesDraw(room){
       ctx.fillStyle=col; ctx.strokeStyle='rgba(10,8,6,0.9)'; ctx.lineWidth=1.5;
       ctx.beginPath(); ctx.moveTo(0,-T*0.64); ctx.lineTo(T*0.2,-T*0.4); ctx.lineTo(-T*0.2,-T*0.4); ctx.closePath(); ctx.fill(); ctx.stroke();
       ctx.restore();
-      if(inPair){ ctx.strokeStyle='#9fe0a0'; ctx.lineWidth=2; ctx.beginPath(); ctx.ellipse(cx,cy+T*0.3,T*0.44,T*0.22,0,0,Math.PI*2); ctx.stroke(); }
+      if(inPair){ ctx.strokeStyle=cbCol('done'); ctx.lineWidth=2; ctx.beginPath(); ctx.ellipse(cx,cy+T*0.3,T*0.44,T*0.22,0,0,Math.PI*2); ctx.stroke(); }
       if(i===tgt){ ctx.strokeStyle='rgba(255,230,150,'+(0.6+0.35*Math.sin(now/110))+')'; ctx.lineWidth=2.5; ctx.beginPath(); ctx.ellipse(cx,cy+T*0.3,T*0.5,T*0.26,0,0,Math.PI*2); ctx.stroke(); }
       return;
     }
     ctx.fillStyle='rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(cx+2,cy+3,T*0.44,T*0.42,0,0,Math.PI*2); ctx.fill();
     ctx.fillStyle='#57524a'; ctx.beginPath(); ctx.arc(cx,cy,T*0.44,0,Math.PI*2); ctx.fill();                 // the pedestal
-    ctx.strokeStyle=inPair?'#9fe0a0':STATUE_SIGN_COL[s.g]; ctx.lineWidth=2; ctx.stroke();
+    ctx.strokeStyle=inPair?cbCol('done'):STATUE_SIGN_COL[s.g]; ctx.lineWidth=2; ctx.stroke();
     // the figure: a stone body with a pointed front, turned to its facing (easing through a turn)
     const u=s.turn>0?s.turn/STATUE_TURN_MS:0, ang=(s.d-u*u*(3-2*u))*Math.PI/2;
     ctx.save(); ctx.translate(cx,cy); ctx.rotate(ang);
@@ -11022,7 +11091,7 @@ function puzzleSeqClue(c,R,maxW,seq,done){
   for(let i=0;i<n;i++){
     const x=x0+i*step;
     c.save(); c.translate(x,0); c.globalAlpha=i<done?0.35:1; puzzleGlyph(c,seq[i],r); c.restore();
-    if(i<done){ c.strokeStyle='#9fe0a0'; c.lineWidth=Math.max(1.5,r*0.22); c.lineCap='round'; c.beginPath(); c.moveTo(x-r*0.5,r*0.15); c.lineTo(x-r*0.1,r*0.55); c.lineTo(x+r*0.55,-r*0.4); c.stroke(); }
+    if(i<done){ c.strokeStyle=cbCol('done'); c.lineWidth=Math.max(1.5,r*0.22); c.lineCap='round'; c.beginPath(); c.moveTo(x-r*0.5,r*0.15); c.lineTo(x-r*0.1,r*0.55); c.lineTo(x+r*0.55,-r*0.4); c.stroke(); }
     else if(i===done){ c.strokeStyle='rgba(255,230,150,'+(0.55+0.4*Math.sin(now/130))+')'; c.lineWidth=2; c.beginPath(); c.arc(x,0,r*1.25,0,Math.PI*2); c.stroke(); }
     if(i<n-1){ const cx=x+r+gap/2; c.fillStyle='#e8dcc0'; c.beginPath(); c.moveTo(cx-gap*0.22,-r*0.4); c.lineTo(cx+gap*0.22,0); c.lineTo(cx-gap*0.22,r*0.4); c.fill(); }
   }
@@ -11079,13 +11148,13 @@ function leversDraw(room){
   const tgt=st.solved?-1:puzzleMountAt(st.lv);
   st.lv.forEach((l,i)=>{
     const cx=l.wc*T+T/2, cy=l.wr*T+T/2;
-    puzzlePlateDraw(l,l.wrong>0?'#6a3a32':(l.pulled||st.solved)?'#4f6a48':'#4a453c',i===tgt);
+    puzzlePlateDraw(l,l.wrong>0?'#6a3a32':(l.pulled||st.solved)?cbc('done',79,106,72):'#4a453c',i===tgt);
     ctx.save(); ctx.translate(cx,cy); statueSign(ctx,l.g,T*0.17); ctx.restore();
     // the handle comes out of the wall into the room, long when it waits, folded back when it is thrown
     const len=(l.pulled||st.solved)?T*0.12:T*0.5, ex=cx+l.fc*(T*0.5+len), ey=cy+l.fr*(T*0.5+len);
     const bx=cx+l.fc*T*0.5, by=cy+l.fr*T*0.5;
     ctx.strokeStyle='#c9a24c'; ctx.lineWidth=T*0.1; ctx.lineCap='round'; ctx.beginPath(); ctx.moveTo(bx,by); ctx.lineTo(ex,ey); ctx.stroke();
-    ctx.fillStyle=(l.pulled||st.solved)?'#9fe0a0':'#e8dcc0'; ctx.beginPath(); ctx.arc(ex,ey,T*0.09,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle=(l.pulled||st.solved)?cbCol('done'):'#e8dcc0'; ctx.beginPath(); ctx.arc(ex,ey,T*0.09,0,Math.PI*2); ctx.fill();
   });
   puzzleGasDraw(room);
 }
@@ -11182,7 +11251,7 @@ function memoryClue(st){
     // one dot for each note of the tune, filled as you get them right
     const m=st.seq.length, ds=Math.min(R*1.1,maxW/(m+1));
     for(let i=0;i<m;i++){
-      c.fillStyle=i<st.prog?'#9fe0a0':'rgba(232,220,192,0.35)';
+      c.fillStyle=i<st.prog?cbCol('done'):'rgba(232,220,192,0.35)';
       c.beginPath(); c.arc((i-(m-1)/2)*ds,R*1.15,Math.max(2.5,R*0.2),0,Math.PI*2); c.fill();
     }
   };
@@ -11272,7 +11341,7 @@ function runesClue(st){
     for(let i=0;i<n;i++){
       const x=(i-(n-1)/2)*step, ok=st.discs[i].g===st.target[i];
       c.save(); c.translate(x,0); runeGlyph(c,st.target[i],r); c.restore();
-      c.fillStyle=ok?'#9fe0a0':'rgba(232,220,192,0.3)'; c.fillRect(x-r*0.8,r*1.35,r*1.6,Math.max(2,r*0.22)); // lit when that wheel already shows its rune
+      c.fillStyle=ok?cbCol('done'):'rgba(232,220,192,0.3)'; c.fillRect(x-r*0.8,r*1.35,r*1.6,Math.max(2,r*0.22)); // lit when that wheel already shows its rune
     }
   };
 }
@@ -11288,9 +11357,9 @@ function runesDraw(room){
   }
   st.discs.forEach((d,i)=>{
     const cx=d.wc*T+T/2, cy=d.wr*T+T/2, ok=d.g===st.target[i];
-    puzzlePlateDraw(d,st.solved?'#4f6a48':'#3d3a34',i===tgt);
+    puzzlePlateDraw(d,st.solved?cbc('done',79,106,72):'#3d3a34',i===tgt);
     ctx.fillStyle='#24211d'; ctx.beginPath(); ctx.arc(cx,cy,T*0.34,0,Math.PI*2); ctx.fill();
-    ctx.strokeStyle=ok?'#9fe0a0':'#c9a24c'; ctx.lineWidth=2; ctx.stroke();
+    ctx.strokeStyle=ok?cbCol('done'):'#c9a24c'; ctx.lineWidth=2; ctx.stroke();
     const u=d.turn>0?d.turn/RUNE_TURN_MS:0;
     ctx.save(); ctx.translate(cx,cy); ctx.rotate(-u*u*(3-2*u)*Math.PI/2); runeGlyph(ctx,d.g,T*0.2); ctx.restore();
   });
@@ -11423,7 +11492,7 @@ function hopDraw(room){
     const x=t.c*T, y=t.r*T, here=P&&P.r===t.r&&P.c===t.c&&st.seen&&t.pos===st.last;
     ctx.fillStyle='#34302a'; ctx.fillRect(x+T*0.05,y+T*0.05,T*0.9,T*0.9);
     if(t.flash>0){ ctx.fillStyle='rgba(220,60,40,'+(0.25+0.3*Math.sin(now/70)*Math.min(1,t.flash/200))+')'; ctx.fillRect(x+T*0.05,y+T*0.05,T*0.9,T*0.9); }
-    ctx.strokeStyle=here?'#9fe0a0':'rgba(215,170,110,0.35)'; ctx.lineWidth=here?2.5:1; ctx.strokeRect(x+T*0.05,y+T*0.05,T*0.9,T*0.9);
+    ctx.strokeStyle=here?cbCol('done'):'rgba(215,170,110,0.35)'; ctx.lineWidth=here?2.5:1; ctx.strokeRect(x+T*0.05,y+T*0.05,T*0.9,T*0.9);
     ctx.save(); ctx.translate(x+T/2,y+T/2); ctx.globalAlpha=0.85; puzzleGlyph(ctx,t.g,T*0.22); ctx.restore();
   }
   for(const sh of st.shots){
@@ -11637,8 +11706,8 @@ function platesClue(room){
     const n=st.plates.length, s=Math.min(R*1.1,maxW/(n*3.2)), step=s*3, big=R>=9&&room.sealed, y=big?-R*0.45:0;
     for(let i=0;i<n;i++){
       const x=(i-(n-1)/2)*step, on=plateOn(st,st.plates[i]);
-      c.strokeStyle=on?'#9fe0a0':'#e8dcc0'; c.lineWidth=Math.max(1.5,s*0.16); c.strokeRect(x-s,y-s,s*2,s*2);
-      if(on){ c.fillStyle='#8f897f'; c.fillRect(x-s*0.68,y-s*0.68,s*1.36,s*1.36); c.strokeStyle='#9fe0a0'; c.strokeRect(x-s*0.68,y-s*0.68,s*1.36,s*1.36); }
+      c.strokeStyle=on?cbCol('done'):'#e8dcc0'; c.lineWidth=Math.max(1.5,s*0.16); c.strokeRect(x-s,y-s,s*2,s*2);
+      if(on){ c.fillStyle='#8f897f'; c.fillRect(x-s*0.68,y-s*0.68,s*1.36,s*1.36); c.strokeStyle=cbCol('done'); c.strokeRect(x-s*0.68,y-s*0.68,s*1.36,s*1.36); }
       else { c.beginPath(); c.moveTo(x,y-s*0.5); c.lineTo(x+s*0.5,y); c.lineTo(x,y+s*0.5); c.lineTo(x-s*0.5,y); c.closePath(); c.stroke(); }
     }
     if(big){
@@ -11660,7 +11729,7 @@ function platesDraw(room){
       ctx.fillStyle='rgba(60,54,46,0.9)'; ctx.fillRect(x+T*0.1,y+T*0.1,T*0.8,T*0.8);
     }
     const a=on?0.95:0.55+0.25*Math.sin(now/260);
-    ctx.strokeStyle=on?'rgba(159,224,160,'+a+')':'rgba(240,200,110,'+a+')'; ctx.lineWidth=2;
+    ctx.strokeStyle=on?cbCol('done',a):'rgba(240,200,110,'+a+')'; ctx.lineWidth=2;
     ctx.strokeRect(x+T*0.08,y+T*0.08,T*0.84,T*0.84);
     if(!on){ const cx=x+T/2, cy=y+T/2, q=T*0.2; ctx.beginPath(); ctx.moveTo(cx,cy-q); ctx.lineTo(cx+q,cy); ctx.lineTo(cx,cy+q); ctx.lineTo(cx-q,cy); ctx.closePath(); ctx.stroke(); }
   }
@@ -11676,7 +11745,7 @@ function platesDraw(room){
     ctx.fillStyle='#5f5a52'; ctx.fillRect(x+m,y+T-m-T*0.12,T-2*m,T*0.12); ctx.fillRect(x+T-m-T*0.12,y+m,T*0.12,T-2*m); // shaded edges
     ctx.strokeStyle='rgba(40,36,30,0.9)'; ctx.lineWidth=1.5;
     ctx.beginPath(); ctx.moveTo(x+T*0.34,y+T*0.3); ctx.lineTo(x+T*0.5,y+T*0.46); ctx.lineTo(x+T*0.42,y+T*0.66); ctx.stroke();
-    ctx.strokeStyle=seated?'#9fe0a0':'rgba(20,16,12,0.95)'; ctx.lineWidth=seated?2.5:1.5; ctx.strokeRect(x+m,y+m,T-2*m,T-2*m);
+    ctx.strokeStyle=seated?cbCol('done'):'rgba(20,16,12,0.95)'; ctx.lineWidth=seated?2.5:1.5; ctx.strokeRect(x+m,y+m,T-2*m,T-2*m);
   }
   puzzleGasDraw(room);
 }
@@ -14124,7 +14193,7 @@ function addGold(delta){
   const el=document.getElementById('scoreDisplay');
   if(el){
     el.textContent=goldHud();
-    el.style.color=delta>0?'#e8c84a':'#e06050';
+    el.style.color=delta>0?'#e8c84a':'rgb(var(--c-bad))';
     clearTimeout(el._t);el._t=setTimeout(()=>el.style.color='var(--gold)',1000);
   }
   // Gold is profile-banked — persist promptly so app closes can't eat it
@@ -14136,7 +14205,7 @@ function addScore(delta){
   const el=document.getElementById('scoreDisplay');
   if(el){
     el.textContent=goldHud();
-    el.style.color=delta>0?'#80e860':'#e06050';
+    el.style.color=delta>0?'rgb(var(--c-good))':'rgb(var(--c-bad))';
     clearTimeout(el._t);el._t=setTimeout(()=>el.style.color='var(--gold)',1000);
   }
   updateHighScoreDisplay();
@@ -14294,7 +14363,7 @@ function setupContractsUI(preserveScroll){
     card.innerHTML=
       '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">'+
         '<span style="font-size:11px;letter-spacing:2px;color:#e8dcc0;">'+c.icon+' '+c.name+'</span>'+
-        '<span style="font-size:10px;letter-spacing:1px;color:'+(accepted?'#80e860':'var(--gold)')+';white-space:nowrap;">'+(accepted?'✓ ':'')+reward+'</span>'+
+        '<span style="font-size:10px;letter-spacing:1px;color:'+(accepted?'rgb(var(--c-good))':'var(--gold)')+';white-space:nowrap;">'+(accepted?'✓ ':'')+reward+'</span>'+
       '</div>'+
       '<div style="font-size:9px;letter-spacing:1px;color:#9a8a6a;margin-top:3px;">'+c.desc+'</div>';
     const toggle=(e)=>{
@@ -14369,7 +14438,7 @@ function drawReplayFrame(){
       ctx.fillRect(ox+c*cell,oy+r*cell,cell,cell);
     }
   }
-  if(B.exit){ ctx.fillStyle='#48d06a'; ctx.fillRect(ox+B.exit[1]*cell,oy+B.exit[0]*cell,cell,cell); }
+  if(B.exit){ ctx.fillStyle=cbc('safe',72,208,106); ctx.fillRect(ox+B.exit[1]*cell,oy+B.exit[0]*cell,cell,cell); }
   const path=B.path, last=path.length-1, dur=Math.max(1,B.durMs), total=dur+1200;
   let e=performance.now()-_replayT0; if(e>=total){ _replayT0=performance.now(); e=0; }
   const te=Math.min(e,dur);
@@ -14398,7 +14467,7 @@ function drawReplayFrame(){
     if(hd&&hd.loaded){
       ctx.fillStyle='rgba(10,7,16,.75)'; ctx.beginPath(); ctx.arc(cx,cy,hs*0.58,0,Math.PI*2); ctx.fill();
       ctx.drawImage(hd.img,Math.round(cx-hs/2),Math.round(cy-hs/2),hs,hs);
-    } else { ctx.fillStyle='#d04040'; ctx.beginPath(); ctx.arc(cx,cy,Math.max(3,cell*1.1),0,Math.PI*2); ctx.fill(); }
+    } else { ctx.fillStyle=cbc('danger',208,64,64); ctx.beginPath(); ctx.arc(cx,cy,Math.max(3,cell*1.1),0,Math.PI*2); ctx.fill(); }
   }
   // you: a gold dot with a short fading trail
   ctx.globalAlpha=0.3;
@@ -14550,7 +14619,7 @@ function showOverlay(type,reason=''){
       `<div class="rune">🏛️</div>`+
       `<h2>ESCAPED</h2>`+
       `<p>Run ${totalRuns} complete.<br>`+
-      `<span style="color:#80e860">+${earned} pts</span> &nbsp;·&nbsp; `+
+      `<span style="color:rgb(var(--c-good))">+${earned} pts</span> &nbsp;·&nbsp; `+
       `<span style="color:var(--gold)">${score} total</span>`+
       `<br><span style="font-size:9px;color:#9fd0ff;letter-spacing:2px">⏱ ${survived}s · ⭐ ${_runWarden.stuns} STUN${_runWarden.stuns===1?'':'S'}</span>`+
       (tierUp?`<br><br><span style="color:${nextTier.color};font-size:11px;letter-spacing:3px">⬆ ${nextTier.label} — THE MINOTAUR GROWS STRONGER</span>`:'')
@@ -14559,7 +14628,7 @@ function showOverlay(type,reason=''){
       +(stashedN?`<br><span style="color:#9fd0ff;font-size:9px;letter-spacing:2px">🎒 ${stashedN} ITEM${stashedN>1?'S':''} STASHED</span>`:'')
       +(offerLevelUp?`<br><span style="color:var(--gold);font-size:9px;letter-spacing:2px">✨ LEVEL UP AVAILABLE</span>`:'')
       +(_contractReport.length?('<br><br>'+_contractReport.map(r=>
-          `<span style="font-size:9px;letter-spacing:2px;color:${r.ok?'#80e860':'#e06050'}">${r.ok?'✅':'❌'} ${r.icon} ${r.name}${r.ok&&r.pay?(' +'+r.pay+'💰'):''}</span>`+(r.why?`<br><span style="font-size:8px;letter-spacing:1px;color:#b08070">${r.why}</span>`:'')
+          `<span style="font-size:9px;letter-spacing:2px;color:${r.ok?'rgb(var(--c-good))':'rgb(var(--c-bad))'}">${r.ok?'✅':'❌'} ${r.icon} ${r.name}${r.ok&&r.pay?(' +'+r.pay+'💰'):''}</span>`+(r.why?`<br><span style="font-size:8px;letter-spacing:1px;color:#b08070">${r.why}</span>`:'')
         ).join('<br>')):'')
       +`</p>`+
       `<button id="btnStart">${offerLevelUp?'LEVEL UP &amp; SHOP':'VISIT MERCHANT'}</button>`+
@@ -14588,7 +14657,7 @@ function showOverlay(type,reason=''){
       `<h2>DEVOURED</h2>`+
       `<p>${reason?reason+'<br>':''}`+
       `The labyrinth claims another.<br>`+
-      `<span style="color:#e06050">${SCORE_DEATH} pts</span> &nbsp;·&nbsp; `+
+      `<span style="color:rgb(var(--c-bad))">${SCORE_DEATH} pts</span> &nbsp;·&nbsp; `+
       `<span style="color:var(--gold)">${score} total</span>`+
       (highScore>0?`<br><span style="font-size:9px;color:rgba(201,168,76,.6);letter-spacing:2px">BEST: ${highScore} PTS</span>`:'')
       +`<br><span style="font-size:9px;color:#9fd0ff;letter-spacing:2px">⏱ ${survived}s · 🗺 ${tilesLeft} TILES FROM THE EXIT · ⭐ ${_runWarden.stuns} STUN${_runWarden.stuns===1?'':'S'}</span>`
@@ -15446,7 +15515,7 @@ function update(dt){
       const elapsed=(performance.now()-_runStartTs)/1000;
       const delta=Math.round(elapsed-prog*_paceBest);
       paceEl.textContent='👻 '+(delta<=0?'−':'+')+Math.abs(delta)+'s';
-      paceEl.style.color=delta<=0?'#80e860':'#e06050';
+      paceEl.style.color=delta<=0?'rgb(var(--c-good))':'rgb(var(--c-bad))';
     } else { paceEl.textContent='👻 —'; paceEl.style.color='var(--dim)'; } // placeholder keeps the pill present
   }
 }
@@ -15465,6 +15534,11 @@ function lerpColor(a,b,t){
   return`#${[ar+(br-ar)*t,ag+(bg-ag)*t,ab+(bb-ab)*t].map(v=>Math.round(v).toString(16).padStart(2,'0')).join('')}`;
 }
 
+const KIND_COL={classic:'kClassic',bruiser:'kBruiser',scout:'kScout',blind:'kBlind',tactician:'kClassic'}; // the Tactician is meant to pass for a Classic
+function kindGlow(v){ // a kind's glow under its feet, in the colour mode's hue
+  const m=/rgba\((\d+),(\d+),(\d+),([\d.]+)\)/.exec((v&&v.color)||'rgba(160,25,25,0.22)')||[0,160,25,25,0.22];
+  return cbc(KIND_COL[v&&v.id]||'kClassic',+m[1],+m[2],+m[3],+m[4]);
+}
 function hexRgb(h){h=h||'#c9a84c';return[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)).join(',');}
 
 function drawAll(){
@@ -15575,7 +15649,7 @@ function drawExit(){
   const sealed=exitLocked&&!(vsMode?doorOpen():P.hasExitKey);
   const glowAlpha=revealed?0.65*p:0.18*p;
   const g=ctx.createRadialGradient(x,y,0,x,y,T*1.8);
-  g.addColorStop(0,(sealed?'rgba(240,190,60,':'rgba(100,255,80,')+glowAlpha+')');
+  g.addColorStop(0,sealed?'rgba(240,190,60,'+glowAlpha+')':cbc('safe',100,255,80,glowAlpha));
   g.addColorStop(1,'rgba(0,0,0,0)');
   ctx.fillStyle=g;ctx.fillRect(x-T*1.8,y-T*1.8,T*3.6,T*3.6);
   if(revealed){
@@ -15586,10 +15660,10 @@ function drawExit(){
       ctx.font=`${T*.5}px serif`;
       ctx.fillText('🔒',x,y-T*.62);
     } else {
-      ctx.fillStyle=`rgba(80,255,60,${0.9*p})`;
+      ctx.fillStyle=cbc('safe',80,255,60,0.9*p);
       ctx.font=`bold ${T*.55}px Cinzel,serif`;ctx.textAlign='center';ctx.textBaseline='middle';
       ctx.fillText('EXIT',x,y);
-      ctx.font=`${T*.4}px serif`;ctx.fillStyle=`rgba(160,255,120,${p})`;
+      ctx.font=`${T*.4}px serif`;ctx.fillStyle=cbc('safe',160,255,120,p);
       ctx.fillText('▶',x,y+T*.65);
     }
   }
@@ -15680,9 +15754,9 @@ function drawTraps(){
     if(!owned&&trap.hidden){
       // Hidden player mine — very subtle floor marking
       const pulse=0.3+0.15*Math.sin(t/600+(trap.r+trap.c));
-      ctx.fillStyle=`rgba(100,160,100,${pulse})`;
+      ctx.fillStyle=cbc('safe',100,160,100,pulse);
       ctx.beginPath();ctx.arc(x,y,T*.18,0,Math.PI*2);ctx.fill();
-      ctx.fillStyle=`rgba(140,220,140,${pulse*0.8})`;
+      ctx.fillStyle=cbc('safe',140,220,140,pulse*0.8);
       ctx.font=`${T*.22}px serif`;ctx.textAlign='center';ctx.textBaseline='middle';
       ctx.fillText('·',x,y);
       continue;
@@ -15691,27 +15765,27 @@ function drawTraps(){
     // Show camouflage progress ring while actively hiding
     const isCamoing=(hideTarget===trap&&hidingMine&&hideTimer>0);
     if(isCamoing){
-      ctx.strokeStyle='rgba(80,220,80,0.9)';ctx.lineWidth=2;
+      ctx.strokeStyle=cbc('safe',80,220,80,0.9);ctx.lineWidth=2;
       const hideNeededDraw=(P.perks&&P.perks.quickDefuse?HIDE_TIME*0.5:HIDE_TIME)*permSteadyMult();
       ctx.beginPath();ctx.arc(x,y,T*.5,0,Math.PI*2*(hideTimer/hideNeededDraw));ctx.stroke();
       // Greenish tint on the mine itself
-      ctx.fillStyle=`rgba(40,160,40,0.25)`;
+      ctx.fillStyle=cbc('safe',40,160,40,0.25);
       ctx.beginPath();ctx.arc(x,y,T*.52,0,Math.PI*2);ctx.fill();
     }
 
     const pulse=0.5+0.5*Math.sin(t/200+(trap.r+trap.c));
-    ctx.fillStyle=owned?`rgba(200,50,50,${0.18*pulse})`:`rgba(160,60,180,${0.18*pulse})`;
+    ctx.fillStyle=owned?cbc('mineOwn',200,50,50,0.18*pulse):cbc('mineFoe',160,60,180,0.18*pulse);
     ctx.beginPath();ctx.arc(x,y,T*.52,0,Math.PI*2);ctx.fill();
-    ctx.fillStyle=owned?'#8a1a1a':'#5a2070';
+    ctx.fillStyle=owned?cbc('mineOwn',138,26,26):cbc('mineFoe',90,32,112);
     ctx.beginPath();ctx.arc(x,y,T*.28,0,Math.PI*2);ctx.fill();
-    ctx.fillStyle=owned?`rgba(255,80,80,${0.6+0.4*pulse})`:`rgba(180,100,220,${0.6+0.4*pulse})`;
+    ctx.fillStyle=owned?cbc('mineOwn',255,80,80,0.6+0.4*pulse):cbc('mineFoe',180,100,220,0.6+0.4*pulse);
     ctx.beginPath();ctx.arc(x,y-T*.12,T*.08,0,Math.PI*2);ctx.fill();
     if(defuseTarget===trap&&defusing){
-      ctx.strokeStyle='rgba(180,100,220,0.9)';ctx.lineWidth=2;
+      ctx.strokeStyle=cbc('mineFoe',180,100,220,0.9);ctx.lineWidth=2;
       ctx.beginPath();ctx.arc(x,y,T*.45,0,Math.PI*2*Math.min(1,defuseTimer/defuseNeededMs()));ctx.stroke();
     }
     if(owned){
-      ctx.fillStyle=`rgba(255,100,100,${0.7*pulse})`;
+      ctx.fillStyle=cbc('mineOwn',255,100,100,0.7*pulse);
       ctx.font=`bold ${T*.22}px Cinzel,serif`;ctx.textAlign='center';ctx.textBaseline='middle';
       ctx.fillText('MINE',x,y+T*.42);
     }
@@ -15795,9 +15869,9 @@ function drawProjectiles(){
   try{ Wits.drawAims(); vsDrawMineAim(); }catch(e){}
   for(const pr of projectiles){
     ctx.save();ctx.translate(pr.x,pr.y);ctx.rotate(pr.angle);
-    ctx.fillStyle=pr.owner==='player'?'#aaff60':'#ff6020';
+    ctx.fillStyle=pr.owner==='player'?cbc('shotMine',170,255,96):cbc('shotFoe',255,96,32);
     ctx.fillRect(-T*.28,-T*.07,T*.56,T*.14);
-    ctx.fillStyle=pr.owner==='player'?'#ccffaa':'#ffaa60';
+    ctx.fillStyle=pr.owner==='player'?cbc('shotMine',204,255,170):cbc('shotFoe',255,170,96);
     ctx.beginPath();ctx.arc(T*.28,0,T*.1,0,Math.PI*2);ctx.fill();
     ctx.restore();
   }
@@ -15928,7 +16002,7 @@ function drawMinotaurBody(E){
   }
 
   // Pick glow color by variant
-  const baseGlow=E.vDef?E.vDef.color:'rgba(160,25,25,0.22)';
+  const baseGlow=kindGlow(E.vDef);
 
   // Effects drawn beneath (glow / stun flash)
   ctx.save();ctx.translate(x,y);
@@ -16120,7 +16194,7 @@ function drawMinotaurBody(E){
     ctx.font=`bold ${T*.28}px 'Cinzel',serif`;
     ctx.textAlign='center';ctx.textBaseline='bottom';
     ctx.globalAlpha=0.75;
-    ctx.fillStyle=({bruiser:'#ff8844',scout:'#44aaff',blind:'#88ff88',tactician:'#ff6600'})[E.vDef.id]||'#ffffff';
+    ctx.fillStyle=({bruiser:cbc('kBruiser',255,136,68),scout:cbc('kScout',68,170,255),blind:cbc('kBlind',136,255,136),tactician:cbc('kTact',255,102,0)})[E.vDef.id]||'#ffffff';
     ctx.fillText(E.vDef.name,x,y-drawSize*.58);
     ctx.restore();
   }
@@ -16722,12 +16796,12 @@ function drawBlindSight(w,h){
     const exact=o.kind==='exact', s=T*(exact?0.4:0.58)*(1+0.4*k), a=(exact?0.95:0.45)*(0.85+0.15*k);
     let x=sx(o.x), y=sy(o.y), off=!onS(o.x,o.y,0), sz=s;
     if(off){ const q=blindEdge(o.x,o.y,vw,vh); x=q.x+bleed; y=q.y+bleed; sz=s*0.7; }
-    c.fillStyle='rgba(235,45,60,'+a.toFixed(2)+')'; blindHeartPath(c,x,y,sz); c.fill();
-    if(!off&&exact&&ph<0.6){ c.strokeStyle='rgba(235,45,60,'+(0.5*(1-ph/0.6)).toFixed(2)+')'; c.lineWidth=2; c.beginPath(); c.arc(x,y,s*(1+ph*3),0,Math.PI*2); c.stroke(); c.lineWidth=Math.max(1.5,T*0.07); }
+    c.fillStyle=cbc('danger',235,45,60,a.toFixed(2)); blindHeartPath(c,x,y,sz); c.fill();
+    if(!off&&exact&&ph<0.6){ c.strokeStyle=cbc('danger',235,45,60,(0.5*(1-ph/0.6)).toFixed(2)); c.lineWidth=2; c.beginPath(); c.arc(x,y,s*(1+ph*3),0,Math.PI*2); c.stroke(); c.lineWidth=Math.max(1.5,T*0.07); }
     if(exact&&sounded<BLIND.SOUNDS&&(o.h.nextBeat||0)<=now){ o.h.nextBeat=now+per; sounded++; try{ playSoundAt('blind_heartbeat',0.45,0.05,o.pl.r,o.pl.c,16); }catch(e){} }
   }
   for(const g of plan.pings){ // a teammate's notice ping is a heart too
-    const x=sx(g.x), y=sy(g.y); c.fillStyle='rgba(235,45,60,'+(0.7*g.f).toFixed(2)+')'; blindHeartPath(c,x,y,T*0.3*(1+(1-g.f)*0.6)); c.fill(); }
+    const x=sx(g.x), y=sy(g.y); c.fillStyle=cbc('danger',235,45,60,(0.7*g.f).toFixed(2)); blindHeartPath(c,x,y,T*0.3*(1+(1-g.f)*0.6)); c.fill(); }
   if(plan.bell) drawBellMark(c,plan.bell,now,vw,vh,bleed); // the one thing lit while it rings: where the bell is
   if(plan.deafLeft>0&&!plan.bell){ c.fillStyle='rgba(150,150,150,0.5)'; c.fillRect(bleed,h-3-bleed,(w-2*bleed)*Math.min(1,plan.deafLeft/BLIND.DEAF_MS),3); } // how long the black lasts
   c.restore();
@@ -16796,7 +16870,7 @@ function drawFog(){
       const age=(nowTs-pt.t)/trailLife; if(age>=1) continue;
       const ptx=tx(pt.c)-camX+bleed, pty=ty(pt.r)-camY+bleed;
       fogCtx.globalAlpha=(1-age)*0.6;
-      fogCtx.fillStyle='rgba(220,60,60,0.9)';
+      fogCtx.fillStyle=cbc('danger',220,60,60,0.9);
       fogCtx.beginPath(); fogCtx.arc(ptx,pty,T*0.18,0,Math.PI*2); fogCtx.fill();
     }
     fogCtx.restore();
@@ -16810,9 +16884,9 @@ function drawFog(){
       fogCtx.save(); fogCtx.globalCompositeOperation='source-over';
       fogCtx.globalAlpha=0.7*pulse*fadeOut;
       const grd=fogCtx.createRadialGradient(px,py,0,px,py,T*1.3);
-      grd.addColorStop(0,'rgba(255,80,80,1)');
-      grd.addColorStop(0.45,'rgba(220,40,40,0.5)');
-      grd.addColorStop(1,'rgba(180,20,20,0)');
+      grd.addColorStop(0,cbc('danger',255,80,80,1));
+      grd.addColorStop(0.45,cbc('danger',220,40,40,0.5));
+      grd.addColorStop(1,cbc('danger',180,20,20,0));
       fogCtx.fillStyle=grd;
       fogCtx.beginPath(); fogCtx.arc(px,py,T*1.3,0,Math.PI*2); fogCtx.fill();
       fogCtx.restore();
@@ -16863,14 +16937,14 @@ function drawFog(){
       fogCtx.save();
       fogCtx.translate(ax,ay);fogCtx.rotate(ang);
       fogCtx.globalAlpha=pulse;
-      fogCtx.fillStyle='rgba(220,40,40,0.9)';
+      fogCtx.fillStyle=cbc('danger',220,40,40,0.9);
       fogCtx.font=`bold ${T*.48}px serif`;
       fogCtx.textAlign='center';fogCtx.textBaseline='middle';
       fogCtx.fillText('▶',0,0);
       const tileDist=Math.round(md(P.r,P.c,ne.r,ne.c));
       fogCtx.rotate(-ang);
       fogCtx.globalAlpha=pulse*0.8;
-      fogCtx.fillStyle='rgba(220,40,40,1)';
+      fogCtx.fillStyle=cbc('danger',220,40,40,1);
       fogCtx.font=`${T*.22}px Cinzel,serif`;
       fogCtx.fillText(tileDist+'t',0,T*.38);
       fogCtx.restore();
@@ -16886,7 +16960,7 @@ function drawFog(){
       const mx=tx(trap.c)-camX+bleed,my=ty(trap.r)-camY+bleed;
       fogCtx.save();
       fogCtx.globalCompositeOperation='source-over';
-      fogCtx.fillStyle=`rgba(220,50,50,${0.55*pulse2})`;
+      fogCtx.fillStyle=cbc('danger',220,50,50,0.55*pulse2);
       fogCtx.beginPath();fogCtx.arc(mx,my,T*.38,0,Math.PI*2);fogCtx.fill();
       fogCtx.font=`${T*.4}px serif`;fogCtx.textAlign='center';fogCtx.textBaseline='middle';
       fogCtx.fillText('💣',mx,my);
@@ -16904,7 +16978,7 @@ function drawPlayerOnFog(){
     const mx=stamMax(P); if(P===ME&&P.stam!==undefined&&P.stam<mx-1){ // the stamina bar, under his feet, only while it is not full
       const w=T*0.9,h=Math.max(2,T*0.09),x=P.rx-w/2,y=P.ry+T*(PX_PLAYER_FOOT+0.1),k=Math.max(0,P.stam/mx);
       fogCtx.fillStyle='rgba(0,0,0,.6)'; fogCtx.fillRect(x-1,y-1,w+2,h+2);
-      fogCtx.fillStyle=P._winded?'#c05040':(P._running?'#f0d060':'#70c8a0'); fogCtx.fillRect(x,y,w*k,h);
+      fogCtx.fillStyle=P._winded?cbCol('stamOut'):(P._running?cbCol('stamRun'):cbCol('stamOk')); fogCtx.fillRect(x,y,w*k,h);
     }
   } finally { fogCtx.restore(); }
 }
@@ -17590,7 +17664,7 @@ function fsSet(on){
 }
 function fsToggle(){ fsSet(!_fsOn); }
 function settingsFill(){
-  try{ introLabel(); hornDotsLabel(); }catch(e){}
+  try{ introLabel(); hornDotsLabel(); coloursLabel(); }catch(e){}
   for(const k of ['master','music','sfx','steps']){
     const id='set'+k[0].toUpperCase()+k.slice(1), el=document.getElementById(id), v=document.getElementById(id+'V');
     if(el) el.value=Math.round(SETTINGS[k]*100);
@@ -17637,6 +17711,8 @@ function closeSettings(){
   on('quitBack',()=>{ document.getElementById('quitOv').style.display='none'; });
   on('setIntro',introCycle);
   on('setHornDots',hornDotsToggle);
+  on('setColours',coloursCycle);
+  try{ coloursApply(); }catch(e){} // the kept colour mode, put on the page's styles at start
   on('setDone',closeSettings);
   for(const b of document.querySelectorAll('.setTab')) on2(b,()=>settingsTab(b.dataset.tab));
   // HOW TO PLAY from here comes back here
