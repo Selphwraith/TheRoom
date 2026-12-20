@@ -469,7 +469,7 @@ canvas{display:block}
 #splashOv h1{font-family:'Cinzel Decorative',serif;font-size:clamp(18px,5vw,42px);letter-spacing:8px;color:var(--gold);text-shadow:0 0 40px rgba(201,168,76,.5);margin-bottom:8px;}
 #splashOv .splashSub{font-size:clamp(9px,2vw,13px);letter-spacing:4px;color:var(--dim);margin-bottom:40px;}
 #introOv{position:fixed;inset:0;z-index:2500;background:#000;display:none;opacity:0;transition:opacity .45s;cursor:pointer;-webkit-tap-highlight-color:transparent;align-items:center;justify-content:center;}
-#introOv video{width:100%;height:100%;object-fit:contain;background:#000;display:block;pointer-events:none;}
+#introOv video{width:100%;height:100%;object-fit:contain;background:#000;display:block;pointer-events:none;visibility:hidden;} /* hidden until it is really playing: Android's WebView draws a big white and black play button over a video that has not started */
 #introSkip{position:absolute;right:max(14px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));background:rgba(0,0,0,.45);border:1px solid rgba(201,168,76,.45);color:rgba(201,168,76,.85);font-family:'Cinzel',serif;font-size:10px;letter-spacing:3px;padding:8px 14px;border-radius:3px;cursor:pointer;}
 #introLoad{position:absolute;left:0;right:0;top:50%;text-align:center;font-family:'Cinzel',serif;font-size:11px;letter-spacing:5px;color:rgba(201,168,76,.55);pointer-events:none;transition:opacity .4s;}
 #splashOv .splashTap{font-size:clamp(10px,2.2vw,14px);letter-spacing:5px;color:rgba(201,168,76,.5);animation:splashBlink 1.6s ease-in-out infinite;}
@@ -680,7 +680,7 @@ html.ls #defuseWrap,html.ls #hideWrap,html.ls #digWrap{min-width:0;width:100%;bo
   <div id="creditsBody" style="width:100%;max-width:420px;margin-top:16px;font-size:10px;letter-spacing:1px;line-height:1.7;color:#cdb978;"></div>
   <button id="creditsClose" style="position:sticky;bottom:0;margin-top:20px;padding:9px 28px;background:#0a0806;border:1px solid var(--gold);color:var(--gold);font-family:Cinzel,serif;font-size:11px;letter-spacing:4px;cursor:pointer;border-radius:3px;">BACK</button>
 </div>
-<div id="introOv"><video id="introVid" playsinline webkit-playsinline preload="none"></video><div id="introLoad">LOADING</div><div id="introSkip">SKIP</div></div>
+<div id="introOv"><video id="introVid" playsinline webkit-playsinline preload="none" poster="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"></video><div id="introLoad">LOADING</div><div id="introSkip">SKIP</div></div>
 <div id="hitFlash"></div>
 <div id="achPopup">
   <div class="ap-shine"></div>
@@ -17369,8 +17369,8 @@ function playIntro(done){
   document.addEventListener('keydown',onKey,true);
   document.addEventListener('visibilitychange',onVis);
   v.onended=finish; v.onerror=finish;
-  v.onplaying=()=>{ if(ld) ld.style.opacity='0'; };
-  v.volume=Math.max(0,Math.min(1,SETTINGS.master)); v.muted=false;
+  v.onplaying=()=>{ v.style.visibility='visible'; if(ld) ld.style.opacity='0'; };
+  v.volume=Math.max(0,Math.min(1,SETTINGS.master)); v.muted=false; v.style.visibility='hidden';
   if(ld) ld.style.opacity='1';
   ov.style.display='flex'; void ov.offsetWidth; ov.style.opacity='1';
   v.src=INTRO_SRC;

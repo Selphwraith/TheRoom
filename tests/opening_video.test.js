@@ -122,3 +122,14 @@ test('intro: the first tap does not start the menu music under the video, and a 
   assert(/if\(!currentTrack&&!introShouldPlay\(\)\) startMusicTrack\('menu'\)/.test(HTML));
   assert(/if\(_introRunning\) return;[^\n]*\n\s*if\(introShouldPlay\(\)\)\{ playIntro\(\(\)=>splashToProfile\(mode\)\); return; \}/.test(HTML));
 });
+
+test('intro: no play button flash. The video is hidden and has a clear poster until it is playing', () => {
+  const tag = HTML.match(/<video id="introVid"[^>]*>/)[0];
+  assert(/poster="data:image\/gif;base64,[A-Za-z0-9+\/=]+"/.test(tag), 'a clear one pixel poster replaces the WebView default play button');
+  assert(/#introOv video\{[^}]*visibility:hidden/.test(HTML), 'hidden by default');
+  const g = rig(11);
+  g.eval('playIntro(()=>{window.__done++;});');
+  assertEq(g.eval('window.__v.style.visibility'), 'hidden', 'still hidden while loading');
+  g.eval('window.__v.onplaying();');
+  assertEq(g.eval('window.__v.style.visibility'), 'visible', 'shown once playing');
+});
