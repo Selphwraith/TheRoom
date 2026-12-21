@@ -4502,6 +4502,7 @@ function netClientIn(m){
   if(m.t==='snap'&&m.v&&C.seat>=0){
     if(m.n<=C.n) return; // an older picture than the one shown
     C.n=m.n; C.heard=performance.now();
+    if(m.v&&typeof m.v.t==='number'){ if(typeof C._ht!=='number'||m.v.t<C._ht){ C._ht=m.v.t; C._hn=C.heard; } else if(C.heard-C._hn>=1000){ const r=(m.v.t-C._ht)/(C.heard-C._hn); if(r<3){ C.hr=C.hrN>0?C.hr*0.5+r*0.5:r; C.hrN=(C.hrN||0)+1; } C._ht=m.v.t; C._hn=C.heard; } } // how fast the host's world runs (game ms per real ms), read over a second of his pictures
     C.ackSeq=m.ack|0; // the host has heard his sticks up to this one (a picture with the last of them is where he really stands)
     while(C.un.length&&C.un[0].seq<=m.ack){ const u=C.un.shift(); if(u.t){ const s=u.n===1?C.heard-u.t:Math.max(NET_RESEND_MS,C.heard-u.t); if(s>0&&s<3000) C.rtt=C.rtt?C.rtt*0.7+s*0.3:s; } } // the time a record took to go and be answered (sent twice: it was slower than the wait for the second)
     try{ netClientApply(m.v); }catch(e){ crashLog('netsnap',e&&e.message,e&&e.stack); }
@@ -4537,6 +4538,7 @@ try{
 }catch(e){}
 function netTick(){ const now=performance.now(); if(Net.role==='host') netHostTick(now); else if(Net.role==='client') netClientTick(now); sockTick(now); vsPingUi(); }
 // This device's stick while joined: read here, because its own game does not run (the same keys as movePlayer reads)
+let _rawDt=0; // set by loop(), taken by netClientFrame
 function netClientFrame(dt){
   const C=Net.c; if(!C||C.seat<0||phase!=='PLAY') return;
   if(C.view&&C.view.pace) dt=dt/(SETTINGS.pace||1)*C.view.pace; // the world runs at the HOST's game pace, whatever this device's setting says
@@ -4554,8 +4556,14 @@ function netClientFrame(dt){
   // his own pace: the host's, with running taken out and put back as this device holds it (SHIFT does not wait a round trip to be believed)
   const prate=v&&v.self?((v.self.rate||1)/(v.self.rr?RUN.SPEED:1))*((run&&!v.self.wd&&!(v.self.stam<=0))?RUN.SPEED:1):1;
   const can=v&&v.self&&v.self.alive!==false&&!v.self.captive&&!v.self.out&&!v.self.stunned&&!(v.self.stun>0)&&!(v.tlock>0);
-  if(can&&(ix||iy)){
-    const len=Math.hypot(ix,iy), nx=ix/len, ny=iy/len;
+  // His own figure walks in real time, not in the clamped frame time the host's world uses: a phone that draws 8 frames a second (just after it
+  // is turned, the bigger picture) would otherwise walk 30% too slowly and be drawn back again and again. The speed of the host's world is
+  // measured from his pictures (C.hr), so a host that is itself slow is followed too. In steps of at most 40 ms so no wall is stepped over (21 Dec 2026).
+  const rd=_rawDt; _rawDt=0;
+  const hr=(C.hrN>=3&&C.hr>=0)?Math.min(2,Math.max(0.2,C.hr)):((C.view&&C.view.pace)||1);
+  const odt=rd>0?Math.min(rd,1000)*hr:dt, nst=Math.max(1,Math.ceil(odt/40)), sdt=odt/nst;
+  if(can&&(ix||iy)){ for(let si=0;si<nst;si++){
+    const dt=sdt, len=Math.hypot(ix,iy), nx=ix/len, ny=iy/len;
     if(VS.myMino){
       const E=VS.myMino;
       if(v.t>=v.head){ const step=Math.min(T*0.45,T*dt*(v.self.rate||1)/(v.self.dur||E.moveDur));
@@ -4572,7 +4580,7 @@ function netClientFrame(dt){
       P.r=Math.floor(P.ry/T); P.c=Math.floor(P.rx/T);
       if(Math.abs(ix)>=Math.abs(iy)) P.dir=ix>0?'right':'left'; else P.dir=iy>0?'down':'up';
       try{ updatePlayerDir8(ix,iy,dt); }catch(e){}
-    }
+    } }
     C.movedAt=performance.now();
   }
   if(typeof own._nx==='number'){ // where the host has him: far off, he is put there; a little off, he is eased there; standing, he settles on it
@@ -16122,7 +16130,7 @@ function veilTick(now){
 }
 try{ veilPreload(VEIL.next); window.addEventListener('keydown',ev=>{ if(veilSkip()){ try{ ev.preventDefault(); ev.stopPropagation(); }catch(x){} } },true); }catch(e){}
 function loop(ts){
-  const dt=Math.min(ts-lastT,80);lastT=ts;
+  _rawDt=ts-lastT; const dt=Math.min(ts-lastT,80);lastT=ts; // (_rawDt: the real time since the last frame, for a joined device's own figure)
   const sdt=dt*SETTINGS.pace; // GAME PACE: the world runs at this share of real time, for everyone in it alike
   // A thrown frame must NOT kill the rAF chain — that reads as a total freeze.
   try{
