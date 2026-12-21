@@ -3818,7 +3818,7 @@ const CMD_TYPES=['move','fire','interact','interactUp','cancel','weapon','bar','
 // What cannot yet be done for a seat that is not this device's: nothing since step R1b (an adventurer's fire, interact,
 // interactUp and cancel were the last). The list stays so a test can hold it empty.
 const CMD_LOCAL_ONLY=[];
-const Cmd={me:0,count:0,last:null,taps:[],quiet:false};
+const Cmd={me:0,count:0,last:null,taps:[],quiet:false,seat:-1}; // seat: whose record is being carried out while quiet
 function cmdMember(seat){ if(!(vsMode&&VS)) return null; const t=VS.teams[seat>>2]; return (t&&t.m[seat&3])||null; }
 function cmdSeatOf(mem){ if(!(vsMode&&VS)||!mem) return -1; for(let t=0;t<VS.teams.length;t++){ const i=VS.teams[t].m.indexOf(mem); if(i>=0) return t*4+i; } return -1; }
 // Who sits in a seat right now: his merchant record (versus), and the Minotaur or the adventurer he steers
@@ -3844,8 +3844,8 @@ function cmdApply(c){
   if(!c||CMD_TYPES.indexOf(c.type)<0) return false;
   const a=cmdActor(c.seat|0); if(!a) return false;
   if(!a.local&&a.mem&&a.mem.bot) return false; // a seat a bot holds takes no records
-  const was=Cmd.quiet; Cmd.quiet=!a.local; // what is said on screen is for the one who did it
-  try{ return cmdDo(a,c); } finally { Cmd.quiet=was; }
+  const was=Cmd.quiet, ws=Cmd.seat; Cmd.quiet=!a.local; Cmd.seat=a.seat; // what is said on screen is for the one who did it
+  try{ return cmdDo(a,c); } finally { Cmd.quiet=was; Cmd.seat=ws; }
 }
 function cmdDo(a,c){
   switch(c.type){
@@ -4052,8 +4052,12 @@ function vsViewFor(seat){
   const v={seat:seat|0,team:team,side:side,phase:phase,round:VS.round,rounds:VS.rounds,sides:VS.sides,t:Math.round(VS.t||0),total:VS.total.slice(),
     gold:a.mem.gold,seats:vsSeats(),exit:null,disc:null,key:null,mates:[],foes:[],pings:[],self:null};
   if(phase!=='PLAY') return v;
-  const advOf=pl=>({seat:cmdSeatOf(pl.vs),name:pl.name,hp:pl.hp,alive:!!pl.alive,out:!!pl.out,escaped:!!pl.escaped,lost:!!pl.lost,captive:!!pl.captive,hasKey:!!pl.hasExitKey});
-  const minoOf=E=>({seat:cmdSeatOf(E.vs),name:E.vs?E.vs.name:'',kind:E.variant,r:E.r,c:E.c,x:Math.round(E.rx),y:Math.round(E.ry),dir:getDir8Enemy(E),stunned:!!E.stunned,alive:E.alive!==false});
+  const advOf=pl=>{ const o={seat:cmdSeatOf(pl.vs),name:pl.name,hp:pl.hp,alive:!!pl.alive,out:!!pl.out,escaped:!!pl.escaped,lost:!!pl.lost,captive:!!pl.captive,hasKey:!!pl.hasExitKey};
+    const an=pl===P?anim.player:(pl._ctx&&pl._ctx[1]); if(pl.pxOver&&an&&an.px) o.act={id:pl.pxOver,n:an.px.name,t:Math.round(an.px.t*100)/100,rt:an.px.rate,h:an.px.hold?1:0,d:pl.pxOverDir||null}; // the swing, shot or grab he is in the middle of
+    if(pl.activeWeapon) o.wpn=pl.activeWeapon.type; return o; };
+  const minoOf=E=>{ const o={seat:cmdSeatOf(E.vs),name:E.vs?E.vs.name:'',kind:E.variant,r:E.r,c:E.c,x:Math.round(E.rx),y:Math.round(E.ry),dir:getDir8Enemy(E),stunned:!!E.stunned,alive:E.alive!==false};
+    if(E.pxOver&&E.anim&&E.anim.px) o.act={id:E.pxOver.id,n:E.anim.px.name,t:Math.round(E.anim.px.t*100)/100,rt:E.anim.px.rate,d:E.pxOver.dir||null,rev:E.pxOver.rev?1:0};
+    if(E.state==='CHARGING') o.ch=1; return o; };
   if(side==='adv'){
     const me=a.pl;
     if(VS.exitFound) v.exit={r:EXIT.r,c:EXIT.c,open:!!(typeof doorOpen==='function'&&doorOpen())};
@@ -4081,8 +4085,15 @@ function vsViewFor(seat){
 // A lost message is survived: snapshots are whole (the next one replaces it), records are numbered and sent again
 // until the host says it has them, and the host carries each out once, in order.
 const NET_PROTO=1, NET_SNAP_MS=66, NET_RESEND_MS=250, NET_HB_MS=250, NET_LOST_MS=8000;
-const Net={role:null,out:[],conns:{},c:null,gridVer:1,cutsAt:0,cuts:[]};
-function netReset(){ Net.role=null; Net.out=[]; Net.conns={}; Net.c=null; }
+const Net={role:null,out:[],conns:{},c:null,gridVer:1,cutsAt:0,cuts:[],ev:[],evId:0};
+function netReset(){ if(Net.role==='client'){ digging=false; defusing=false; hidingMine=false; } Net.role=null; Net.out=[]; Net.conns={}; Net.c=null; Net.ev=[]; Net.evId=0; }
+// Something to be heard or read on joined devices: kept a short while, sent until each says it has it
+function netEvent(e){ if(!Object.keys(Net.conns).length) return; e.id=++Net.evId; Net.ev.push(e); if(Net.ev.length>80) Net.ev.shift(); }
+// A trap room's moving parts as text. A figure inside it (who fell in a pit) is named by seat.
+function netRoomPack(t){
+  return JSON.stringify({doors:t.doors,objs:t.objs,st:t.st,entered:t.entered,cleared:t.cleared,sprung:t.sprung,hurt:t.hurt,vsKey:t.vsKey},
+    (key,val)=>(val&&typeof val==='object'&&!Array.isArray(val)&&(val.hotbar||val.vDef))?{$seat:cmdSeatOf(val.vs)}:val);
+}
 function netSend(to,msg){ Net.out.push({to:to,data:JSON.stringify(msg)}); }
 function netLoopOn(){ try{ if(typeof afId==='undefined'||!afId){ lastT=performance.now(); afId=requestAnimationFrame(loop); } }catch(e){} } // the frame loop carries netTick
 function netHost(){ netReset(); Net.role='host'; netLoopOn(); return true; }
@@ -4097,7 +4108,7 @@ function netHostHello(from,m){
   if(want>=0&&seatTake(want,from,m.name)) seat=want;
   else for(let i=0;i<8&&seat<0;i++){ const mm=cmdMember(i); if(mm&&mm.bot&&i!==Cmd.me&&seatTake(i,from,m.name)) seat=i; }
   if(seat<0){ netSend(from,{t:'no',why:'full'}); return; }
-  Net.conns[from]={seat:seat,ack:0,n:0,at:0,mv:-1,seen:performance.now()};
+  Net.conns[from]={seat:seat,ack:0,n:0,at:0,mv:-1,ev:Net.evId,seen:performance.now()};
   netSend(from,{t:'welcome',seat:seat,proto:NET_PROTO});
   try{ if(phase==='VS') vsStop(); }catch(e){}
 }
@@ -4108,6 +4119,7 @@ function netHostIn(from,m){
   k.seen=performance.now();
   if(m.t==='bye'){ netDrop(from); return; }
   if(typeof m.mv==='number') k.mv=m.mv; // which maze he has built
+  if(typeof m.ev==='number'&&m.ev>k.ev) k.ev=m.ev; // the last sound or word he has had
   if(m.t==='cmd'&&m.c&&typeof m.seq==='number'){
     if(m.seq!==k.ack+1) return; // one he has sent before, or one out of turn: he sends again what I have not said I have
     k.ack=m.seq;
@@ -4140,6 +4152,17 @@ function netSnapshot(seat){
     for(const t of traps) if(t.owner==='enemy'||(!t.hidden&&near(t.r,t.c,light))) v.traps.push({r:t.r,c:t.c,owner:t.owner,hidden:!!t.hidden});
     if(a.E){ v.self.abil=Object.assign({},a.E.abil); v.self.mineAim=!!a.E._mineAim; v.self.mineReady=Math.max(0,Math.round((a.E._mineReady||0)-VS.t)); }
   }
+  // trap rooms: the ones near him every other picture, and one of the rest in turn now and then (a lost picture is made good)
+  const k=Net.conns[cmdMember(seat)&&cmdMember(seat).ctl]; const n=k?k.n:0;
+  v.rooms=[]; v.lock=exitLocked?1:0; v.tlock=Math.round(_trapLockMs||0);
+  trapRooms.forEach((t,i)=>{ const nearRoom=me&&me.r>=t.r0-12&&me.r<=t.r1+12&&me.c>=t.c0-12&&me.c<=t.c1+12;
+    if((nearRoom&&n%2===0)||(trapRooms.length&&Math.floor(n/8)%trapRooms.length===i&&n%8===0)) v.rooms.push({i:i,j:netRoomPack(t)}); });
+  if(a.pl){ v.self.rate=a.pl._walkRate||1; v.self.stun=Math.round(a.pl._stumbleMs||0); }
+  if(a.E){ v.self.rate=vsMinoRate(a.E)*(_trapCell?trapMinoSpeed(a.E):1); v.self.dur=a.E.moveDur; }
+  // what he has heard and been told since the last picture he has
+  if(k){ v.ev=[]; for(const e of Net.ev){ if(e.id<=k.ev) continue;
+      if(e.k==='t'){ if(e.seat===seat) v.ev.push(e); }
+      else if(me&&Math.hypot(e.r-me.r,e.c-me.c)<=(e.d||20)+2) v.ev.push(e); } }
   for(const pr of projectiles) if(me&&Math.hypot(pr.x-me.rx,pr.y-me.ry)<=light*T) v.shots.push({x:Math.round(pr.x),y:Math.round(pr.y),a:Math.round(pr.angle*1000)/1000,o:pr.owner,w:pr.def&&pr.def.type});
   return v;
 }
@@ -4182,8 +4205,8 @@ function netClientTick(now){
   const C=Net.c; if(!C) return;
   if(C.seat<0){ if(now-C.helloAt>(C.refused==='round'?1500:NET_RESEND_MS*2)&&C.refused!=='version'&&C.refused!=='full') netClientHello(); return; }
   if(C.un.length&&now-C.sentAt>=(C.un[C.un.length-1].seq>(C.sent||0)?0:NET_RESEND_MS)){ // new ones at once, old ones again after a wait
-    C.sentAt=now; for(const u of C.un) netSend('host',{t:'cmd',seq:u.seq,c:u.c,mv:C.deal?C.deal.seed:-1}); C.sent=C.un[C.un.length-1].seq;
-  } else if(now-C.hbAt>=NET_HB_MS){ C.hbAt=now; netSend('host',{t:'hb',mv:C.deal?C.deal.seed:-1}); }
+    C.sentAt=now; for(const u of C.un) netSend('host',{t:'cmd',seq:u.seq,c:u.c,mv:C.deal?C.deal.seed:-1,ev:C.ev||0}); C.sent=C.un[C.un.length-1].seq;
+  } else if(now-C.hbAt>=NET_HB_MS){ C.hbAt=now; netSend('host',{t:'hb',mv:C.deal?C.deal.seed:-1,ev:C.ev||0}); }
 }
 function netIn(from,data){
   let m=null; try{ m=JSON.parse(data); }catch(e){ return; }
@@ -4203,21 +4226,70 @@ function netClientFrame(dt){
   if(GP.moving){ ix=GP.mx; iy=GP.my; }
   const run=localRun(), k=ix+','+iy+','+run;
   if(C.stick!==k){ C.stick=k; cmd('move',{x:ix,y:iy,run:run}); }
-  // glide every figure toward where the last picture put it
+  const v=C.view, own=VS.myMino||P, ox=own.rx, oy=own.ry;
+  // ── his own figure moves at once (the same step and the same walls as on the host), and is drawn back if the two drift ──
+  const can=v&&v.self&&v.self.alive!==false&&!v.self.captive&&!v.self.out&&!v.self.stunned&&!(v.self.stun>0)&&!(v.tlock>0);
+  if(can&&(ix||iy)){
+    const len=Math.hypot(ix,iy), nx=ix/len, ny=iy/len;
+    if(VS.myMino){
+      const E=VS.myMino;
+      if(v.t>=v.head){ const step=Math.min(T*0.45,T*dt*(v.self.rate||1)/(v.self.dur||E.moveDur));
+        const bx={a:E.rx-T/2,o:E.ry-T/2}; if(Math.abs(nx)>0.01) minoFreeAxis(bx,Math.sign(nx),step*Math.abs(nx),ny,true);
+        const by={a:bx.o,o:bx.a}; if(Math.abs(ny)>0.01) minoFreeAxis(by,Math.sign(ny),step*Math.abs(ny),nx,false);
+        E.rx=by.o+T/2; E.ry=by.a+T/2; const q=minoFreeAnchor(by.o,by.a); E.r=q[0]; E.c=q[1];
+        E.dir8=DIR8_NAMES[((Math.round(Math.atan2(ny,nx)/(Math.PI/4))%8)+8)%8]; E._turnMs=0; }
+    } else {
+      const step=PSPEED*(v.self.rate||1)*T*dt/1000, hw=T*0.38;
+      const nrx=P.rx+nx*step, col=Math.floor((nrx+(nx>0?hw:-hw))/T);
+      if(pwk(Math.floor((P.ry-hw)/T),col)&&pwk(Math.floor((P.ry+hw)/T),col)) P.rx=nrx;
+      const nry=P.ry+ny*step, row=Math.floor((nry+(ny>0?hw:-hw))/T);
+      if(pwk(row,Math.floor((P.rx-hw)/T))&&pwk(row,Math.floor((P.rx+hw)/T))) P.ry=nry;
+      P.r=Math.floor(P.ry/T); P.c=Math.floor(P.rx/T);
+      if(Math.abs(ix)>=Math.abs(iy)) P.dir=ix>0?'right':'left'; else P.dir=iy>0?'down':'up';
+      try{ updatePlayerDir8(ix,iy,dt); }catch(e){}
+    }
+    C.movedAt=performance.now();
+  }
+  if(typeof own._nx==='number'){ // where the host has him: far off, he is put there; a little off, he is eased there; standing, he settles on it
+    const ex=own._nx-own.rx, ey=own._ny-own.ry, err=Math.hypot(ex,ey), still=!(ix||iy)||!can;
+    if(err>T*NET_SNAP_TILES){ own.rx=own._nx; own.ry=own._ny; }
+    else if(still){ const g=Math.min(1,dt/NET_SNAP_MS); own.rx+=ex*g; own.ry+=ey*g; }
+    else if(err>T*NET_LEAD_TILES){ const g=Math.min(1,dt/400); own.rx+=ex*g; own.ry+=ey*g; }
+    if(!VS.myMino){ P.r=Math.floor(P.ry/T); P.c=Math.floor(P.rx/T); }
+  }
+  if(ME&&ME.ghost&&VS.myMino){ ME.r=VS.myMino.r; ME.c=VS.myMino.c; ME.rx=VS.myMino.rx; ME.ry=VS.myMino.ry; }
+  // ── everyone else glides toward where the last picture put them, and walks as they go ──
   const f=Math.min(1,dt/NET_SNAP_MS);
-  const own=VS.myMino||P, ox=own.rx, oy=own.ry;
-  for(const o of players.concat(enemies,ME&&players.indexOf(ME)<0?[ME]:[])){ if(typeof o._nx!=='number') continue; o.rx+=(o._nx-o.rx)*f; o.ry+=(o._ny-o.ry)*f; }
+  for(const o of players.concat(enemies)){ if(o===own||typeof o._nx!=='number') continue;
+    const px=o.rx, py=o.ry; o.rx+=(o._nx-o.rx)*f; o.ry+=(o._ny-o.ry)*f;
+    const mv=Math.hypot(o.rx-px,o.ry-py)>0.08;
+    if(o.vDef) o.moving=mv; // (tickAnims walks a Minotaur that is moving)
+    else if(o._an){ pxTick(o._an,mv,dt,1); if(mv){ o._an.timer+=dt; if(o._an.timer>=ANIM_FRAME_MS){ o._an.timer=0; const wf=o._an.frame<1?1:o._an.frame; o._an.frame=(wf%(SPRITE.player.cols-1))+1; } } else { o._an.frame=0; o._an.timer=0; } } }
   // the upkeep of the picture that update() does on a device running its own game: the walk cycle, the camera, the fog
   try{
-    P.movedThisFrame=Math.hypot(own.rx-ox,own.ry-oy)>0.05; tickAnims(dt);
+    const mvOwn=Math.hypot(own.rx-ox,own.ry-oy)>0.05;
+    if(VS.myMino) VS.myMino._freeWalk=mvOwn; else P._walkRate=(v&&v.self&&v.self.rate)||1;
+    P.movedThisFrame=!VS.myMino&&mvOwn; tickAnims(dt);
     updateCamera(); const cs=1-Math.pow(0.001,dt/1000); camX=lr(camX,camTX,cs); camY=lr(camY,camTY,cs);
     const fs=1-Math.pow(0.004,dt/1000), fa=viewActor(); fogX=lr(fogX,fa.rx-camX,fs); fogY=lr(fogY,fa.ry-camY,fs);
     if(VS.myMino) vsSlotsTick();
   }catch(e){ crashLog('netframe',e&&e.message,e&&e.stack); }
 }
+const NET_SNAP_TILES=2.5, NET_LEAD_TILES=0.9; // his own figure: further than this from the host's place it is put back; this far, eased back
+// A figure's swing, shot, grab or attack, started here when the picture first names it
+function netAct(o,an,d,isE){
+  const a=d.act;
+  if(!a){ if(o._actSig){ o._actSig=null; if(isE){ o.pxOver=null; if(an) an.px=null; } } return; } // (an adventurer's own finished action tidies itself away in the draw)
+  const sig=a.id+'|'+a.n;
+  if(o._actSig!==sig||a.t<(o._actT||0)-0.05){ o._actSig=sig;
+    if(isE) o.pxOver={id:a.id,dir:a.d||null,rev:!!a.rev}; else { o.pxOver=a.id; o.pxOverDir=a.d||null; o.pxOverKeep=true; }
+    an.px={name:a.n,t:a.t,once:true,hold:!!a.h,rate:a.rt||1}; }
+  o._actT=a.t;
+}
+function netSay(msg,dur){ try{ showToast(msg,dur||1800); }catch(e){} }
 // Make this device show what the host says its seat may know
 function netClientApply(v){
-  const C=Net.c; C.view=v; Cmd.me=v.seat;
+  const C=Net.c; C.view=v; C.at=performance.now(); Cmd.me=v.seat;
   if(!vsMode){ _vsSnap={score,tier,totalRuns,runs,gold,highScore}; vsMode=true; }
   if(!VS||!VS.client){ VS={client:true,auto:false,history:[],teams:[{name:'',m:[]},{name:'',m:[]}]}; vsOwnState(VS); }
   for(const st of v.seats){ const t=VS.teams[st.team], old=t.m[st.place]||{gold:0,perks:{},abil:{},caps:0,escapes:0,rescues:0};
@@ -4238,7 +4310,8 @@ function netClientApply(v){
     _rand=mulberry32(v.deal.seed); pendingPerks=Object.assign({},v.deal.perks); pendingLoadout=[]; pendingContracts=[]; runContracts=[];
     try{ document.getElementById('ov').style.display='none'; }catch(e){}
     initGame(); _rand=Math.random;
-    C.deal={seed:v.deal.seed,round:v.round}; C.grid0=grid.map(row=>row.join('')); C.figs={}; C.cutN=-1;
+    C.deal={seed:v.deal.seed,round:v.round}; C.grid0=grid.map(row=>row.join('')); C.figs={}; C.cutN=-1; C.was={};
+    netSay('ROUND '+v.round+' OF '+v.rounds+': '+(v.side==='adv'?'YOU ARE THE ADVENTURERS. FIND THE EXIT':'YOU ARE THE MINOTAURS. CATCH THEM'),3200);
     items=[]; powerupItems=[]; traps=[]; projectiles.length=0; enemies=[]; players=[P]; ME=P; VS.myMino=null;
     VS.over=false; VS.pings=[]; VS.notes=[]; VS.dots=[]; VS.cells=[]; VS.watch=null; VS.keyBot=null; VS.keyAt=null; VS.shrinks=0; VS.cryAt=0; VS._headSaid=0; VS.exitDist=null; VS.minoKnows=false;
     mpHooks=null;
@@ -4254,31 +4327,55 @@ function netClientApply(v){
   if(v.exit){ EXIT.r=v.exit.r; EXIT.c=v.exit.c; } else if(v.side==='mino'){ EXIT.r=-99; EXIT.c=-99; } // a Minotaur's device is never told where it is
   VS.pings=(v.pings||[]).map(q=>({r:q.r,c:q.c,until:VS.t+400}));
   // ── the figures ──
-  const place=(o,d)=>{ o.r=d.r; o.c=d.c; o._nx=d.x; o._ny=d.y; if(o._seen!==C.n-1&&o._seen!==C.n){ o.rx=d.x; o.ry=d.y; } o._seen=C.n; if(d.dir){ o.dir8=d.dir; o.dir=String(d.dir).split('-')[0]; } };
+  const place=(o,d,own)=>{ o._nx=d.x; o._ny=d.y; const fresh=(o._seenAt||0)<C.at-400; o._seenAt=C.at; // not in the last few pictures: he appears where he is, he does not glide in from where he was last seen
+    if(fresh){ o.rx=d.x; o.ry=d.y; }
+    if(!own||fresh||performance.now()-(C.movedAt||0)>250){ o.r=d.r; o.c=d.c; if(d.dir){ o.dir8=d.dir; o.dir=String(d.dir).split('-')[0]; } } }; // (while he steers his own figure, its square and facing are his own device's)
   const advFig=(d,own)=>{ let o=own||C.figs[d.seat];
     if(!o){ o=newPlayer(d.r||0,d.c||0,d.hp||1,{}); o.input={x:0,y:0}; C.figs[d.seat]=o; }
+    if(!own&&!o._an) o._an={frame:0,timer:0};
+    if(!own&&d.wpn!==(o.activeWeapon&&o.activeWeapon.type)) o.activeWeapon=d.wpn?{r:-1,c:-1,type:d.wpn,def:WEAPONS[d.wpn]}:null; // what he is seen to hold
+    netAct(o,own?anim.player:o._an,d,false);
     o.bot=false; o.name=d.name; o.vs=cmdMember(d.seat); o.hp=d.hp; o.alive=d.alive; o.out=d.out; o.escaped=d.escaped; o.lost=d.lost; o.captive=d.captive; o.hasExitKey=d.hasKey;
-    if(typeof d.r==='number') place(o,d); return o; };
-  const minoFig=d=>{ let o=C.figs[d.seat];
+    if(typeof d.r==='number') place(o,d,!!own); return o; };
+  const minoFig=(d,own)=>{ let o=C.figs[d.seat];
     if(!o||o.variant!==d.kind){ o=makeEnemy(d.r,d.c,d.kind); o.rx=d.x; o.ry=d.y; C.figs[d.seat]=o; }
-    o.vs=cmdMember(d.seat); o.alive=d.alive; o.stunned=d.stunned; o.moving=false; place(o,d); return o; };
+    if(!o.anim) o.anim={frame:0,timer:0};
+    netAct(o,o.anim,d,true); o.state=d.ch?'CHARGING':'HUNT';
+    o.vs=cmdMember(d.seat); o.alive=d.alive; o.stunned=d.stunned; place(o,d,own); return o; };
   if(v.side==='adv'){
     const mine=advFig(v.self,P); ME=mine; mine.stam=v.self.stam; mine.perks=v.self.perks||mine.perks;
     if(v.self.weapons){ mine.weapons=v.self.weapons.map(w=>({r:-1,c:-1,type:w.type,def:WEAPONS[w.type],_shotsLeft:w.left,_reloadTimer:w.reload})); mine.hotbar=v.self.bar.map(i=>i>=0?mine.weapons[i]:null); mine.activeWeapon=v.self.active>=0?mine.weapons[v.self.active]:null; }
     mine._hold=v.self.hold||null; mine._seeMs=v.self.glass?1:0;
+    { const hk=mine._hold&&mine._hold.kind; digging=hk==='dig'; defusing=hk==='defuse'; hidingMine=hk==='hide'; } // his crouch or his pickaxe swing, as on a device running its own game
     players=[mine].concat(v.mates.map(d=>advFig(d)).filter(o=>typeof o._nx==='number'&&!o.captive&&!o.lost&&!o.escaped));
-    enemies=v.foes.map(minoFig); VS.myMino=null;
+    enemies=v.foes.map(d=>minoFig(d)); VS.myMino=null;
     P=mine;
     const sig=(v.self.weapons||[]).map(w=>w.type+(w.left||'')).join()+'|'+v.self.active+'|'+v.self.bar+'|'+v.self.hp; if(C.hud!==sig){ C.hud=sig; try{ updateHUD(); updateHealthHUD(); }catch(e){} }
   } else {
-    const mineE=minoFig(v.self); mineE._human=true; mineE._weary=v.self.weary; mineE.abil=v.self.abil||{}; mineE._mineAim=!!v.self.mineAim; mineE._stoneUntil=v.self.stone?VS.t+1000:0; mineE._mineReady=VS.t+(v.self.mineReady||0);
-    enemies=[mineE].concat(v.mates.map(minoFig)); VS.myMino=mineE;
+    const mineE=minoFig(v.self,true); mineE._human=true; mineE._weary=v.self.weary; mineE.abil=v.self.abil||{}; mineE._mineAim=!!v.self.mineAim; mineE._stoneUntil=v.self.stone?VS.t+1000:0; mineE._mineReady=VS.t+(v.self.mineReady||0);
+    enemies=[mineE].concat(v.mates.map(d=>minoFig(d))); VS.myMino=mineE;
     players=v.foes.map(d=>advFig(d));
-    if(ME&&ME.ghost){ ME.r=mineE.r; ME.c=mineE.c; ME._nx=mineE._nx; ME._ny=mineE._ny; ME.rx=mineE.rx; ME.ry=mineE.ry; }
+    if(ME&&ME.ghost){ ME.r=mineE.r; ME.c=mineE.c; ME.rx=mineE.rx; ME.ry=mineE.ry; }
   }
   if(C.fresh){ C.fresh=false; C.hud=''; try{ updateRosterDisplay(); updateHUD(); updateCamera(); camX=camTX; camY=camTY; }catch(e){} }
+  // ── trap rooms: their doors, plates, blades and pits as the host has them ──
+  exitLocked=!!v.lock; _trapLockMs=v.tlock||0;
+  for(const q of (v.rooms||[])){ const t=trapRooms[q.i]; if(!t) continue;
+    try{ Object.assign(t,JSON.parse(q.j,(key,val)=>(val&&typeof val==='object'&&typeof val.$seat==='number')?(val.$seat===v.seat?(VS.myMino||P):(C.figs[val.$seat]||null)):val)); }catch(e){} }
+  // ── what he hears and is told ──
+  for(const e of (v.ev||[])){ if(e.id<=(C.ev||0)) continue; C.ev=e.id;
+    if(e.k==='s'){ try{ playSoundAt(e.n,e.v,e.p,e.r,e.c,e.d,e.b); }catch(x){} } else if(e.k==='t') netSay(e.m,e.d); }
+  { const w=C.was||(C.was={}), s0=v.self||{};
+    if(w.t!==undefined&&w.t<v.head&&v.t>=v.head) netSay(v.side==='mino'?'GO. HUNT THEM':'THE MINOTAURS ARE LOOSE',1600);
+    if(w.key===false&&v.key) netSay(v.side==='mino'?'🗝️ THEY HAVE THE KEY. THE EXIT IS OPEN':'🗝️ '+(s0.hasKey?'YOU HAVE':'YOUR TEAM HAS')+' THE KEY. THE EXIT IS OPEN',2600);
+    if(w.exit===false&&v.exit) netSay('🚪 YOUR TEAM HAS FOUND THE EXIT',2200);
+    if(w.cap===false&&s0.captive) netSay('⛓️ YOU ARE CAUGHT. A TEAMMATE CAN FREE YOU',2600);
+    if(w.cap===true&&!s0.captive&&s0.alive&&!s0.lost) netSay('YOU ARE FREE',1800);
+    if(typeof w.hp==='number'&&s0.hp<w.hp&&!s0.captive){ try{ flashHit(); shk=Math.max(shk,10); }catch(x){} }
+    w.t=v.t; w.key=!!v.key; w.exit=!!v.exit; w.cap=!!s0.captive; w.hp=s0.hp; }
   // ── loose things ──
   items=[]; powerupItems=[];
+
   for(const it of (v.items||[])){ if(it.pu) powerupItems.push({r:it.r,c:it.c,type:it.type}); else items.push(it.type==='gold'?{r:it.r,c:it.c,type:'gold',amount:it.amount}:{r:it.r,c:it.c,type:it.type,def:it.type==='exitkey'?EXIT_KEY_DEF:WEAPONS[it.type]}); }
   traps=(v.traps||[]).map(t=>({r:t.r,c:t.c,owner:t.owner,hidden:t.hidden,def:WEAPONS.mine}));
   projectiles.length=0; for(const q of (v.shots||[])) projectiles.push({x:q.x,y:q.y,ox:q.x,oy:q.y,angle:q.a,speed:0,owner:q.o,def:WEAPONS[q.w]||WEAPONS.bow,rangeMult:1});
@@ -7130,6 +7227,7 @@ function getListenerPos(){
 // maxDist: audible radius in tiles (default 20).
 // basePitch: base playbackRate before pitchVar variance (1.0 = normal; 0.62 = heavy minotaur thud).
 function playSoundAt(name,vol,pitchVar,srcR,srcC,maxDist=20,basePitch=1.0){
+  if(Net.role==='host'&&vsMode&&phase==='PLAY') netEvent({k:'s',n:name,v:vol,p:pitchVar||0,r:srcR,c:srcC,d:maxDist,b:basePitch}); // a joined device near enough hears it too
   if(!audioCtx||!sounds[name]) return;
   try{
     const L=getListenerPos();
@@ -13133,7 +13231,7 @@ function showToastHead(kind,msg,dur=1400){
   _toastOn(t,dur);
 }
 function showToast(msg,dur=1400){
-  if(Cmd.quiet) return; // something another seat did: not said on this screen
+  if(Cmd.quiet){ if(Net.role==='host'&&Cmd.seat>=0&&Cmd.seat!==Cmd.me) netEvent({k:'t',seat:Cmd.seat,m:String(msg),d:dur}); return; } // something another seat did: not said on this screen (said on his, if he is on another device)
   const t=document.getElementById('toast');
   t.textContent=msg;
   _toastOn(t,dur);
@@ -14691,7 +14789,7 @@ function othersTick(dt){
     P.movedThisFrame=false;
     try{ movePlayer(dt); }catch(e){ crashLog('other',e&&e.message,e&&e.stack); }
     if(P!==pl){ usePlayer(pl); }
-    if(!pl.bot){ const q=Cmd.quiet; Cmd.quiet=true; try{ otherHoldTick(dt); }catch(e){ crashLog('hold',e&&e.message,e&&e.stack); } finally { Cmd.quiet=q; } } // a person in another seat: his held actions
+    if(!pl.bot){ const q=Cmd.quiet, qs=Cmd.seat; Cmd.quiet=true; Cmd.seat=cmdSeatOf(pl.vs); try{ otherHoldTick(dt); }catch(e){ crashLog('hold',e&&e.message,e&&e.stack); } finally { Cmd.quiet=q; Cmd.seat=qs; } } // a person in another seat: his held actions
     const a=anim.player; // a plain walk cycle (the sheet actions belong to the one on this screen)
     if(pl.movedThisFrame){ a.timer+=dt; if(a.timer>=ANIM_FRAME_MS){ a.timer=0; const wf=a.frame<1?1:a.frame; a.frame=(wf%(SPRITE.player.cols-1))+1; } pxTick(a,true,dt,1); }
     else { a.frame=0; a.timer=0; pxTick(a,false,dt,1); }
@@ -16474,6 +16572,13 @@ function drawProjectiles(){
 
 // The other adventurers, drawn in the world (under the fog) when the floor they stand on is in sight
 function drawOthers(){
+  if(VS&&VS.client){ // a joined device: whoever the host's picture holds is to be seen, each with his own walk and swing
+    const back=P, ba=anim.player;
+    for(const pl of players){ if(pl===back||pl===ME||!playerIn(pl)||!pl._an) continue;
+      if(VS.myMino?false:!losSeesBody(pl.rx,pl.ry,T*0.4)) continue;
+      P=pl; anim.player=pl._an; try{ drawPlayer(); }catch(e){} }
+    P=back; anim.player=ba; return;
+  }
   const back=P;
   for(const pl of players){
     if(pl===back||!playerIn(pl)) continue;

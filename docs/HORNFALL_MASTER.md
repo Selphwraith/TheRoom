@@ -508,7 +508,7 @@ enemies) · Aegis rare (30%/run): +1 HP + haste ✅.
 | Hunter exit never found | `HUNT_EXIT.FINDS` | ✅ tests/hunter_balance.test.js |
 | Weapon sounds by kind | `weaponFireSound`, `weaponSwingSound`, `crossbow_fire`, `knife_swing` | ✅ tests/weapon_sounds.test.js; not heard by me |
 | Bundled fonts | `fonts/`, the `@font-face` rules in `labyrinth.html`, `scripts/build-www.js` | ✅ tests/fonts.test.js; checked in a browser with no outside request |
-| Snapshots and the net (online groundwork, R3) | `Net`, `netHost`, `netJoin`, `netLeave`, `netIn`, `netTick`, `netSnapshot`, `netClientApply`, `netClientFrame`, `netClientCmd`, `netDrop`, `NET_PROTO`, `VS.deal`, `VS.grid0`, `mem.shopGold` | ✅ tests/net.test.js over tests/netloop.js; three linked browser pages looked at |
+| Snapshots and the net (online groundwork, R3) | `Net`, `netHost`, `netJoin`, `netLeave`, `netIn`, `netTick`, `netSnapshot`, `netClientApply`, `netClientFrame`, `netClientCmd`, `netDrop`, `NET_PROTO`, `VS.deal`, `VS.grid0`, `mem.shopGold` | ✅ tests/net.test.js over tests/netloop.js (R3 and R3b: `netEvent`, `netRoomPack`, `netAct`, `netSay`, `Cmd.seat`, `NET_SNAP_TILES`, `NET_LEAD_TILES`); three linked browser pages looked at |
 | Check of 20 Dec 2026: arrow hit area, blade reach | `projEnemyAt`, `bodyDist`, `nearestEnemy` | ✅ tests/audit_dec20.test.js |
 | Seats, SIDES and views (online groundwork, R2) | `vsStart({seats,names,sides})`, `vsMe`, `vsMyTeam`, `vsSeats`, `seatTake`, `seatLeave`, `vsAdvTeamOf`, `vsSidesDefault`, `vsViewFor`, `vsAdvSees`, `VS.notes`, `mem.ready` | ✅ tests/seats.test.js; the title menu's versus run in a real browser |
 | DEVOURED screen: its buttons, the fade, the music | `btnDeathAch`, `btnDeathLb`, `silenceRunSounds(cut, fadeSec)`, `DEATH_FADE_S`, `deathMusic` | ✅ tests/devoured.test.js; buttons tapped and clicked in a real browser; the sound not heard by a person yet |
@@ -3226,7 +3226,7 @@ Finding eight people at once is hard for a small game. Because bots fill every s
 | R1b | An adventurer in another seat: fire, interact, the held actions (dig, defuse, hide, open), the backpack. **Built 20 Dec 2026** (see "As built: step R1b") | Fable |
 | R2 | Seats and controllers; team views; the merchant for any seat; the SIDES setting. **Built 20 Dec 2026** (see "As built: step R2") | Fable |
 | R3 | Snapshots, plus the loopback `Net` and a test of two games agreeing through a bad connection. **Built 20 Dec 2026** (see "As built: step R3") | Fable |
-| R3b | What a joined device does not show yet: trap rooms' moving parts, sounds, other figures' walk and attack motions, toasts, moving its own figure at once | Fable |
+| R3b | What a joined device did not show: trap rooms' moving parts, sounds, other figures' walk and attack motions, toasts, moving its own figure at once. **Built 20 Dec 2026** (see "As built: step R3b") | Fable |
 | R4 | The relay and room codes; one human a side; drop-out to a bot | Fable |
 | R5 | The seat board lobby (co-op, pack, versus, any mix up to eight people), ready check, spectating a teammate, quick pings | Fable |
 
@@ -3314,7 +3314,19 @@ Tests: `tests/net.test.js` (9), run over `tests/netloop.js`, a pretend network t
 - **Whose seat.** The host stamps every record with the sender's own seat, whatever seat it names (the gap noted in the check below is closed).
 - **Leaving.** `bye`, or eight seconds of silence (`NET_LOST_MS`): a bot has the seat (`netDrop`, `seatLeave`). Leaving a match as a joined device restores this device's own game (`netLeave`).
 - **Tests that named mazes by seed** (`vs_rooms`, one each in `versus` and `bot_tools`) were moved to seeds that fit the new dealing; the rules they check did not change.
-- **Not built (R3b and later), said plainly:** a joined device does not yet show trap rooms' moving parts (doors, plates, blades, pits), hear any sound from the host's maze, see other figures' walk, attack or stun motions, or get the host's toasts; its own figure moves when the next picture arrives, not at once (no prediction), so it will feel a little behind on a slow line. A whole maze's layout can be worked out from the seed by someone who alters his copy of the game (the host is trusted among friends; a server is the cure). The seat board screen and HOST and JOIN buttons are step R5, the relay step R4.
+- **Left for step R3b, and built there (below):** trap rooms' moving parts, sounds, other figures' motions, toasts, and moving his own figure at once.
+- **Still true:** a whole maze's layout can be worked out from the seed by someone who alters his copy of the game (the host is trusted among friends; a server is the cure). The seat board screen and HOST and JOIN buttons are step R5, the relay step R4.
+
+#### As built: step R3b, what a joined screen shows and hears (branch `joined-screen-r3b`, 20 Dec 2026)
+
+Tests: six more in `tests/net.test.js` (15 in all). Three linked browser pages were run again: the joined adventurer's page showed the key in its room, the host's adventurer beside her and the round's words.
+
+- **Trap rooms.** A room's moving parts (`doors`, `objs`, `st`, `entered`, `cleared`, `sprung`, `hurt`, `vsKey`) are plain data, so they are sent as text (`netRoomPack`): the rooms within 12 squares of him in every other picture, and one of the others in turn every eighth, so a lost picture is made good within a few seconds. A figure inside a room's state (the one who fell in a pit) is named by seat and becomes that figure on the joined device. The exit's seal (`exitLocked`) and a pit's hold (`_trapLockMs`) are sent too. The room's kind and shape come from the seed, as before.
+- **Sounds.** On the host, every `playSoundAt` in a versus round is also kept as an event (`netEvent`, the last 80). Each picture carries the events he has not said he has, and only those within the sound's own reach of his figure (so a far off bang tells him nothing). His device plays them through its own `playSoundAt`, so loudness and side are worked out from where he stands. Each is heard once, over a line that loses messages (his messages say the last one he has, `ev`).
+- **Words.** What his own actions say (OUT OF RANGE, WALL BROKEN, the pickaxe's rest and so on) was dropped while the host carried out his record (`Cmd.quiet`); it is now sent to his seat as an event (`Cmd.seat`) and shown by his own `showToast`. The round's words are made on his device from the pictures (`netClientApply`): the round and his side, the end of the head start, the key taken, the exit found, caught and freed. A lost hit point flashes and shakes his screen.
+- **Other figures.** A figure in the view now carries the action it is in the middle of (`act`: sheet, row, time, rate, facing; a Minotaur's charge as `ch`) and what an adventurer holds (`wpn`). The joined device starts that action when a picture first names it (`netAct`), walks each figure's legs while it glides (its own `_an` for an adventurer, `tickAnims` for a Minotaur), and draws the other adventurers each with his own motion (`drawOthers`, the joined branch). His own crouch over a mine and his pickaxe swing come from his held action.
+- **His own figure moves at once.** `netClientFrame` steps his adventurer with the same speed and the same walls as `movePlayer` (and his Minotaur as `minoFreeMove` does, not before the head start ends), using the speed the host last gave (`self.rate`). Where the host has him is the truth: more than 2.5 squares off he is put there, more than 0.9 off he is eased there while he walks, and when he stands he settles on it. Tested with a fifth of a second of delay: he moves within four frames of the key, stops at a wall on his own screen, and ends within two pixels of the host.
+- **Not built, said plainly.** No bars for a held action on a joined screen (the crouch and swing show, the filling bar does not). Sounds that are not placed in the maze (`playSound`: a few of the host's own interface sounds and the round's music changes) are not sent; the danger music does not follow the host's. A Minotaur's sound dots and the adventurers' explored map memory are made on the joined device from what it sees, not sent. Steps of walking figures are heard only where the host makes them as placed sounds. None of this has been played by two people on two real devices over the internet: that needs step R4.
 
 #### Check of 20 Dec 2026 (bugs and balance, branch `audit-dec20`)
 
@@ -4266,7 +4278,10 @@ Needs: Node 22 or higher (Alex had 22.20.0), Git, Android Studio with the "Andro
 
 Until step 9 is done the phone app shows the Android status bar and the navigation buttons around the game.
 
-##### Two devices in step (20 Dec 2026)
+##### A joined screen shows and hears the match (20 Dec 2026)
+- Groundwork, step R3b: a joined device now shows trap rooms working (doors, plates, pits), hears the sounds near its player, reads what its own actions say, sees other figures walk and swing, and moves its own figure the moment a key is pressed. Still no button reaches online play, and nobody has tried it over the real internet.
+
+#### Two devices in step (20 Dec 2026)
 - Groundwork, step R3: one game can host and others join. A joined game builds the same maze from the host's seed, sends only what its player does, and shows what the host tells its seat. It survives a bad line (lost and late messages). Tested with a pretend network and with three real browser pages. No button reaches it yet, and a joined screen does not yet show trap room parts, sounds or other figures' motions.
 
 #### Bug and balance check (20 Dec 2026)

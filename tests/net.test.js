@@ -127,3 +127,86 @@ test('net: one who says goodbye, or goes silent, is a bot again; one who asks in
   L.host.eval('VS.t=VS_CLOCK_MS+1;'); assert(L.until(() => late.eval('Net.c.seat') >= 0, 600), 'seated at the stop');
   assertEq(L.host.eval('VS.teams[0].m[1].name'), 'Cy');
 });
+
+// ── step R3b: what a joined screen shows and hears ──
+const spy = 'window.__snd=[]; window.__say=[]; var _ps=playSoundAt; playSoundAt=function(n,v,p,r,c,d,b){ window.__snd.push(n+"@"+r+","+c); return _ps(n,v,p,r,c,d,b); }; var _st2=showToast; showToast=function(m,d){ window.__say.push(String(m)); return _st2(m,d); };';
+
+test('net R3b: a trap room\'s doors, plates and pits are as the host has them, near rooms at once and far ones soon', () => {
+  const L = makeMatch(); const c = L.clients.c1; L.run(20); play(L);
+  const n = L.host.eval('trapRooms.length'); assert(n >= 2, 'rooms to compare');
+  L.host.eval('var A=players.find(p=>p.vs===VS.teams[0].m[1]); var R0=trapRooms[0]; A.r=R0.r0-2; A.c=R0.c0; A.rx=tx(A.c); A.ry=ty(A.r); R0.doors[0].open=!R0.doors[0].open; R0.entered=true; R0.sprung=3; R0.st.netMark=41; R0.st.fall={t:900,who:A};');
+  L.run(12);
+  assertEq(c.eval('trapRooms[0].doors[0].open+"/"+trapRooms[0].entered+"/"+trapRooms[0].sprung+"/"+trapRooms[0].st.netMark'), L.host.eval('R0.doors[0].open+"/true/3/41"'), 'the room beside her');
+  assert(c.eval('trapRooms[0].st.fall.who===P'), 'the one in the pit is her own figure on her device');
+  assertEq(c.eval('typeof trapRooms[0].kind'), L.host.eval('typeof trapRooms[0].kind'), 'and the room is still the same kind of room');
+  L.host.eval('var R1=trapRooms[trapRooms.length-1]; R1.st.netMark=77; R1.cleared=true;');
+  assert(L.until(() => c.eval('trapRooms[trapRooms.length-1].st.netMark') === 77, 400), 'a room far from her, within a few seconds');
+  assertEq(c.eval('exitLocked'), L.host.eval('exitLocked'), 'and the exit is sealed for her as for the host');
+  c.eval('window.__d=0; try{ drawAll(); window.__d=1; }catch(e){ window.__d=String(e&&e.stack).slice(0,300); }'); assertEq(c.eval('window.__d'), 1);
+});
+
+test('net R3b: she hears what sounds near her, once, and not what is far off; she is told what her own actions say', () => {
+  const L = makeMatch({ line: { delay: 60, jitter: 60, drop: 0.25, seed: 5 } }); const c = L.clients.c1; L.until(() => c.eval('Net.c.seat') === 1, 600); L.run(40); play(L);
+  L.host.eval('var A=players.find(p=>p.vs===VS.teams[0].m[1]);' + HALL + SET('A', 16, 14) + SET('P', 12, 12) + 'var _hs=0,_hst=showToast; showToast=function(m,d){ if(!Cmd.quiet) _hs++; return _hst(m,d); };'); c.eval(spy); L.run(60);
+  c.eval('window.__snd.length=0; window.__say.length=0;'); L.host.eval('_hs=0;');
+  L.host.eval('playSoundAt("stone_break",0.8,0.05,16,16); playSoundAt("mine_explode",1,0,60,80);');
+  L.host.eval('A.weapons=[{r:-1,c:-1,type:"knife",def:WEAPONS.knife}]; A.hotbar=[A.weapons[0],null,null,null,null]; A.activeWeapon=A.weapons[0];');
+  c.eval('cmd("fire")'); L.run(200);
+  assertEq(c.eval('window.__snd.filter(x=>x==="stone_break@16,16").length'), 1, 'the near one, once, over a line that loses messages');
+  assertEq(c.eval('window.__snd.filter(x=>/mine_explode/.test(x)).length'), 0, 'not the far one');
+  assert(c.eval('window.__say.some(m=>/OUT OF RANGE/.test(m))'), 'her blade found nothing: she is told');
+  assertEq(c.eval('window.__say.filter(m=>/OUT OF RANGE/.test(m)).length'), 1, 'once'); assertEq(L.host.eval('_hs'), 0, 'and the host\'s screen says nothing of it');
+});
+
+test('net R3b: she is told when she is caught and when she is freed, and when the Minotaurs are let loose', () => {
+  const L = makeMatch(); const c = L.clients.c1; L.run(20);
+  L.host.eval('cmd("ready")'); c.eval('cmd("ready")'); L.until(() => c.eval('phase') === 'PLAY', 400); c.eval(spy);
+  L.host.eval('enemies.forEach(e=>{ e.stunned=true; e.stunTimer=9e9; }); VS.t=VS_HEAD_MS-200;'); L.run(40);
+  assert(c.eval('window.__say.some(m=>/MINOTAURS ARE LOOSE/.test(m))'), 'the head start ends');
+  L.host.eval('var A=players.find(p=>p.vs===VS.teams[0].m[1]); A.captive=true;'); L.run(20);
+  assert(c.eval('window.__say.some(m=>/YOU ARE CAUGHT/.test(m))'), 'caught');
+  L.host.eval('A.captive=false;'); L.run(20);
+  assert(c.eval('window.__say.some(m=>/YOU ARE FREE/.test(m))'), 'freed');
+});
+
+test('net R3b: another figure\'s swing and walk are seen: the action it is in, what it holds, and its steps', () => {
+  const L = makeMatch({ join: ['Ann', 'Bob'] }); const a = L.clients.c1, b = L.clients.c2; L.run(30); play(L);
+  L.host.eval('var A=players.find(p=>p.vs===VS.teams[0].m[1]), B=players.find(p=>p.vs===VS.teams[0].m[2]);' + HALL + SET('A', 16, 14) + SET('B', 16, 17) + SET('P', 12, 12) +
+    'A.weapons=[{r:-1,c:-1,type:"bow",def:WEAPONS.bow}]; A.activeWeapon=A.weapons[0]; A.pxOver="player_bow"; A.pxOverDir="right"; A._ctx=A._ctx||PLAYER_CTX.map(x=>x[2]()); A._ctx[1].px={name:"attack",t:0.1,once:true,hold:false,rate:2};');
+  L.run(10);
+  const seen = 'players.find(p=>p.vs===VS.teams[0].m[1])';
+  assertEq(b.eval(seen + '.pxOver+"/"+' + seen + '.pxOverDir+"/"+' + seen + '._an.px.name+"/"+' + seen + '._an.px.rate+"/"+' + seen + '.activeWeapon.type'), 'player_bow/right/attack/2/bow', 'Bob sees Ann mid shot, bow in hand');
+  L.host.eval('A.pxOver=null; A._ctx[1].px=null;'); L.run(10);
+  a.eval('KEYS["s"]=true;'); L.run(12);
+  assert(b.eval(seen + '._an.moving===true'), 'and her legs move while she walks');
+  a.eval('KEYS["s"]=false;'); L.run(40); assert(b.eval(seen + '._an.moving===false'), 'and stop when she stops');
+  b.eval('window.__d=0; try{ drawAll(); window.__d=1; }catch(e){ window.__d=String(e&&e.stack).slice(0,300); }'); assertEq(b.eval('window.__d'), 1);
+});
+
+test('net R3b: on a slow line her own figure moves the moment she presses, stops at a wall, and ends where the host has her', () => {
+  const L = makeMatch({ line: { delay: 220, jitter: 30, drop: 0, seed: 3 } }); const c = L.clients.c1; L.until(() => c.eval('Net.c.seat') === 1, 600); L.run(60); play(L);
+  L.host.eval('var A=players.find(p=>p.vs===VS.teams[0].m[1]);' + HALL + SET('A', 16, 14) + SET('P', 12, 12)); L.run(80);
+  const x0 = c.eval('P.rx');
+  c.eval('KEYS["d"]=true;'); L.run(4);
+  assert(c.eval('P.rx') > x0 + 5, 'four frames on, she has moved on her own screen: ' + (c.eval('P.rx') - x0));
+  assertEq(L.host.eval('A.rx'), L.host.eval('tx(14)'), 'though the host has not heard of it yet');
+  L.run(60); c.eval('KEYS["d"]=false;'); L.run(120);
+  assert(Math.abs(c.eval('P.rx') - L.host.eval('A.rx')) < 2 && Math.abs(c.eval('P.ry') - L.host.eval('A.ry')) < 2, 'stopped: the two agree');
+  // a wall on her own device stops her at once: column 41 is wall beyond the hall
+  L.host.eval('for(let r=10;r<=24;r++) grid[r][41]=WALL; invalidateFloorCache();' + SET('A', 16, 39)); L.run(80);
+  c.eval('KEYS["d"]=true;'); L.run(90);
+  assert(c.eval('P.rx') < c.eval('tx(41)') - c.eval('T*0.3'), 'she does not walk into the wall on her own screen'); c.eval('KEYS["d"]=false;'); L.run(100);
+  assert(Math.abs(c.eval('P.rx') - L.host.eval('A.rx')) < 2, 'and agrees with the host there too');
+});
+
+test('net R3b: a joined Minotaur moves at once too, after the head start and not before', () => {
+  const L = makeMatch({ join: [{ name: 'Bob', seat: 4 }], line: { delay: 200, jitter: 20, drop: 0, seed: 9 } }); const b = L.clients.c1; L.until(() => b.eval('Net.c.seat') === 4, 600); L.run(60);
+  L.host.eval('cmd("ready")'); b.eval('cmd("ready")'); L.until(() => b.eval('phase') === 'PLAY' && L.host.eval('phase') === 'PLAY', 600);
+  L.host.eval('var E=enemies.find(e=>e.vs===VS.teams[1].m[0]);' + HALL + SET('E', 18, 24) + 'players.forEach(p=>{ p.r=2;p.c=2;p.rx=tx(2);p.ry=ty(2); }); VS.t=1000;'); L.run(60);
+  const x0 = b.eval('VS.myMino.rx');
+  b.eval('KEYS["a"]=true;'); L.run(20); assertEq(b.eval('VS.myMino.rx'), x0, 'held for the head start');
+  L.host.eval('VS.t=VS_HEAD_MS+1;'); L.run(40);
+  assert(b.eval('VS.myMino.rx') < x0 - 10, 'then he moves');
+  L.run(40); b.eval('KEYS["a"]=false;'); L.run(120);
+  assert(Math.abs(b.eval('VS.myMino.rx') - L.host.eval('E.rx')) < 2 && Math.abs(b.eval('VS.myMino.ry') - L.host.eval('E.ry')) < 2, 'and ends where the host has him: ' + b.eval('VS.myMino.rx') + ' / ' + L.host.eval('E.rx'));
+});
