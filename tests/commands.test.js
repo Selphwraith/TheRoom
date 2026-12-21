@@ -29,7 +29,7 @@ test('commands: the keys and buttons of this device only make records, and a rec
   // nothing in the handlers calls the old functions past the door
   for (const bad of [/vsWire\('vsBuy_'[^\n]*\bvsBuy\(/, /vsWire\('vsKind_'[^\n]*\bvsPickKind\(/, /last=n; vsMinoAct\(/, /if\(s\) vsMinoAct\(/, /if\(w\)\{P\.activeWeapon=w;updateHUD\(\);\}/, /if\(hit\(1\)\)\{ cancelDefuse/])
     assert(!bad.test(HTML), 'a handler still goes round the door: ' + bad);
-  assert(/function playerFire\(aimAng\)\{ cmd\('fire'/.test(HTML) && /function playerInteract\(\)\{ cmd\('interact'\); \}/.test(HTML), 'fire and interact are the door');
+  assert(/function playerFire\(aimAng\)\{ if\(vsWatching\(\)\)\{ cmd\('watch'\); return; \} cmd\('fire'/.test(HTML) && /function playerInteract\(\)\{ cmd\('interact'\); \}/.test(HTML), 'fire and interact are the door');
 });
 
 test('commands: an unknown type, a seat nobody holds, or rubbish is refused and changes nothing', () => {
