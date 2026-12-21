@@ -189,6 +189,25 @@ test('net: one who says goodbye, or goes silent, is a bot again; one who asks in
   assertEq(L.host.eval('VS.teams[0].m[1].name'), 'CY');
 });
 
+test('net: a hidden page keeps its seat for a minute, stands still meanwhile, and is dropped after that only if it stays quiet (Alex, 21 Dec 2026)', () => {
+  const L = makeMatch({ join: ['Ann'] }); const c = L.clients.c1; L.run(20); play(L);
+  L.host.eval('var A=players.find(p=>p.vs===VS.teams[0].m[1]);' + HALL + SET('A', 16, 14) + SET('P', 12, 12)); L.run(40);
+  c.eval('KEYS["d"]=true;'); L.run(20); assert(L.host.eval('A.input.x') === 1, 'she is walking east');
+  c.eval('document.hidden=true; document.dispatch("visibilitychange",{});'); L.hidden = { c1: true }; L.run(30);
+  assertEq(c.eval('KEYS["d"]'), false, 'her keys are let go'); assertEq(L.host.eval('A.input.x'), 0, 'and the host has her standing still');
+  const x0 = L.host.eval('A.rx'); L.run(Math.ceil(20000 / 16));
+  assertEq(L.host.eval('Object.keys(Net.conns).length'), 1, 'twenty seconds hidden: still in her seat (the timer keeps the heartbeat going)');
+  assertEq(L.host.eval('playerIn(A)'), true); assert(Math.abs(L.host.eval('A.rx') - x0) < 2, 'and has not moved');
+  // she is back: the stick is believed again at once
+  c.eval('document.hidden=false; document.dispatch("visibilitychange",{});'); L.hidden = {}; L.run(10); c.eval('KEYS["d"]=true;'); L.run(30);
+  assert(L.host.eval('A.rx') > x0 + 5, 'walking again');
+  // the line goes dead while hidden: she is let go after a minute, not at 8 seconds
+  c.eval('KEYS["d"]=false;'); L.run(10); c.eval('document.hidden=true; document.dispatch("visibilitychange",{});'); L.hidden = { c1: true }; L.run(30); L.cut.c1 = true;
+  L.run(Math.ceil(30000 / 16)); assertEq(L.host.eval('Object.keys(Net.conns).length'), 1, 'thirty seconds of nothing from a hidden page: still held');
+  L.run(Math.ceil(35000 / 16)); assertEq(L.host.eval('Object.keys(Net.conns).length'), 0, 'a minute: gone');
+  assertEq(L.host.eval('A.left'), true);
+});
+
 // ── step R3b: what a joined screen shows and hears ──
 const spy = 'window.__snd=[]; window.__say=[]; var _ps=playSoundAt; playSoundAt=function(n,v,p,r,c,d,b){ window.__snd.push(n+"@"+r+","+c); return _ps(n,v,p,r,c,d,b); }; var _st2=showToast; showToast=function(m,d){ window.__say.push(String(m)); return _st2(m,d); };';
 

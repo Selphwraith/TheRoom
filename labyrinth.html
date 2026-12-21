@@ -4382,7 +4382,7 @@ function vsViewFor(seat){
 // a phone hosting and a PC joined, his own figure was pulled back to where the phone's pixels said he stood)
 function netHosting(){ return Net.role==='host'&&Object.keys(Net.conns).length>0; } // someone else is in my match
 function netU(px){ return Math.round(px/T*1000)/1000; }
-const NET_PROTO=2, NET_SNAP_MS=66, NET_RESEND_MS=250, NET_HB_MS=250, NET_LOST_MS=8000;
+const NET_PROTO=2, NET_SNAP_MS=66, NET_RESEND_MS=250, NET_HB_MS=250, NET_LOST_MS=8000, NET_HIDDEN_MS=60000;
 const Net={role:null,out:[],conns:{},c:null,gridVer:1,cutsAt:0,cuts:[],ev:[],evId:0};
 function netReset(){ if(Net.role==='client'){ digging=false; defusing=false; hidingMine=false; } Net.role=null; Net.out=[]; Net.conns={}; Net.c=null; Net.ev=[]; Net.evId=0; Net.banned={}; }
 // Something to be heard or read on joined devices: kept a short while, sent until each says it has it
@@ -4415,7 +4415,7 @@ function netDrop(from){ const k=Net.conns[from]; if(!k) return false; delete Net
 function netHostIn(from,m){
   if(m.t==='hello'){ netHostHello(from,m); return; }
   const k=Net.conns[from]; if(!k){ if(m.t!=='bye') netSend(from,{t:'no',why:(Net.banned&&Net.banned[from])?'kicked':'gone'}); return; } // one I no longer hold a seat for: told so, and he asks again
-  k.seen=performance.now();
+  k.seen=performance.now(); k.hid=m.hid?1:0; // (a hidden page says so: a browser stops its frames, and it gets longer before it is let go)
   if(m.t==='bye'){ netDrop(from); return; }
   if(typeof m.mv==='number') k.mv=m.mv; // which maze he has built
   if(typeof m.ev==='number'&&m.ev>k.ev) k.ev=m.ev; // the last sound or word he has had
@@ -4470,7 +4470,7 @@ function netSnapshot(seat){
 function netHostTick(now){
   for(const id of Object.keys(Net.conns)){
     const k=Net.conns[id];
-    if(now-k.seen>NET_LOST_MS){ netDrop(id); continue; } // not heard from: a bot has his seat
+    if(now-k.seen>(k.hid?NET_HIDDEN_MS:NET_LOST_MS)){ netDrop(id); continue; } // not heard from: a bot has his seat
     if(now-k.at<NET_SNAP_MS) continue;
     k.at=now;
     const v=netSnapshot(k.seat); if(!v) continue;
@@ -4511,14 +4511,30 @@ function netClientTick(now){
   const C=Net.c; if(!C) return;
   if(C.seat<0){ if(now-C.helloAt>(C.refused==='round'?1500:NET_RESEND_MS*2)&&C.refused!=='version'&&C.refused!=='full') netClientHello(); return; }
   if(C.un.length&&now-C.sentAt>=(C.un[C.un.length-1].seq>(C.sent||0)?0:NET_RESEND_MS)){ // new ones at once, old ones again after a wait
-    C.sentAt=now; for(const u of C.un){ u.n=(u.n||0)+1; u.t=now; netSend('host',{t:'cmd',seq:u.seq,c:u.c,mv:C.deal?C.deal.seed:-1,ev:C.ev||0}); } C.sent=C.un[C.un.length-1].seq;
-  } else if(now-C.hbAt>=NET_HB_MS){ C.hbAt=now; netSend('host',{t:'hb',mv:C.deal?C.deal.seed:-1,ev:C.ev||0}); }
+    C.sentAt=now; for(const u of C.un){ u.n=(u.n||0)+1; u.t=now; netSend('host',{t:'cmd',seq:u.seq,c:u.c,mv:C.deal?C.deal.seed:-1,ev:C.ev||0,hid:netHidden()}); } C.sent=C.un[C.un.length-1].seq;
+  } else if(now-C.hbAt>=NET_HB_MS){ C.hbAt=now; netSend('host',{t:'hb',mv:C.deal?C.deal.seed:-1,ev:C.ev||0,hid:netHidden()}); }
 }
 function netIn(from,data){
   let m=null; try{ m=JSON.parse(data); }catch(e){ return; }
   if(!m||typeof m.t!=='string') return;
   if(Net.role==='host') netHostIn(String(from),m); else if(Net.role==='client') netClientIn(m);
 }
+// A page the browser has hidden (another tab, a minimised window, the phone's app in the background) runs no frames, and the
+// frame loop carries netTick: it would go quiet and be dropped at 8 s. So it says it is hidden, stands still, and a timer
+// keeps its heartbeat going; the host gives it a minute (Alex, 21 Dec 2026).
+function netHidden(){ try{ return document.hidden?1:0; }catch(e){ return 0; } }
+function netKeepAlive(){ try{ const C=Net.c; if(Net.role!=='client'||!C||C.seat<0||!document.hidden) return; const now=performance.now(); netClientTick(now); sockTick(now); }catch(e){} }
+try{
+  setInterval(netKeepAlive,1000);
+  document.addEventListener('visibilitychange',()=>{ try{
+    const C=Net.c; if(Net.role!=='client'||!C||C.seat<0) return;
+    if(document.hidden){ // his keys and stick are not heard while hidden: he stands still, and a key let go meanwhile cannot leave him walking
+      for(const k of Object.keys(KEYS)) KEYS[k]=false; try{ JOY.active=false; JOY.dx=0; JOY.dy=0; }catch(e){}
+      cmd('move',{x:0,y:0,run:false}); C.stick='0,0,false';
+    }
+    const now=performance.now(); netClientTick(now); sockTick(now);
+  }catch(e){} });
+}catch(e){}
 function netTick(){ const now=performance.now(); if(Net.role==='host') netHostTick(now); else if(Net.role==='client') netClientTick(now); sockTick(now); vsPingUi(); }
 // This device's stick while joined: read here, because its own game does not run (the same keys as movePlayer reads)
 function netClientFrame(dt){
