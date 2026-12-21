@@ -196,10 +196,15 @@ canvas{display:block}
 #diagPanel h3{margin:0;color:var(--gold);font-size:14px;letter-spacing:4px;text-align:center;font-family:'Cinzel',serif;}
 #diagText{margin:0;overflow:auto;flex:1;min-height:120px;max-height:64vh;font-size:9px;line-height:1.5;color:#d8cfa8;white-space:pre-wrap;word-break:break-word;user-select:text;-webkit-user-select:text;background:rgba(255,255,255,.04);padding:8px;border-radius:4px;}
 #diagBtns{display:flex;gap:8px;justify-content:center;}
-#backupOv{position:fixed;inset:0;z-index:2050;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.9);overflow-y:auto;touch-action:pan-y;}
-#backupPanel{background:#14100a;border:2px solid var(--gold);border-radius:8px;padding:14px 16px 12px;display:flex;flex-direction:column;gap:8px;width:min(94vw,440px);max-height:94vh;overflow-y:auto;touch-action:pan-y;box-shadow:0 0 40px rgba(201,168,76,.25);}
-#backupPanel h3{margin:0;color:var(--gold);font-size:14px;letter-spacing:4px;text-align:center;font-family:'Cinzel',serif;}
+#onlineOv,#backupOv{position:fixed;inset:0;z-index:2050;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.9);overflow-y:auto;touch-action:pan-y;}
+#backupPanel,#onlinePanel{background:#14100a;border:2px solid var(--gold);border-radius:8px;padding:14px 16px 12px;display:flex;flex-direction:column;gap:8px;width:min(94vw,440px);max-height:94vh;overflow-y:auto;touch-action:pan-y;box-shadow:0 0 40px rgba(201,168,76,.25);}
+#backupPanel h3,#onlinePanel h3{margin:0;color:var(--gold);font-size:14px;letter-spacing:4px;text-align:center;font-family:'Cinzel',serif;}
 #bkText{width:100%;box-sizing:border-box;height:64px;background:rgba(255,255,255,.05);border:1px solid rgba(201,168,76,.35);border-radius:4px;color:#d8cfa8;font-size:10px;padding:6px;resize:none;user-select:text;-webkit-user-select:text;}
+#onlinePanel input{user-select:text;-webkit-user-select:text;text-transform:uppercase;}
+#onStatus{min-height:14px;font-size:10px;letter-spacing:1px;line-height:1.5;color:#e8dcc0;text-align:center;}
+#pingBtn{position:absolute;top:6px;right:6px;z-index:30;width:36px;height:36px;border-radius:50%;background:rgba(8,6,3,.72);border:1px solid rgba(201,168,76,.6);color:#e8dcc0;font-size:15px;line-height:1;display:none;padding:0;cursor:pointer;}
+#pingMenu{position:absolute;top:46px;right:6px;z-index:30;display:none;flex-direction:column;gap:4px;align-items:flex-end;}
+#pingMenu button{padding:7px 10px;background:rgba(8,6,3,.85);border:1px solid rgba(201,168,76,.6);color:#e8dcc0;font-family:'Cinzel',serif;font-size:9px;letter-spacing:1px;border-radius:3px;cursor:pointer;white-space:nowrap;}
 #bkStatus{min-height:14px;font-size:10px;letter-spacing:1px;line-height:1.5;color:#e8dcc0;text-align:center;}
 #bkConfirm{display:none;flex-direction:column;gap:8px;border:1px solid #c0503c;border-radius:6px;padding:10px;}
 #bkConfirm div{font-size:10px;letter-spacing:1px;line-height:1.6;color:#e8dcc0;}
@@ -585,7 +590,7 @@ canvas{display:block}
 /* the title, status bar and map centre in the space ABOVE the thumb controls */
 html.pc #hdr,html.pc #statusbar,html.pc #rmRow,html.pc #weaponHUD,html.pc #powerupBar,html.pc #menuBtn,
 html.pc #tutBar,html.pc #toast,html.pc #stunWrap,html.pc #hideWrap,html.pc #defuseWrap,html.pc #digWrap,html.pc #achPopup,
-html.pc #ov,html.pc #shopOv,html.pc #achOv,html.pc #profileOv,html.pc #lbOv,html.pc #levelUpOv,html.pc #pausePanel,html.pc #settingsPanel,html.pc #diagPanel{zoom:var(--pcz);}
+html.pc #ov,html.pc #onlinePanel,html.pc #shopOv,html.pc #achOv,html.pc #profileOv,html.pc #lbOv,html.pc #levelUpOv,html.pc #pausePanel,html.pc #settingsPanel,html.pc #diagPanel{zoom:var(--pcz);}
 html.pc #settingsPanel{max-height:calc(94vh/var(--pcz));}
 html.pc #ov{justify-content:safe center;overflow-y:auto;}
 html.uiS body{padding-bottom:var(--ctl);}
@@ -596,7 +601,7 @@ html.uiS #statusbar,html.uiS #rmRow{zoom:min(var(--uiz),1.25);}
 html.uiS #hdr{min-height:calc(34px*var(--uiz) + 4px);align-items:center;margin-bottom:2px;}
 html.uiS #tutBar,html.uiS #toast,html.uiS #stunWrap,
 html.uiS #hideWrap,html.uiS #defuseWrap,html.uiS #digWrap,html.uiS #achPopup,
-html.uiS #ov,html.uiS #shopOv,html.uiS #achOv,html.uiS #profileOv,html.uiS #lbOv,
+html.uiS #ov,html.uiS #onlinePanel,html.uiS #shopOv,html.uiS #achOv,html.uiS #profileOv,html.uiS #lbOv,
 html.uiS #levelUpOv,html.uiS #pausePanel,html.uiS #settingsPanel,html.uiS #diagPanel{zoom:var(--uiz);}
 html.uiS #settingsPanel{max-height:calc(94vh/var(--uiz));width:min(calc(94vw/var(--uiz)),440px);}
 html.uiS #toast{white-space:normal;max-width:84%;width:max-content;top:auto;bottom:calc((var(--hbB) + var(--hbS) + 34px)/var(--uiz));}
@@ -725,6 +730,7 @@ html.ls #defuseWrap,html.ls #hideWrap,html.ls #digWrap{min-width:0;width:100%;bo
 <div id="wrap">
   <canvas id="cv"></canvas>
   <canvas id="fogCv"></canvas>
+  <button id="pingBtn" aria-label="Ping your team">📍</button><div id="pingMenu"></div>
   <div id="tutBar"><span id="tutStep"></span><span id="tutText"></span><button id="tutSkip">SKIP</button><button id="tutGo">TAP HERE TO CONTINUE</button></div>
 </div>
 <div id="msgStrip"></div>
@@ -1080,6 +1086,20 @@ html.ls #defuseWrap,html.ls #hideWrap,html.ls #digWrap{min-width:0;width:100%;bo
   </div>
 </div>
 <div id="gpRing"></div>
+<div id="onlineOv">
+  <div id="onlinePanel">
+    <h3>ONLINE · BETA</h3>
+    <div class="setNote">Play with friends over the internet. One of you hosts and gives the others the room code. Empty seats are bots. There is no chat. Your name is shown to the people in your room.</div>
+    <div id="onForm" style="display:flex;flex-direction:column;gap:8px;">
+      <input class="pc-form-input" id="onName" type="text" maxlength="12" placeholder="YOUR NAME" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false">
+      <button class="pauseBtn" id="onHost">HOST A MATCH</button>
+      <input class="pc-form-input" id="onCode" type="text" maxlength="9" placeholder="ROOM CODE: HORN-XXXX" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false">
+      <button class="pauseBtn" id="onJoin">JOIN WITH A CODE</button>
+    </div>
+    <div id="onStatus"></div>
+    <button class="pauseBtn" id="onBack">BACK</button>
+  </div>
+</div>
 <div id="backupOv">
   <div id="backupPanel">
     <h3>💾 SAVE BACKUP</h3>
@@ -3819,7 +3839,7 @@ function viewActor(){
 // Seats: in versus, team * 4 + place (this device is seat 0). Outside versus there is one seat, 0.
 // Types: move {x,y,run} · fire {ang?} · interact · interactUp {quiet?} · cancel · weapon {i} · slot {id} · mineAt {r,c}
 //        · bar {i,w} · buy {id} · pickKind {kind} · ready
-const CMD_TYPES=['move','fire','interact','interactUp','cancel','weapon','bar','slot','mineAt','buy','pickKind','ready'];
+const CMD_TYPES=['move','fire','interact','interactUp','cancel','weapon','bar','slot','mineAt','buy','pickKind','ready','seat','ping','watch'];
 // What cannot yet be done for a seat that is not this device's: nothing since step R1b (an adventurer's fire, interact,
 // interactUp and cancel were the last). The list stays so a test can hold it empty.
 const CMD_LOCAL_ONLY=[];
@@ -3899,7 +3919,19 @@ function cmdDo(a,c){
       if(!(vsMode&&VS&&phase==='VS'&&a.mem&&(!a.mem.bot||a.local))) return false;
       a.mem.ready=true;
       if(VS.teams.every(t=>t.m.every(m=>m.bot||m.ready||(m===vsMe()&&VS.auto)))) vsNextRound();
+      else if(!a.local) vsBoardRefresh();
       return true;
+    case 'seat': // in the lobby: he moves to a seat a bot holds (step R5)
+      if(!seatMove(a.seat,c.to|0)) return false;
+      if(phase==='VS') try{ vsStop(); }catch(e){}
+      return true;
+    case 'ping': return vsPing(a.seat,c.kind);
+    case 'watch': { // out of the round: look over the next teammate's shoulder
+      if(!(vsMode&&VS&&phase==='PLAY'&&a.pl&&!playerIn(a.pl))) return false;
+      const mates=players.filter(q=>q!==a.pl&&q.vs&&!q.ghost&&playerIn(q)); if(!mates.length) return false;
+      const cur=a.local?VS.watch:a.mem._watch, nx=mates[(mates.indexOf(cur)+1)%mates.length];
+      if(a.local) VS.watch=nx; else a.mem._watch=nx;
+      showToast('WATCHING '+nx.name,1200); return true; }
   }
   return false;
 }
@@ -4021,7 +4053,7 @@ function netRot(w){ return w.replace(/[a-z]/g,ch=>String.fromCharCode((ch.charCo
 function netNameClean(name,fallback){
   const t=String(name==null?'':name).toUpperCase().replace(/[^A-Z0-9 ]/g,'').replace(/\s+/g,' ').trim().slice(0,12).trim();
   const flat=t.toLowerCase().replace(/0/g,'o').replace(/1/g,'i').replace(/3/g,'e').replace(/4/g,'a').replace(/5/g,'s').replace(/7/g,'t').replace(/8/g,'b').replace(/ /g,'');
-  if(!t||/^(YOU|HOST|ADMIN)$/.test(t)||NET_BAD.some(w=>flat.indexOf(w)>=0)||NET_BAD_WHOLE.indexOf(flat)>=0||t.split(' ').some(w=>NET_BAD_WHOLE.indexOf(w.toLowerCase())>=0)) return fallback||'PLAYER';
+  if(!t||/^(YOU|HOST|ADMIN)$/.test(t)||NET_BAD.some(w=>flat.indexOf(w)>=0)||NET_BAD_WHOLE.indexOf(flat)>=0||t.split(' ').some(w=>NET_BAD_WHOLE.indexOf(w.toLowerCase())>=0)) return fallback==null?'PLAYER':fallback;
   return t;
 }
 const NET_CODE_CHARS='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -4043,7 +4075,8 @@ function sockOpen(path){
 function onlineHost(opts){
   if(!onlineReady()||Sock.state!=='off'||hunterMode) return false;
   if(!vsMode&&!vsStart(opts||{seats:['me']})) return false;
-  netHost(); Object.assign(Sock,{role:'host',code:'',token:'',id:'',why:'',tries:0,closing:false,last:null,pingAt:performance.now()});
+  netHost(); try{ if(phase==='VS') vsStop(); }catch(e){} // (drawn again now that it is a hosted match: the lobby and its board)
+  Object.assign(Sock,{role:'host',code:'',token:'',id:'',why:'',tries:0,closing:false,last:null,pingAt:performance.now()});
   if(!sockOpen('/new')){ Sock.role=null; return false; }
   return true;
 }
@@ -4059,7 +4092,7 @@ function sockIn(text){
   let m=null; try{ m=JSON.parse(text); }catch(e){ return; }
   if(!m||typeof m!=='object') return;
   if(Sock.role==='host'){
-    if(m.r==='room'){ Sock.code=m.code; Sock.token=m.token; Sock.state='open'; Sock.tries=0; }
+    if(m.r==='room'){ Sock.code=m.code; Sock.token=m.token; Sock.state='open'; Sock.tries=0; vsBoardRefresh(); }
     else if(m.r==='in'&&typeof m.d==='string') netIn(String(m.from),m.d);
     else if(m.r==='left') netDrop(String(m.id)); // the relay saw him go: a bot has his seat at once
     return;
@@ -4104,7 +4137,7 @@ function sockShut(){
   if(ws){ try{ if(ws.readyState===1) ws.send(Sock.role==='host'?'{"r":"end"}':'{"r":"bye"}'); ws.close(); }catch(e){} }
   Sock.ws=null; Sock.state='off'; Sock.role=null; Sock.code=''; Sock.token=''; Sock.id='';
 }
-const ONLINE_WHY={host:'THE HOST HAS LEFT. THE MATCH IS OVER',lost:'THE CONNECTION WAS LOST',noroom:'NO ROOM HAS THAT CODE',full:'THAT ROOM IS FULL',noconnect:'THE RELAY COULD NOT BE REACHED',no:'THE ROOM WOULD NOT LET YOU IN'};
+const ONLINE_WHY={kicked:'THE HOST REMOVED YOU FROM THE ROOM',version:'YOUR GAME AND THE HOST\'S ARE DIFFERENT VERSIONS. UPDATE BOTH',nomatch:'THAT ROOM HAS NO MATCH',badcode:'THAT IS NOT A ROOM CODE',host:'THE HOST HAS LEFT. THE MATCH IS OVER',lost:'THE CONNECTION WAS LOST',noroom:'NO ROOM HAS THAT CODE',full:'THAT ROOM IS FULL',noconnect:'THE RELAY COULD NOT BE REACHED',no:'THE ROOM WOULD NOT LET YOU IN'};
 // A joined device's match is over, or never began: back to the title, with the reason kept for the screen (Sock.last)
 function onlineOver(why){
   const msg=ONLINE_WHY[why]||ONLINE_WHY.lost; Sock.closing=true;
@@ -4112,6 +4145,53 @@ function onlineOver(why){
   try{ if(was) vsLeave(); else { sockShut(); netReset(); } }catch(e){}
   Sock.closing=false; Sock.last={why:why,msg:msg}; Sock.why=why;
   try{ showToast(msg,3200); }catch(e){}
+  try{ onlineMenu(msg); }catch(e){}
+}
+// ── the ONLINE screen: a name, HOST, or a code and JOIN (step R5) ──
+const ONLINE_NAME_KEY='hornfall_online_name';
+const OnUi={mode:'form',timer:0,wired:false};
+function onlineNameKept(){ let n=''; try{ n=localStorage.getItem(ONLINE_NAME_KEY)||''; }catch(e){} if(!n){ try{ const p=getActiveProfile(); n=(p&&p.playerName&&p.playerName!=='PLAYER')?p.playerName:''; }catch(e){} } return netNameClean(n,''); }
+function onlineUi(mode,msg){
+  OnUi.mode=mode; const $=id=>document.getElementById(id);
+  try{ $('onForm').style.display=mode==='form'?'flex':'none'; $('onStatus').textContent=msg||''; $('onBack').textContent=mode==='form'?'BACK':'CANCEL'; }catch(e){}
+  clearInterval(OnUi.timer); OnUi.timer=0; if(mode==='wait') OnUi.timer=setInterval(onlineWaitTick,300);
+}
+function onlineMenu(msg){
+  const ov=document.getElementById('onlineOv'); if(!ov||!onlineReady()) return false;
+  if(!OnUi.wired){ OnUi.wired=true; vsWire('onHost',onlineGoHost); vsWire('onJoin',onlineGoJoin); vsWire('onBack',onlineBack); }
+  try{ const n=document.getElementById('onName'); if(!n.value) n.value=onlineNameKept(); }catch(e){}
+  onlineUi('form',msg||''); ov.style.display='flex'; return true;
+}
+function onlineMenuClose(){ clearInterval(OnUi.timer); OnUi.timer=0; try{ document.getElementById('onlineOv').style.display='none'; }catch(e){} }
+function onlineNameTyped(){
+  let raw=''; try{ raw=document.getElementById('onName').value; }catch(e){}
+  const n=netNameClean(raw,''); if(!n){ onlineUi('form',String(raw).trim()?'PICK ANOTHER NAME: LETTERS AND DIGITS, AND NOTHING RUDE':'TYPE A NAME FIRST'); return ''; }
+  try{ localStorage.setItem(ONLINE_NAME_KEY,n); }catch(e){} return n;
+}
+function onlineGoHost(){
+  const n=onlineNameTyped(); if(!n) return;
+  if(!onlineHost({seats:['me'],names:[n],online:true})){ onlineUi('form',ONLINE_WHY.noconnect); return; }
+  onlineMenuClose();
+}
+function onlineGoJoin(){
+  const n=onlineNameTyped(); if(!n) return;
+  let raw=''; try{ raw=document.getElementById('onCode').value; }catch(e){}
+  const code=onlineCode(raw); if(!code){ onlineUi('form','THAT IS NOT A ROOM CODE. IT LOOKS LIKE HORN-4K7Q'); return; }
+  if(!onlineJoin(code,n)){ onlineUi('form',ONLINE_WHY.noconnect); return; }
+  onlineUi('wait','JOINING '+code);
+}
+function onlineWaitTick(){
+  if(OnUi.mode!=='wait') return;
+  if(Net.role==='client'&&Net.c&&Net.c.seat>=0&&vsMode){ onlineMenuClose(); return; } // seated: the lobby or the merchant stop is on the screen
+  if(!Sock.role) return; // over: onlineOver has put the reason on this screen
+  let t='JOINING '+Sock.code;
+  if(Sock.state==='retry') t='THE LINE DROPPED. TRYING AGAIN';
+  else if(Net.c&&Net.c.refused==='round') t='A ROUND IS BEING PLAYED IN '+Sock.code+'. YOU WILL BE SEATED WHEN IT ENDS';
+  try{ document.getElementById('onStatus').textContent=t; }catch(e){}
+}
+function onlineBack(){
+  if(OnUi.mode==='wait'){ Sock.closing=true; try{ if(vsMode) vsRestore(); else { sockShut(); netReset(); } }catch(e){} Sock.closing=false; onlineUi('form',''); return; }
+  onlineMenuClose();
 }
 const VS_BOT_NAMES=['HOLT','ASH','BRIAR','CORIN','DRAVEN','ELKE','FENN','GARR']; // a bot's name by seat (seat 0 is HOLT when no person sits there)
 // ═══ SEATS (docs/HORNFALL_MASTER.md (MULTIPLAYER_DESIGN), step R2) ═══
@@ -4132,6 +4212,7 @@ function seatTake(seat,ctl,name){
   if(VS.teams.some(t=>t.m.some(x=>x.ctl===ctl))) return false; // one seat a person
   if(typeof m.shopGold==='number'){ m.gold=m.shopGold; m.perks={}; m.abil={}; m.kind='classic'; } // the bot's shopping is undone: he spends his own gold his own way
   m.shopGold=undefined; m.bot=false; m.ctl=String(ctl); m.name=netNameClean(name==='PLAYER'?'':name,'PLAYER '+((seat|0)+1)); m.ready=false; m.bought=null; // (a name his own device refused arrives as PLAYER: he is numbered by seat)
+  vsSidesAuto();
   return true;
 }
 // A person leaves (or his connection drops): a bot has the seat at once, in the middle of a round too.
@@ -4143,8 +4224,97 @@ function seatLeave(seat){
     const a=cmdActor(seat|0);
     if(a&&a.E){ const E=a.E; E._human=false; E.input=null; E._mineAim=false; E._freeWalk=false; E.cachedPath=[]; E.pathStale=true; E.moving=false; E.sx=E.tx=E.rx=tx(E.c); E.sy=E.ty=E.ry=ty(E.r); if(E.state!=='CHARGING'&&E.state!=='LANE') E.state='HUNT'; }
     if(a&&a.pl){ const pl=a.pl; pl.bot=true; pl._hold=null; pl._holdE=false; pl.input={x:0,y:0}; pl._wantRun=false; }
-  } else if(phase==='VS'){ vsBotsShop(); if(VS.teams.every(t=>t.m.every(x=>x.bot||x.ready))&&VS.teams.some(t=>t.m.some(x=>!x.bot&&x.ready))) vsNextRound(); }
+  } else if(phase==='VS'){ m.gold=VS.round===0?VS_GOLD_START:m.gold; if(VS.round===0){ m.perks={}; m.abil={}; m.kind='classic'; } vsBotShopOne(m,(seat>>2)&1,seat&3); vsSidesAuto(); if(VS.teams.every(t=>t.m.every(x=>x.bot||x.ready))&&VS.teams.some(t=>t.m.some(x=>!x.bot&&x.ready))) vsNextRound(); }
   return true;
+}
+// ═══ THE LOBBY (step R5) ═══
+// The first merchant stop of a hosted match is the lobby: the seat board is on the stop screen, a person moves to any
+// seat a bot holds, the host sets SIDES and can clear a seat, and the round starts when every person has said READY.
+function vsBoardOn(){ return !!(vsMode&&VS&&(VS.client||Net.role==='host')); }
+function vsSeatSpec(){ const out=[]; for(let i=0;i<8;i++){ const m=cmdMember(i); out.push(!m||m.bot?null:(i===Cmd.me?'me':m.ctl)); } return out; }
+function vsSidesAuto(){ if(vsMode&&VS&&!VS.client&&VS.round===0&&!VS.sidesSet&&VS.seated) VS.sides=vsSidesDefault(vsSeatSpec()); }
+function vsSetSides(s){ if(!(vsMode&&VS)||VS.client||VS.round!==0||phase!=='VS'||(s!=='swap'&&s!=='stay')) return false; VS.sides=s; VS.sidesSet=true; return true; }
+function vsTeamNames(){ if(!VS) return; VS.teams[0].name=Cmd.me<4?'YOUR TEAM':'THE RIVALS'; VS.teams[1].name=Cmd.me<4?'THE RIVALS':'YOUR TEAM'; }
+function vsBotShopOne(m,ti,i){ m.shopGold=m.gold; m.bought=vsNextSide(ti)==='mino'?vsBotPlanMino(m,i):vsBotPlanAdv(m,i); }
+function seatMove(from,to){
+  from|=0; to|=0;
+  if(!(vsMode&&VS)||VS.client||phase!=='VS'||VS.round!==0||to<0||to>7||from===to) return false; // before the first round only: a team is not changed under a match
+  const src=cmdMember(from), dst=cmdMember(to); if(!src||!dst||src.bot||!dst.bot) return false;
+  if(typeof dst.shopGold==='number'){ dst.gold=dst.shopGold; dst.perks={}; dst.abil={}; dst.kind='classic'; }
+  dst.shopGold=undefined; dst.bot=false; dst.ctl=src.ctl; dst.name=src.name; dst.ready=false; dst.bought=null;
+  src.bot=true; src.ctl=null; src.name=src.botName||VS_BOT_NAMES[from]; src.ready=false; src.gold=VS_GOLD_START; src.perks={}; src.abil={}; src.kind='classic';
+  vsBotShopOne(src,from>>2,from&3);
+  if(from===Cmd.me){ Cmd.me=to; vsTeamNames(); } else { const k=Net.conns[dst.ctl]; if(k) k.seat=to; }
+  vsSidesAuto();
+  return true;
+}
+// The host clears a seat: that person is told, a bot sits down, and he is not let back in by the same line
+function netKick(seat){
+  if(Net.role!=='host') return false;
+  const m=cmdMember(seat|0); if(!m||m.bot||!m.ctl||(seat|0)===Cmd.me) return false;
+  const id=m.ctl; (Net.banned||(Net.banned={}))[id]=1; netSend(id,{t:'no',why:'kicked'});
+  if(!netDrop(id)){ seatLeave(seat|0); try{ if(phase==='VS') vsStop(); }catch(e){} }
+  return true;
+}
+// A match over, the host starts another with everyone in his seat and the room still open
+function vsRematch(){
+  if(!(vsMode&&VS&&Net.role==='host')){ vsRestore(); vsStart(); return; }
+  const spec=vsSeatSpec(), names=[], sides=VS.sides, set=VS.sidesSet, online=VS.online; for(let i=0;i<8;i++){ const m=cmdMember(i); names.push(m&&!m.bot?m.name:null); }
+  vsRestore(true); vsStart({seats:spec,names:names,sides:sides,online:online}); VS.sidesSet=set;
+}
+// ── quick pings: four set phrases to my own team, with the place I stand (no free text anywhere) ──
+const VS_STOP_ONLINE_MS=60000, VS_SAY_GAP_MS=1500, VS_SAY_MS=4000;
+const VS_PINGS=[{id:'here',icon:'📍',say:'OVER HERE'},{id:'help',icon:'🆘',say:'HELP ME'},{id:'danger',icon:'⚠️',say:'DANGER HERE'},{id:'good',icon:'👍',say:'GOOD'}];
+function vsPing(seat,kind){
+  if(!(vsMode&&VS&&phase==='PLAY')||VS.client) return false;
+  const def=VS_PINGS.find(q=>q.id===kind), a=cmdActor(seat|0); if(!def||!a||!a.mem) return false;
+  if(a.mem._pingRound===VS.round&&VS.t-(a.mem._pingAt||0)<VS_SAY_GAP_MS) return false; // not a drum roll
+  a.mem._pingAt=VS.t; a.mem._pingRound=VS.round;
+  const o=a.E||a.pl, there=!!o&&(a.E?true:playerIn(a.pl)), team=(seat>>2)&1; // a captive's cell is not told: his team must find him
+  const e={k:'p',team:team,seat:seat|0,m:a.mem.name+': '+def.say,kind:kind,r:there?o.r:-1,c:there?o.c:-1};
+  if(team===vsMyTeam()) vsSayShow(e);
+  netEvent(Object.assign({},e));
+  return true;
+}
+function vsSayShow(e){
+  const def=VS_PINGS.find(q=>q.id===e.kind)||VS_PINGS[0], q=Cmd.quiet; Cmd.quiet=false;
+  try{ showToast(def.icon+' '+e.m,2200); }catch(x){} Cmd.quiet=q;
+  if(VS&&typeof e.r==='number'&&e.r>=0){ (VS.says||(VS.says=[])).push({r:e.r,c:e.c,kind:e.kind,seat:e.seat,at:performance.now()}); if(VS.says.length>8) VS.says.shift(); }
+}
+// A ping's mark: a ring where he stood, or at the edge of the screen toward it
+function vsDrawSays(){
+  if(!vsMode||!VS||!VS.says||!VS.says.length) return;
+  const now=performance.now(); VS.says=VS.says.filter(o=>now-o.at<VS_SAY_MS);
+  const bleed=4/viewZ, vw=viewW(), vh=viewH(), va=viewActor(), m=Math.min(vw,vh)*0.06;
+  for(const o of VS.says){
+    let x=tx(o.c)-camX, y=ty(o.r)-camY;
+    if(x<m||y<m||x>vw-m||y>vh-m){ const ang=Math.atan2(ty(o.r)-va.ry,tx(o.c)-va.rx); x=vw/2+Math.cos(ang)*(vw/2-m); y=vh/2+Math.sin(ang)*(vh/2-m); }
+    const def=VS_PINGS.find(q=>q.id===o.kind)||VS_PINGS[0], rad=Math.max(6,T*0.34)*(1+0.2*Math.sin(now/140));
+    fogCtx.save(); fogCtx.globalCompositeOperation='source-over'; fogCtx.globalAlpha=Math.min(1,(1-(now-o.at)/VS_SAY_MS)*1.6);
+    fogCtx.strokeStyle=(o.kind==='danger'||o.kind==='help')?cbc('danger',230,80,60,1):'rgba(240,216,96,1)'; fogCtx.lineWidth=Math.max(2,T*0.07);
+    fogCtx.beginPath(); fogCtx.arc(x+bleed,y+bleed,rad,0,Math.PI*2); fogCtx.stroke();
+    fogCtx.fillStyle='#fff'; fogCtx.font=Math.round(T*0.4)+'px serif'; fogCtx.textAlign='center'; fogCtx.textBaseline='middle'; fogCtx.fillText(def.icon,x+bleed,y+bleed);
+    fogCtx.restore();
+  }
+}
+// The ping button on the map (only in a hosted or joined match, only in a round)
+function vsPingUi(){
+  const b=document.getElementById('pingBtn'), mn=document.getElementById('pingMenu'); if(!b||!mn) return;
+  const on=vsBoardOn()&&phase==='PLAY';
+  if(vsPingUi._on===on) return; vsPingUi._on=on;
+  b.style.display=on?'block':'none'; mn.style.display='none';
+  if(!vsPingUi._wired){ vsPingUi._wired=true;
+    mn.innerHTML=VS_PINGS.map(q=>'<button id="ping_'+q.id+'">'+q.icon+' '+q.say+'</button>').join('');
+    vsWire('pingBtn',()=>{ mn.style.display=mn.style.display==='flex'?'none':'flex'; });
+    for(const q of VS_PINGS) vsWire('ping_'+q.id,()=>{ mn.style.display='none'; cmd('ping',{kind:q.id}); });
+  }
+}
+// Whose eyes a seat looks through: his own adventurer, or while he is out the teammate he watches
+function vsEyeOf(a){
+  if(!a||!a.pl||playerIn(a.pl)) return a?(a.E||a.pl):null;
+  if(a.local) return (VS.watch&&playerIn(VS.watch))?VS.watch:a.pl;
+  const w=a.mem._watch; if(w&&players.indexOf(w)>=0&&playerIn(w)) return w;
+  return (a.mem._watch=players.find(q=>q!==a.pl&&q.vs&&!q.ghost&&playerIn(q))||null)||a.pl;
 }
 // ═══ WHAT A SEAT MAY KNOW (step R2) ═══
 // Plain data for one seat: itself, its own side in full, and of the other side only what the rules let it see.
@@ -4178,7 +4348,8 @@ function vsViewFor(seat){
     for(const pl of players){ if(pl.ghost||!pl.vs) continue; const o=advOf(pl);
       if(!pl.captive&&!pl.lost&&!pl.escaped){ o.r=pl.r; o.c=pl.c; o.x=Math.round(pl.rx); o.y=Math.round(pl.ry); o.dir=pl.dir8||pl.dir; } // a captive's cell is not told: his team must find him
       if(pl===me){ o.stam=pl.stam; o.hold=pl._hold?{kind:pl._hold.kind,t:Math.round(pl._hold.t),need:Math.round(pl._hold.need)}:null; o.glass=(pl._seeMs||0)>0; v.self=o; } else v.mates.push(o); }
-    for(const E of enemies){ if(players.some(pl=>pl===me&&vsAdvSees(pl,E))) v.foes.push(minoOf(E)); }
+    const eye=vsEyeOf(a)||me; if(eye!==me) v.watch=cmdSeatOf(eye.vs); // out of the round: he is shown what the teammate he watches sees
+    for(const E of enemies){ if(vsAdvSees(eye,E)) v.foes.push(minoOf(E)); }
   } else {
     const me=a.E;
     v.disc=VS.disc?{r:VS.disc.r,c:VS.disc.c,rad:VS.disc.rad}:null; // the hint, never the exit itself
@@ -4199,7 +4370,7 @@ function vsViewFor(seat){
 // until the host says it has them, and the host carries each out once, in order.
 const NET_PROTO=1, NET_SNAP_MS=66, NET_RESEND_MS=250, NET_HB_MS=250, NET_LOST_MS=8000;
 const Net={role:null,out:[],conns:{},c:null,gridVer:1,cutsAt:0,cuts:[],ev:[],evId:0};
-function netReset(){ if(Net.role==='client'){ digging=false; defusing=false; hidingMine=false; } Net.role=null; Net.out=[]; Net.conns={}; Net.c=null; Net.ev=[]; Net.evId=0; }
+function netReset(){ if(Net.role==='client'){ digging=false; defusing=false; hidingMine=false; } Net.role=null; Net.out=[]; Net.conns={}; Net.c=null; Net.ev=[]; Net.evId=0; Net.banned={}; }
 // Something to be heard or read on joined devices: kept a short while, sent until each says it has it
 function netEvent(e){ if(!Object.keys(Net.conns).length) return; e.id=++Net.evId; Net.ev.push(e); if(Net.ev.length>80) Net.ev.shift(); }
 // A trap room's moving parts as text. A figure inside it (who fell in a pit) is named by seat.
@@ -4213,6 +4384,7 @@ function netHost(){ netReset(); Net.role='host'; netLoopOn(); return true; }
 // ── the host ──
 function netHostHello(from,m){
   if(m.proto!==NET_PROTO){ netSend(from,{t:'no',why:'version',proto:NET_PROTO,ver:GAME_VERSION}); return; } // an older or newer game: told to update
+  if(Net.banned&&Net.banned[from]){ netSend(from,{t:'no',why:'kicked'}); return; }
   const had=Net.conns[from];
   if(had){ netSend(from,{t:'welcome',seat:had.seat,proto:NET_PROTO}); return; } // (his welcome was lost: said again)
   if(!(vsMode&&VS)){ netSend(from,{t:'no',why:'nomatch'}); return; }
@@ -4228,7 +4400,7 @@ function netHostHello(from,m){
 function netDrop(from){ const k=Net.conns[from]; if(!k) return false; delete Net.conns[from]; seatLeave(k.seat); try{ if(phase==='VS') vsStop(); }catch(e){} return true; }
 function netHostIn(from,m){
   if(m.t==='hello'){ netHostHello(from,m); return; }
-  const k=Net.conns[from]; if(!k) return;
+  const k=Net.conns[from]; if(!k){ if(m.t!=='bye') netSend(from,{t:'no',why:(Net.banned&&Net.banned[from])?'kicked':'gone'}); return; } // one I no longer hold a seat for: told so, and he asks again
   k.seen=performance.now();
   if(m.t==='bye'){ netDrop(from); return; }
   if(typeof m.mv==='number') k.mv=m.mv; // which maze he has built
@@ -4254,7 +4426,7 @@ function netSnapshot(seat){
   v.adv=VS.advTeam; v.mine=mem?{gold:mem.gold,perks:Object.assign({},mem.perks),abil:Object.assign({},mem.abil),kind:mem.kind}:null;
   if(phase!=='PLAY'){ v.hist=VS.history; return v; }
   v.deal=VS.deal||null; v.cuts=netCuts(); v.clockMs=VS_CLOCK_MS; v.head=VS_HEAD_MS;
-  const me=a.E||a.pl, near=(r,c,d)=>!!me&&Math.abs(r-me.r)+Math.abs(c-me.c)<=d, light=Math.ceil(vsViewLight())+2;
+  const me=vsEyeOf(a)||a.E||a.pl, near=(r,c,d)=>!!me&&Math.abs(r-me.r)+Math.abs(c-me.c)<=d, light=Math.ceil(vsViewLight())+2;
   v.items=[]; v.traps=[]; v.shots=[];
   if(v.side==='adv'){
     for(const it of items) if(near(it.r,it.c,light)) v.items.push(it.type==='gold'?{r:it.r,c:it.c,type:'gold',amount:it.amount}:(WEAPONS[it.type]||!it.def)?{r:it.r,c:it.c,type:it.type}:{r:it.r,c:it.c,type:it.type,d:{name:it.def.name,icon:it.def.icon,color:it.def.color}}); // (a thing that is not a weapon, the pickaxe or the key, carries how it looks)
@@ -4275,6 +4447,7 @@ function netSnapshot(seat){
   // what he has heard and been told since the last picture he has
   if(k){ v.ev=[]; for(const e of Net.ev){ if(e.id<=k.ev) continue;
       if(e.k==='t'){ if(e.seat===seat) v.ev.push(e); }
+      else if(e.k==='p'){ if(e.team===v.team) v.ev.push(e); }
       else if(me&&Math.hypot(e.r-me.r,e.c-me.c)<=(e.d||20)+2) v.ev.push(e); } }
   for(const pr of projectiles) if(me&&Math.hypot(pr.x-me.rx,pr.y-me.ry)<=light*T) v.shots.push({x:Math.round(pr.x),y:Math.round(pr.y),a:Math.round(pr.angle*1000)/1000,o:pr.owner,w:pr.def&&pr.def.type});
   return v;
@@ -4305,7 +4478,11 @@ function netClientCmd(c){
 }
 function netClientIn(m){
   const C=Net.c; if(!C) return;
-  if(m.t==='no'){ C.refused=m.why; if(m.why==='round') C.helloAt=performance.now(); return; }
+  if(m.t==='no'){
+    if(m.why==='gone'){ if(C.seat>=0){ C.want=C.seat; C.seat=-1; C.refused=null; C.helloAt=0; netSay('THE HOST LOST YOU. YOU WILL BE SEATED AGAIN AT THE NEXT STOP',3200); } return; }
+    C.refused=m.why; if(m.why==='round') C.helloAt=performance.now();
+    if(Sock.role==='client'&&(m.why==='kicked'||m.why==='full'||m.why==='version'||m.why==='nomatch')) onlineOver(m.why);
+    return; }
   if(m.t==='welcome'){ C.seat=m.seat|0; C.refused=null; Cmd.me=C.seat; return; }
   if(m.t==='snap'&&m.v&&C.seat>=0){
     if(m.n<=C.n) return; // an older picture than the one shown
@@ -4326,7 +4503,7 @@ function netIn(from,data){
   if(!m||typeof m.t!=='string') return;
   if(Net.role==='host') netHostIn(String(from),m); else if(Net.role==='client') netClientIn(m);
 }
-function netTick(){ const now=performance.now(); if(Net.role==='host') netHostTick(now); else if(Net.role==='client') netClientTick(now); sockTick(now); }
+function netTick(){ const now=performance.now(); if(Net.role==='host') netHostTick(now); else if(Net.role==='client') netClientTick(now); sockTick(now); vsPingUi(); }
 // This device's stick while joined: read here, because its own game does not run (the same keys as movePlayer reads)
 function netClientFrame(dt){
   const C=Net.c; if(!C||C.seat<0||phase!=='PLAY') return;
@@ -4406,13 +4583,13 @@ function netClientApply(v){
   if(!vsMode){ _vsSnap={score,tier,totalRuns,runs,gold,highScore}; vsMode=true; }
   if(!VS||!VS.client){ VS={client:true,auto:false,history:[],teams:[{name:'',m:[]},{name:'',m:[]}]}; vsOwnState(VS); }
   for(const st of v.seats){ const t=VS.teams[st.team], old=t.m[st.place]||{gold:0,perks:{},abil:{},caps:0,escapes:0,rescues:0};
-    t.m[st.place]=Object.assign(old,{name:st.me?'YOU':st.name,bot:st.bot,ctl:st.ctl,ready:st.ready,kind:st.kind}); }
+    t.m[st.place]=Object.assign(old,{name:st.name,bot:st.bot,ctl:st.ctl,ready:st.ready,kind:st.kind}); }
   const mt=v.team; VS.teams[mt].name='YOUR TEAM'; VS.teams[1-mt].name='THE RIVALS';
   const me=vsMe(); if(v.mine){ me.gold=v.mine.gold; me.perks=v.mine.perks; me.abil=v.mine.abil; me.kind=v.mine.kind; gold=v.mine.gold; }
   VS.round=v.round; VS.rounds=v.rounds; VS.sides=v.sides; VS.total=v.total; VS.advTeam=v.adv; VS.t=v.t;
   if(v.hist) VS.history=v.hist;
   if(v.phase!=='PLAY'){
-    const sig=v.round+'|'+JSON.stringify(v.mine)+'|'+v.seats.map(x=>x.name+(x.ready?1:0)).join();
+    const sig=v.round+'|'+v.sides+'|'+v.seat+'|'+JSON.stringify(v.mine)+'|'+v.seats.map(x=>x.name+(x.ready?1:0)+(x.bot?'b':'p')).join();
     if(phase!=='VS'||C.stop!==sig){ C.stop=sig; phase='VS'; C.deal=null; try{ silenceRunSounds(true); }catch(e){} try{ if(v.round>=v.rounds&&v.hist&&v.hist.length>=v.rounds) vsFinal(); else vsStop(); }catch(e){} }
     return;
   }
@@ -4463,6 +4640,7 @@ function netClientApply(v){
     players=[mine].concat(v.mates.map(d=>advFig(d)).filter(o=>typeof o._nx==='number'&&!o.captive&&!o.lost&&!o.escaped));
     enemies=v.foes.map(d=>minoFig(d)); VS.myMino=null;
     P=mine;
+    VS.watch=(typeof v.watch==='number'&&C.figs[v.watch]&&players.indexOf(C.figs[v.watch])>=0)?C.figs[v.watch]:null;
     const sig=(v.self.weapons||[]).map(w=>w.type+(w.left||'')).join()+'|'+v.self.active+'|'+v.self.bar+'|'+v.self.hp; if(C.hud!==sig){ C.hud=sig; try{ updateHUD(); updateHealthHUD(); }catch(e){} }
   } else {
     const mineE=minoFig(v.self,true); mineE._human=true; mineE._weary=v.self.weary; mineE.abil=v.self.abil||{}; mineE._mineAim=!!v.self.mineAim; mineE._stoneUntil=v.self.stone?VS.t+1000:0; mineE._mineReady=VS.t+(v.self.mineReady||0);
@@ -4477,7 +4655,7 @@ function netClientApply(v){
     try{ Object.assign(t,JSON.parse(q.j,(key,val)=>(val&&typeof val==='object'&&typeof val.$seat==='number')?(val.$seat===v.seat?(VS.myMino||P):(C.figs[val.$seat]||null)):val)); }catch(e){} }
   // ── what he hears and is told ──
   for(const e of (v.ev||[])){ if(e.id<=(C.ev||0)) continue; C.ev=e.id;
-    if(e.k==='s'){ try{ playSoundAt(e.n,e.v,e.p,e.r,e.c,e.d,e.b); }catch(x){} } else if(e.k==='t') netSay(e.m,e.d); }
+    if(e.k==='s'){ try{ playSoundAt(e.n,e.v,e.p,e.r,e.c,e.d,e.b); }catch(x){} } else if(e.k==='t') netSay(e.m,e.d); else if(e.k==='p') vsSayShow(e); }
   { const w=C.was||(C.was={}), s0=v.self||{};
     if(w.t!==undefined&&w.t<v.head&&v.t>=v.head) netSay(v.side==='mino'?'GO. HUNT THEM':'THE MINOTAURS ARE LOOSE',1600);
     if(w.key===false&&v.key) netSay(v.side==='mino'?'🗝️ THEY HAVE THE KEY. THE EXIT IS OPEN':'🗝️ '+(s0.hasKey?'YOU HAVE':'YOUR TEAM HAS')+' THE KEY. THE EXIT IS OPEN',2600);
@@ -4503,7 +4681,8 @@ function vsStart(opts){
   const spec=(opts&&Array.isArray(opts.seats))?opts.seats.slice(0,8):['me']; while(spec.length<8) spec.push(null);
   let mine=spec.indexOf('me'); if(mine<0){ mine=0; spec[0]='me'; }
   Cmd.me=mine;
-  const mk=i=>{ const c=spec[i], bot=!c||c==='bot', m=vsMember(bot?VS_BOT_NAMES[i]:(c==='me'?'YOU':netNameClean(opts.names&&opts.names[i],'PLAYER '+(i+1))),bot);
+  const nm=i=>(opts&&opts.names&&opts.names[i])||'';
+  const mk=i=>{ const c=spec[i], bot=!c||c==='bot', m=vsMember(bot?VS_BOT_NAMES[i]:((c==='me'&&!nm(i))?'YOU':netNameClean(nm(i),'PLAYER '+(i+1))),bot);
     m.ctl=bot?null:c; m.botName=VS_BOT_NAMES[i]; m.ready=false; return m; };
   VS={round:0,rounds:VS_ROUNDS,total:[0,0],history:[],auto:!!(opts&&opts.auto), // auto: a bot plays my seat too (to watch, to test, to tune)
     teams:[{name:mine<4?'YOUR TEAM':'THE RIVALS',m:[mk(0),mk(1),mk(2),mk(3)]},
@@ -4511,6 +4690,7 @@ function vsStart(opts){
   // SIDES: 'swap' (the teams change sides every round) or 'stay' (team 0 are always the adventurers). Asked for, or by
   // the seats: swap when both rows hold people, stay when only one does. With no seat list it swaps, as it always did.
   VS.sides=(opts&&(opts.sides==='swap'||opts.sides==='stay'))?opts.sides:((opts&&Array.isArray(opts.seats))?vsSidesDefault(spec):'swap');
+  VS.online=!!(opts&&opts.online); VS.seated=!!(opts&&Array.isArray(opts.seats)); VS.sidesSet=!!(opts&&(opts.sides==='swap'||opts.sides==='stay'));
   vsOwnState(VS);
   try{ if(typeof afId==='undefined'||!afId){ lastT=performance.now(); afId=requestAnimationFrame(loop); } }catch(e){}
   phase='VS'; vsBotsShop(); vsStop(); // the merchant first: everyone spends from the same allowance
@@ -4525,10 +4705,11 @@ function vsOwnState(V){
   Object.defineProperty(V,'stoneUntil',own('_stoneUntil',0));
 }
 function vsSeesFor(E,pl){ return !!(E&&playerIn(pl)&&((E._stoneUntil||0)>VS.t||vsNotices(E,pl))); } // what a person steering this Minotaur may be shown
-function vsRestore(){
-  Cmd.me=0; if(Sock.role) sockShut(); netReset();
+function vsRestore(keepNet){
+  Cmd.me=0; if(!keepNet){ if(Sock.role) sockShut(); netReset(); }
   if(_vsSnap){ score=_vsSnap.score;tier=_vsSnap.tier;totalRuns=_vsSnap.totalRuns;runs=_vsSnap.runs;gold=_vsSnap.gold;highScore=_vsSnap.highScore; _vsSnap=null; }
   vsMode=false; VS=null; mpHooks={down:null,escape:null};
+  try{ vsPingUi(); }catch(e){}
   if(players.length>1||players.indexOf(P)<0){ const keep=players[0]||P; players=[keep]; ME=keep; P=keep; }
   clearTimeout(vsStop._t);
   try{ clearRunSave(); }catch(e){}
@@ -5766,7 +5947,9 @@ function vsWire(id,fn){
 function vsStop(){
   const ov=document.getElementById('ov'); if(!ov) return;
   const me=vsMe(), side=vsNextSide(vsMyTeam()), res=VS.history[VS.history.length-1];
-  let h='<h2 style="margin-bottom:2px;">VERSUS</h2>'+(res?vsResultHTML(res):'<p style="font-size:9px;letter-spacing:1px;line-height:1.8;max-width:290px;">Four adventurers against four Minotaurs, bots in every other seat. '+VS.rounds+' rounds, sides swap each round. Escape, or get close, to score. A caught adventurer is held in a cell until a teammate frees him.</p>');
+  const board=vsBoardOn(), lobby=board&&VS.round===0;
+  let h='<h2 style="margin-bottom:2px;">'+(lobby?'THE LOBBY':'VERSUS')+'</h2>'+(res?vsResultHTML(res):lobby?'<p style="font-size:9px;letter-spacing:1px;line-height:1.8;max-width:290px;">Take a seat. Every empty seat is a bot. People on one row play together against bots. People on both rows play each other. '+VS.rounds+' rounds.</p>':'<p style="font-size:9px;letter-spacing:1px;line-height:1.8;max-width:290px;">Four adventurers against four Minotaurs, bots in every other seat. '+VS.rounds+' rounds, sides swap each round. Escape, or get close, to score. A caught adventurer is held in a cell until a teammate frees him.</p>');
+  h+=vsBoardHTML();
   h+='<div style="font-size:10px;letter-spacing:2px;color:var(--gold);margin:8px 0 2px;">THE MERCHANT · ROUND '+(VS.round+1)+': YOU PLAY '+(side==='adv'?'AN ADVENTURER':'A MINOTAUR')+'</div>';
   h+='<div id="vsGold" style="font-size:10px;letter-spacing:2px;margin-bottom:4px;">GOLD '+me.gold+'</div><div id="vsList" style="max-height:38vh;overflow-y:auto;overflow-x:hidden;touch-action:pan-y;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;border-top:1px solid rgba(201,168,76,.25);border-bottom:1px solid rgba(201,168,76,.25);padding:2px 0;">';
   if(side==='adv'){
@@ -5781,7 +5964,7 @@ function vsStop(){
       const tag=trk?(top?'LEVEL 3':lv?'LEVEL '+lv+' · NEXT '+a.cost:a.cost):(own?'BOUGHT':a.cost), line=trk&&lv&&!top?TRICK_UP[a.id][lv]:a.desc;
       h+='<button id="vsBuy_'+a.id+'" style="'+VS_BTN+(own?'border-color:rgb(var(--c-good));':'')+(((trk&&!top)||!own)&&me.gold<a.cost?'opacity:.45;':'')+'">'+a.icon+' '+vsEsc(a.name)+' <span style="color:var(--gold)">'+tag+'</span><br><span style="font-size:8px;color:#9d9070;">'+vsEsc(line)+'</span></button>'; }
   }
-  h+='</div><button id="vsNext" style="margin-top:8px;">START ROUND '+(VS.round+1)+'</button>'+
+  h+='</div><button id="vsNext" style="margin-top:8px;">'+vsNextLabel()+'</button>'+(board&&!lobby?'<div style="font-size:8px;letter-spacing:1px;color:#9d9070;margin-top:3px;">THE ROUND STARTS WHEN EVERYONE IS READY, OR AFTER A MINUTE</div>':'')+
      '<button id="vsQuit" style="margin-top:4px;padding:6px 16px;background:transparent;border:1px solid var(--dim);color:var(--dim);font-family:\'Cinzel\',serif;font-size:9px;letter-spacing:2px;cursor:pointer;border-radius:3px;">LEAVE THE MATCH</button>';
   const _old=document.getElementById('vsList'), _st=_old?_old.scrollTop:0; // a purchase redraws the list: stay where he had scrolled to
   ov.innerHTML=h; ov.style.display='flex';
@@ -5789,8 +5972,54 @@ function vsStop(){
   if(side==='adv') for(const id of VS_ADV_SHOP) vsWire('vsBuy_'+id,()=>{ if(cmd('buy',{id:id})) vsStop(); });
   else { for(const k of Object.keys(VS_KIND_ROUND)) vsWire('vsKind_'+k,()=>{ if(cmd('pickKind',{kind:k})) vsStop(); });
          for(const a of VS_ABIL) vsWire('vsBuy_'+a.id,()=>{ if(cmd('buy',{id:a.id})) vsStop(); }); }
-  vsWire('vsNext',()=>cmd('ready')); vsWire('vsQuit',vsLeave);
-  if(!vsStop._armed){ vsStop._armed=true; clearTimeout(vsStop._t); const rd=VS.round; vsStop._t=setTimeout(()=>{ if(vsMode&&VS&&VS.round===rd&&phase==='VS') vsNextRound(); },VS_STOP_MS); }
+  vsWire('vsNext',()=>{ cmd('ready'); if(vsMode&&VS&&phase==='VS') vsBoardRefresh(); }); vsWire('vsQuit',vsLeave);
+  vsBoardWire();
+  // the stop's clock. A hosted match waits in its lobby as long as it takes, and gives a minute at the later stops
+  const wait=(VS.online||Net.role==='host')?(VS.round===0?0:VS_STOP_ONLINE_MS):VS_STOP_MS;
+  if(!vsStop._armed&&wait){ vsStop._armed=true; clearTimeout(vsStop._t); const rd=VS.round; vsStop._t=setTimeout(()=>{ if(vsMode&&VS&&VS.round===rd&&phase==='VS') vsNextRound(); },wait); }
+}
+const VS_MINI='display:inline-block;padding:3px 8px;margin-left:6px;background:transparent;border:1px solid rgba(201,168,76,.5);color:#cdb978;font-family:\'Cinzel\',serif;font-size:8px;letter-spacing:1px;cursor:pointer;border-radius:3px;';
+const VS_SEAT='flex:1 1 0;min-width:0;padding:6px 2px;background:rgba(201,168,76,.06);border:1px solid rgba(201,168,76,.35);color:#e8dcc0;font-family:\'Cinzel\',serif;font-size:8px;letter-spacing:0;line-height:1.5;cursor:pointer;border-radius:3px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;';
+function vsNextLabel(){
+  if(!vsBoardOn()) return 'START ROUND '+(VS.round+1);
+  const me=vsMe(), left=vsSeats().filter(s=>!s.bot&&!s.ready&&!s.me).length;
+  if(me&&me.ready) return left?('WAITING FOR '+left+' MORE'):'STARTING';
+  return (VS.round===0&&Net.role==='host')?'START THE MATCH':'READY';
+}
+// The seat board: eight seats in two rows, who holds each, who is ready; the room's code; SIDES
+function vsBoardHTML(){
+  if(!vsBoardOn()) return '';
+  const seats=vsSeats(), lobby=VS.round===0, host=Net.role==='host', row=t=>seats.some(s=>s.team===t&&!s.bot), mt=vsMyTeam();
+  let h='<div id="vsBoard" style="width:290px;max-width:92vw;margin:4px auto 6px;text-align:center;">';
+  if(Sock.code) h+='<div style="font-size:12px;letter-spacing:3px;color:var(--gold);">ROOM '+vsEsc(Sock.code)+'<button id="vsCopy" style="'+VS_MINI+'">COPY</button></div><div style="font-size:8px;letter-spacing:1px;color:#9d9070;margin-bottom:2px;">'+(host?'GIVE THIS CODE TO YOUR FRIENDS · ':'')+'ONLINE PLAY IS IN BETA</div>';
+  else if(Sock.role==='host') h+='<div style="font-size:9px;letter-spacing:2px;color:#cdb978;">'+(Sock.state==='lost'?'THE RELAY CANNOT BE REACHED':'ASKING FOR A ROOM')+'</div>';
+  for(let t=0;t<2;t++){
+    h+='<div style="font-size:8px;letter-spacing:2px;color:#cdb978;margin:5px 0 2px;">'+(vsNextSide(t)==='adv'?'ADVENTURERS':'MINOTAURS')+(lobby?'':' NEXT ROUND')+(t===mt?' · YOUR ROW':'')+'</div><div style="display:flex;gap:4px;justify-content:center;">';
+    for(const s of seats) if(s.team===t) h+='<button id="vsSeat_'+s.seat+'" style="'+VS_SEAT+(s.me?'border-color:var(--gold);color:var(--gold);':s.bot?'color:#9d9070;':'')+'">'+vsEsc(s.name)+'<br><span style="font-size:7px;color:'+(s.bot?'#9d9070':s.ready?'rgb(var(--c-good))':'#cdb978')+';">'+(s.bot?(lobby?'BOT · SIT':'BOT'):((s.me&&s.name!=='YOU'?'YOU ':'')+(s.ready?'✓ READY':'CHOOSING')))+'</span></button>';
+    h+='</div>';
+  }
+  const sd='SIDES: '+(VS.sides==='stay'?'STAY':'SWAP EACH ROUND');
+  h+='<div style="font-size:8px;letter-spacing:1px;color:#9d9070;margin-top:5px;">'+((row(0)&&row(1))?'VERSUS':row(1)?'PACK':'CO-OP')+' · '+((host&&lobby)?'<button id="vsSides" style="'+VS_MINI+'margin-left:0;">'+sd+'</button>':sd)+'</div>';
+  return h+'</div>';
+}
+function vsBoardWire(){
+  if(!vsBoardOn()||!document.getElementById('vsBoard')) return;
+  const lobby=VS.round===0, host=Net.role==='host';
+  vsWire('vsCopy',()=>{ const done=()=>{ try{ showToast('CODE COPIED',1200); }catch(e){} }; try{ if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(Sock.code).then(done,()=>{}); }catch(e){} });
+  vsWire('vsSides',()=>{ if(vsSetSides(VS.sides==='stay'?'swap':'stay')) vsBoardRefresh(); });
+  for(const s of vsSeats()){
+    if(s.bot&&lobby) vsWire('vsSeat_'+s.seat,()=>{ cmd('seat',{to:s.seat}); });
+    else if(host&&!s.bot&&!s.me) vsWire('vsSeat_'+s.seat,()=>{ if(vsStop._kick===s.seat){ vsStop._kick=-1; netKick(s.seat); } else { vsStop._kick=s.seat; try{ showToast('TAP AGAIN TO REMOVE '+s.name,1800); }catch(e){} } });
+  }
+}
+// Only the board and the start button are drawn again (someone sat down, said ready, or the room's code came): the list he is scrolling is left alone
+function vsBoardRefresh(){
+  try{
+    if(!vsBoardOn()||phase!=='VS') return; const old=document.getElementById('vsBoard'); if(!old) return;
+    const d=document.createElement('div'); d.innerHTML=vsBoardHTML(); const nw=d.firstChild; if(!nw) return;
+    old.parentNode.replaceChild(nw,old); vsBoardWire();
+    const b=document.getElementById('vsNext'); if(b) b.textContent=vsNextLabel();
+  }catch(e){}
 }
 function vsNextRound(){
   if(!vsMode||!VS||VS.client||phase!=='VS'||VS.round>=VS.rounds) return; // (on a joined device the host starts the round)
@@ -5803,17 +6032,18 @@ function vsFinal(){
   let h='<h2 style="margin-bottom:2px;">'+(a>b?'YOUR TEAM WINS':a<b?'THE RIVALS WIN':'A DRAW')+'</h2>'+vsResultHTML(res);
   h+='<div style="font-size:9px;letter-spacing:1px;line-height:1.8;color:#cdb978;">';
   for(const r of VS.history) h+='ROUND '+r.round+' ('+(r.advTeam===mt?'YOU ESCAPING':'YOU HUNTING')+'): '+r.pts[mt]+' to '+r.pts[1-mt]+'<br>';
-  h+='</div><button id="vsAgain" style="margin-top:8px;">PLAY AGAIN</button>'+
+  h+='</div>'+(VS.client?'<div style="font-size:9px;letter-spacing:1px;color:#cdb978;margin-top:8px;">THE HOST CAN START ANOTHER MATCH. STAY TO PLAY AGAIN</div>':'<button id="vsAgain" style="margin-top:8px;">PLAY AGAIN</button>')+
      '<button id="vsQuit" style="margin-top:4px;padding:6px 16px;background:transparent;border:1px solid var(--dim);color:var(--dim);font-family:\'Cinzel\',serif;font-size:9px;letter-spacing:2px;cursor:pointer;border-radius:3px;">MAIN MENU</button>';
   ov.innerHTML=h; ov.style.display='flex';
-  vsWire('vsAgain',()=>{ vsRestore(); vsStart(); }); vsWire('vsQuit',vsLeave);
+  vsWire('vsAgain',vsRematch); vsWire('vsQuit',vsLeave);
 }
 function vsLeave(){
   vsRestore(); phase='MENU';
   try{ updateHighScoreDisplay(); addGold(0); buildTitleScreen(); document.getElementById('ov').style.display='flex'; }catch(e){}
 }
 function versusBtnHTML(){
-  return `<button id="btnVersus" style="margin-top:4px;padding:7px 20px;background:transparent;border:1px solid rgba(120,170,230,.6);color:#a8c8f0;font-family:'Cinzel',serif;font-size:10px;letter-spacing:3px;cursor:pointer;border-radius:3px;">⚔ VERSUS (4 v 4, BOTS)</button>`;
+  return `<button id="btnVersus" style="margin-top:4px;padding:7px 20px;background:transparent;border:1px solid rgba(120,170,230,.6);color:#a8c8f0;font-family:'Cinzel',serif;font-size:10px;letter-spacing:3px;cursor:pointer;border-radius:3px;">⚔ VERSUS (4 v 4, BOTS)</button>`+
+    (onlineReady()?`<button id="btnOnline" style="margin-top:4px;padding:7px 20px;background:transparent;border:1px solid rgba(120,170,230,.6);color:#a8c8f0;font-family:'Cinzel',serif;font-size:10px;letter-spacing:3px;cursor:pointer;border-radius:3px;">🌐 PLAY ONLINE (BETA)</button>`:'');
 }
 // What only the versus mode draws in the maze: the captives' cells, and for a Minotaur the hint disc,
 // the noticed trails, the pack's pings and where the exit was called
@@ -14531,7 +14761,7 @@ function drawAimLine(){
   ctx.restore();
 }
 // FIRE on this device, whatever he steers: it goes through the door (cmd 'fire'). advFire is what it does for his own adventurer.
-function playerFire(aimAng){ cmd('fire',(typeof aimAng==='number'&&isFinite(aimAng))?{ang:aimAng}:null); }
+function playerFire(aimAng){ if(vsWatching()){ cmd('watch'); return; } cmd('fire',(typeof aimAng==='number'&&isFinite(aimAng))?{ang:aimAng}:null); }
 function advFire(aimAng){
   if(!P.alive||phase!=='PLAY') return;
   if(!P.activeWeapon) return;
@@ -15505,6 +15735,7 @@ document.addEventListener('keydown',e=>{
   if((k==='f'||k===' ')&&!e.repeat) playerFire();
   else if(k==='e'&&!e.repeat) playerInteract();
   else if(k==='i'&&!e.repeat&&phase==='PLAY') toggleBackpack();
+  else if(k==='q'&&!e.repeat&&vsBoardOn()) cmd('ping',{kind:'here'});
   else if(k==='escape'){
     if(backpackOpen){toggleBackpack(false);}
     else if(phase==='PLAY'){togglePause();}
@@ -15577,7 +15808,7 @@ const DEAD=0.22; let JMAX=38; // JMAX: how far the nub travels (grows with the U
 
   document.addEventListener('touchmove',e=>{
     // Don't intercept scrolling inside any overlay
-    if(e.target.closest('#howtoBody')||e.target.closest('#shopOv')||e.target.closest('#achOv')||e.target.closest('#profileOv')||e.target.closest('#lbOv')||e.target.closest('#creditsOv')||e.target.closest('#backupOv')) return;
+    if(e.target.closest('#howtoBody')||e.target.closest('#shopOv')||e.target.closest('#achOv')||e.target.closest('#profileOv')||e.target.closest('#lbOv')||e.target.closest('#creditsOv')||e.target.closest('#backupOv')||e.target.closest('#onlineOv')) return;
     // at a bigger UI size the end screens and the level-up cards can be taller than the phone: let them scroll
     if(e.target.closest('#levelUpOv')) return; // the level up cards can be taller than the phone: always scrollable
     if(_uiFit&&e.target.closest('#ov')) return;
@@ -17628,7 +17859,7 @@ function drawFog(){
 
   if(blindSightOn()){ drawBlindSight(w,h); return; } // a person's Blind One plays on a black screen (chapter BLIND_SIGHT_DESIGN)
   if(hunterMode){ drawBellPointer(); return; } // the Minotaur is the hunter: no fog, the whole maze and the prey are in sight
-  if(vsMinoSide()){ drawBellPointer(); vsDrawDots(); return; } // a Minotaur knows its labyrinth: no fog, only what it hears
+  if(vsMinoSide()){ drawBellPointer(); vsDrawDots(); vsDrawSays(); return; } // a Minotaur knows its labyrinth: no fog, only what it hears
   const innerR=(FOG_INNER_TILES+fogBonus())*T;
   const outerR=(FOG_OUTER_TILES+fogBonus())*T;
   if(outerR<1) return;
@@ -17737,6 +17968,7 @@ function drawFog(){
       }
     }
   }
+  vsDrawSays(); // a teammate's ping (hosted and joined matches)
   // Hunter's Eye perk — viewport-space arrow toward nearest Minotaur
   if(P.perks&&P.perks.compass&&P.alive){
     const ne=nearestEnemy();
@@ -18307,6 +18539,7 @@ function wireOvButtons(){
     if(id==='btnTutDone'){buildTitleScreen();document.getElementById('ov').style.display='flex';return;}
     if(id==='btnHunter'){openHunterSelect();return;}
     if(id==='btnVersus'){vsStart();return;}
+    if(id==='btnOnline'){onlineMenu();return;}
     if(id==='btnDailyBack'){buildTitleScreen();document.getElementById('ov').style.display='flex';return;}
     if(id==='btnEndTitle'){quitToTitleAfterRun();return;}
 
