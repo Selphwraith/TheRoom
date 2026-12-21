@@ -3402,6 +3402,10 @@ Built as designed above, with Alex's answers. Tests: `tests/relay.test.js` (11) 
 - **Not built, said plainly.** No button reaches any of this yet (step R5: HOST and JOIN marked BETA, the seat board, ready check, pings, typing a name). `NET_RELAY` is empty, so `onlineReady()` is false in every build until the address is filled in. It has not crossed the real internet or a phone network. The wrong code brake lives in one Worker's memory, so it slows a guesser and does not stop a determined one (a code is one of about a million and a room lives minutes).
 - **To put the relay up (Alex, once).** Make a free Cloudflare account in the browser (he types the password, never here). Then on the PC: `cd E:\TheRoom\relay`, `npx.cmd wrangler login` (a browser page asks him to allow it), `npx.cmd wrangler deploy`. It prints an address ending `workers.dev`. That address goes into `NET_RELAY` as `wss://...`.
 
+#### Relay address in (21 Dec 2026, branch `relay-address`)
+
+Alex put the relay up on his Cloudflare account (the Worker `hornfall-relay`, beside his Fentheris Worker). `NET_RELAY` is now `wss://hornfall-relay.selphwraith.workers.dev`, so `onlineReady()` is true and **PLAY ONLINE (BETA) shows in every build from here**. The relay was not reachable from the build machine (its network allows only a short list of hosts), so the first real test over the internet is Alex's, on two devices. Before this build is uploaded to any store: the Data safety form, the content rating answers and the privacy page must say what the chapter STORE_LISTING says for online play. The relay is on the free plan: it fails with an error over the daily limit and never bills.
+
 #### As built: step R5, the lobby, ready check, pings and watching (branch `online-r5`, 20 Dec 2026)
 
 There was no separate design turn: Alex said "go" on the list in the table above (seat board lobby, ready check, spectating a teammate, quick pings, typing a name, buttons marked BETA). Tests: `tests/lobby.test.js` (7) over `tests/relayhub.js`. Also driven by hand in two real browser pages (a PC host and a phone sized touch page) over `relay/local.js`.
