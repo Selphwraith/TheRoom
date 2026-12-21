@@ -111,7 +111,7 @@ test('plates: pressing at a slant, or from beside the block\'s line, pushes noth
 });
 
 test('plates: a block will not go into the ring wall, another block, the plaque tile, the far line or a tile with something on it', () => {
-  const g = mk(8520, 4); g.eval('walkIn();');
+  const g = mk(8521, 4); g.eval('walkIn();');
   // blocks are placed by hand, in the room's own frame (u inward from the door, v across), and leaned on from behind
   g.eval(`globalThis.F=puzzleFrame(t); globalThis.C=function(u,v){ return F.cell(u,v); };
     globalThis.DU=[C(1,0)[0]-C(0,0)[0],C(1,0)[1]-C(0,0)[1]]; globalThis.DV=[C(0,1)[0]-C(0,0)[0],C(0,1)[1]-C(0,0)[1]];

@@ -42,7 +42,7 @@ test('seats: this device can sit anywhere: a Minotaur seat for the whole match, 
 
 test('seats: a person in another seat is not a bot: he stands until a record moves him (adventurer and Minotaur)', () => {
   const g = start(6006, { seats: ['me', 'ann', null, null, 'bob'], sides: 'swap', names: [null, 'Ann', null, null, 'Bob'] });
-  assertEq(g.eval('VS.teams[0].m[1].name+"/"+VS.teams[1].m[0].name+"/"+VS.teams[0].m[1].ctl'), 'Ann/Bob/ann');
+  assertEq(g.eval('VS.teams[0].m[1].name+"/"+VS.teams[1].m[0].name+"/"+VS.teams[0].m[1].ctl'), 'ANN/BOB/ann');
   g.eval('vsNextRound(); VS.t=VS_HEAD_MS+1; var A=players.find(p=>p.vs===VS.teams[0].m[1]), B=enemies.find(e=>e.vs===VS.teams[1].m[0]);' + HALL + SET('A', 12, 14) + SET('B', 22, 36) + SET('P', 12, 30) + 'enemies.forEach(e=>{ if(e!==B){ e.stunned=true; e.stunTimer=9e9; } }); players.forEach(p=>{ if(p.bot){ p.r=2;p.c=2;p.rx=tx(2);p.ry=ty(2); } });');
   assert(g.eval('!A.bot&&B._human&&VS.myMino===null'), 'a person each, and I am an adventurer');
   const a0 = g.eval('A.rx'), b0 = g.eval('B.rx+","+B.ry');
@@ -65,7 +65,7 @@ test('seats: the round starts when every person at the stop is ready; a bot\'s s
 test('seats: a person takes a bot\'s seat at the stop only, one seat each; one who leaves is a bot at once, in the maze too', () => {
   const g = start(6008, { seats: ['me'], sides: 'swap' });
   assert(g.eval('VS.teams[0].m[1].gold<VS_GOLD_START&&Object.keys(VS.teams[0].m[1].perks).length>0'), 'the bot in seat 1 has shopped');
-  assertEq(g.eval('seatTake(1,"ann","Ann")'), true); assertEq(g.eval('VS.teams[0].m[1].bot+"/"+VS.teams[0].m[1].name'), 'false/Ann');
+  assertEq(g.eval('seatTake(1,"ann","Ann")'), true); assertEq(g.eval('VS.teams[0].m[1].bot+"/"+VS.teams[0].m[1].name'), 'false/ANN');
   assertEq(g.eval('VS.teams[0].m[1].gold+"/"+Object.keys(VS.teams[0].m[1].perks).length'), g.eval('VS_GOLD_START')+'/0', 'she gets the full purse back, with nothing chosen for her');
   assertEq(g.eval('seatTake(2,"ann","Ann")'), false, 'she has a seat'); assertEq(g.eval('seatTake(1,"bob","Bob")'), false, 'taken');
   assertEq(g.eval('seatTake(0,"bob","Bob")'), false, 'mine'); assertEq(g.eval('seatTake(4,"bob","Bob")'), true);

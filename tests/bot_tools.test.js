@@ -111,7 +111,7 @@ test('pickaxe: a two square wall must save about twice as much, and the walk in 
   g.eval('B.perks.pickaxe=true; B.c=34; B.rx=tx(34);');
   assert(!g.eval('Wits.busy(B)'), 'by the east end two digs (5 s) do not pay');
   done(g);
-  const h = lab2(947);
+  const h = lab2(948);
   h.eval('B.perks.pickaxe=true; Wits.of(B).cutJob=null; B.wits.bornAt=-1e9; VS.t=VS_HEAD_MS+1;');
   // let the frames run: the bot digs, walks in, digs, and ends at the exit side
   for (let t = 0; t < 12000; t += 16) h.tick(16);

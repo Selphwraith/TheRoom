@@ -4,7 +4,7 @@ const { createGame } = require('./env');
 const { test, assert, assertEq } = require('./t');
 
 function walked(pace) {
-  const g = createGame({ seed: 520 });
+  const g = createGame({ seed: 525 });
   g.eval('initGame()'); g.eval('phase="PLAY"'); g.clearEnemies();
   g.eval(`SETTINGS.pace=${pace}`);
   g.eval('lastT=0');

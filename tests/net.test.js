@@ -18,7 +18,7 @@ function play(L) {
 test('net: a second device joins at the merchant stop, is given a bot\'s seat, and is told to update if its game is another version', () => {
   const L = makeMatch(); const c = L.clients.c1;
   assert(L.until(() => c.eval('Net.c.seat') === 1, 200), 'welcomed into seat 1');
-  assertEq(L.host.eval('VS.teams[0].m[1].name+"/"+VS.teams[0].m[1].bot+"/"+VS.teams[0].m[1].ctl'), 'Ann/false/c1');
+  assertEq(L.host.eval('VS.teams[0].m[1].name+"/"+VS.teams[0].m[1].bot+"/"+VS.teams[0].m[1].ctl'), 'ANN/false/c1');
   assert(L.until(() => c.eval('phase') === 'VS' && c.eval('vsMode&&VS.client'), 200), 'and shows the stop');
   assertEq(c.eval('Cmd.me'), 1); assertEq(c.eval('vsMe().gold'), L.host.eval('VS.teams[0].m[1].gold')); assertEq(c.eval('VS.teams[0].m[0].name'), 'YOU'.length ? L.host.eval('VS.teams[0].m[0].name') : '');
   const old = createGame({ seed: 5 }); L.addClient('c9', old); old.eval('netJoin("Old"); Net.out.length=0; netSend("host",{t:"hello",proto:NET_PROTO+1,name:"Old"}); Net.c.helloAt=performance.now()+1e9;');
@@ -114,9 +114,9 @@ test('net: the round ends for everyone, the joined device shops through the host
 
 test('net: one who says goodbye, or goes silent, is a bot again; one who asks in the middle of a round waits for the stop', () => {
   const L = makeMatch({ join: ['Ann', 'Bob'] }); L.run(30);
-  assertEq(L.host.eval('VS.teams[0].m.map(m=>m.bot?"-":m.name).join()'), 'YOU,Ann,Bob,-');
+  assertEq(L.host.eval('VS.teams[0].m.map(m=>m.bot?"-":m.name).join()'), 'YOU,ANN,BOB,-');
   L.clients.c1.eval('netLeave()'); L.run(20);
-  assertEq(L.host.eval('VS.teams[0].m.map(m=>m.bot?"-":m.name).join()'), 'YOU,-,Bob,-', 'goodbye'); assertEq(L.clients.c1.eval('vsMode'), false);
+  assertEq(L.host.eval('VS.teams[0].m.map(m=>m.bot?"-":m.name).join()'), 'YOU,-,BOB,-', 'goodbye'); assertEq(L.clients.c1.eval('vsMode'), false);
   delete L.clients.c1;
   L.cut.c2 = true; L.run(Math.ceil(L.host.eval('NET_LOST_MS') / 16) + 40);
   assertEq(L.host.eval('VS.teams[0].m.map(m=>m.bot?"-":m.name).join()'), 'YOU,-,-,-', 'silence'); assertEq(L.host.eval('Object.keys(Net.conns).length'), 0);
@@ -125,7 +125,7 @@ test('net: one who says goodbye, or goes silent, is a bot again; one who asks in
   const late = L.addClient('c3', createGame({ seed: 77 })); late.eval('netJoin("Cy")'); L.run(60);
   assertEq(late.eval('Net.c.seat+"/"+Net.c.refused'), '-1/round', 'told to wait');
   L.host.eval('VS.t=VS_CLOCK_MS+1;'); assert(L.until(() => late.eval('Net.c.seat') >= 0, 600), 'seated at the stop');
-  assertEq(L.host.eval('VS.teams[0].m[1].name'), 'Cy');
+  assertEq(L.host.eval('VS.teams[0].m[1].name'), 'CY');
 });
 
 // ── step R3b: what a joined screen shows and hears ──
@@ -151,6 +151,7 @@ test('net R3b: she hears what sounds near her, once, and not what is far off; sh
   c.eval('window.__snd.length=0; window.__say.length=0;'); L.host.eval('_hs=0;');
   L.host.eval('playSoundAt("stone_break",0.8,0.05,16,16); playSoundAt("mine_explode",1,0,60,80);');
   L.host.eval('A.weapons=[{r:-1,c:-1,type:"knife",def:WEAPONS.knife}]; A.hotbar=[A.weapons[0],null,null,null,null]; A.activeWeapon=A.weapons[0];');
+  L.host.eval('enemies.forEach((e,i)=>{ e.r=24; e.c=34+i*2; e.rx=tx(e.c); e.ry=ty(e.r); e.path=[]; });'); // out of a knife's reach, whatever the maze
   c.eval('cmd("fire")'); L.run(200);
   assertEq(c.eval('window.__snd.filter(x=>x==="stone_break@16,16").length'), 1, 'the near one, once, over a line that loses messages');
   assertEq(c.eval('window.__snd.filter(x=>/mine_explode/.test(x)).length'), 0, 'not the far one');

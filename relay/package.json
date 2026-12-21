@@ -1,0 +1,7 @@
+{
+  "name": "hornfall-relay",
+  "private": true,
+  "description": "Passes messages between the players of one Hornfall room. Runs no game, stores nothing.",
+  "scripts": { "deploy": "wrangler deploy", "dev": "wrangler dev", "local": "node local.js" },
+  "devDependencies": { "wrangler": "^4" }
+}

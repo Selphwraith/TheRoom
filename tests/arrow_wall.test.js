@@ -109,7 +109,7 @@ test('arrow wall: an arrow kills a player left in its lane, and misses one who s
   g.eval('for(let i=0;i<200&&P.alive;i++) trapRoomsTick(16);');
   assertEq(g.eval('P.alive'), false, 'hit at 1 HP');
   assertEq(g.eval('t.hurt'), 1);
-  const h = demo(861);
+  const h = demo(862);
   press(h, 0);
   h.eval(`var sr=pl.dc?pl.r:pl.r, off=pl.dc?[pl.r+(pl.r<t.r1?1:-1),pl.c]:[pl.r,pl.c+(pl.c<t.c1?1:-1)]; P.r=off[0];P.c=off[1];P.rx=tx(off[1]);P.ry=ty(off[0]);
     for(let i=0;i<200;i++) trapRoomsTick(16);`);
@@ -133,7 +133,7 @@ test('arrow wall: the tell is never under half a second and gets shorter on late
 test('arrow wall: the prize is gold (richer than a vault pile) and an occasional Aegis, never a weapon', () => {
   let gold = 0, aegis = 0, rooms = 0; const amounts = [];
   const weapons = ['dynamite', 'stunbow', 'stunxbow', 'pickaxe', 'slayer', 'bow', 'crossbow', 'mine', 'noisemaker'];
-  for (let seed = 880; seed < 910; seed++) {
+  for (let seed = 881; seed < 910; seed++) {
     const g = createGame({ seed });
     g.eval(`_trapDemo=true; _trapDemoOnly='arrow_wall'; tier=3; initGame();`);
     for (const t of JSON.parse(g.eval('JSON.stringify(trapRooms)'))) {

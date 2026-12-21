@@ -85,6 +85,7 @@ It ships as a web page (selphwraith.github.io/TheRoom/labyrinth.html), a PC app 
 | `scripts/` | Build and import tools (`build-www.js`, `import-pixellab.js`, `cut_minotaur_voices.py`, and the art makers). |
 | `desktop/` | The PC app. `npm run dist` there makes the portable exe and installer. |
 | `mobile/` | The Android app (Capacitor). |
+| `relay/` | The online relay: `room.js` (the rules of a room), `worker.js` and `wrangler.toml` (Cloudflare), `local.js` (the same relay on a PC). Not part of the game's page. |
 | `README.md`, `CLAUDE.md` | A short front page, and the working rules for Claude. |
 
 ### HOW_TO_WORK
@@ -509,6 +510,7 @@ enemies) · Aegis rare (30%/run): +1 HP + haste ✅.
 | Weapon sounds by kind | `weaponFireSound`, `weaponSwingSound`, `crossbow_fire`, `knife_swing` | ✅ tests/weapon_sounds.test.js; not heard by me |
 | Bundled fonts | `fonts/`, the `@font-face` rules in `labyrinth.html`, `scripts/build-www.js` | ✅ tests/fonts.test.js; checked in a browser with no outside request |
 | Snapshots and the net (online groundwork, R3) | `Net`, `netHost`, `netJoin`, `netLeave`, `netIn`, `netTick`, `netSnapshot`, `netClientApply`, `netClientFrame`, `netClientCmd`, `netDrop`, `NET_PROTO`, `VS.deal`, `VS.grid0`, `mem.shopGold` | ✅ tests/net.test.js over tests/netloop.js (R3 and R3b: `netEvent`, `netRoomPack`, `netAct`, `netSay`, `Cmd.seat`, `NET_SNAP_TILES`, `NET_LEAD_TILES`); three linked browser pages looked at |
+| The relay and room codes (online groundwork, R4) | `relay/room.js`, `relay/worker.js`, `relay/local.js`, `ONLINE`, `NET_RELAY`, `Sock`, `onlineHost`, `onlineJoin`, `onlineCode`, `sockTick`, `sockShut`, `onlineOver`, `netNameClean`, `shuf` | ✅ tests/relay.test.js over tests/relayhub.js; `node scripts/relay-check.js` passed over the PC relay and the Worker under `wrangler dev`. Not yet on the real internet |
 | Check of 20 Dec 2026: arrow hit area, blade reach | `projEnemyAt`, `bodyDist`, `nearestEnemy` | ✅ tests/audit_dec20.test.js |
 | Seats, SIDES and views (online groundwork, R2) | `vsStart({seats,names,sides})`, `vsMe`, `vsMyTeam`, `vsSeats`, `seatTake`, `seatLeave`, `vsAdvTeamOf`, `vsSidesDefault`, `vsViewFor`, `vsAdvSees`, `VS.notes`, `mem.ready` | ✅ tests/seats.test.js; the title menu's versus run in a real browser |
 | DEVOURED screen: its buttons, the fade, the music | `btnDeathAch`, `btnDeathLb`, `silenceRunSounds(cut, fadeSec)`, `DEATH_FADE_S`, `deathMusic` | ✅ tests/devoured.test.js; buttons tapped and clicked in a real browser; the sound not heard by a person yet |
@@ -3371,12 +3373,33 @@ Steps R1 to R3b made a host and joined devices that stay in step when something 
 
 The relay cannot be put up or run from this work environment: only Alex's account can. Everything up to the socket is tested here; the first real match over the internet is his to try, with two devices.
 
-##### Questions for Alex
+##### Alex's answers (20 Dec 2026)
 
-1. Cloudflare for the relay? (recommended)
-2. If the host leaves, the match ends for everyone. Acceptable for the first version? (recommended: yes)
-3. Room codes like `HORN-4K7Q`? (recommended)
-4. Keep online play switched off in the builds until the store and privacy pages are updated? (recommended: yes; a hidden switch lets him and his testers turn it on)
+1. **Cloudflare for the relay:** yes. He will make the account and put the relay up from his PC later.
+2. **If the host leaves, the match ends for everyone:** yes, for the first version.
+3. **Room codes like `HORN-4K7Q`:** yes.
+4. **Online play on or off in the builds:** "We can turn it on. Is there any harm in it?" The answer given: no harm in the game itself, but three things must then be true before a build with it goes to a store, so they are part of this step and step R5, not left for later:
+   - **The store forms and the privacy page must match.** Today they say nothing leaves the device. With online play on they must say that a room code, the name a player types and his network address pass through the relay and are not stored, and the age rating forms must say that players can meet other players online (with no chat). A form that does not match the app can get it refused or taken down.
+   - **Names.** A typed name is shown to strangers who have the code. So online play uses a short name with a plain word filter, or one of a list of ready names, and there is no chat: only the preset pings of step R5.
+   - **It has not been played by real people yet.** The buttons say BETA until it has.
+   So: **on, marked BETA, with the privacy page and `STORE_LISTING` changed in the same commits.** An `ONLINE` switch stays in the code so it can be turned off in one line if the relay is ever down for long.
+
+#### As built: step R4, the relay and room codes (branch `relay-r4`, 20 Dec 2026)
+
+Built as designed above, with Alex's answers. Tests: `tests/relay.test.js` (11) over `tests/relayhub.js`. Real check: `node scripts/relay-check.js` (three browser pages over real web sockets, not part of the suite).
+
+- **The relay is `relay/`.** `relay/room.js` holds the rules of a room and knows nothing of Cloudflare, so the tests run the very same rooms. `relay/worker.js` is the Cloudflare Worker (one Durable Object per room), `relay/wrangler.toml` its settings, `relay/local.js` the same relay for a PC (`node relay/local.js 8787`, no installs).
+- **What a room does.** A host asks for a room and is given a code like `HORN-4K7Q` (letters and digits that cannot be mistaken for one another: no I, O, 0 or 1) and a secret token. Up to seven others join by code. A joined device's text goes to the host stamped with who sent it; the host's text goes only to whom he names. The relay never reads the game inside the text.
+- **Limits.** 8 to a room. A message over about 98,000 characters, rubbish that is not the agreed shape, or more than 60 a second from a joined device (120 from the host) closes that line. A room ends after 10 minutes of silence or 2 hours whatever happens. Wrong codes from one address are slowed.
+- **Dropped lines.** A joined device that loses its line keeps its place for 6 seconds and comes back with its token: the host never knew. Gone longer, the host is told and the seat becomes a bot (step R3's rule). The host has 10 seconds to come back with his token; after that the room ends and everyone is told THE HOST HAS LEFT.
+- **Nothing is stored.** The room is held in memory while it lives and is gone when it ends. No names, codes, addresses or game text are written anywhere. A test reads the relay files and fails if a storage call appears.
+- **In the game:** `ONLINE` (the one switch), `NET_RELAY` (the relay's address, empty until Alex's relay is up), `Sock`, `onlineReady`, `onlineHost`, `onlineJoin`, `onlineCode`, `sockOpen`, `sockIn`, `sockTick`, `sockShut`, `onlineOver`, `ONLINE_WHY`. The socket only carries what `Net.out` and `netIn` already spoke in step R3: none of the game rules changed. A lost line is retried 8 times with the token before the player is sent to the title and told why.
+- **Names.** `netNameClean` keeps letters, digits and spaces, 12 at most, upper case, and swaps a name holding a rude word for PLAYER and the seat number. The word list is kept scrambled in the page so the source does not read as a list of insults. It is a plain filter and will miss clever spellings: with no chat, a name is all a stranger can type.
+- **Found on the way: mazes were not the same on every device.** Two browser pages given the same seed built different mazes. The cause: the maze shuffled with `arr.sort(()=>_rand()-.5)`, and a browser's sort does not ask a random comparator the same questions every time (the first run on a page differs from later ones, and from Node). So the Daily Gauntlet's "same maze for everyone" was not always true either. Both shuffles in `genMaze` now use `shuf(arr)`, a plain Fisher-Yates shuffle with the maze's own dice. **Every seeded maze changed once because of this** (today's Daily included), and from here on a seed gives one maze everywhere. About twenty tests that leaned on one seed's layout were moved to seeds that fit.
+- **Two more bugs the real pages showed.** A joined device crashed drawing gold or a key (the snapshot left out how to draw them: gold now gets `GOLD_DEF`, other things carry their name, icon and colour). A new run of another size could draw the old map at the new size for one frame and crash (`resizeCanvas` now waits for the new maze). The first could only happen on a joined device. The second could happen in the single player game, rarely.
+- **Checked for real.** Three Chromium pages (a host, an adventurer, a Minotaur on a phone sized touch page) played through `relay/local.js` and through the real Worker code under `wrangler dev`: code given, both seated, same maze, her keys moved her on the host, her screen within half a pixel of the host's, the Minotaur's device holds no exit, a cut line came back to its seat, the host leaving sent both to the title. All passed on both.
+- **Not built, said plainly.** No button reaches any of this yet (step R5: HOST and JOIN marked BETA, the seat board, ready check, pings, typing a name). `NET_RELAY` is empty, so `onlineReady()` is false in every build until the address is filled in. It has not crossed the real internet or a phone network. The wrong code brake lives in one Worker's memory, so it slows a guesser and does not stop a determined one (a code is one of about a million and a room lives minutes).
+- **To put the relay up (Alex, once).** Make a free Cloudflare account in the browser (he types the password, never here). Then on the PC: `cd E:\TheRoom\relay`, `npx.cmd wrangler login` (a browser page asks him to allow it), `npx.cmd wrangler deploy`. It prints an address ending `workers.dev`. That address goes into `NET_RELAY` as `wss://...`.
 
 #### Check of 20 Dec 2026 (bugs and balance, branch `audit-dec20`)
 
@@ -4766,7 +4789,7 @@ Those outputs are gitignored, so the repo cannot do it for you.
 ##### Content rating (IARC questionnaire)
 
 Answer honestly. The game has fantasy violence against monsters, a player death screen,
-no blood to speak of, no gambling, no user-to-user contact and no real-money purchases.
+no blood to speak of, no gambling and no real-money purchases. **Once a build with the online buttons ships (step R5):** answer yes to players meeting other players online. There is no chat, no voice and no pictures: the only thing one player can show another is a short name (letters and digits, word filtered) and preset pings.
 Expect Everyone 10+. **TODO:** confirm what you see on screen at death before answering
 the blood and gore question.
 
@@ -4779,7 +4802,15 @@ the blood and gore question.
 | Can users request data deletion? | Nothing is stored off the device. Uninstalling or clearing app data deletes it. |
 | Privacy policy URL | **TODO:** host `docs/privacy-policy.html` (see section 4). |
 
-**Fonts (done 20 Dec 2026):** the two display fonts are bundled in `fonts/` and the Google Fonts link is gone, so the game makes no web request at all and the Data safety answers above are plain. The privacy page no longer has a Google paragraph.
+**Online play (step R4, 20 Dec 2026).** The answers above are true of a build with no online buttons. From the first build that has them (step R5) the form changes, and the privacy page already says so:
+
+| Question | Answer with online play |
+|---|---|
+| Does the app collect or share user data? | Data passes through a relay only to run a match the player chose to host or join: the room code, the name typed for the match and the moves of the game. It is not stored, not used for anything else and not shared. Google's form calls this ephemeral processing; answer it as the form words it on the day. |
+| Is data encrypted in transit? | Yes (`wss`). |
+| Can users request data deletion? | Nothing is kept after the match, on the relay or anywhere off the device. |
+
+**Fonts (done 20 Dec 2026):** the two display fonts are bundled in `fonts/` and the Google Fonts link is gone, so the game makes no web request at all unless the player hosts or joins an online match. The privacy page no longer has a Google paragraph.
 
 #### 3. itch.io
 
@@ -4871,7 +4902,7 @@ PLAYS YOUR WAY
 Keyboard and mouse or a controller. No ads, no purchases in the game, no account. Works offline.
 ```
 
-**TODO before pasting:** read it against the game on the day. Every line must be true of the build that ships (Steam's review checks the page against the build). Versus is bots only: do not tick online multiplayer.
+**TODO before pasting:** read it against the game on the day. Every line must be true of the build that ships (Steam's review checks the page against the build). Versus is bots only until the online buttons ship (step R5): do not tick online multiplayer before then, and tick Online PvP and Online Co-op from that build on.
 
 **Genre:** Action, Indie. **Tags to pick first** (the first five weigh most): Roguelite, Stealth, Maze, Top-Down, Singleplayer, then Action Roguelike, Procedural Generation, Pixel Graphics, Mythology, Difficult, Controller, Dark Fantasy, Survival, Traps.
 
@@ -4926,6 +4957,8 @@ Ranked by how much each changes the meta-loop relative to its balance risk.
 
 #### 1. Daily Gauntlet (seeded runs + shareable results)
 **Meta-loop impact: ★★★★★ · Balance risk: low · Effort: ~2 days**
+
+**20 Dec 2026:** the maze's shuffles used a browser sort with a random comparator, which is not repeatable from one device to the next, so the Daily maze was not always the same for everyone. They use `shuf` now (chapter `MULTIPLAYER_DESIGN`, step R4). The Daily maze of a given date changed once because of it.
 
 Replace `Math.random` with a seedable PRNG (the test harness already proves the entire game
 runs deterministically under mulberry32, see `tests/env.js`). A "⚔ DAILY" button on the
@@ -5159,6 +5192,10 @@ The machinery for dungeon trap rooms is in (`registerTrapKind`, `stampTrapRooms`
 
 #### Pickaxe stamina and rest (18 Dec 2026)
 - A pickaxe dig needs a full stamina bar and empties it. Two digs, then the pickaxe rests 60 s. The chip shows the charges and the countdown. Chapter `PICKAXE_DESIGN`. Test: `tests/pickaxe_limit.test.js`.
+
+#### The relay and room codes (20 Dec 2026)
+- Groundwork, step R4: a small relay (`relay/`) gives a host a code like HORN-4K7Q and passes messages between him and up to seven who join by it. It stores nothing. Names are cleaned. Still no button reaches online play: that is step R5, and the relay must first be put up on Alex's Cloudflare account. Chapter `MULTIPLAYER_DESIGN`. Test: `tests/relay.test.js`.
+- Fixed on the way: the same seed now builds the same maze on every device (it did not always, the Daily included). Every seeded maze changed once.
 
 #### Colourblind mode, part 2: shapes (20 Dec 2026)
 - For everyone: the exit has a doorway round its tile, a Minotaur's mine has a cross and a player's a ring, and health is hearts (full, half, hollow). The Minotaurs get no badge (Alex: the kinds look different enough). Chapter `COLOURBLIND_DESIGN`. Test: `tests/colourblind.test.js`.

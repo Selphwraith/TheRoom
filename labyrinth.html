@@ -1491,7 +1491,8 @@ function resizeCanvas(){
   { const bw=(cv.clientLeft||0), bh=(cv.clientTop||0); fogCv.style.left=(bw-4)+'px'; fogCv.style.top=(bh-4)+'px'; }
   wrap.style.width=vw+'px';
   try{ if(typeof applyUiScale==='function') applyUiScale(); }catch(e){}
-  if(phase==='PLAY') drawAll();
+  // a new run of another size resizes before its maze is built: the old map must not be drawn at the new size (found 20 Dec 2026)
+  if(phase==='PLAY'&&grid&&grid.length===ROWS&&grid[0]&&grid[0].length===COLS) drawAll();
 }
 
 // Update camera target to keep player centred, clamped to maze bounds
@@ -1537,6 +1538,10 @@ let _rand=Math.random;
 function mulberry32(a){return function(){a|=0;a=(a+0x6D2B79F5)|0;let t=Math.imul(a^(a>>>15),1|a);t=(t+Math.imul(t^(t>>>7),61|t))^t;return((t^(t>>>14))>>>0)/4294967296;};}
 function hashStr(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return h>>>0;}
 const ri=(a,b)=>a+Math.floor(_rand()*(b-a+1));
+// Shuffle in place with the maze's own dice. NOT arr.sort(()=>_rand()-.5): a browser's sort asks a random comparator a
+// different number of questions from one run to the next (found 20 Dec 2026: the same seed gave two mazes on one page),
+// so a seeded maze was not the same maze on every device. This asks exactly one number for each place.
+function shuf(arr){ for(let i=arr.length-1;i>0;i--){ const j=Math.floor(_rand()*(i+1)), t=arr[i]; arr[i]=arr[j]; arr[j]=t; } return arr; }
 const md=(r1,c1,r2,c2)=>Math.abs(r1-r2)+Math.abs(c1-c2);
 const inB=(r,c)=>r>=0&&r<ROWS&&c>=0&&c<COLS;
 // Secret doors: 2×2 wall patches only minotaurs can open. While an enemy
@@ -4000,6 +4005,114 @@ function localMove(o,ix,iy,run){
   return o.input;
 }
 function localRun(){ return !!(KEYS['shift']||GP.run||RUNBTN.on); }
+// ═══ ONLINE: the socket to the relay (docs/HORNFALL_MASTER.md (MULTIPLAYER_DESIGN), step R4) ═══
+// The relay (the folder relay/) passes text between the people of one room. This is the only code that touches it:
+// it empties Net.out into a web socket and hands what arrives to netIn. ONLINE is the one switch for all of it.
+const ONLINE=true;
+const NET_RELAY=''; // the relay's address (wss://hornfall-relay.<account>.workers.dev), put here once Alex has put the relay up
+const NET_RETRIES=8, NET_PING_MS=20000;
+const Sock={ws:null,role:null,state:'off',code:'',token:'',id:'',why:'',tries:0,retryAt:0,closing:false,pingAt:0,name:'',seat:undefined,last:null};
+function netRelayUrl(){ return String(Net.relayUrl||NET_RELAY||'').replace(/\/+$/,''); }
+function onlineReady(){ return ONLINE&&!!netRelayUrl()&&!!(Net.WS||typeof WebSocket!=='undefined'); }
+// A name shown to strangers: capitals, digits and spaces, twelve at most, and not a rude word (the list is kept
+// turned letter for letter so the words do not stand in the file). Anything refused becomes the fallback.
+const NET_BAD=['shpx','fuvg','ovgpu','phag','qvpx','pbpx','chffl','avtt','sntt','encr','fyhg','juber','anmv','uvgyre','cbea','cravf','intvan','ergneq','xvxr','puvax','jnax','gjng','onfgneq','nffubyr','qvyqb'].map(netRot), NET_BAD_WHOLE=['nff','phz','snt','gvg','gvgf','frk','fcvp','ubr'].map(netRot);
+function netRot(w){ return w.replace(/[a-z]/g,ch=>String.fromCharCode((ch.charCodeAt(0)-97+13)%26+97)); }
+function netNameClean(name,fallback){
+  const t=String(name==null?'':name).toUpperCase().replace(/[^A-Z0-9 ]/g,'').replace(/\s+/g,' ').trim().slice(0,12).trim();
+  const flat=t.toLowerCase().replace(/0/g,'o').replace(/1/g,'i').replace(/3/g,'e').replace(/4/g,'a').replace(/5/g,'s').replace(/7/g,'t').replace(/8/g,'b').replace(/ /g,'');
+  if(!t||/^(YOU|HOST|ADMIN)$/.test(t)||NET_BAD.some(w=>flat.indexOf(w)>=0)||NET_BAD_WHOLE.indexOf(flat)>=0||t.split(' ').some(w=>NET_BAD_WHOLE.indexOf(w.toLowerCase())>=0)) return fallback||'PLAYER';
+  return t;
+}
+const NET_CODE_CHARS='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+function onlineCode(text){ // what he typed, made into a room code, or ''
+  const t=String(text||'').toUpperCase().replace(/[^A-Z0-9]/g,'').replace(/^HORN/,'');
+  if(t.length!==4) return ''; for(const ch of t) if(NET_CODE_CHARS.indexOf(ch)<0) return '';
+  return 'HORN-'+t;
+}
+function sockOpen(path){
+  const W=Net.WS||(typeof WebSocket!=='undefined'?WebSocket:null); if(!W){ Sock.why='nosocket'; return false; }
+  let ws=null; try{ ws=new W(netRelayUrl()+path); }catch(e){ Sock.why='noconnect'; return false; }
+  Sock.ws=ws; if(Sock.state!=='retry') Sock.state='opening';
+  ws.onmessage=e=>{ if(Sock.ws===ws) sockIn(typeof e.data==='string'?e.data:''); };
+  ws.onclose=()=>{ if(Sock.ws===ws) sockClosed(); };
+  ws.onerror=()=>{};
+  return true;
+}
+// Host a match online: the versus match on this device, a room on the relay, and its code in Sock.code when it comes
+function onlineHost(opts){
+  if(!onlineReady()||Sock.state!=='off'||hunterMode) return false;
+  if(!vsMode&&!vsStart(opts||{seats:['me']})) return false;
+  netHost(); Object.assign(Sock,{role:'host',code:'',token:'',id:'',why:'',tries:0,closing:false,last:null,pingAt:performance.now()});
+  if(!sockOpen('/new')){ Sock.role=null; return false; }
+  return true;
+}
+// Join the room with that code. The seat asked for is given if a bot holds it, else the first bot's seat.
+function onlineJoin(code,name,seat){
+  if(!onlineReady()||Sock.state!=='off'||vsMode||hunterMode) return false;
+  const k=onlineCode(code); if(!k){ Sock.why='badcode'; return false; }
+  Object.assign(Sock,{role:'client',code:k,token:'',id:'',why:'',tries:0,closing:false,last:null,name:netNameClean(name,'PLAYER'),seat:seat,pingAt:performance.now()});
+  if(!sockOpen('/join/'+k)){ Sock.role=null; return false; }
+  return true;
+}
+function sockIn(text){
+  let m=null; try{ m=JSON.parse(text); }catch(e){ return; }
+  if(!m||typeof m!=='object') return;
+  if(Sock.role==='host'){
+    if(m.r==='room'){ Sock.code=m.code; Sock.token=m.token; Sock.state='open'; Sock.tries=0; }
+    else if(m.r==='in'&&typeof m.d==='string') netIn(String(m.from),m.d);
+    else if(m.r==='left') netDrop(String(m.id)); // the relay saw him go: a bot has his seat at once
+    return;
+  }
+  if(m.r==='ok'){ const first=!Sock.id; Sock.id=m.id; Sock.token=m.token; Sock.state='open'; Sock.tries=0; if(first) netJoin(Sock.name,Sock.seat); }
+  else if(typeof m.d==='string') netIn('host',m.d);
+  else if(m.r==='no') onlineOver(m.why||'no');
+  else if(m.r==='end') onlineOver('host');
+}
+function sockClosed(){
+  Sock.ws=null;
+  if(Sock.closing||Sock.state==='off'){ Sock.state='off'; return; }
+  if(!Sock.token){ onlineOver('noconnect'); return; } // it never got in
+  Sock.state='retry'; Sock.retryAt=performance.now()+(Sock.tries?1000:250); // a dropped line: back to the same place with the token
+}
+function sockTick(now){
+  if(!Sock.role) return;
+  if(Sock.state==='retry'&&!Sock.ws&&now>=Sock.retryAt){
+    if(Sock.tries>=NET_RETRIES){
+      if(Sock.role==='host'){ Sock.state='lost'; Sock.why='lost'; try{ showToast('THE RELAY CANNOT BE REACHED. THE MATCH GOES ON WITH BOTS',3200); }catch(e){} }
+      else onlineOver('lost');
+      return;
+    }
+    Sock.tries++; Sock.retryAt=now+1000;
+    if(!sockOpen((Sock.role==='host'?'/host/':'/join/')+Sock.code+'?t='+Sock.token)) Sock.ws=null;
+    return;
+  }
+  const ws=Sock.ws, open=Sock.state==='open'&&ws&&ws.readyState===1;
+  if(!open){ Net.out.length=0; return; } // nothing is kept for later: pictures go stale, and records are sent again by themselves
+  try{
+    if(Net.out.length){
+      const out=Net.out.splice(0);
+      if(Sock.role==='host') ws.send(JSON.stringify({m:out.map(o=>[o.to,o.data])})); // every device's text in one message
+      else for(const o of out) ws.send(JSON.stringify({d:o.data}));
+    }
+    if(now-Sock.pingAt>=NET_PING_MS){ Sock.pingAt=now; ws.send('{"r":"ping"}'); }
+  }catch(e){}
+}
+// Leaving on purpose (vsRestore calls this): the relay is told, so the others know at once
+function sockShut(){
+  const ws=Sock.ws; Sock.closing=true;
+  if(ws){ try{ if(ws.readyState===1) ws.send(Sock.role==='host'?'{"r":"end"}':'{"r":"bye"}'); ws.close(); }catch(e){} }
+  Sock.ws=null; Sock.state='off'; Sock.role=null; Sock.code=''; Sock.token=''; Sock.id='';
+}
+const ONLINE_WHY={host:'THE HOST HAS LEFT. THE MATCH IS OVER',lost:'THE CONNECTION WAS LOST',noroom:'NO ROOM HAS THAT CODE',full:'THAT ROOM IS FULL',noconnect:'THE RELAY COULD NOT BE REACHED',no:'THE ROOM WOULD NOT LET YOU IN'};
+// A joined device's match is over, or never began: back to the title, with the reason kept for the screen (Sock.last)
+function onlineOver(why){
+  const msg=ONLINE_WHY[why]||ONLINE_WHY.lost; Sock.closing=true;
+  const was=vsMode;
+  try{ if(was) vsLeave(); else { sockShut(); netReset(); } }catch(e){}
+  Sock.closing=false; Sock.last={why:why,msg:msg}; Sock.why=why;
+  try{ showToast(msg,3200); }catch(e){}
+}
 const VS_BOT_NAMES=['HOLT','ASH','BRIAR','CORIN','DRAVEN','ELKE','FENN','GARR']; // a bot's name by seat (seat 0 is HOLT when no person sits there)
 // ═══ SEATS (docs/HORNFALL_MASTER.md (MULTIPLAYER_DESIGN), step R2) ═══
 // Eight seats: team * 4 + place. Each is held by this device ('me'), another person (his controller's id) or a bot.
@@ -4018,7 +4131,7 @@ function seatTake(seat,ctl,name){
   const m=cmdMember(seat|0); if(!m||!m.bot||(seat|0)===Cmd.me) return false;
   if(VS.teams.some(t=>t.m.some(x=>x.ctl===ctl))) return false; // one seat a person
   if(typeof m.shopGold==='number'){ m.gold=m.shopGold; m.perks={}; m.abil={}; m.kind='classic'; } // the bot's shopping is undone: he spends his own gold his own way
-  m.shopGold=undefined; m.bot=false; m.ctl=String(ctl); m.name=String(name||('PLAYER '+((seat|0)+1))).slice(0,14); m.ready=false; m.bought=null;
+  m.shopGold=undefined; m.bot=false; m.ctl=String(ctl); m.name=netNameClean(name==='PLAYER'?'':name,'PLAYER '+((seat|0)+1)); m.ready=false; m.bought=null; // (a name his own device refused arrives as PLAYER: he is numbered by seat)
   return true;
 }
 // A person leaves (or his connection drops): a bot has the seat at once, in the middle of a round too.
@@ -4144,7 +4257,7 @@ function netSnapshot(seat){
   const me=a.E||a.pl, near=(r,c,d)=>!!me&&Math.abs(r-me.r)+Math.abs(c-me.c)<=d, light=Math.ceil(vsViewLight())+2;
   v.items=[]; v.traps=[]; v.shots=[];
   if(v.side==='adv'){
-    for(const it of items) if(near(it.r,it.c,light)) v.items.push(it.type==='gold'?{r:it.r,c:it.c,type:'gold',amount:it.amount}:{r:it.r,c:it.c,type:it.type});
+    for(const it of items) if(near(it.r,it.c,light)) v.items.push(it.type==='gold'?{r:it.r,c:it.c,type:'gold',amount:it.amount}:(WEAPONS[it.type]||!it.def)?{r:it.r,c:it.c,type:it.type}:{r:it.r,c:it.c,type:it.type,d:{name:it.def.name,icon:it.def.icon,color:it.def.color}}); // (a thing that is not a weapon, the pickaxe or the key, carries how it looks)
     for(const pu of powerupItems) if(near(pu.r,pu.c,light)) v.items.push({r:pu.r,c:pu.c,type:pu.type,pu:1});
     for(const t of traps) if(t.owner==='player'||near(t.r,t.c,light)) v.traps.push({r:t.r,c:t.c,owner:t.owner,hidden:!!t.hidden});
     if(a.pl){ v.self.weapons=a.pl.weapons.map(w=>({type:w.type,left:w._shotsLeft,reload:Math.round(w._reloadTimer||0)})); v.self.bar=a.pl.hotbar.map(w=>w?a.pl.weapons.indexOf(w):-1); v.self.active=a.pl.weapons.indexOf(a.pl.activeWeapon); v.self.perks=Object.assign({},a.pl.perks); }
@@ -4179,7 +4292,7 @@ function netHostTick(now){
 // ── a joined device ──
 function netJoin(name,seat){
   netReset(); Net.role='client';
-  Net.c={name:String(name||'PLAYER').slice(0,14),want:(typeof seat==='number')?seat:-1,seat:-1,seq:0,un:[],n:0,view:null,deal:null,figs:{},sentAt:0,hbAt:0,helloAt:0,refused:null,stick:null,stop:''};
+  Net.c={name:netNameClean(name,'PLAYER'),want:(typeof seat==='number')?seat:-1,seat:-1,seq:0,un:[],n:0,view:null,deal:null,figs:{},sentAt:0,hbAt:0,helloAt:0,refused:null,stick:null,stop:''};
   netClientHello(); netLoopOn(); return true;
 }
 function netClientHello(){ const C=Net.c; C.helloAt=performance.now(); const m={t:'hello',proto:NET_PROTO,ver:GAME_VERSION,name:C.name}; if(C.want>=0) m.seat=C.want; netSend('host',m); }
@@ -4213,7 +4326,7 @@ function netIn(from,data){
   if(!m||typeof m.t!=='string') return;
   if(Net.role==='host') netHostIn(String(from),m); else if(Net.role==='client') netClientIn(m);
 }
-function netTick(){ const now=performance.now(); if(Net.role==='host') netHostTick(now); else if(Net.role==='client') netClientTick(now); }
+function netTick(){ const now=performance.now(); if(Net.role==='host') netHostTick(now); else if(Net.role==='client') netClientTick(now); sockTick(now); }
 // This device's stick while joined: read here, because its own game does not run (the same keys as movePlayer reads)
 function netClientFrame(dt){
   const C=Net.c; if(!C||C.seat<0||phase!=='PLAY') return;
@@ -4376,7 +4489,7 @@ function netClientApply(v){
   // ── loose things ──
   items=[]; powerupItems=[];
 
-  for(const it of (v.items||[])){ if(it.pu) powerupItems.push({r:it.r,c:it.c,type:it.type}); else items.push(it.type==='gold'?{r:it.r,c:it.c,type:'gold',amount:it.amount}:{r:it.r,c:it.c,type:it.type,def:it.type==='exitkey'?EXIT_KEY_DEF:WEAPONS[it.type]}); }
+  for(const it of (v.items||[])){ if(it.pu) powerupItems.push({r:it.r,c:it.c,type:it.type}); else items.push(it.type==='gold'?{r:it.r,c:it.c,type:'gold',def:GOLD_DEF,amount:it.amount}:{r:it.r,c:it.c,type:it.type,def:WEAPONS[it.type]||it.d||EXIT_KEY_DEF}); }
   traps=(v.traps||[]).map(t=>({r:t.r,c:t.c,owner:t.owner,hidden:t.hidden,def:WEAPONS.mine}));
   projectiles.length=0; for(const q of (v.shots||[])) projectiles.push({x:q.x,y:q.y,ox:q.x,oy:q.y,angle:q.a,speed:0,owner:q.o,def:WEAPONS[q.w]||WEAPONS.bow,rangeMult:1});
 }
@@ -4390,7 +4503,7 @@ function vsStart(opts){
   const spec=(opts&&Array.isArray(opts.seats))?opts.seats.slice(0,8):['me']; while(spec.length<8) spec.push(null);
   let mine=spec.indexOf('me'); if(mine<0){ mine=0; spec[0]='me'; }
   Cmd.me=mine;
-  const mk=i=>{ const c=spec[i], bot=!c||c==='bot', m=vsMember(bot?VS_BOT_NAMES[i]:(c==='me'?'YOU':String((opts.names&&opts.names[i])||('PLAYER '+(i+1))).slice(0,14)),bot);
+  const mk=i=>{ const c=spec[i], bot=!c||c==='bot', m=vsMember(bot?VS_BOT_NAMES[i]:(c==='me'?'YOU':netNameClean(opts.names&&opts.names[i],'PLAYER '+(i+1))),bot);
     m.ctl=bot?null:c; m.botName=VS_BOT_NAMES[i]; m.ready=false; return m; };
   VS={round:0,rounds:VS_ROUNDS,total:[0,0],history:[],auto:!!(opts&&opts.auto), // auto: a bot plays my seat too (to watch, to test, to tune)
     teams:[{name:mine<4?'YOUR TEAM':'THE RIVALS',m:[mk(0),mk(1),mk(2),mk(3)]},
@@ -4413,7 +4526,7 @@ function vsOwnState(V){
 }
 function vsSeesFor(E,pl){ return !!(E&&playerIn(pl)&&((E._stoneUntil||0)>VS.t||vsNotices(E,pl))); } // what a person steering this Minotaur may be shown
 function vsRestore(){
-  Cmd.me=0; netReset();
+  Cmd.me=0; if(Sock.role) sockShut(); netReset();
   if(_vsSnap){ score=_vsSnap.score;tier=_vsSnap.tier;totalRuns=_vsSnap.totalRuns;runs=_vsSnap.runs;gold=_vsSnap.gold;highScore=_vsSnap.highScore; _vsSnap=null; }
   vsMode=false; VS=null; mpHooks={down:null,escape:null};
   if(players.length>1||players.indexOf(P)<0){ const keep=players[0]||P; players=[keep]; ME=keep; P=keep; }
@@ -8707,7 +8820,7 @@ function genMaze(){
     visited.add(r*COLS+c);
     grid[r][c]=FLOOR; grid[r][c+1]=FLOOR;
     grid[r+1][c]=FLOOR; grid[r+1][c+1]=FLOOR;
-    const dirs=[[0,4],[0,-4],[4,0],[-4,0]].sort(()=>_rand()-.5);
+    const dirs=shuf([[0,4],[0,-4],[4,0],[-4,0]]);
     for(const[dr,dc] of dirs){
       const nr=r+dr,nc=c+dc;
       if(nr<1||nr>ROWS-3||nc<1||nc>COLS-3) continue;
@@ -8790,7 +8903,7 @@ function genMaze(){
     }
   }
   // Shuffle dead ends
-  deadEnds.sort(()=>_rand()-.5);
+  shuf(deadEnds);
 
   for(const[er,ec] of deadEnds){
     if(squeezeCount>=squeezeTarget) break;
