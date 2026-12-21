@@ -3437,6 +3437,8 @@ Alex hosted on his phone and joined from the PC, co-op, over the real relay. Hos
 - **Tests.** `tests/net.test.js`: three devices with tiles of 18, 44 and the default size agree on every place and keep the ground they walk; the host's menu and pack; the pace. `scripts/relay-check.js` now uses three different screen sizes in real browser pages (tiles of 35, 25 and 24 pixels). Both fail on the old code and pass on the new.
 - **Still true, said plainly.** If the host's phone screen turns off or the app goes to the background, the match stops for everyone until he comes back (the host's device runs the game). A joined device does not yet say when the host has gone quiet. Both PC and phone must be on this build or newer.
 
+- **A device turned in the middle of a round (21 Dec 2026, branch `fix-turn-mid-round`).** Alex asked whether any mix of screen sizes works, a tablet host with phones, a PC and a phone on its side. It does, because the wire carries tiles and each device uses its own tile size. One gap: the joined device keeps the host's last word on each figure (`_nx`, `_ny`) in its own pixels, and `rescaleWorld` (run when the tile size changes: the phone turned, the window resized) did not rescale those two. For one picture after a turn the figures were eased towards stale pixels, and her own figure could be put at a wrong tile until the next picture put it right. `rescaleWorld` now rescales `_nx` and `_ny` with the rest. Test: `tests/net.test.js`, a device turned to a bigger tile size mid round keeps the host's word on every figure in the same tiles, is not thrown a tile away on the next frame, and agrees with the host after. It fails without the fix (the host's word on her read 8.42, 9.58 tiles for 14.50, 16.50).
+
 #### Check of 20 Dec 2026 (bugs and balance, branch `audit-dec20`)
 
 Asked for by Alex after steps R1, R1b and R2, "especially what we just made with regards to multiplayer". Tests: `tests/audit_dec20.test.js` (2), one more in `tests/commands.test.js`, one line more in `tests/seats.test.js`.
@@ -5231,6 +5233,7 @@ The machinery for dungeon trap rooms is in (`registerTrapKind`, `stampTrapRooms`
 
 #### Online play: first real test fixes (21 Dec 2026)
 - A joined device with a different screen size no longer has its own figure pulled back (places are sent in tiles, not pixels). The host's menu or pack no longer freezes a match others are in. A joined device walks at the host's game pace. Both devices need this build. Chapter `MULTIPLAYER_DESIGN`. Test: `tests/net.test.js`.
+- Turning a phone or resizing a window in the middle of an online round no longer throws the figures to a wrong spot for a moment (branch `fix-turn-mid-round`). Test: `tests/net.test.js`.
 
 #### Online play: the lobby (20 Dec 2026)
 - Step R5: PLAY ONLINE (BETA) on the title (shown only once the relay's address is in the build). Type a name, host or join by code. The lobby is a seat board: tap any bot's seat, the host sets SIDES and can clear a seat, the match starts when everyone is ready, and the host can play again in the same room.

@@ -72,6 +72,24 @@ test('net: screens with tiles of different sizes agree on where everyone stands 
   assert(/x:netU\(/.test(require('fs').readFileSync(require('path').join(__dirname, '..', 'labyrinth.html'), 'utf8')) , 'places are sent in tiles');
 });
 
+test('net: a device turned in the middle of a round keeps everyone where the host has them (the host\'s places are kept in tiles: 21 Dec 2026)', () => {
+  const L = makeMatch({ join: ['Ann'], tiles: [18] }); const c = L.clients.c1; L.run(20); play(L);
+  L.host.eval('var A=players.find(p=>p.vs===VS.teams[0].m[1]);' + HALL + SET('A', 16, 14) + SET('P', 15, 16)); L.run(30);
+  const tiles = e => [c.eval(e + '.rx/T'), c.eval(e + '.ry/T')];
+  const tgt = e => [c.eval(e + '._nx/T'), c.eval(e + '._ny/T')];
+  const near = (a, b, what) => assert(Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.05, what + ': ' + a.map(v => v.toFixed(2)) + ' vs ' + b.map(v => v.toFixed(2)));
+  const own0 = tiles('P'), host0 = tiles('players.find(p=>p!==P)');
+  // the phone is turned: a new tile size, the world rescaled as resizeCanvas does it
+  c.eval('{ const o=T; T=Math.round(T*1.7); rescaleWorld(T/o); }');
+  assertEq(c.eval('T'), 31);
+  near(tgt('P'), own0, 'the host\'s word on her, in tiles, after the turn');
+  near(tiles('P'), own0, 'her own figure, in tiles, straight after the turn');
+  near(tgt('players.find(p=>p!==P)'), host0, 'the host\'s word on the other figure');
+  // one picture later nothing has jumped, and she still agrees with the host
+  c.eval('netClientFrame(16)'); near(tiles('P'), own0, 'one frame on: not thrown to a wrong tile');
+  L.run(40); assert(Math.abs(c.eval('P.rx/T') - L.host.eval('A.rx/T')) < 0.06 && Math.abs(c.eval('P.ry/T') - L.host.eval('A.ry/T')) < 0.06, 'and the two agree');
+});
+
 test('net: the host\'s menu or pack does not stop a match others are in, and a joined device walks at the host\'s game pace', () => {
   const L = makeMatch(); const c = L.clients.c1; L.run(20); play(L);
   L.host.eval('var A=players.find(p=>p.vs===VS.teams[0].m[1]);' + HALL + SET('A', 16, 12) + SET('P', 12, 12)); L.run(20);
