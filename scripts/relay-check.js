@@ -18,7 +18,7 @@ const { chromium } = require('playwright');
     await pg.evaluate((u) => { _introPlayed = true; SETTINGS.intro = 'off'; Net.relayUrl = u; }, url);
     return pg;
   };
-  const H = await page(1280, 720, false), A = await page(1280, 720, false), B = await page(412, 900, true);
+  const H = await page(1280, 720, false), A = await page(1000, 560, false), B = await page(412, 900, true);
   const fails = []; const ok = (cond, what) => { console.log((cond ? '  ok   ' : '  FAIL ') + what); if (!cond) fails.push(what); };
   await H.evaluate(() => onlineHost());
   await H.waitForFunction(() => /^HORN-/.test(Sock.code), null, { timeout: 8000 }).catch(() => {});
@@ -34,10 +34,10 @@ const { chromium } = require('playwright');
   const a0 = await H.evaluate(() => { const a = players.find(p => p.vs === VS.teams[0].m[1]); return a.rx + ',' + a.ry; });
   for (const k of ['d', 's', 'a', 'w']) { await A.keyboard.down(k); await H.waitForTimeout(500); await A.keyboard.up(k); }
   await H.waitForTimeout(700);
-  const ah = await H.evaluate(() => { const a = players.find(p => p.vs === VS.teams[0].m[1]); return [a.rx, a.ry]; }), ac = await A.evaluate(() => [P.rx, P.ry]);
-  ok(ah.join() !== a0, 'her keys moved her on the host'); ok(Math.hypot(ah[0] - ac[0], ah[1] - ac[1]) < 3, 'her screen has her where the host does (' + Math.hypot(ah[0] - ac[0], ah[1] - ac[1]).toFixed(1) + ' px apart)');
-  const bh = await H.evaluate(() => { const e = enemies.find(x => x.vs === VS.teams[1].m[0]); return [e.rx, e.ry]; }), bc = await B.evaluate(() => [VS.myMino.rx, VS.myMino.ry]);
-  ok(Math.hypot(bh[0] - bc[0], bh[1] - bc[1]) < 3, 'the joined Minotaur is where the host has it'); ok(await B.evaluate(() => EXIT.r) === -99, 'and its device holds no exit');
+  const ah = await H.evaluate(() => { const a = players.find(p => p.vs === VS.teams[0].m[1]); return [a.rx / T, a.ry / T, T]; }), ac = await A.evaluate(() => [P.rx / T, P.ry / T, T]);
+  ok(ah.join() !== a0, 'her keys moved her on the host'); ok(Math.hypot(ah[0] - ac[0], ah[1] - ac[1]) < 0.1, 'her screen has her where the host does (' + Math.hypot(ah[0] - ac[0], ah[1] - ac[1]).toFixed(2) + ' tiles apart; the tiles are ' + ah[2] + ' and ' + ac[2] + ' px)');
+  const bh = await H.evaluate(() => { const e = enemies.find(x => x.vs === VS.teams[1].m[0]); return [e.rx / T, e.ry / T]; }), bc = await B.evaluate(() => [VS.myMino.rx / T, VS.myMino.ry / T, T]);
+  ok(Math.hypot(bh[0] - bc[0], bh[1] - bc[1]) < 0.1, 'the joined Minotaur is where the host has it (its tiles are ' + bc[2] + ' px)'); ok(await B.evaluate(() => EXIT.r) === -99, 'and its device holds no exit');
   // a dropped line: the socket is killed under the adventurer, and she must come back to her seat
   const before = await A.evaluate(() => Net.c.n);
   await A.evaluate(() => { const w = Sock.ws; w.onclose = null; w.close(); Sock.ws = w; sockClosed(); });

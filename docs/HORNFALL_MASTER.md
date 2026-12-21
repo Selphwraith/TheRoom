@@ -3425,6 +3425,18 @@ There was no separate design turn: Alex said "go" on the list in the table above
 - **Bugs found on the way.** `vsStart()` with no options would have crashed after a first edit here (caught by the tests before any commit). One who left at a stop made every bot shop a second time, which lowered what a later joiner was handed back: now only the seat he left shops (`vsBotShopOne`).
 - **Not built, said plainly.** No relay is up, so nothing has crossed the real internet or a phone network: the first real test is Alex's, on two devices. A match cannot be joined in the middle of a round (only at a stop; the screen says so and waits). No bot difficulty setting for co-op. No way to pick the number of rounds. A gamepad cannot work the ONLINE screen or the seat board (touch, mouse and keyboard can). On a phone the name and code are typed with the phone's own keyboard, which covers part of the screen while it is up. The ping button sits on the map's top right corner on every layout and has not been judged on a real phone.
 
+#### The first real test and what it found (21 Dec 2026, branch `fix-join-move`)
+
+Alex hosted on his phone and joined from the PC, co-op, over the real relay. Hosting, the code, joining, the lobby and the round all worked: the first time this crossed the internet. One bug: **on the PC his own figure was pulled back to where it started**, while the phone showed him walking normally and everything else moved on both screens.
+
+- **Cause.** The host sent every place in its own screen pixels. A tile is a different number of pixels on every screen (the phone's are smaller than the PC's), so the PC read the phone's pixels as a place many tiles away from where its own figure stood and put it back there every frame. Other figures were drawn in the wrong squares too; only his own was fought over. The tests had missed it because every test device had the same size of tile.
+- **Fix.** Places cross the wire in tiles (`netU`, to a thousandth of a tile): adventurers, Minotaurs and arrows in flight. The joined device turns them into its own pixels. `NET_PROTO` is now 2, so a build from before this is told to update and is not let into a room with a newer one.
+- **Two more found by looking for the same kind of thing** (what differs between two devices):
+  - **The host's menu or backpack froze the match for everyone.** A match that someone else has joined no longer stops for them (`netHosting`). Alone, or against bots, they pause as before.
+  - **Game pace.** The world runs at the host's GAME PACE setting. A joined device stepped its own figure at its own setting, so with different settings it ran ahead or behind and was dragged. The host now says its pace (`v.pace`) and the joined device steps by it.
+- **Tests.** `tests/net.test.js`: three devices with tiles of 18, 44 and the default size agree on every place and keep the ground they walk; the host's menu and pack; the pace. `scripts/relay-check.js` now uses three different screen sizes in real browser pages (tiles of 35, 25 and 24 pixels). Both fail on the old code and pass on the new.
+- **Still true, said plainly.** If the host's phone screen turns off or the app goes to the background, the match stops for everyone until he comes back (the host's device runs the game). A joined device does not yet say when the host has gone quiet. Both PC and phone must be on this build or newer.
+
 #### Check of 20 Dec 2026 (bugs and balance, branch `audit-dec20`)
 
 Asked for by Alex after steps R1, R1b and R2, "especially what we just made with regards to multiplayer". Tests: `tests/audit_dec20.test.js` (2), one more in `tests/commands.test.js`, one line more in `tests/seats.test.js`.
@@ -5216,6 +5228,9 @@ The machinery for dungeon trap rooms is in (`registerTrapKind`, `stampTrapRooms`
 
 #### Pickaxe stamina and rest (18 Dec 2026)
 - A pickaxe dig needs a full stamina bar and empties it. Two digs, then the pickaxe rests 60 s. The chip shows the charges and the countdown. Chapter `PICKAXE_DESIGN`. Test: `tests/pickaxe_limit.test.js`.
+
+#### Online play: first real test fixes (21 Dec 2026)
+- A joined device with a different screen size no longer has its own figure pulled back (places are sent in tiles, not pixels). The host's menu or pack no longer freezes a match others are in. A joined device walks at the host's game pace. Both devices need this build. Chapter `MULTIPLAYER_DESIGN`. Test: `tests/net.test.js`.
 
 #### Online play: the lobby (20 Dec 2026)
 - Step R5: PLAY ONLINE (BETA) on the title (shown only once the relay's address is in the build). Type a name, host or join by code. The lobby is a seat board: tap any bot's seat, the host sets SIDES and can clear a seat, the match starts when everyone is ready, and the host can play again in the same room.
