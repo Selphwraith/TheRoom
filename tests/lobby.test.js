@@ -128,6 +128,27 @@ test('lobby: the host clears a seat. That person is told and sent to the title, 
   assert(L.until(() => names(h) === 'DANA,ANN,-,-|-,-,-,-' && a.eval('Net.c.seat') === 1, 400), 'she is seated again in her seat');
 });
 
+test('lobby: one the host removed, back on a new line under his name, waits for the host to say yes; no, or no answer in 45 seconds, keeps him out (Alex, 21 Dec 2026)', () => {
+  const R = room(9540), { L, h, a, b, code } = R;
+  h.eval('netKick(2)'); assert(L.until(() => b.eval('!vsMode&&phase') === 'MENU', 200), 'Bob is out');
+  const back = () => { assertEq(b.eval(`onlineJoin("${code}","Bob")`), true); };
+  back(); assert(L.until(() => b.eval('Net.c&&Net.c.refused') === 'ask', 300), 'he is told to wait for the host');
+  assertEq(names(h), 'DANA,ANN,-,-|-,-,-,-', 'not seated'); assertEq(b.eval('Net.c.refused'), 'ask'); b.eval('OnUi.mode="wait"; onlineWaitTick()'); assertEq(b.eval('(function(){var e=document.getElementById("onStatus");return e?e.textContent:null;})()') === null || /WAITING FOR THE HOST/.test(b.eval('document.getElementById("onStatus").textContent')), true, 'and the screen says so');
+  assertEq(h.eval('netAsks().length'), 1); assert(/BOB ASKS TO COME BACK/.test(h.eval('vsBoardHTML()')) && /vsYes_0/.test(h.eval('vsBoardHTML()')), 'the host sees the question on his board');
+  assertEq(a.eval('vsBoardHTML().indexOf("ASKS TO COME BACK")'), -1, 'the others do not');
+  h.eval('netAskAnswer(netAsks()[0][0],true)'); assert(L.until(() => b.eval('Net.c&&Net.c.seat') >= 0, 300), 'yes: he is seated'); assertEq(names(h).split('|')[0].split(',').includes('BOB'), true);
+  // refused
+  h.eval('netKick(Object.keys(Net.conns).length&&VS.teams[0].m.findIndex(m=>m.name==="BOB"))'); assert(L.until(() => b.eval('!vsMode&&phase') === 'MENU', 300), 'out again');
+  back(); assert(L.until(() => h.eval('netAsks().length') === 1, 300), 'asks again'); h.eval('netAskAnswer(netAsks()[0][0],false)');
+  assert(L.until(() => b.eval('Sock.last&&Sock.last.why') === 'kicked', 300), 'no: he is sent to the title'); assertEq(names(h).includes('BOB'), false);
+  // no answer
+  h.eval('Net.kickedNames={}; Net.kickedNames["bob"]=1;'); back(); assert(L.until(() => h.eval('netAsks().length') === 1, 300), 'asks a third time');
+  for (let i = 0; i < 10; i++) { for (const g of [h, a, b]) g.clock.advance(5000); L.run(20); }
+  assertEq(h.eval('netAsks().length'), 0, 'forty-five seconds and no answer: refused'); assertEq(names(h).includes('BOB'), false);
+  // a person never removed is not asked
+  const c = R.L.game(9560); assertEq(c.eval(`onlineJoin("${code}","Cy")`), true); assert(L.until(() => c.eval('Net.c&&Net.c.seat') >= 0, 300), 'a new name is seated at once');
+});
+
 test('pings: four set phrases reach my own team with the place I stand, and nobody else; no free text, no drum roll', () => {
   const R = room(9540), { L, h, a, b } = R;
   b.eval('cmd("seat",{to:4})'); assert(L.until(() => b.eval('Cmd.me') === 4, 200), 'bob on the other row'); play(R);

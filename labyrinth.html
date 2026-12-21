@@ -4192,6 +4192,7 @@ function onlineWaitTick(){
   let t='JOINING '+Sock.code;
   if(Sock.state==='retry') t='THE LINE DROPPED. TRYING AGAIN';
   else if(Net.c&&Net.c.refused==='round') t='A ROUND IS BEING PLAYED IN '+Sock.code+'. YOU WILL BE SEATED WHEN IT ENDS';
+  else if(Net.c&&Net.c.refused==='ask') t='THE HOST REMOVED YOU BEFORE. WAITING FOR THE HOST TO LET YOU BACK';
   try{ document.getElementById('onStatus').textContent=t; }catch(e){}
 }
 function onlineBack(){
@@ -4259,10 +4260,20 @@ function seatMove(from,to){
   return true;
 }
 // The host clears a seat: that person is told, a bot sits down, and he is not let back in by the same line
+function netNameKey(n){ return String(n||'').toLowerCase().replace(/[^a-z0-9]/g,''); }
+// A person the host removed, asking to come back (on a new line, under the same name), waits for the host's word (Alex, 21 Dec 2026)
+function netAsks(){ const o=[]; if(Net.asks) for(const id of Object.keys(Net.asks)){ const a=Net.asks[id]; if(!a.yes&&!a.no) o.push([id,a]); } return o; }
+function netAskAnswer(id,yes){
+  const a=Net.asks&&Net.asks[id]; if(!a||a.yes||a.no) return false;
+  if(yes){ a.yes=true; if(Net.kickedNames) delete Net.kickedNames[netNameKey(a.name)]; }
+  else { a.no=true; (Net.banned||(Net.banned={}))[id]=1; netSend(id,{t:'no',why:'kicked'}); }
+  try{ vsBoardRefresh(); }catch(e){} return true;
+}
 function netKick(seat){
   if(Net.role!=='host') return false;
   const m=cmdMember(seat|0); if(!m||m.bot||!m.ctl||(seat|0)===Cmd.me) return false;
   const id=m.ctl; (Net.banned||(Net.banned={}))[id]=1; netSend(id,{t:'no',why:'kicked'});
+  (Net.kickedNames||(Net.kickedNames={}))[netNameKey(m.name)]=1; // the same name asking again on a new line is not let straight in: the host is asked
   if(!netDrop(id)){ seatLeave(seat|0); try{ if(phase==='VS') vsStop(); }catch(e){} }
   return true;
 }
@@ -4382,7 +4393,7 @@ function vsViewFor(seat){
 // a phone hosting and a PC joined, his own figure was pulled back to where the phone's pixels said he stood)
 function netHosting(){ return Net.role==='host'&&Object.keys(Net.conns).length>0; } // someone else is in my match
 function netU(px){ return Math.round(px/T*1000)/1000; }
-const NET_PROTO=2, NET_SNAP_MS=66, NET_RESEND_MS=250, NET_HB_MS=250, NET_LOST_MS=8000, NET_HIDDEN_MS=60000;
+const NET_PROTO=2, NET_SNAP_MS=66, NET_RESEND_MS=250, NET_HB_MS=250, NET_LOST_MS=8000, NET_HIDDEN_MS=60000, NET_ASK_MS=45000;
 const Net={role:null,out:[],conns:{},c:null,gridVer:1,cutsAt:0,cuts:[],ev:[],evId:0};
 function netReset(){ if(Net.role==='client'){ digging=false; defusing=false; hidingMine=false; } Net.role=null; Net.out=[]; Net.conns={}; Net.c=null; Net.ev=[]; Net.evId=0; Net.banned={}; }
 // Something to be heard or read on joined devices: kept a short while, sent until each says it has it
@@ -4399,10 +4410,18 @@ function netHost(){ netReset(); Net.role='host'; netLoopOn(); return true; }
 function netHostHello(from,m){
   if(m.proto!==NET_PROTO){ netSend(from,{t:'no',why:'version',proto:NET_PROTO,ver:GAME_VERSION}); return; } // an older or newer game: told to update
   if(Net.banned&&Net.banned[from]){ netSend(from,{t:'no',why:'kicked'}); return; }
+  const ak=Net.asks&&Net.asks[from]; if(ak) ak.seen=performance.now();
   const had=Net.conns[from];
   if(had){ netSend(from,{t:'welcome',seat:had.seat,proto:NET_PROTO}); return; } // (his welcome was lost: said again)
   if(!(vsMode&&VS)){ netSend(from,{t:'no',why:'nomatch'}); return; }
   if(phase!=='VS'){ netSend(from,{t:'no',why:'round'}); return; } // a seat is taken at a merchant stop only: he asks again
+  const nk=netNameKey(netNameClean(m.name,'')); // one the host removed, back under his name: the host says yes or no (45 s, then no)
+  if(nk&&Net.kickedNames&&Net.kickedNames[nk]&&!(ak&&ak.yes)){
+    const now=performance.now(), a=ak||((Net.asks||(Net.asks={}))[from]={name:netNameClean(m.name,'PLAYER'),at:now,seen:now});
+    if(a.no){ netSend(from,{t:'no',why:'kicked'}); return; }
+    if(!ak){ try{ showToast(a.name+' ASKS TO COME BACK. ANSWER ON THE BOARD',3200); }catch(e){} try{ vsBoardRefresh(); }catch(e){} }
+    netSend(from,{t:'no',why:'ask'}); return;
+  }
   let seat=-1; const want=(typeof m.seat==='number')?(m.seat|0):-1;
   if(want>=0&&seatTake(want,from,m.name)) seat=want;
   else for(let i=0;i<8&&seat<0;i++){ const mm=cmdMember(i); if(mm&&mm.bot&&i!==Cmd.me&&seatTake(i,from,m.name)) seat=i; }
@@ -4468,6 +4487,9 @@ function netSnapshot(seat){
   return v;
 }
 function netHostTick(now){
+  if(Net.asks) for(const id of Object.keys(Net.asks)){ const a=Net.asks[id]; // one not answered in 45 s is refused; one who has gone is forgotten
+    if(!a.yes&&!a.no&&now-a.at>NET_ASK_MS){ netAskAnswer(id,false); }
+    else if(!a.yes&&now-(a.seen||a.at)>6000){ delete Net.asks[id]; try{ vsBoardRefresh(); }catch(e){} } }
   for(const id of Object.keys(Net.conns)){
     const k=Net.conns[id];
     if(now-k.seen>(k.hid?NET_HIDDEN_MS:NET_LOST_MS)){ netDrop(id); continue; } // not heard from: a bot has his seat
@@ -4495,7 +4517,7 @@ function netClientIn(m){
   const C=Net.c; if(!C) return;
   if(m.t==='no'){
     if(m.why==='gone'){ if(C.seat>=0){ C.want=C.seat; C.seat=-1; C.refused=null; C.helloAt=0; netSay('THE HOST LOST YOU. YOU WILL BE SEATED AGAIN AT THE NEXT STOP',3200); } return; }
-    C.refused=m.why; if(m.why==='round') C.helloAt=performance.now();
+    C.refused=m.why; if(m.why==='round'||m.why==='ask') C.helloAt=performance.now();
     if(Sock.role==='client'&&(m.why==='kicked'||m.why==='full'||m.why==='version'||m.why==='nomatch')) onlineOver(m.why);
     return; }
   if(m.t==='welcome'){ C.seat=m.seat|0; C.refused=null; Cmd.me=C.seat; return; }
@@ -4509,7 +4531,7 @@ function netClientIn(m){
 }
 function netClientTick(now){
   const C=Net.c; if(!C) return;
-  if(C.seat<0){ if(now-C.helloAt>(C.refused==='round'?1500:NET_RESEND_MS*2)&&C.refused!=='version'&&C.refused!=='full') netClientHello(); return; }
+  if(C.seat<0){ if(now-C.helloAt>((C.refused==='round'||C.refused==='ask')?1500:NET_RESEND_MS*2)&&C.refused!=='version'&&C.refused!=='full') netClientHello(); return; }
   if(C.un.length&&now-C.sentAt>=(C.un[C.un.length-1].seq>(C.sent||0)?0:NET_RESEND_MS)){ // new ones at once, old ones again after a wait
     C.sentAt=now; for(const u of C.un){ u.n=(u.n||0)+1; u.t=now; netSend('host',{t:'cmd',seq:u.seq,c:u.c,mv:C.deal?C.deal.seed:-1,ev:C.ev||0,hid:netHidden()}); } C.sent=C.un[C.un.length-1].seq;
   } else if(now-C.hbAt>=NET_HB_MS){ C.hbAt=now; netSend('host',{t:'hb',mv:C.deal?C.deal.seed:-1,ev:C.ev||0,hid:netHidden()}); }
@@ -6038,6 +6060,7 @@ function vsBoardHTML(){
     for(const s of seats) if(s.team===t) h+='<button id="vsSeat_'+s.seat+'" style="'+VS_SEAT+(s.me?'border-color:var(--gold);color:var(--gold);':s.bot?'color:#9d9070;':'')+'">'+vsEsc(s.name)+'<br><span style="font-size:7px;color:'+(s.bot?'#9d9070':s.ready?'rgb(var(--c-good))':'#cdb978')+';">'+(s.bot?(lobby?'BOT · SIT':'BOT'):((s.me&&s.name!=='YOU'?'YOU ':'')+(s.ready?'✓ READY':'CHOOSING')))+'</span></button>';
     h+='</div>';
   }
+  if(host) netAsks().forEach(([id,a],i)=>{ h+='<div style="font-size:9px;letter-spacing:1px;color:var(--gold);margin:6px 0 2px;">'+vsEsc(a.name)+' ASKS TO COME BACK<button id="vsYes_'+i+'" style="'+VS_MINI+'">LET IN</button><button id="vsNo_'+i+'" style="'+VS_MINI+'">REFUSE</button></div>'; });
   const sd='SIDES: '+(VS.sides==='stay'?'STAY':'SWAP EACH ROUND');
   h+='<div style="font-size:8px;letter-spacing:1px;color:#9d9070;margin-top:5px;">'+((row(0)&&row(1))?'VERSUS':row(1)?'PACK':'CO-OP')+' · '+((host&&lobby)?'<button id="vsSides" style="'+VS_MINI+'margin-left:0;">'+sd+'</button>':sd)+'</div>';
   return h+'</div>';
@@ -6048,6 +6071,7 @@ function vsBoardWire(){
   const lobby=VS.round===0, host=Net.role==='host';
   vsWire('vsCopy',()=>{ const done=()=>{ try{ showToast('CODE COPIED',1200); }catch(e){} }; try{ if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(Sock.code).then(done,()=>{}); }catch(e){} });
   vsWire('vsSides',()=>{ if(vsSetSides(VS.sides==='stay'?'swap':'stay')) vsBoardRefresh(); });
+  if(host) netAsks().forEach(([id],i)=>{ vsWire('vsYes_'+i,()=>netAskAnswer(id,true)); vsWire('vsNo_'+i,()=>netAskAnswer(id,false)); });
   for(const s of vsSeats()){
     if(s.bot&&lobby) vsWire('vsSeat_'+s.seat,()=>{ cmd('seat',{to:s.seat}); });
     else if(host&&!s.bot&&!s.me) vsWire('vsSeat_'+s.seat,()=>{ if(vsStop._kick===s.seat){ vsStop._kick=-1; netKick(s.seat); } else { vsStop._kick=s.seat; try{ showToast('TAP AGAIN TO REMOVE '+s.name,1800); }catch(e){} } });
