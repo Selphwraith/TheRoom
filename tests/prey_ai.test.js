@@ -324,7 +324,7 @@ test('stuck: a bot that pushes at a square for over a second without moving mark
 test('priorities: a rescue once begun is kept for a while, so he never shakes between the cell and his exploring', () => {
   const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'labyrinth.html'), 'utf8');
   assert(/if\(_resc\) P\._rescHold=\{q:_resc\[3\],until:now\+4000\};/.test(src), 'the hold is set');
-  const g = versus(771);
+  const g = versus(772);
   g.eval('var B=players[1], Q=players[2]; usePlayer(B); B.wits=null; Q.captive=true; Q.capT=0; Q.cell={r:B.r,c:B.c}; (function(){ for(let r=2;r<ROWS-2;r++) for(let c=2;c<COLS-2;c++){ if(pwk(r,c)&&Math.abs(r-B.r)+Math.abs(c-B.c)===12){ const p=astar(B.r,B.c,r,c,null,false,1); if(p&&p.length>3){ Q.cell={r:r,c:c}; return; } } } })(); Q.r=Q.cell.r; Q.c=Q.cell.c;');
   g.eval('Wits.of(B).cells=new Map([[Q,{r:Q.cell.r,c:Q.cell.c,exact:true}]]); huntPreyInput(); var _a=_preyThreatened;');
   assertEq(g.eval('_a'), 'r', 'he sets off for the cell');

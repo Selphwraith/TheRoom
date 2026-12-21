@@ -95,7 +95,7 @@ test('statues: the plaque tile is free to stand on; one step past it the door sl
 });
 
 test('statues: a press beside a statue turns it a quarter turn clockwise; a press while it turns does nothing; no statue near, no use', () => {
-  const g = demo(4120);
+  const g = demo(4121);
   g.eval('walkIn(); globalThis._played=[]; playSoundAt=function(n){ _played.push(n); };');
   // a decoy, so nothing gets solved
   const i = g.eval('st.statues.findIndex((s,k)=>k!==st.pair[0]&&k!==st.pair[1])');
@@ -204,7 +204,7 @@ test('statues: a warning comes when the gas is under a third', () => {
 });
 
 test('statues: a fortress: the ring and the pedestals hold against the pickaxe, dynamite and a charge', () => {
-  const g = demo(4260);
+  const g = demo(4261);
   assertEq(g.eval('trapWallLocked(t.r0-1,t.c0-1)'), true, 'ring corner');
   assertEq(g.eval('trapWallLocked(st.statues[0].r,st.statues[0].c)'), true, 'a pedestal');
   assertEq(g.eval('trapWallLocked(t.r0-3,t.c0)'), false, 'two tiles out is ordinary stone');

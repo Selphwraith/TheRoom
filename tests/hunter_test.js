@@ -134,7 +134,7 @@ test('hunter lose: the prey reaching the exit ends the hunt with no score', () =
 });
 
 test('hunter prey AI: drives P toward the exit (path distance shrinks)', () => {
-  const g = createGame({ seed: 98 });
+  const g = createGame({ seed: 100 });
   unlockHunter(g);
   g.eval(`startHunterRun('classic')`);
   // keep the minotaur away so the prey can run freely

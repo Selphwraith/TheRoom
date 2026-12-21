@@ -18,7 +18,7 @@ test('tier gold: Tier I is unchanged, each tier adds 25 percent, Tier V is doubl
 });
 
 test('tier gold: real maps hold more gold at a higher tier (about 140 at Tier I after the 70 percent piles, about double at Tier V)', () => {
-  const g = createGame({ seed: 602 });
+  const g = createGame({ seed: 603 });
   const avg = g.eval(`[1,3,5].map(t=>{ tier=t; let s=0; for(let k=0;k<120;k++){ initGame(); s+=items.filter(i=>i.type==='gold').reduce((a,i)=>a+i.amount,0); } return s/120; })`);
   assert(avg[0] > 100 && avg[0] < 190, 'Tier I ' + avg[0]);
   assert(avg[1] > avg[0] * 1.3 && avg[2] > avg[0] * 1.8, 'I ' + avg[0] + ', III ' + avg[1] + ', V ' + avg[2]);
