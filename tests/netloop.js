@@ -49,6 +49,7 @@ function makeMatch(opts) {
   o.join.forEach((spec, i) => {
     const name = typeof spec === 'string' ? spec : spec.name, seat = typeof spec === 'string' ? undefined : spec.seat;
     const g = L.addClient('c' + (i + 1), createGame({ seed: o.hostSeed + 500 + i * 37 }));
+    if (o.tiles && o.tiles[i]) g.eval('calcTile=function(){ return ' + o.tiles[i] + '; }; T=' + o.tiles[i] + ';'); // a screen whose tiles are another size
     g.eval('netJoin(' + JSON.stringify(name) + (seat === undefined ? '' : ',' + seat) + ')');
   });
   return L;

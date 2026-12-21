@@ -48,6 +48,49 @@ test('net: her keys move her figure on the host, and her own screen follows', ()
   assert(c.eval('players.some(p=>p!==P&&p.vs===VS.teams[0].m[0])'), 'and the host\'s adventurer beside her');
 });
 
+test('net: screens with tiles of different sizes agree on where everyone stands (a phone hosting, a PC joined: found 21 Dec 2026)', () => {
+  const L = makeMatch({ join: ['Ann', { name: 'Bob', seat: 4 }], tiles: [18, 44] }); const c = L.clients.c1, m = L.clients.c2; L.run(20); play(L);
+  const hT = L.host.eval('T'); assertEq(c.eval('T'), 18); assertEq(m.eval('T'), 44); assert(hT !== 18 && hT !== 44, 'three tile sizes: ' + hT);
+  L.host.eval('var A=players.find(p=>p.vs===VS.teams[0].m[1]), E=enemies.find(e=>e.vs===VS.teams[1].m[0]);' + HALL + SET('A', 16, 14) + SET('P', 15, 16) + 'E.r=20; E.c=20; E.rx=tx(20); E.ry=ty(20);'); L.run(30);
+  const same = (g, e, h, he, what) => { const d = Math.hypot(g.eval(e + '.rx/T') - h.eval(he + '.rx/T'), g.eval(e + '.ry/T') - h.eval(he + '.ry/T')); assert(d < 0.05, what + ': ' + d.toFixed(3) + ' tiles apart'); };
+  same(c, 'P', L.host, 'A', 'her own figure, in tiles');
+  same(c, 'players.find(p=>p!==P)', L.host, 'P', 'the host beside her');
+  same(m, 'VS.myMino', L.host, 'E', 'his Minotaur');
+  // she walks: her own screen keeps the ground she covers (it was pulled back to where the host's pixels said)
+  const x0 = c.eval('P.rx/T'); c.eval('KEYS["d"]=true;'); L.run(60);
+  assert(c.eval('P.rx/T') > x0 + 2, 'two tiles on in a second, on her own screen: ' + (c.eval('P.rx/T') - x0).toFixed(2));
+  assert(Math.abs(c.eval('P.rx/T') - L.host.eval('A.rx/T')) < 0.9, 'and never far from where the host has her');
+  c.eval('KEYS["d"]=false;'); L.run(40);
+  assert(Math.abs(c.eval('P.rx/T') - L.host.eval('A.rx/T')) < 0.06 && c.eval('P.c') === L.host.eval('A.c'), 'standing, the two agree');
+  // his Minotaur too, on the biggest tiles
+  const mx = m.eval('VS.myMino.rx/T'); m.eval('KEYS["d"]=true;'); L.run(60); m.eval('KEYS["d"]=false;'); L.run(40);
+  assert(m.eval('VS.myMino.rx/T') > mx + 1, 'he walked'); assert(Math.abs(m.eval('VS.myMino.rx/T') - L.host.eval('E.rx/T')) < 0.06, 'and the two agree');
+  // an arrow in flight is drawn where it is
+  L.host.eval('projectiles.push({x:A.rx+T,y:A.ry,ox:A.rx,oy:A.ry,angle:0,speed:0,owner:"player",def:WEAPONS.bow,rangeMult:1});'); L.run(6);
+  assert(c.eval('projectiles.length') >= 1, 'she sees the arrow');
+  assert(Math.abs(c.eval('projectiles[0].y/T') - L.host.eval('A.ry/T')) < 0.05, 'at the right height');
+  assert(/x:netU\(/.test(require('fs').readFileSync(require('path').join(__dirname, '..', 'labyrinth.html'), 'utf8')) , 'places are sent in tiles');
+});
+
+test('net: the host\'s menu or pack does not stop a match others are in, and a joined device walks at the host\'s game pace', () => {
+  const L = makeMatch(); const c = L.clients.c1; L.run(20); play(L);
+  L.host.eval('var A=players.find(p=>p.vs===VS.teams[0].m[1]);' + HALL + SET('A', 16, 12) + SET('P', 12, 12)); L.run(20);
+  L.host.eval('pauseOpen=true;'); const t0 = L.host.eval('VS.t'), x0 = L.host.eval('A.rx/T');
+  c.eval('KEYS["d"]=true;'); L.run(60);
+  assert(L.host.eval('VS.t') > t0 + 800, 'the round\'s clock runs on'); assert(L.host.eval('A.rx/T') > x0 + 2, 'and she walks while the host reads his menu');
+  L.host.eval('pauseOpen=false; backpackOpen=true;'); const x1 = L.host.eval('A.rx/T'); L.run(30); assert(L.host.eval('A.rx/T') > x1 + 1, 'his pack open: the same');
+  L.host.eval('backpackOpen=false;'); c.eval('KEYS["d"]=false;'); L.run(30);
+  // alone in his match (nobody joined) the host's menu still stops the world
+  const S = makeMatch({ join: [] }); S.host.eval('cmd("ready")'); S.until(() => S.host.eval('phase') === 'PLAY', 300); S.host.eval('VS.t=VS_HEAD_MS+1'); S.run(5);
+  S.host.eval('pauseOpen=true;'); const s0 = S.host.eval('VS.t'); S.run(30); assertEq(S.host.eval('VS.t'), s0, 'nobody joined: paused as ever');
+  // the host plays at half pace, her device is set to full: her own figure steps at the host's pace (it ran ahead and was pulled back)
+  L.host.eval(SET('A', 16, 12)); L.run(40);
+  const stride = (pace, ms) => { c.eval('Net.c.view.pace=' + pace + '; KEYS["d"]=true;'); const a = c.eval('P.rx'); for (let i = 0; i < 6; i++) c.eval('update(' + (ms || 16) + ')'); c.eval('KEYS["d"]=false;'); return c.eval('P.rx') - a; };
+  c.eval('SETTINGS.pace=1;'); const full = stride(1); L.run(40); const half = stride(0.5); L.run(40); assert(full > 0 && Math.abs(half / full - 0.5) < 0.02, 'half the host\'s pace, half the stride: ' + (half / full).toFixed(3));
+  c.eval('SETTINGS.pace=0.5;'); const mine = stride(1, 8); assert(Math.abs(mine / full - 1) < 0.02, 'her own setting does not count: the loop\'s share is taken out (' + (mine / full).toFixed(3) + ')');
+  L.host.eval('SETTINGS.pace=0.5;'); L.run(10); assertEq(c.eval('Net.c.view.pace'), 0.5, 'the host says what pace his world runs at');
+});
+
 test('net: over a bad line (delay, jitter, three in ten lost) every record is carried out once, and the picture catches up', () => {
   const L = makeMatch({ line: { delay: 120, jitter: 90, drop: 0.3, seed: 41 } }); const c = L.clients.c1;
   assert(L.until(() => c.eval('Net.c.seat') === 1, 600), 'joined all the same'); L.run(60);
