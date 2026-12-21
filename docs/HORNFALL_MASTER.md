@@ -3371,12 +3371,16 @@ Steps R1 to R3b made a host and joined devices that stay in step when something 
 
 The relay cannot be put up or run from this work environment: only Alex's account can. Everything up to the socket is tested here; the first real match over the internet is his to try, with two devices.
 
-##### Questions for Alex
+##### Alex's answers (20 Dec 2026)
 
-1. Cloudflare for the relay? (recommended)
-2. If the host leaves, the match ends for everyone. Acceptable for the first version? (recommended: yes)
-3. Room codes like `HORN-4K7Q`? (recommended)
-4. Keep online play switched off in the builds until the store and privacy pages are updated? (recommended: yes; a hidden switch lets him and his testers turn it on)
+1. **Cloudflare for the relay:** yes. He will make the account and put the relay up from his PC later.
+2. **If the host leaves, the match ends for everyone:** yes, for the first version.
+3. **Room codes like `HORN-4K7Q`:** yes.
+4. **Online play on or off in the builds:** "We can turn it on. Is there any harm in it?" The answer given: no harm in the game itself, but three things must then be true before a build with it goes to a store, so they are part of this step and step R5, not left for later:
+   - **The store forms and the privacy page must match.** Today they say nothing leaves the device. With online play on they must say that a room code, the name a player types and his network address pass through the relay and are not stored, and the age rating forms must say that players can meet other players online (with no chat). A form that does not match the app can get it refused or taken down.
+   - **Names.** A typed name is shown to strangers who have the code. So online play uses a short name with a plain word filter, or one of a list of ready names, and there is no chat: only the preset pings of step R5.
+   - **It has not been played by real people yet.** The buttons say BETA until it has.
+   So: **on, marked BETA, with the privacy page and `STORE_LISTING` changed in the same commits.** An `ONLINE` switch stays in the code so it can be turned off in one line if the relay is ever down for long.
 
 #### Check of 20 Dec 2026 (bugs and balance, branch `audit-dec20`)
 
