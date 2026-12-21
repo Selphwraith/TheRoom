@@ -24,6 +24,7 @@ function makeLoop(opts) {
     L.now += 16;
     const all = [['host', L.host]].concat(Object.entries(L.clients));
     for (const [id, g] of all) {
+      if (L.hidden && L.hidden[id]) { g.clock.advance(16); drain(g, id); continue; } // a page the browser has hidden: no frames, its timers still run
       if (g.eval('phase') === 'PLAY') g.tick(16); else g.clock.advance(16);
       g.eval('netTick()'); drain(g, id);
     }
