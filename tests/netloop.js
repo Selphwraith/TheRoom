@@ -25,6 +25,10 @@ function makeLoop(opts) {
     const all = [['host', L.host]].concat(Object.entries(L.clients));
     for (const [id, g] of all) {
       if (L.hidden && L.hidden[id]) { g.clock.advance(16); drain(g, id); continue; } // a page the browser has hidden: no frames, its timers still run
+      if (L.slow && L.slow[id]) { // a phone that draws a frame in every n of ours (just turned, a bigger picture): the game clamps its frame time to 80 ms, and says the real time apart
+        const n = L.slow[id]; g.clock.advance(16); L.slowN = L.slowN || {}; L.slowN[id] = (L.slowN[id] || 0) + 1;
+        if (L.slowN[id] % n === 0) { if (g.eval('phase') === 'PLAY') g.eval('_rawDt=' + (16 * n) + '; update(' + Math.min(16 * n, 80) + ')'); g.eval('netTick()'); }
+        drain(g, id); continue; }
       if (g.eval('phase') === 'PLAY') g.tick(16); else g.clock.advance(16);
       g.eval('netTick()'); drain(g, id);
     }

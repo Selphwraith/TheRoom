@@ -297,6 +297,18 @@ test('net: running on a slow line is never drawn back, not while he runs and not
   assert(Math.abs(c.eval('P.rx') - L.host.eval('A.rx')) < T * 0.1, 'and the host has her there');
 });
 
+test('net: a phone drawing 8 frames a second walks as far as the host\'s figure does, not 30% short and drawn back again and again (Alex, 21 Dec 2026: turned the phone, "walked all over the place")', () => {
+  const L = makeMatch({ line: { delay: 70, jitter: 10, drop: 0, seed: 7 } }); const c = L.clients.c1; L.until(() => c.eval('Net.c.seat') === 1, 600); L.run(60); play(L);
+  L.host.eval('var A=players.find(p=>p.vs===VS.teams[0].m[1]);' + HALL + SET('A', 16, 12) + SET('P', 12, 12)); L.run(100);
+  L.slow = { c1: 7 }; L.run(260); // (about 9 frames a second; a few seconds for the host's speed to be read from his pictures)
+  const T = c.eval('T'); const x0 = c.eval('P.rx'), h0 = L.host.eval('A.rx');
+  c.eval('KEYS["d"]=true;'); L.run(70); // (a second or so: before the correction towards the host has anything to do)
+  const c1 = c.eval('P.rx'), h1 = L.host.eval('A.rx'); L.run(56); // (the next 8 of his frames, a second: the same stretch on both)
+  const mine = (c.eval('P.rx') - c1) / T, his = (L.host.eval('A.rx') - h1) / T;
+  assert(his > 3, 'the host has him a way along: ' + his.toFixed(1) + ' tiles');
+  assert(Math.abs(mine - his) < 0.35, 'the phone shows him as far in that second, not 30% short: ' + mine.toFixed(2) + ' against ' + his.toFixed(2));
+});
+
 test('net R3b: a joined Minotaur moves at once too, after the head start and not before', () => {
   const L = makeMatch({ join: [{ name: 'Bob', seat: 4 }], line: { delay: 200, jitter: 20, drop: 0, seed: 9 } }); const b = L.clients.c1; L.until(() => b.eval('Net.c.seat') === 4, 600); L.run(60);
   L.host.eval('cmd("ready")'); b.eval('cmd("ready")'); L.until(() => b.eval('phase') === 'PLAY' && L.host.eval('phase') === 'PLAY', 600);
