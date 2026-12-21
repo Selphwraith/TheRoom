@@ -62,12 +62,58 @@ test('lobby: the match waits in the lobby as long as it takes, starts when every
   for (let i = 0; i < 8; i++) { for (const g of [h, a, b]) g.clock.advance(10000); L.run(20); } // (a quiet line is kept alive by the pictures)
   assertEq(h.eval('phase+VS.round'), 'VS0', 'eighty seconds on: still the lobby');
   assertEq(h.eval('vsNextLabel()'), 'START THE MATCH'); assertEq(a.eval('vsNextLabel()'), 'READY');
-  h.eval('cmd("ready")'); assertEq(h.eval('vsNextLabel()'), 'WAITING FOR 2 MORE'); assertEq(h.eval('phase'), 'VS', 'the host alone does not start it');
+  h.eval('cmd("ready")'); assert(/^WAITING FOR 2 MORE · \d+S$/.test(h.eval('vsNextLabel()')), 'the host said START: the clock is on the button (' + h.eval('vsNextLabel()') + ')'); assertEq(h.eval('phase'), 'VS', 'the host alone does not start it');
   a.eval('cmd("ready")'); assert(L.until(() => /READY/.test(b.eval('vsBoardHTML()')) && b.eval('vsSeats().filter(s=>s.ready).length') === 2, 200), 'he sees who is ready');
-  assertEq(h.eval('vsNextLabel()'), 'WAITING FOR 1 MORE');
+  assert(/^WAITING FOR 1 MORE · \d+S$/.test(h.eval('vsNextLabel()')), h.eval('vsNextLabel()'));
   b.eval('cmd("ready")'); assert(L.until(() => [h, a, b].every(g => g.eval('phase') === 'PLAY'), 600), 'all ready: the round starts');
   h.eval('vsEndRound("TIME")'); L.run(30); assertEq(h.eval('phase'), 'VS');
   h.clock.advance(59000); assertEq(h.eval('phase'), 'VS', 'not yet'); h.clock.advance(1500); assertEq(h.eval('phase'), 'PLAY', 'a minute: the round starts without the slow ones');
+});
+
+test('lobby: once the host has said START the others have 45 seconds, shown on every button, and then the round starts without the slow one (Alex, 21 Dec 2026)', () => {
+  const R = room(9620), { L, h, a, b } = R;
+  for (let i = 0; i < 6; i++) { for (const g of [h, a, b]) g.clock.advance(10000); L.run(20); }
+  assertEq(h.eval('phase+VS.round'), 'VS0', 'the host has not said START: it waits for him as long as he likes');
+  assertEq(b.eval('vsNextLabel()'), 'READY', 'no clock yet');
+  h.eval('cmd("ready")'); a.eval('cmd("ready")'); L.run(40);
+  assert(/^READY · \d+S$/.test(b.eval('vsNextLabel()')), 'the one who has not said it sees the clock: ' + b.eval('vsNextLabel()'));
+  const s0 = parseInt(b.eval('vsNextLabel()').replace(/\D+/g, ''), 10); assert(s0 > 40 && s0 <= 45, 'about 45 seconds: ' + s0);
+  const adv = ms => { for (const g of [h, a, b]) g.clock.advance(ms); L.run(20); }; // (all three, in steps shorter than the line's patience)
+  for (let i = 0; i < 6; i++) adv(5000); assertEq(h.eval('phase'), 'VS', '30 seconds: still waiting');
+  for (let i = 0; i < 2; i++) adv(5000); assertEq(h.eval('phase'), 'VS', '40 seconds: not yet');
+  adv(3000); adv(3000); assert(L.until(() => [h, a, b].every(g => g.eval('phase') === 'PLAY'), 600), 'then the round starts for everyone, ready or not');
+});
+
+test('lobby: one who leaves in the middle of a round is taken off the map, the camera moves on, and everyone is told (Alex, 21 Dec 2026)', () => {
+  const R = room(9720), { L, h, a, b } = R; play(R);
+  const spy = 'window.__say=[]; var _st=showToast; showToast=function(m,d){ window.__say.push(String(m)); return _st(m,d); };';
+  for (const g of [h, a, b]) g.eval(spy);
+  h.eval('var A=players.find(p=>p.vs===VS.teams[0].m[1]), B=players.find(p=>p.vs===VS.teams[0].m[2]);' + HALL + SET('A', 16, 14) + SET('B', 16, 18) + SET('P', 20, 14) + 'enemies.forEach(e=>{ e.stunned=false; e.stunTimer=0; }); VS.t=VS_HEAD_MS+1;');
+  // the host is caught and watches Ann; Ann goes (her page is closed)
+  h.eval('P.out=true; P.alive=false; VS.watch=A;'); L.run(5); assertEq(h.eval('viewActor()===A'), true, 'he is watching Ann');
+  a.eval('netLeave()'); L.run(40);
+  assertEq(h.eval('playerIn(A)'), false, 'Ann is off the map'); assertEq(h.eval('A.left'), true);
+  assert(h.eval('window.__say.some(m=>/ANN DISCONNECTED/.test(m))'), 'the host is told');
+  assert(b.eval('window.__say.some(m=>/ANN DISCONNECTED/.test(m))'), 'the other player is told');
+  assertEq(h.eval('viewActor()===B'), true, 'the camera is with a survivor, not on the one who left');
+  assertEq(h.eval('enemies.every(e=>preyOf(e)!==A)'), true, 'no Minotaur has her as a target');
+  assertEq(h.eval('vsSeats()[1].bot'), true, 'her seat is a bot\'s again for the next round');
+  // she is not drawn on Bob\'s screen either, and the round does not wait for her
+  L.run(10); assert(b.eval('players.every(p=>p.name!=="ANN"||!playerIn(p))'), 'gone from his map');
+});
+
+test('lobby: ENTER in the code box joins, and ENTER in the name box goes on to the code (Alex, 21 Dec 2026)', () => {
+  const L = makeOnline(); const h = L.game(9820), c = L.game(9821);
+  assertEq(h.eval('onlineHost({seats:["me"],names:["dana"],online:true})'), true);
+  assert(L.until(() => /^HORN-/.test(h.eval('Sock.code')), 50), 'a code'); const code = h.eval('Sock.code');
+  assertEq(c.eval('onlineMenu()'), true);
+  const enter = id => c.eval('document.getElementById("' + id + '").dispatch("keydown",{key:"Enter"})');
+  c.eval('window.__f=0; document.getElementById("onName").value="Cy"; document.getElementById("onCode").value=""; document.getElementById("onCode").focus=function(){ window.__f++; };');
+  enter('onName'); assertEq(c.eval('window.__f'), 1, 'ENTER on the name, no code yet: on to the code');
+  assertEq(c.eval('Sock.role||""'), '', 'and nothing joined yet');
+  c.eval('document.getElementById("onCode").value=' + JSON.stringify(code.toLowerCase()) + ';');
+  enter('onCode'); assert(L.until(() => c.eval('Net.c&&Net.c.seat') === 1, 300), 'ENTER in the code box joins the room');
+  assertEq(h.eval('VS.teams[0].m[1].name'), 'CY');
 });
 
 test('lobby: the host clears a seat. That person is told and sent to the title, a bot sits down, and he is not let back by the same line', () => {
