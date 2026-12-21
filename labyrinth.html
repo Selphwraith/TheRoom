@@ -1486,7 +1486,7 @@ function rescaleWorld(k){
   try{
     if(!(k>0)||k===1) return;
     const seen=new Set();
-    const body=o=>{ if(!o||seen.has(o)) return; seen.add(o); for(const f of ['rx','ry','sx','sy','tx','ty','vx','vy']) if(typeof o[f]==='number') o[f]*=k; };
+    const body=o=>{ if(!o||seen.has(o)) return; seen.add(o); for(const f of ['rx','ry','sx','sy','tx','ty','vx','vy','_nx','_ny']) if(typeof o[f]==='number') o[f]*=k; }; // _nx/_ny: where the host last said he is, kept in pixels of this device (online)
     if(typeof P!=='undefined') body(P);
     if(typeof players!=='undefined'&&players) players.forEach(body);
     if(typeof enemies!=='undefined'&&enemies) enemies.forEach(body);
