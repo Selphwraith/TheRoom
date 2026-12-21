@@ -4446,7 +4446,7 @@ function netSnapshot(seat){
   v.rooms=[]; v.lock=exitLocked?1:0; v.tlock=Math.round(_trapLockMs||0);
   trapRooms.forEach((t,i)=>{ const nearRoom=me&&me.r>=t.r0-12&&me.r<=t.r1+12&&me.c>=t.c0-12&&me.c<=t.c1+12;
     if((nearRoom&&n%2===0)||(trapRooms.length&&Math.floor(n/8)%trapRooms.length===i&&n%8===0)) v.rooms.push({i:i,j:netRoomPack(t)}); });
-  if(a.pl){ v.self.rate=a.pl._walkRate||1; v.self.stun=Math.round(a.pl._stumbleMs||0); }
+  if(a.pl){ v.self.rate=a.pl._walkRate||1; v.self.rr=a.pl._walkRun?1:0; v.self.wd=a.pl._winded?1:0; v.self.stun=Math.round(a.pl._stumbleMs||0); }
   if(a.E){ v.self.rate=vsMinoRate(a.E)*(_trapCell?trapMinoSpeed(a.E):1); v.self.dur=a.E.moveDur; }
   // what he has heard and been told since the last picture he has
   if(k){ v.ev=[]; for(const e of Net.ev){ if(e.id<=k.ev) continue;
@@ -4477,8 +4477,8 @@ function netLeave(){ if(Net.role==='client'){ netSend('host',{t:'bye'}); const o
 function netClientCmd(c){
   const C=Net.c; if(!C||C.seat<0) return false;
   const rec=Object.assign({},c); delete rec.seat;
-  if(rec.type==='move'&&C.un.length&&C.un[C.un.length-1].c.type==='move'&&C.un[C.un.length-1].seq>C.sent){ C.un[C.un.length-1].c=rec; return true; } // a newer stick replaces one not sent yet
-  C.un.push({seq:++C.seq,c:rec}); return true;
+  if(rec.type==='move'&&C.un.length&&C.un[C.un.length-1].c.type==='move'&&C.un[C.un.length-1].seq>C.sent){ C.un[C.un.length-1].c=rec; C.mvSeq=C.un[C.un.length-1].seq; C.mvAt=performance.now(); return true; } // a newer stick replaces one not sent yet
+  C.un.push({seq:++C.seq,c:rec}); if(rec.type==='move'){ C.mvSeq=C.seq; C.mvAt=performance.now(); } return true;
 }
 function netClientIn(m){
   const C=Net.c; if(!C) return;
@@ -4491,7 +4491,8 @@ function netClientIn(m){
   if(m.t==='snap'&&m.v&&C.seat>=0){
     if(m.n<=C.n) return; // an older picture than the one shown
     C.n=m.n; C.heard=performance.now();
-    while(C.un.length&&C.un[0].seq<=m.ack) C.un.shift();
+    C.ackSeq=m.ack|0; // the host has heard his sticks up to this one (a picture with the last of them is where he really stands)
+    while(C.un.length&&C.un[0].seq<=m.ack){ const u=C.un.shift(); if(u.t){ const s=u.n===1?C.heard-u.t:Math.max(NET_RESEND_MS,C.heard-u.t); if(s>0&&s<3000) C.rtt=C.rtt?C.rtt*0.7+s*0.3:s; } } // the time a record took to go and be answered (sent twice: it was slower than the wait for the second)
     try{ netClientApply(m.v); }catch(e){ crashLog('netsnap',e&&e.message,e&&e.stack); }
   }
 }
@@ -4499,7 +4500,7 @@ function netClientTick(now){
   const C=Net.c; if(!C) return;
   if(C.seat<0){ if(now-C.helloAt>(C.refused==='round'?1500:NET_RESEND_MS*2)&&C.refused!=='version'&&C.refused!=='full') netClientHello(); return; }
   if(C.un.length&&now-C.sentAt>=(C.un[C.un.length-1].seq>(C.sent||0)?0:NET_RESEND_MS)){ // new ones at once, old ones again after a wait
-    C.sentAt=now; for(const u of C.un) netSend('host',{t:'cmd',seq:u.seq,c:u.c,mv:C.deal?C.deal.seed:-1,ev:C.ev||0}); C.sent=C.un[C.un.length-1].seq;
+    C.sentAt=now; for(const u of C.un){ u.n=(u.n||0)+1; u.t=now; netSend('host',{t:'cmd',seq:u.seq,c:u.c,mv:C.deal?C.deal.seed:-1,ev:C.ev||0}); } C.sent=C.un[C.un.length-1].seq;
   } else if(now-C.hbAt>=NET_HB_MS){ C.hbAt=now; netSend('host',{t:'hb',mv:C.deal?C.deal.seed:-1,ev:C.ev||0}); }
 }
 function netIn(from,data){
@@ -4523,6 +4524,8 @@ function netClientFrame(dt){
   if(C.stick!==k){ C.stick=k; cmd('move',{x:ix,y:iy,run:run}); }
   const v=C.view, own=VS.myMino||P, ox=own.rx, oy=own.ry;
   // ── his own figure moves at once (the same step and the same walls as on the host), and is drawn back if the two drift ──
+  // his own pace: the host's, with running taken out and put back as this device holds it (SHIFT does not wait a round trip to be believed)
+  const prate=v&&v.self?((v.self.rate||1)/(v.self.rr?RUN.SPEED:1))*((run&&!v.self.wd&&!(v.self.stam<=0))?RUN.SPEED:1):1;
   const can=v&&v.self&&v.self.alive!==false&&!v.self.captive&&!v.self.out&&!v.self.stunned&&!(v.self.stun>0)&&!(v.tlock>0);
   if(can&&(ix||iy)){
     const len=Math.hypot(ix,iy), nx=ix/len, ny=iy/len;
@@ -4534,7 +4537,7 @@ function netClientFrame(dt){
         E.rx=by.o+T/2; E.ry=by.a+T/2; const q=minoFreeAnchor(by.o,by.a); E.r=q[0]; E.c=q[1];
         E.dir8=DIR8_NAMES[((Math.round(Math.atan2(ny,nx)/(Math.PI/4))%8)+8)%8]; E._turnMs=0; }
     } else {
-      const step=PSPEED*(v.self.rate||1)*T*dt/1000, hw=T*0.38;
+      const step=PSPEED*prate*T*dt/1000, hw=T*0.38;
       const nrx=P.rx+nx*step, col=Math.floor((nrx+(nx>0?hw:-hw))/T);
       if(pwk(Math.floor((P.ry-hw)/T),col)&&pwk(Math.floor((P.ry+hw)/T),col)) P.rx=nrx;
       const nry=P.ry+ny*step, row=Math.floor((nry+(ny>0?hw:-hw))/T);
@@ -4547,9 +4550,13 @@ function netClientFrame(dt){
   }
   if(typeof own._nx==='number'){ // where the host has him: far off, he is put there; a little off, he is eased there; standing, he settles on it
     const ex=own._nx-own.rx, ey=own._ny-own.ry, err=Math.hypot(ex,ey), still=!(ix||iy)||!can;
-    if(err>T*NET_SNAP_TILES){ own.rx=own._nx; own.ry=own._ny; }
-    else if(still){ const g=Math.min(1,dt/NET_SNAP_MS); own.rx+=ex*g; own.ry+=ey*g; }
-    else if(err>T*NET_LEAD_TILES){ const g=Math.min(1,dt/400); own.rx+=ex*g; own.ry+=ey*g; }
+    // The host's picture is as old as the line is slow, and he is ahead of it by that much (a runner on a slow line 1.2 tiles):
+    // that much is allowed. Standing still after letting go, he is not drawn back to a picture that has not heard it yet (21 Dec 2026).
+    const tps=VS.myMino?1000*((v.self.rate||1)/(v.self.dur||VS.myMino.moveDur||400)):PSPEED*prate, lag=Math.min(3,tps*Math.min(C.rtt||150,1500)/1000);
+    const heard=!(C.mvSeq>0)||C.ackSeq>=C.mvSeq||performance.now()-(C.mvAt||0)>1500, let_go=can&&!(ix||iy);
+    if(err>T*(NET_SNAP_TILES+lag)){ own.rx=own._nx; own.ry=own._ny; }
+    else if(still){ if(!let_go||heard){ const g=Math.min(1,dt/NET_SNAP_MS); own.rx+=ex*g; own.ry+=ey*g; } }
+    else if(err>T*(NET_LEAD_TILES+lag)){ const g=Math.min(1,dt/400); own.rx+=ex*g; own.ry+=ey*g; }
     if(!VS.myMino){ P.r=Math.floor(P.ry/T); P.c=Math.floor(P.rx/T); }
   }
   if(ME&&ME.ghost&&VS.myMino){ ME.r=VS.myMino.r; ME.c=VS.myMino.c; ME.rx=VS.myMino.rx; ME.ry=VS.myMino.ry; }
@@ -14347,7 +14354,7 @@ function movePlayer(dt){
   const len=Math.sqrt(ix*ix+iy*iy);
   const nx=ix/len, ny=iy/len;
   _pIntX=nx;_pIntY=ny;
-  P._walkRate=(hunterMode?_preySpeedMult:1)*speedMult; // his feet keep up too (tickAnims)
+  P._walkRate=(hunterMode?_preySpeedMult:1)*speedMult; P._walkRun=running?1:0; // his feet keep up too (tickAnims); and whether running is in that (a joined device predicts the run at once)
   const step=(PSPEED*(hunterMode?_preySpeedMult:1)*speedMult*T*dt)/1000; // pixels this frame
 
   // ── Collision per axis (slide on walls) ──
