@@ -4041,10 +4041,10 @@ function localRun(){ return !!(KEYS['shift']||GP.run||RUNBTN.on); }
 // The relay (the folder relay/) passes text between the people of one room. This is the only code that touches it:
 // it empties Net.out into a web socket and hands what arrives to netIn. ONLINE is the one switch for all of it.
 const ONLINE=true;
-const NET_RELAY=''; // the relay's address (wss://hornfall-relay.<account>.workers.dev), put here once Alex has put the relay up
+const NET_RELAY='wss://hornfall-relay.selphwraith.workers.dev'; // the relay's address (Alex's Cloudflare account, deployed 21 Dec 2026)
 const NET_RETRIES=8, NET_PING_MS=20000;
 const Sock={ws:null,role:null,state:'off',code:'',token:'',id:'',why:'',tries:0,retryAt:0,closing:false,pingAt:0,name:'',seat:undefined,last:null};
-function netRelayUrl(){ return String(Net.relayUrl||NET_RELAY||'').replace(/\/+$/,''); }
+function netRelayUrl(){ return String(typeof Net.relayUrl==='string'?Net.relayUrl:NET_RELAY).replace(/\/+$/,''); } // (a test sets Net.relayUrl, even to '' for none)
 function onlineReady(){ return ONLINE&&!!netRelayUrl()&&!!(Net.WS||typeof WebSocket!=='undefined'); }
 // A name shown to strangers: capitals, digits and spaces, twelve at most, and not a rude word (the list is kept
 // turned letter for letter so the words do not stand in the file). Anything refused becomes the fallback.
