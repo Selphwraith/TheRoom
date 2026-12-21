@@ -3328,6 +3328,56 @@ Tests: six more in `tests/net.test.js` (15 in all). Three linked browser pages w
 - **His own figure moves at once.** `netClientFrame` steps his adventurer with the same speed and the same walls as `movePlayer` (and his Minotaur as `minoFreeMove` does, not before the head start ends), using the speed the host last gave (`self.rate`). Where the host has him is the truth: more than 2.5 squares off he is put there, more than 0.9 off he is eased there while he walks, and when he stands he settles on it. Tested with a fifth of a second of delay: he moves within four frames of the key, stops at a wall on his own screen, and ends within two pixels of the host.
 - **Not built, said plainly.** No bars for a held action on a joined screen (the crouch and swing show, the filling bar does not). Sounds that are not placed in the maze (`playSound`: a few of the host's own interface sounds and the round's music changes) are not sent; the danger music does not follow the host's. A Minotaur's sound dots and the adventurers' explored map memory are made on the joined device from what it sees, not sent. Steps of walking figures are heard only where the host makes them as placed sounds. None of this has been played by two people on two real devices over the internet: that needs step R4.
 
+#### Design: step R4, the relay and room codes (20 Dec 2026, design only, nothing built)
+
+Steps R1 to R3b made a host and joined devices that stay in step when something carries their text messages. Step R4 is that something: a small **relay** on the internet. It only passes messages between the people in one room. It runs no game, keeps no account and stores nothing.
+
+##### Where the relay could live (looked up 20 Dec 2026)
+
+| Service | Free allowance that matters | Good | Bad |
+|---|---|---|---|
+| **Cloudflare Workers with a Durable Object** (recommended) | 100,000 requests a day and 13,000 GB-s of running time a day. An incoming message counts as a twentieth of a request; outgoing ones are free. Over the limit, it fails with an error until midnight UTC: no bill. No card asked for at sign up. | No waking delay. One object for each room, which is exactly a relay room. Runs near the players. | The code is written for Cloudflare's own kind of server. A little more setup. |
+| Render, a free web service | 750 hours a month. | An ordinary Node program, the simplest to write and the same code can run on a PC. | It goes to sleep after 15 minutes without traffic and takes about a minute to wake, so the first host of the evening waits. It may be restarted at any time, which ends every match in progress. |
+| Supabase Realtime (broadcast) | 200 connections at once, 100 messages a second, 2 million messages a month. | Nothing to write on the server. | Far too small: one four person match sends about 30 messages a second and about 20,000 in all, so two matches at once reach the per second limit and about a hundred matches use the month. |
+
+**How far the Cloudflare allowance goes.** A four person match of twelve minutes (the host sending one bundled message for all three joined devices fifteen times a second, each joined device about five a second) is about 21,600 incoming messages: about 1,100 requests and 92 GB-s. So roughly **90 such matches a day** before the request limit, and the limit resets every day. That is plenty for a launch among friends and a first few hundred players, and the paid plan is 5 dollars a month if it is ever outgrown.
+
+**Not chosen: device to device (WebRTC).** No relay cost, but some home and phone networks block it without a paid helper server, it needs a meeting server anyway, and it shows each player's network address to the others. A relay hides that.
+
+##### What the relay does
+
+- **A room is a code.** The host asks for a room and is given a code like `HORN-4K7Q` (four characters from letters and digits that cannot be mistaken for each other: no O, 0, I, 1). The others type it. A code lives only while its room is open.
+- **It passes text and nothing else.** A message from the host names who it is for; a message from a joined device goes to the host with that device's id stamped on it by the relay (so nobody can pretend to be another seat: the host already stamps each record with the sender's seat). The host may bundle several devices' pictures in one message, to spend fewer requests.
+- **It tells the host who came and went.** A closed connection is a `bye` at once, which is quicker than the eight seconds of silence the game otherwise waits.
+- **Limits, so it cannot be abused:** eight connections a room (a host and seven), a size cap on a message, a cap on messages a second from one device, rooms closed after two hours or ten minutes of silence, a cap on wrong codes from one address.
+- **Coming back.** A joined device whose connection drops (a phone changing from wifi to mobile data) is given a short token when it joins and may come back with it within the eight seconds and keep its seat.
+- **If the host leaves, the match ends** and everyone is told. Moving a running game to another device is not planned for the first version.
+- **What it knows.** The room code, the names people typed, and the network addresses of the connections, as any web server does. It stores none of it. This is what the privacy page and the store forms must say when online play ships.
+
+##### What goes in the repo
+
+- `relay/` : the relay itself (one small file for Cloudflare, its settings file, and a note on how to put it up). The room's rules are written as plain code that the tests can run without Cloudflare.
+- In the game: a web socket that fills `Net.out` and `netIn` (the only two places the rest of the code touches), the relay's address as one constant, and an `ONLINE` switch that is **off** until the store pages are ready, so the 1.0 builds carry no way in.
+- Tests: the room's rules by themselves; and a real web socket test on this machine with a stand in relay (the same room code, run as a small local server) joining real browser pages, which is as near to the real thing as can be checked without Alex's account.
+
+##### What Alex does (about fifteen minutes, once)
+
+1. Make a free Cloudflare account with his email. The password is typed by him, never sent here.
+2. In PowerShell at `E:\TheRoom\relay`: `npx.cmd wrangler login` (a browser opens: he approves), then `npx.cmd wrangler deploy`.
+3. It prints an address ending in `workers.dev`. He sends that address here; it goes in the game as the relay's address.
+4. Later changes to the relay are the same one command.
+
+##### What cannot be checked here
+
+The relay cannot be put up or run from this work environment: only Alex's account can. Everything up to the socket is tested here; the first real match over the internet is his to try, with two devices.
+
+##### Questions for Alex
+
+1. Cloudflare for the relay? (recommended)
+2. If the host leaves, the match ends for everyone. Acceptable for the first version? (recommended: yes)
+3. Room codes like `HORN-4K7Q`? (recommended)
+4. Keep online play switched off in the builds until the store and privacy pages are updated? (recommended: yes; a hidden switch lets him and his testers turn it on)
+
 #### Check of 20 Dec 2026 (bugs and balance, branch `audit-dec20`)
 
 Asked for by Alex after steps R1, R1b and R2, "especially what we just made with regards to multiplayer". Tests: `tests/audit_dec20.test.js` (2), one more in `tests/commands.test.js`, one line more in `tests/seats.test.js`.
