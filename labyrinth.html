@@ -4393,7 +4393,7 @@ function vsViewFor(seat){
 // a phone hosting and a PC joined, his own figure was pulled back to where the phone's pixels said he stood)
 function netHosting(){ return Net.role==='host'&&Object.keys(Net.conns).length>0; } // someone else is in my match
 function netU(px){ return Math.round(px/T*1000)/1000; }
-const NET_PROTO=2, NET_SNAP_MS=66, NET_RESEND_MS=250, NET_HB_MS=250, NET_LOST_MS=8000, NET_HIDDEN_MS=60000, NET_ASK_MS=45000;
+const NET_PROTO=2, NET_SNAP_MS=66, NET_RESEND_MS=250, NET_HB_MS=250, NET_LOST_MS=8000, NET_HIDDEN_MS=60000, NET_ASK_MS=45000, NET_STICK_MS=50, NET_BURST=20;
 const Net={role:null,out:[],conns:{},c:null,gridVer:1,cutsAt:0,cuts:[],ev:[],evId:0};
 function netReset(){ if(Net.role==='client'){ digging=false; defusing=false; hidingMine=false; } Net.role=null; Net.out=[]; Net.conns={}; Net.c=null; Net.ev=[]; Net.evId=0; Net.banned={}; }
 // Something to be heard or read on joined devices: kept a short while, sent until each says it has it
@@ -4533,8 +4533,12 @@ function netClientIn(m){
 function netClientTick(now){
   const C=Net.c; if(!C) return;
   if(C.seat<0){ if(now-C.helloAt>((C.refused==='round'||C.refused==='ask')?1500:NET_RESEND_MS*2)&&C.refused!=='version'&&C.refused!=='full') netClientHello(); return; }
-  if(C.un.length&&now-C.sentAt>=(C.un[C.un.length-1].seq>(C.sent||0)?0:NET_RESEND_MS)){ // new ones at once, old ones again after a wait
-    C.sentAt=now; for(const u of C.un){ u.n=(u.n||0)+1; u.t=now; netSend('host',{t:'cmd',seq:u.seq,c:u.c,mv:C.deal?C.deal.seed:-1,ev:C.ev||0,hid:netHidden()}); } C.sent=C.un[C.un.length-1].seq;
+  // New records go at once, and only the new ones. The ones not answered go again, all in order, once the oldest has waited longer than an
+  // answer takes on this line. (Every unanswered one used to go again with every new one: the flood fed itself.)
+  const wait=Math.max(NET_RESEND_MS,Math.min(1500,(C.rtt||0)*1.6)), again=C.un.length>0&&C.un[0].seq<=(C.sent||0)&&now-(C.un[0].t||0)>=wait;
+  const out=again?C.un.slice(0,NET_BURST):C.un.filter(u=>u.seq>(C.sent||0)).slice(0,NET_BURST);
+  if(out.length){
+    C.sentAt=now; for(const u of out){ u.n=(u.n||0)+1; u.t=now; netSend('host',{t:'cmd',seq:u.seq,c:u.c,mv:C.deal?C.deal.seed:-1,ev:C.ev||0,hid:netHidden()}); } C.sent=Math.max(C.sent||0,out[out.length-1].seq);
   } else if(now-C.hbAt>=NET_HB_MS){ C.hbAt=now; netSend('host',{t:'hb',mv:C.deal?C.deal.seed:-1,ev:C.ev||0,hid:netHidden()}); }
 }
 function netIn(from,data){
@@ -4571,8 +4575,12 @@ function netClientFrame(dt){
   if(KEYS['arrowdown']||KEYS['s']) iy+=1;
   if(JOY.active){ const ax=Math.abs(JOY.dx),ay=Math.abs(JOY.dy); if(ax>DEAD||ay>DEAD){ix=JOY.dx;iy=JOY.dy;} }
   if(GP.moving){ ix=GP.mx; iy=GP.my; }
-  const run=localRun(), k=ix+','+iy+','+run;
-  if(C.stick!==k){ C.stick=k; cmd('move',{x:ix,y:iy,run:run}); }
+  // A thumb is never still: said on every frame, its stick flooded the line (the relay passes 60 messages a second from one device), and
+  // the host walked him along seconds-old sticks (Alex, 22 Dec 2026). So the stick is one of 64 directions, and a turn of it is said at most
+  // every NET_STICK_MS. Setting off, stopping and running are said at once.
+  if((JOY.active||GP.moving)&&(ix||iy)){ const q=Math.round(Math.atan2(iy,ix)/(Math.PI/32))*(Math.PI/32); ix=Math.round(Math.cos(q)*1000)/1000||0; iy=Math.round(Math.sin(q)*1000)/1000||0; }
+  const run=localRun(), k=ix+','+iy+','+run, going=!!(ix||iy), now0=performance.now();
+  if(C.stick!==k&&(going!==C.going||run!==C.runs||!(now0-(C.stickAt||0)<NET_STICK_MS))){ C.stick=k; C.going=going; C.runs=run; C.stickAt=now0; cmd('move',{x:ix,y:iy,run:run}); }
   const v=C.view, own=VS.myMino||P, ox=own.rx, oy=own.ry;
   // ── his own figure moves at once (the same step and the same walls as on the host), and is drawn back if the two drift ──
   // his own pace: the host's, with running taken out and put back as this device holds it (SHIFT does not wait a round trip to be believed)
