@@ -309,6 +309,21 @@ test('net: a phone drawing 8 frames a second walks as far as the host\'s figure 
   assert(Math.abs(mine - his) < 0.35, 'the phone shows him as far in that second, not 30% short: ' + mine.toFixed(2) + ' against ' + his.toFixed(2));
 });
 
+test('net: a thumb that never holds still does not flood the line, and the host walks him where the thumb points now (Alex, 22 Dec 2026)', () => {
+  const L = makeMatch({ line: { delay: 90, jitter: 10, drop: 0, seed: 11 } }); const c = L.clients.c1; L.until(() => c.eval('Net.c.seat') === 1, 600); L.run(60); play(L);
+  L.host.eval('var A=players.find(p=>p.vs===VS.teams[0].m[1]);' + HALL + SET('A', 17, 25) + SET('P', 12, 12)); L.run(100);
+  const T = c.eval('T'), H = L.host.eval('T'), n0 = L.log.filter(m => m.to === 'host').length; let far = 0, wait = 0;
+  c.eval('JOY.active=true;');
+  const off = () => Math.hypot(c.eval('P.rx') / T - L.host.eval('A.rx') / H, c.eval('P.ry') / T - L.host.eval('A.ry') / H);
+  for (let i = 0; i < 250; i++) { const a = i * 16 / 500; c.eval('JOY.dx=' + Math.cos(a) * 0.9 + '; JOY.dy=' + Math.sin(a) * 0.9 + ';'); L.run(1); far = Math.max(far, off()); wait = Math.max(wait, c.eval('Net.c.un.length')); }
+  const perS = (L.log.filter(m => m.to === 'host').length - n0) / 4; // (250 frames of 16 ms)
+  assert(perS < 40, 'well under the 60 a second the relay passes: ' + Math.round(perS));
+  assert(wait <= 10, 'the unanswered sticks do not pile up: ' + wait);
+  assert(far < 1.6, 'the host has him near where the phone shows him: ' + far.toFixed(2) + ' tiles');
+  c.eval('JOY.active=false; JOY.dx=0; JOY.dy=0;'); L.run(40); const x = L.host.eval('A.rx'), y = L.host.eval('A.ry'); L.run(60);
+  assert(L.host.eval('A.rx') === x && L.host.eval('A.ry') === y, 'the thumb lifted, the host stops him too'); assert(off() < 0.1, 'in the same place: ' + off().toFixed(2));
+});
+
 test('net R3b: a joined Minotaur moves at once too, after the head start and not before', () => {
   const L = makeMatch({ join: [{ name: 'Bob', seat: 4 }], line: { delay: 200, jitter: 20, drop: 0, seed: 9 } }); const b = L.clients.c1; L.until(() => b.eval('Net.c.seat') === 4, 600); L.run(60);
   L.host.eval('cmd("ready")'); b.eval('cmd("ready")'); L.until(() => b.eval('phase') === 'PLAY' && L.host.eval('phase') === 'PLAY', 600);
