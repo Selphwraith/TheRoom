@@ -515,6 +515,7 @@ enemies) · Aegis rare (30%/run): +1 HP + haste ✅.
 | The lobby, ready check, pings, watching (online, R5) | `onlineMenu`, `onlineGoHost`, `onlineGoJoin`, `vsBoardOn`, `vsBoardHTML`, `vsBoardRefresh`, `seatMove`, `vsSetSides`, `vsSidesAuto`, `netKick`, `vsRematch`, `vsNextLabel`, `vsPing`, `VS_PINGS`, `vsDrawSays`, `vsPingUi`, `vsEyeOf`, records `seat`, `ping`, `watch` | ✅ tests/lobby.test.js; a PC page and a phone sized page walked through host, join, seats, ready, pings, play again and being removed. Not yet on the real internet |
 | Thumb stick on a joined device (online, 22 Dec 2026) | `netClientFrame`, `netClientTick`, `NET_STICK_MS`, `NET_BURST` | `tests/net.test.js` | under 40 messages a second with a thumb that never holds still; the relay's limit is 60 |
 | Joined phone at a low frame rate (online, 21 Dec 2026) | `_rawDt`, `netClientFrame` (`odt`), `C.hr`, `C.hrN` | `tests/net.test.js`, `tests/netloop.js` `L.slow` | own figure walks in real time at the host's world speed; the host's own frame clamp is unchanged |
+| Versus rewards: finish, awards, record (22 Dec 2026) | `vsFinal`, `vsFinalHTML`, `vsTurning`, `vsAwards`, `vsFinalMake`, `vsRecAdd`, `vsBook`, `vsLeftEarly`, `vsRecordScreen`, `VS.series`, `VS.crown` | `tests/versus_rewards.test.js` + a look in Chromium | not yet played on a phone or between two real devices |
 | Hunter Mode balance (22 Dec 2026) | `preySkill`, `PREY_START_SKILL`, `PREY_DEPTH_SKILL`, `HUNTER_START_MULT`, `HUNTER_DEPTH_MULT`, `HUNTER_FLOOR_MULT`, `HUNTER_FLOOR_MS` | `tests/hunter_balance.test.js` | the first hunt is the easiest; versus bots keep `VS_BOT_SKILL` |
 | Leaver, ready clock, ENTER to join, PC sound (online, 21 Dec 2026) | `seatLeave`, `vsGoArm`, `vsGoSecs`, `vsNextLabel`, `VS_READY_MS`, event kind `a`, `soundFileNotice`, `scripts/serve.js`, `scripts/play-on-pc.bat` | ✅ tests/lobby.test.js, tests/pc_play.test.js. Checked in Chromium that sounds load from `http://localhost` and not from `file://` |
 | Removed player asking back (online, 21 Dec 2026) | `netKick`, `netAsks`, `netAskAnswer`, `NET_ASK_MS`, `Net.kickedNames`, `Net.asks` | `tests/lobby.test.js` | host must say yes; 45 s no answer is no; a new name is seated at once |
@@ -3978,12 +3979,24 @@ Good uses: a horn SHAPE for one Minotaur, or one special cloak as a rare prize. 
 #### Tests
 Turning round and MVP sums with ties; the record in both books, a leaver, a lost host, a backup and restore; the final screen on a joined device; skip; a look on every sheet and facing (contact sheet); an unknown look id; looks change nothing the simulation reads.
 
+#### As built: slices R1 to R3 (22 Dec 2026, branch `versus-rewards`)
+Alex: "looks amazing. go". Built on the fake page's tests and looked at once in Chromium at a phone's size. Not yet played by a person on a phone, and not yet between two real devices.
+
+- **The finish** (`vsFinal`, `vsFinalHTML(e)`, `vsFinalTick`, `vsFinalSkip`, `VS_FIN`). The whole screen is one drawing made from the time since it began, so a device that draws it again (someone left, a new picture from the host) carries on where it was. The banner (VICTORY, DEFEAT, A DRAW; class `vsFinBanner`) lands for 1.1 s with a shake of `#ov`, then each round counts for 1 s, then the awards come one every 0.65 s, then the record, the room's score, the last round's detail and the buttons. A tap, a click or a key ends it at once; the tap that skipped cannot press the button that appears under it (0.4 s). A device set to reduce motion (`vsCalm`, the system setting: the game has no setting of its own for this) gets the finished screen at once with no slam and no shake.
+- **The turning round** (`vsTurning`): the round in which the winner took the lead for the last time. Round 1: AHEAD (or BEHIND) FROM THE FIRST ROUND. The last round: WON (or LOST) AT THE LAST GATE, and the row is marked. Any other: the row is marked THE TURNING ROUND. Each device works it out from the history it already has.
+- **The awards** (`vsAwards`, by the host; `VS_MVP`, `VS_AWARDS`). Counted on each seat's record over the match: `escapes`, `rescues`, `caps` (as before) and now `firsts`, `taken`, `ran`, `near` ({d, round}: the fewest steps from the exit in a round he did not get out of; set in `vsEndRound`). As the table above, with these settled: SO CLOSE needs 15 steps or fewer (`VS_CLOSE_MAX`); MVP needs more than 0 points; a seat that already holds two is passed over. The host sends them with the final result (`VS.final` = {awards, stats}, in the snapshot as `fin`), with each seat's escapes, frees and captures so a joined device can add its own to its record.
+- **The record** (`vsRecOf`, `vsRecAdd`, `vsBook`, key `labyrinth_versus_record`, so it is in a backup). Per profile id, two books (`people`, `bots`), each {m, w, l, d, streak, best, esc, free, cap, mvp}. Each device writes its own result once, when its end screen first opens (`VS.fin`). A draw leaves the run of wins as it was. A watched match (a bot in my seat) writes nothing. `vsLeftEarly`: a person on a joined device who leaves after round 1 began, before the end, takes a loss; the host leaving, a lost line and being removed write nothing. The title shows VERSUS RECORD once a match is in a book (`vsRecordScreen`).
+- **In the lobby.** A joining device says its run of wins against people in its hello (`streak`); the host keeps it on the seat, moves it with the seat, and at the end of a match with people on both rows adds one for the winners and clears the losers'. Two or more shows as a flame and the number beside the name. `VS.series` (wins by row) and `VS.crown` (the row that won last) are carried through PLAY AGAIN (`vsRematch`), sent in every picture, and shown as THIS ROOM: YOU n, THEM n and a crown before each person's name on the winning row.
+- **Fixed on the way:** a person leaving while the end screen was up made the host draw the merchant's screen for a fifth round. `vsStop` now shows the end when the match is over.
+- **`NET_PROTO` is unchanged.** An older host ignores the new word in the hello; an older joined device ignores `fin`, `series` and `crown` and shows the end without awards.
+- **Not in this build:** the crown is on the board only, not over the figure in the maze. A joined person who closes the app (not LEAVE) takes no loss. The gamepad cannot skip the count. The three sounds are stand-ins made in code. R4 (looks) is not started.
+
 #### Rules to remember
 - Seen, never felt: no reward changes play.
 - Look ids and record keys are saved: never rename one.
 
 #### Not built or open
-Nothing is built. Order: R1, R2 and R3 on one branch or three (Sonnet), then R4 (Sonnet for the menu and the record, Fable or Opus for the masks and the cloak).
+R1 to R3 are built (see As built). R4 (looks) is not: Sonnet for the menu, Fable or Opus for the masks and the cloak.
 
 ## PART 4: SOUND, ART, VIDEO AND CREDITS
 
@@ -4012,6 +4025,9 @@ and not louder than the existing effects (the game sets the volume).
 | `escape_win.mp3` | Reaching the exit (the Escaped screen) | A short triumphant fanfare | 1 to 2 s |
 | `player_death.mp3` | Being caught (the death screen) | A heavy thud and a falling tone, sad | about 1.3 s |
 | `achievement.mp3` | The achievement banner | Three soft rising bell notes | about 1 s |
+| `vs_victory.mp3` | A versus match won (the end screen) | A horn call, three notes rising, the last held | 1 to 2 s |
+| `vs_defeat.mp3` | A versus match lost (the end screen) | A low roar falling away | 1 to 2 s |
+| `vs_tick.mp3` | The end of a versus match: each round counted, each award shown | A small bright tick | under 0.2 s |
 | `blind_heartbeat.mp3` | A person's Blind One hears an adventurer's heart as he moves, one thump a beat from his side, quiet with distance (chapter `BLIND_SIGHT_DESIGN`) | A soft low double thump, quieter and shorter than the player's own `heartbeat_low` | about 0.3 s |
 | `heartbeat_low.mp3` | Repeats about once a second while you are on your last HP after being hurt (not for a player who only ever has 1 HP) | One "lub-dub" heartbeat, low and dull | about 0.5 s |
 | `blink_whoosh.mp3` | The blink powerup teleports you | A fast airy whoosh rising, ending in a sparkle | about 0.6 s |
@@ -5368,6 +5384,9 @@ The machinery for dungeon trap rooms is in (`registerTrapKind`, `stampTrapRooms`
 
 #### New sounds with sources (19 Dec 2026)
 - Eleven sounds replaced or traced, each with its row in CREDITS_ATTRIBUTIONS and on the CREDITS screen. The bow and the crossbow now sound different, and the knife has its own swing.
+
+#### Versus: a match worth winning (22 Dec 2026)
+- The end of a versus match is a finish: VICTORY or DEFEAT, the score counted up round by round, the turning round, six awards (MVP, FIRST OUT, THE LIBERATOR, THE JAILER, SO CLOSE, GHOST), and a record each device keeps in two books (with people, with bots). The lobby shows a run of wins, the room's score and a crown for the last winners. Chapter VERSUS_REWARDS_DESIGN. Test: `tests/versus_rewards.test.js`.
 
 #### Hunter Mode: a fairer hunt (22 Dec 2026)
 - The first prey is green and each depth's is sharper, whatever the person's high score; the Minotaur is about half as quick again. Chapter GAME_MODES (Hunter Mode). Test: `tests/hunter_balance.test.js`.
