@@ -39,6 +39,7 @@ The whole design, in one file. Every system has one chapter. To work on a system
   - [RUN_AND_CHARGE_DESIGN](#run_and_charge_design)
   - [LAZY_LOADING](#lazy_loading)
   - [SAVE_BACKUP](#save_backup)
+  - [VERSUS_REWARDS_DESIGN](#versus_rewards_design)
 - [PART 4: SOUND, ART, VIDEO AND CREDITS](#part-4-sound-art-video-and-credits)
   - [SOUNDS](#sounds)
   - [SPRITES_PIXELLAB](#sprites_pixellab)
@@ -3901,6 +3902,88 @@ Every save lives in the browser's or the app's own storage on one device. Cleari
 
 
 ---
+
+### VERSUS_REWARDS_DESIGN
+
+*Why a versus match is worth winning (design, 22 Dec 2026: no code until Alex says go)*
+
+#### What it is and why
+Alex, 22 Dec 2026: "what makes winning in versus worth it?" Today: a line of text, the round scores, and the menu. Nothing is kept. Four slices, each its own branch. R1 to R3 first, then R4.
+
+**Rule for all of it:** a reward is seen, never felt. Nothing won here makes anyone stronger, quicker, harder to see or richer, in versus or in the solo game.
+
+#### Slice R1: the finish
+- The last round ends, the maze dims, and VICTORY, DEFEAT or DRAW slams in with a shake: gold with a horn call for the winners, dull red with a low roar for the losers.
+- The score then counts up round by round, both sides together, about a second each. The round that settled it (the last time the lead changed hands) is marked THE TURNING ROUND. If that was the last round: WON AT THE LAST GATE.
+- About six seconds in all. A tap or any key skips to the end of it. The buttons are there once it is over or skipped.
+- Reduced effects setting: no shake and no flash, the numbers appear at once.
+- It is played by each device from the history it already has, so nothing new crosses the line for it. Sounds: horn, roar, count tick (new rows in SOUNDS; stand-ins made in code until Alex records or finds them).
+
+#### Slice R2: awards
+Shown one by one after the score, for both teams, so the losers have something too.
+
+| Award | Goes to | Tie |
+| --- | --- | --- |
+| MVP | most points, by the table below | fewer times captured, then the winning team |
+| FIRST OUT | first through the exit the most rounds | not given |
+| THE LIBERATOR | most teammates freed (at least 2) | shared |
+| THE JAILER | most captures as a Minotaur (at least 2) | shared |
+| SO CLOSE | nearest to the exit in a round without getting out | the later round |
+| GHOST | escaped every round he ran, never captured | shared |
+
+- MVP points: escape 3, first out 1, teammate freed 2, capture 2, captured minus 1. To be tuned by play.
+- One person holds at most two awards. An award nobody earned is not shown. Bots can win them (marked as bots): a room of bots that never wins looks fixed.
+- The host counts and sends the finished list with the final result. Needs per person counts over the match (escapes, first outs, frees, captures, times captured, nearest). Frees and captures are already kept per person on the host; the rest are new.
+
+#### Slice R3: the record
+- Kept per profile, in its own key, and part of the save backup: matches, wins, losses, draws, streak, best streak, escapes, frees, captures, MVPs.
+- **Two books.** WITH PEOPLE counts a match with at least one other person on the other team at the end. Everything else (bots only, or friends together against bots) goes in WITH BOTS. Only the first book has a streak that others see and unlocks the rarest looks.
+- Leaving before the end is a loss for the leaver. The host losing the line or closing the room is no result for anyone.
+- Shown on a RECORD page from the versus menu, and beside the name in the lobby as a small flame and the number, from 2 wins in a row.
+- PLAY AGAIN in the same room keeps a series score (3 to 2) over the lobby. The team that won last wears a small crown over the name for the next match.
+- A record lives on the device, so it can be edited by someone who wants to. It is for bragging among friends, not a ladder. A real ladder needs accounts and a server and is not planned.
+
+#### Slice R4: looks
+Tried on 22 Dec 2026 on the real Pixellab sheets, in a scratch script outside the game.
+
+| Look | How | What the trial showed |
+| --- | --- | --- |
+| Horn color | code: the horn pixels are recolored, keeping their shading | clean on the Classic, walking and attacking. A raised axe beside the head was caught too, and the last frame of the fall is half missed |
+| Armor color | code: the green cloth and leather are recolored | clean on the plain figure from the front |
+| Cloak | code: drawn in the art's own pixels, behind him when he faces us and over him when he does not, swaying with the step | good from the front, the back and the diagonals. Thin from the side: it needs a fuller shape there |
+| Horn shape (broken, ram, crowned) | Pixellab | cannot be done by recoloring |
+
+- **Why code for color and cloaks.** The sheets hold about 4,300 frames. One Pixellab cloak means every adventurer sheet again (plain, ten weapons, the actions), and again for each color, and each is a download on a phone. In code it is one drawing for all of them.
+- **Masks.** The horn pixels are found once by a script, for every frame, and checked by eye on a contact sheet, not guessed while the game runs. Each Minotaur needs its own rule: the Bruiser's horns are the color of his face, the Scout's are dark, the Tactician's worked at once. The Blind One has no horns: his look is an eye glow or a body mark instead.
+- The recolored sheet is made once when a match loads, for the looks in that match only, and dropped after. To be measured on Alex's phone before more than one look a kind is allowed.
+- The neck line for the cloak is read from each sheet (a torch over the head must not lift it), and the held weapon must be drawn over the cloak where it is in front. Digging, crouching and falling frames: the cloak is short or left off.
+- **Fair play.** The fog and the Minotaurs' sight do not know about looks. No cloak is near black or the floor's color, so nobody hides with one. Team marks stay on top and never take their color from a look. A player can turn OTHER PLAYERS' LOOKS off.
+- A look crosses the line as a short id with the seat. An unknown id is drawn plain. The protocol number goes up only if a test shows an older app cannot ignore it.
+
+**First set and what opens it** (looks work in solo runs as well):
+
+| Look | Opened by |
+| --- | --- |
+| Cloak: forest | the first versus match finished, won or not |
+| Cloak: crimson, royal | 1 win, 5 wins (either book) |
+| Horns: obsidian, jade | 10 captures, 25 captures as a Minotaur (either book) |
+| Cloak: violet | free 15 teammates |
+| Horns: ember, frost | 5 wins, 10 wins with people |
+| Armor: white | MVP 5 times |
+| Cloak and horns: gold | a streak of 5 with people |
+
+#### If Alex wants Pixellab art as well
+Good uses: a horn SHAPE for one Minotaur, or one special cloak as a rare prize. Try one before planning a set: make a state of the Classic with the new horns, same canvas, 8 directions, all four animations (walk, idle, attack, death), and see whether the body stays the same from frame to frame. The importer needs a small change to read a variant sheet.
+
+#### Tests
+Turning round and MVP sums with ties; the record in both books, a leaver, a lost host, a backup and restore; the final screen on a joined device; skip; a look on every sheet and facing (contact sheet); an unknown look id; looks change nothing the simulation reads.
+
+#### Rules to remember
+- Seen, never felt: no reward changes play.
+- Look ids and record keys are saved: never rename one.
+
+#### Not built or open
+Nothing is built. Order: R1, R2 and R3 on one branch or three (Sonnet), then R4 (Sonnet for the menu and the record, Fable or Opus for the masks and the cloak).
 
 ## PART 4: SOUND, ART, VIDEO AND CREDITS
 
