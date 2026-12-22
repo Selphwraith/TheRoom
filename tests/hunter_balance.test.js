@@ -9,23 +9,27 @@ function hunt(seed, cls) {
   return g;
 }
 
-test('hunter pace: the Minotaur starts at 65 percent of the main game step time, for every kind', () => {
-  assertEq(createGame({ seed: 1 }).eval('HUNTER_START_MULT'), 0.65);
+test('hunter pace: the Minotaur starts at 44 percent of the main game step time, for every kind', () => {
+  assertEq(createGame({ seed: 1 }).eval('HUNTER_START_MULT'), 0.44);
   for (const k of ['classic', 'scout', 'bruiser', 'tactician', 'blind']) {
     const g = hunt(7200, k);
     assertEq(g.eval('E.variant'), k);
-    assertEq(g.eval('E.moveDur'), g.eval('Math.round(hunterBaseMs(E.variant)*0.65)'), k);
+    assertEq(g.eval('E.moveDur'), g.eval('Math.round(Math.max(hunterBaseMs(E.variant)*0.44,HUNTER_FLOOR_MS))'), k);
   }
 });
 
-test('hunter pace: it still quickens with depth and never passes the old 45 percent floor', () => {
-  const g = hunt(7201);
-  const d0 = g.eval('E.moveDur');
-  g.eval('hunterDepth=2; setupHunterRun("classic"); E=enemies[0];');
-  assertEq(g.eval('E.moveDur'), g.eval('Math.round(hunterBaseMs("classic")*0.65*0.93*0.93)'), 'depth 2');
-  assert(g.eval('E.moveDur') < d0, 'quicker than depth 0');
-  g.eval('hunterDepth=12; setupHunterRun("classic"); E=enemies[0];');
-  assertEq(g.eval('E.moveDur'), g.eval('Math.round(hunterBaseMs("classic")*0.45)'), 'the floor is where it was');
+test('hunter pace: it quickens with depth and with SWIFT STRIDE, down to its floor', () => {
+  const g = hunt(7201), at = (d, n) => g.eval(`(hunterDepth=${d}, hunterBoons=Array(${n}).fill("swift"), setupHunterRun("classic"), E=enemies[0], E.moveDur)`);
+  const d0 = at(0, 0), d2 = at(2, 0); assertEq(d2, g.eval('Math.round(hunterBaseMs("classic")*0.44*0.97*0.97)'), 'depth 2'); assert(d2 < d0, 'quicker than depth 0');
+  assert(at(4, 3) < at(4, 2), 'at depth 4 a third SWIFT STRIDE is still worth picking');
+  assertEq(at(12, 8), g.eval('Math.round(hunterBaseMs("classic")*HUNTER_FLOOR_MULT)'), 'the floor');
+});
+
+test('hunter prey: the first hunt is the easiest and each depth is harder, even for a very high score (Alex, 22 Dec 2026)', () => {
+  const g = hunt(7202), sk = d => g.eval(`(hunterDepth=${d}, preySkill())`);
+  assertEq(sk(0), 0.15, 'a high score does not make the first prey a perfect one');
+  assert(sk(2) > sk(0) && sk(5) > sk(2) && sk(10) === 1, 'it sharpens each depth, all the way');
+  assertEq(g.eval('hunterMode=false; vsMode=true; preySkill()'), g.eval('VS_BOT_SKILL'), 'versus bots are as they were');
 });
 
 test('hunter exit: hidden at the start, with a hint disc that holds it', () => {

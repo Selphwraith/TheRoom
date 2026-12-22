@@ -2828,6 +2828,7 @@ function preySkill(){
   let s=clamp((profileHighScore()-HUNTER_UNLOCK_MIN)/20000, 0.15, 1);
   try{ const w=getActiveProfile().warden; if(w&&w.n>0) s=clamp(s+(w.fast/w.n)*0.15, 0.15, 1); }catch(e){}
   s=clamp(s+hunterDepth*0.06, 0.15, 1); // prey sharpens 6% each depth in a multi-round hunt
+  if(hunterMode) s=Math.min(s,clamp(PREY_START_SKILL+hunterDepth*PREY_DEPTH_SKILL,0.15,1)); // a high score alone used to make the first prey a perfect one
   return s;
 }
 function computeMinoAccess(){
@@ -2853,7 +2854,9 @@ function _hmRestore(){
   // Expunge any run save that captured Hunter state — hunter runs cannot be resumed
   clearRunSave();
 }
-const HUNTER_START_MULT=0.65; // Hunter Mode: the step time of the person's Minotaur at depth 0, as a share of the main game's
+const HUNTER_START_MULT=0.44; // Hunter Mode: the step time of the person's Minotaur at depth 0, as a share of the main game's (0.65 until 22 Dec 2026)
+const HUNTER_DEPTH_MULT=0.97, HUNTER_FLOOR_MULT=0.32, HUNTER_FLOOR_MS=180; // 3% quicker each depth; never under this share, nor under this many ms a tile (a Scout)
+const PREY_START_SKILL=0.15, PREY_DEPTH_SKILL=0.09; // the most the prey can know at depth 0, and what each depth adds: the first hunt is the easiest, whatever his high score (Alex, 22 Dec 2026)
 // ── Hunter Mode: the exit is hidden from the person's Minotaur, as in versus (FEATURES, Hunter Mode) ──
 // It is not drawn until he stands within HUNT_EXIT_NEAR tiles of it. Until then he has the green hint disc (the exit is
 // somewhere inside it), which closes in at HUNT_EXIT.SHRINK_MS and twice that.
@@ -2894,10 +2897,10 @@ function setupHunterRun(cls){
   E._human=true; E.scentR=-1; E.scentC=-1;
   E.abil={}; E.trickLv={}; for(const id of TRICK_ORDER){ E.abil[id]=true; E.trickLv[id]=hunterTrickLv(id); } TRK.t=0; TRK.slotAt=0; // Hunter Mode: every trick free from the first maze, at the level its upgrade boons give
   // The person's Minotaur starts HUNTER_START_MULT quicker than the same kind in the main game (the prey walks 4.2 tiles a
-  // second), then 7% per depth and 7% per 'swift' boon; the floor stays 45% of the main game's step time
-  const depthMult=Math.pow(0.93,hunterDepth);
+  // second), then HUNTER_DEPTH_MULT per depth and 7% per 'swift' boon, down to HUNTER_FLOOR_MULT of the main game's step time
+  const depthMult=Math.pow(HUNTER_DEPTH_MULT,hunterDepth);
   const swiftMult=Math.pow(0.93,hunterBoons.filter(b=>b==='swift').length);
-  E.moveDur=Math.round(Math.max(E.moveDur*HUNTER_START_MULT*depthMult*swiftMult, E.moveDur*0.45));
+  E.moveDur=Math.round(Math.max(E.moveDur*HUNTER_START_MULT*depthMult*swiftMult, E.moveDur*HUNTER_FLOOR_MULT, HUNTER_FLOOR_MS));
   enemies.push(E);
   computeMinoAccess();
   hunterExitSetup();
