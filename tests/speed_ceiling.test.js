@@ -83,5 +83,5 @@ test('siege: a Classic reaches the ceiling after nine quickens and a late arriva
 test('ceiling: Hunter Mode is left alone (the person is the Minotaur)', () => {
   const g = createGame({ seed: 6 });
   const src = g.eval('setupHunterRun.toString()');
-  assert(src.includes('E.moveDur*0.45'), 'the human hunter keeps its own floor');
+  assert(src.includes('E.moveDur*HUNTER_FLOOR_MULT'), 'the human hunter keeps its own floor');
 });

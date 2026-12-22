@@ -111,6 +111,7 @@ test('prey shop: 100 gold buys Fleet Foot for the rest of the hunt, and three sp
 
 test('prey shop: it buys a weapon and mines it can use, never more than the purse, and nothing when it is too green', () => {
   let g = hunt(912, 60000);
+  g.eval('hunterDepth=6;'); // (sharp enough for a Stun Bow only some depths in, since 22 Dec 2026)
   g.eval('PreyShop.purse=1000; PreyShop.speed=3; P.weapons=[]; P.hotbar=[null,null,null,null,null]; P.activeWeapon=null; _preyGear=[];');
   const got = g.eval('PreyShop.spend()');
   assert(got.some(x => /STUN BOW/.test(x)), 'a sharp prey with the gold takes the Stun Bow: ' + got);

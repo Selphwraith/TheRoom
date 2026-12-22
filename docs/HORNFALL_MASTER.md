@@ -514,6 +514,7 @@ enemies) · Aegis rare (30%/run): +1 HP + haste ✅.
 | The lobby, ready check, pings, watching (online, R5) | `onlineMenu`, `onlineGoHost`, `onlineGoJoin`, `vsBoardOn`, `vsBoardHTML`, `vsBoardRefresh`, `seatMove`, `vsSetSides`, `vsSidesAuto`, `netKick`, `vsRematch`, `vsNextLabel`, `vsPing`, `VS_PINGS`, `vsDrawSays`, `vsPingUi`, `vsEyeOf`, records `seat`, `ping`, `watch` | ✅ tests/lobby.test.js; a PC page and a phone sized page walked through host, join, seats, ready, pings, play again and being removed. Not yet on the real internet |
 | Thumb stick on a joined device (online, 22 Dec 2026) | `netClientFrame`, `netClientTick`, `NET_STICK_MS`, `NET_BURST` | `tests/net.test.js` | under 40 messages a second with a thumb that never holds still; the relay's limit is 60 |
 | Joined phone at a low frame rate (online, 21 Dec 2026) | `_rawDt`, `netClientFrame` (`odt`), `C.hr`, `C.hrN` | `tests/net.test.js`, `tests/netloop.js` `L.slow` | own figure walks in real time at the host's world speed; the host's own frame clamp is unchanged |
+| Hunter Mode balance (22 Dec 2026) | `preySkill`, `PREY_START_SKILL`, `PREY_DEPTH_SKILL`, `HUNTER_START_MULT`, `HUNTER_DEPTH_MULT`, `HUNTER_FLOOR_MULT`, `HUNTER_FLOOR_MS` | `tests/hunter_balance.test.js` | the first hunt is the easiest; versus bots keep `VS_BOT_SKILL` |
 | Leaver, ready clock, ENTER to join, PC sound (online, 21 Dec 2026) | `seatLeave`, `vsGoArm`, `vsGoSecs`, `vsNextLabel`, `VS_READY_MS`, event kind `a`, `soundFileNotice`, `scripts/serve.js`, `scripts/play-on-pc.bat` | ✅ tests/lobby.test.js, tests/pc_play.test.js. Checked in Chromium that sounds load from `http://localhost` and not from `file://` |
 | Removed player asking back (online, 21 Dec 2026) | `netKick`, `netAsks`, `netAskAnswer`, `NET_ASK_MS`, `Net.kickedNames`, `Net.asks` | `tests/lobby.test.js` | host must say yes; 45 s no answer is no; a new name is seated at once |
 | Check of 20 Dec 2026: arrow hit area, blade reach | `projEnemyAt`, `bodyDist`, `nearestEnemy` | ✅ tests/audit_dec20.test.js |
@@ -5285,6 +5286,9 @@ The machinery for dungeon trap rooms is in (`registerTrapKind`, `stampTrapRooms`
 #### New sounds with sources (19 Dec 2026)
 - Eleven sounds replaced or traced, each with its row in CREDITS_ATTRIBUTIONS and on the CREDITS screen. The bow and the crossbow now sound different, and the knife has its own swing.
 
+#### Hunter Mode: a fairer hunt (22 Dec 2026)
+- The first prey is green and each depth's is sharper, whatever the person's high score; the Minotaur is about half as quick again. Chapter GAME_MODES (Hunter Mode). Test: `tests/hunter_balance.test.js`.
+
 #### Hunter Mode: the exit is never found (19 Dec 2026)
 - The person's Minotaur keeps the hint disc and never has the exit shown, the same as versus. Chapter GAME_MODES (Hunter Mode).
 
@@ -5429,6 +5433,13 @@ hangs off the win screen, so Survival needs its own death→score route).
 
 #### 3. Hunter Mode (BE the minotaur, hunt hyper-human prey)
 **Meta-loop impact: ★★★★★ · Balance risk: HIGH (unproven) · Effort: ~2-3 wks · Unlock: highScore ladder (5k→25k)**
+
+**Balance pass (22 Dec 2026, Alex: "far too punishing, next to impossible to catch the prey even with all the tricks"; branch `hunter-fair`). These numbers replace the pace numbers below.**
+- **Why.** The prey's skill came from the person's high score, so for a good player the first prey was already perfect (it sees 12 tiles, bolts at 9, shoots). It walks 4.2 tiles a second and flees at 6.1; the Minotaur did 2.3. The first hunt was as hard as any later one.
+- **Skill by depth.** In Hunter Mode the prey's skill is at most `PREY_START_SKILL` (0.15) at depth 0 and gains `PREY_DEPTH_SKILL` (0.09) a depth, full near depth 10. A low high score still gives a lower one.
+- **Pace.** `HUNTER_START_MULT` 0.65 to 0.44 (a Classic 290 ms a tile, 3.4 tiles a second). 3 percent quicker a depth (`HUNTER_DEPTH_MULT`; was 7), SWIFT STRIDE 7 percent as before, floor 32 percent (`HUNTER_FLOOR_MULT`; was 45) and never under 180 ms (`HUNTER_FLOOR_MS`), so the boon is not wasted by depth 5.
+- **Measured** with a simulated ordinary player (chases straight, slow to react, heads for the disc when the prey is off screen, uses STALK, ROAR and DECOY): 31 of 80 caught before, 53 of 80 after, on different mazes. Before, 23 of the 49 that escaped had been within 3 tiles; after, 14 of 27. Speed alone, skill alone and a better starting place were tried too: a better start changed nothing. The depth figures leave out what the prey buys and the larger mazes. His hand test decides.
+- **Known, not changed.** While it flees the prey plans its way to the real exit even if it has not found it. Making it honest did not change the catches (30 of 50 against 29), so it was left.
 
 **As built since (15 Dec 2026, Alex: "almost impossible to catch the prey", and "the exit hidden from the Minotaur just like versus"):**
 - **Pace.** The person's Minotaur starts at 65 percent of the main game's step time for its kind (`HUNTER_START_MULT`; a Classic 429 ms a tile, about 2.3 tiles a second, was 660 ms and 1.5; the prey walks 4.2). It still quickens 7 percent a depth and a swift boon, and the floor is where it was (45 percent of the main game's time, reached near depth 5 now).
