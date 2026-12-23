@@ -83,7 +83,7 @@ It ships as a web page (selphwraith.github.io/TheRoom/labyrinth.html), a PC app 
 | `store/` | **Drop store pictures here** (icon, feature graphic). |
 | `docs/` | This file, and the privacy policy page. |
 | `tests/` | The headless test suite (`node tests/runner.js`). |
-| `scripts/` | Build and import tools (`build-www.js`, `import-pixellab.js`, `cut_minotaur_voices.py`, and the art makers), and `serve.js` with `play-on-pc.bat` (the game on a PC with its sound). |
+| `scripts/` | Build and import tools (`build-www.js`, `import-pixellab.js`, `cut_minotaur_voices.py`, `make_horn_masks.py` which writes `sprites/px/horns/`, and the art makers), and `serve.js` with `play-on-pc.bat` (the game on a PC with its sound). |
 | `desktop/` | The PC app. `npm run dist` there makes the portable exe and installer. |
 | `mobile/` | The Android app (Capacitor). |
 | `relay/` | The online relay: `room.js` (the rules of a room), `worker.js` and `wrangler.toml` (Cloudflare), `local.js` (the same relay on a PC). Not part of the game's page. |
@@ -516,6 +516,7 @@ enemies) · Aegis rare (30%/run): +1 HP + haste ✅.
 | Thumb stick on a joined device (online, 22 Dec 2026) | `netClientFrame`, `netClientTick`, `NET_STICK_MS`, `NET_BURST` | `tests/net.test.js` | under 40 messages a second with a thumb that never holds still; the relay's limit is 60 |
 | Joined phone at a low frame rate (online, 21 Dec 2026) | `_rawDt`, `netClientFrame` (`odt`), `C.hr`, `C.hrN` | `tests/net.test.js`, `tests/netloop.js` `L.slow` | own figure walks in real time at the host's world speed; the host's own frame clamp is unchanged |
 | Versus rewards: finish, awards, record (22 Dec 2026) | `vsFinal`, `vsFinalHTML`, `vsTurning`, `vsAwards`, `vsFinalMake`, `vsRecAdd`, `vsBook`, `vsLeftEarly`, `vsRecordScreen`, `VS.series`, `VS.crown` | `tests/versus_rewards.test.js` + a look in Chromium | not yet played on a phone or between two real devices |
+| Looks: cloaks and horn colours (23 Dec 2026) | `Looks` (`frame`, `player`, `mino`, `decode`), `LOOK_LIST`, `lookOpen`, `lookMine`, `lookSet`, `lookOf`, `lookClean`, `looksHTML`, `scripts/make_horn_masks.py`, `sprites/px/horns/` | `tests/looks.test.js` + contact sheets in Chromium | not yet seen on a phone; no armour colours, no Bruiser or Blind One |
 | Hunter Mode balance (22 Dec 2026) | `preySkill`, `PREY_START_SKILL`, `PREY_DEPTH_SKILL`, `HUNTER_START_MULT`, `HUNTER_DEPTH_MULT`, `HUNTER_FLOOR_MULT`, `HUNTER_FLOOR_MS` | `tests/hunter_balance.test.js` | the first hunt is the easiest; versus bots keep `VS_BOT_SKILL` |
 | Leaver, ready clock, ENTER to join, PC sound (online, 21 Dec 2026) | `seatLeave`, `vsGoArm`, `vsGoSecs`, `vsNextLabel`, `VS_READY_MS`, event kind `a`, `soundFileNotice`, `scripts/serve.js`, `scripts/play-on-pc.bat` | ✅ tests/lobby.test.js, tests/pc_play.test.js. Checked in Chromium that sounds load from `http://localhost` and not from `file://` |
 | Removed player asking back (online, 21 Dec 2026) | `netKick`, `netAsks`, `netAskAnswer`, `NET_ASK_MS`, `Net.kickedNames`, `Net.asks` | `tests/lobby.test.js` | host must say yes; 45 s no answer is no; a new name is seated at once |
@@ -3991,12 +3992,24 @@ Alex: "looks amazing. go". Built on the fake page's tests and looked at once in 
 - **`NET_PROTO` is unchanged.** An older host ignores the new word in the hello; an older joined device ignores `fin`, `series` and `crown` and shows the end without awards.
 - **Not in this build:** the crown is on the board only, not over the figure in the maze. A joined person who closes the app (not LEAVE) takes no loss. The gamepad cannot skip the count. The three sounds are stand-ins made in code. R4 (looks) is not started.
 
+#### As built: slice R4, looks (23 Dec 2026, branch `versus-looks`, on top of `versus-rewards`)
+Alex: "Go. Ill test it all after". Looked at in Chromium on contact sheets and on the looks screen; not yet seen on a phone, and its speed there is not measured.
+
+- **What there is.** Five cloaks (forest, crimson, royal, violet, gold) for the adventurer, and five horn colours (obsidian, jade, ember, frost, gold) for the Classic, the Scout and the Tactician. `LOOK_LIST` holds each with what opens it, read from the record (`lookSums`, `lookOpen`): as the table above, with wins and captures counted in both books and the gold ones and ember and frost from the people's book only.
+- **Not in this build.** Armour colours: the recolour takes on the plain sheet but not on every weapon's sheet (the stun bow's armour is not green enough for the rule), so WHITE ARMOR is not offered; `Looks.ARMOR` and its code stay for when each sheet has been looked at. The Bruiser's horns: they are the colour of the shadows on his body and the finder takes his back. The Blind One has no horns and has no look yet. Horn shapes are Pixellab work.
+- **How a frame is made** (`Looks.frame`, called by `PX.draw` when its `o.look` is set). The cell is copied to a small canvas, changed pixel by pixel and kept (the last 420 frames, about 12 MB at most); nothing is made for a figure with no look. A page opened as a file cannot read its pictures (the browser forbids it): `Looks` turns itself off and everyone is plain.
+- **The cloak** (`Looks.player`). The shoulder line is 16 pixels under the top of a 49 pixel figure, measured from the sheet's foot line, or under the top of whatever is over his middle when he is bent low: not read from the cloth, which made the cloak come and go from frame to frame. He leans with his head (the middle of the pixels just above the shoulders). Facing us it is drawn only where the figure is not, with a collar and a gold clasp; facing away it is drawn over him below the shoulders; from the side it lies over his back and trails behind. It sways with a walk. A falling figure wears none. A weapon held in front of a figure seen from behind is under the cloak.
+- **The horns** (`Looks.mino`, `Looks.decode`). `scripts/make_horn_masks.py` finds the horn pixels of every frame once: in the first frame of each row, horn coloured pieces that reach the top of the figure; in each later frame, horn colour within 6 pixels of the frame before (so the axe handle is not taken up and the swing keeps its horns). Where the horns are lost in the fall the body keeps plain ones, whole. It writes `sprites/px/horns/<sheet>.js` (about 175 KB for the four sheets), loaded by a script tag the first time a horn look of that kind is drawn. `CHECK=<folder>` writes a contact sheet to look at. **Run it again when a Minotaur sheet is imported again.**
+- **Who is drawn in one** (`lookOf`). In versus: the seat's `look` ({c, h}), which a joining device says in its hello, the host keeps on the seat, moves with it, carries through PLAY AGAIN and sends with the seats (`lookClean` lets only known ids through; the host does not check that it was earned). A bot has none. In a run of one's own: the adventurer wears the cloak, and the Minotaur a person steers in Hunter Mode the horns. OTHER PLAYERS' LOOKS: HIDDEN draws everyone but oneself plain, on that device only.
+- **Chosen** on the VERSUS RECORD AND LOOKS screen (`looksHTML`, `lookTap`, `lookSet`), with a small picture of each figure. Kept with the record (`look` beside the two books). A look is chosen before hosting or joining: changing it in a room is not built.
+- **Seen, never felt:** nothing in `Looks` is read by the simulation. The fog, a Minotaur's sight and the team marks are as they were.
+
 #### Rules to remember
 - Seen, never felt: no reward changes play.
 - Look ids and record keys are saved: never rename one.
 
 #### Not built or open
-R1 to R3 are built (see As built). R4 (looks) is not: Sonnet for the menu, Fable or Opus for the masks and the cloak.
+R1 to R4 are built (see As built). Open in R4: armour colours on every weapon's sheet, the Bruiser's horns, a look for the Blind One, changing a look inside a room, the cloak's speed on a phone.
 
 ## PART 4: SOUND, ART, VIDEO AND CREDITS
 
@@ -5387,6 +5400,7 @@ The machinery for dungeon trap rooms is in (`registerTrapKind`, `stampTrapRooms`
 
 #### Versus: a match worth winning (22 Dec 2026)
 - The end of a versus match is a finish: VICTORY or DEFEAT, the score counted up round by round, the turning round, six awards (MVP, FIRST OUT, THE LIBERATOR, THE JAILER, SO CLOSE, GHOST), and a record each device keeps in two books (with people, with bots). The lobby shows a run of wins, the room's score and a crown for the last winners. Chapter VERSUS_REWARDS_DESIGN. Test: `tests/versus_rewards.test.js`.
+- Looks: cloaks for the adventurer and horn colours for the Classic, Scout and Tactician, opened by the versus record, chosen on the VERSUS RECORD AND LOOKS screen, worn in versus (everyone sees them) and in a run of one's own. Made in code from the Pixellab sheets. Test: `tests/looks.test.js`.
 
 #### Hunter Mode: a fairer hunt (22 Dec 2026)
 - The first prey is green and each depth's is sharper, whatever the person's high score; the Minotaur is about half as quick again. Chapter GAME_MODES (Hunter Mode). Test: `tests/hunter_balance.test.js`.
