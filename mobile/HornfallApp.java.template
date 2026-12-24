@@ -1,0 +1,16 @@
+package com.hornfall.labyrinth;
+
+import android.app.Application;
+import com.google.android.gms.games.PlayGamesSdk;
+
+// Starts Play Games Services when the app starts, as Google's version 2 asks. Play Games then signs the player in
+// by itself (a player with a Play Games profile); the game adds no sign in screen.
+// scripts/android-play.js copies this file into the Android project and names it in AndroidManifest.xml.
+// Chapter PLAY_ACHIEVEMENTS_DESIGN.
+public class HornfallApp extends Application {
+    @Override
+    public void onCreate() {
+        super.onCreate();
+        PlayGamesSdk.initialize(this);
+    }
+}

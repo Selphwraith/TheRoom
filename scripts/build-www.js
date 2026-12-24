@@ -33,5 +33,7 @@ for (const t of targets) {
   copyDir(path.join(ROOT, 'video'), path.join(out, 'video')); // the opening video (docs/HORNFALL_MASTER.md (OPENING_VIDEO))
   copyDir(path.join(ROOT, 'sprites'), path.join(out, 'sprites'));
   copyDir(path.join(ROOT, 'fonts'), path.join(out, 'fonts')); // the two display fonts (docs/HORNFALL_MASTER.md (FONTS))
+  // our achievement ids to Google Play's (docs/HORNFALL_MASTER.md (PLAY_ACHIEVEMENTS_DESIGN)); only the phone app reads it
+  fs.copyFileSync(path.join(ROOT, 'mobile', 'play-ids.json'), path.join(out, 'play-ids.json'));
   console.log('built', out);
 }
