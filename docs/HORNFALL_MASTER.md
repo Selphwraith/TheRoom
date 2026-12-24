@@ -591,6 +591,8 @@ round-robin, map-wide smash falloff, ✅ B11 fixed (file renamed; every referenc
 
 ✅ 2026-12-24: achievements in ladders and sets (chapter ACHIEVEMENTS_REWORK_DESIGN, slice A1): every old id kept or retired, old saves caught up in one banner, counts saved as made. Not checked on a phone.
 
+✅ 2026-12-24: achievements, the new counting and the feats of skill (slice A2): each counter moves on its deed and not on a bot's, not in versus, Hunter Mode or practice; the flags survive a suspended run. Not played on a phone; UNSEEN on Tier I not judged.
+
 ### DIFFICULTY
 
 *HORNFALL: difficulty*
@@ -4696,7 +4698,7 @@ Where the phone says TAP, a PC says CLICK (contracts, stash, pack, level up, the
 
 ### ACHIEVEMENTS_REWORK_DESIGN
 
-*Achievements that mean more: ladders and sets in place of one-off pickups (design 24 Dec 2026; slice A1 built the same day)*
+*Achievements that mean more: ladders and sets in place of one-off pickups (design 24 Dec 2026; slices A1 and A2 built the same day)*
 
 #### What it is and why
 Alex, 24 Dec 2026: "Can we make the achievements more difficult to get to? Or mean more? Some are simple like equip this or that weapon." Today there are 62 (`ACH_DEFS`). Nineteen of them are given for doing a thing once that every player does in the first hour: seven for picking up each weapon, twelve for clearing each kind of trap room. Two upgrades (Gold Magnet, Endurance) have none, and nothing counts the Slayer, the powerups, gold, Hunter Mode, versus or the Daily.
@@ -4808,8 +4810,24 @@ Every id unique and none of the retired ids used; each ladder's tiers rise; a sa
 - Fixed with it: a count below the next tier was only written to storage when something unlocked, so it could be lost when the app closed. Every count is now saved as it is made.
 - Test: `tests/achievements.test.js`. Checked in a real browser at phone size; not on a phone.
 
+#### As built: slice A2 (24 Dec 2026)
+50 more achievements (112 in all) in 19 new families, and three new tabs: POWERS, GOLD, SKILL. Nothing here was kept before, so every count starts at nothing.
+- **Who counts.** `achOwn()`: the person's own adventurer, not in versus, Hunter Mode or practice. The stun by weapon follows the stun itself (so it counts as an adventurer in versus, like the stun ladders).
+- **Weapons used.** `stunEnemy` takes the weapon's type as a fifth argument: `use_knife`, `use_club`, `use_torch`, `use_bow`, `use_xbow`. A stun bow and a mine's blast are not one of the five. `use_mine` and `use_noisemaker` count one set down. MASTER OF ARMS is the seven of them (`armsSet`).
+- **The Slayer.** `applySlayerHit(E, by)`: the third mark counts `slayer` and `slayer_<kind>`; EXTINCTION is the five kinds (`slayerSet`).
+- **Powerups.** `shadowSec` and `hasteSec` are whole seconds of play (not of a pause), shown as minutes on the screen (`fmt:'time'`). `blinks`, `aegisFound`. EVERY BLESSING is Haste, Ward, Shadow and Blink in one run (`_runBlessings`, `blessRunSet`); the Aegis is not one of the four.
+- **A blow on a Ward.** A Ward is a hit point, so the game counts the points a Ward or an Aegis gave and still held (`_runWards`); a blow that costs a point takes one of those first and counts `wardBlows`.
+- **Gold** (`goldFound`) is gold picked up from the floor of the maze, with the Gold Magnet, not contract pay or sales.
+- **Contracts.** One that paid on the win screen counts `contracts` and `contract_<id>`; EVERY CONTRACT is the seven (`contractSet`).
+- **Feats of skill**, counted on the escape of a normal run (the Daily, Ironman, the Siege and practice never reach that line): `unscathed` when `_runHurt` is false (set by any blow, a glancing one too), `unseen` when `_runHunted` is false, `pacifistRuns` when the run's stuns are 0. `trapFlawless` is counted when a room is cleared without a mistake (not in the Daily).
+- **Hunted** is set in the Minotaur loop when `minoHasHim(E)` is true (scent for the sighted kinds and the Hound, a heard step for the Blind One, the chase for the Tactician), and when a Minotaur answers his bell. A blast that draws one to look does not set it. Checked: a fresh maze on Tiers I, III and V does not start hunted.
+- **Saved with a suspended run** (`af` in the run save, `achRunSave`, `achRunLoad`): the two flags, the Wards held, the blessings and weapons taken, and also the run's stuns, mines, defuses and movement time. Those last four were not saved before, so pausing, quitting and continuing wiped them: PACIFIST and SPRINTER could be won that way. That is closed.
+- The names of the five masteries (BLADE DANCER, SKULL CRACKER, FLAME BEARER, MARKSMAN, BOLT MASTER) are placeholders and Alex's to rename; the ids never change.
+- Test: `tests/achievements_counting.test.js`. Checked in a real browser at phone size; not played on a phone.
+
 #### Not built or open
-Slices A2 (new counting and the skill feats) and A3 (Hunter Mode, versus, the Daily).
+- Slice A3: Hunter Mode, versus and the Daily.
+- Whether UNSEEN is too easy on Tier I is for play to tell (then it is limited to Tier II and up before the list is published).
 
 
 ### PLAY_ACHIEVEMENTS_DESIGN
@@ -5673,6 +5691,7 @@ The machinery for dungeon trap rooms is in (`registerTrapKind`, `stampTrapRooms`
 
 #### Achievements in ladders and sets (24 Dec 2026)
 - The one-off pickup and trap room achievements are gone. Stuns, weapons picked up, trap rooms, vaults and upgrades are now ladders and sets, one row each on the screen, tap to see what is left. 62 today; chapter `ACHIEVEMENTS_REWORK_DESIGN`.
+- 50 more (112): weapons used, mines and noisemakers set, the Slayer, time under Shadow and Haste, Wards, Blinks, the Aegis, gold, contracts, and the feats of skill (UNSCATHED, UNSEEN, PACIFIST, FLAWLESS ROOMS). A paused and continued run now keeps its stuns and its time.
 
 ### GAME_MODES
 
