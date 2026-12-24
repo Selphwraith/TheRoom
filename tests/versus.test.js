@@ -168,7 +168,7 @@ test('versus: the sides swap every round and the match ends after the last with 
   }
   assertEq(sides.join(''), '0101');
   assertEq(g.eval('VS.history.length'), 4);
-  assert(/WINS|A DRAW/.test(g.eval(TEXT + '(document.getElementById("ov"))')), 'the last screen names the result');
+  assert(/VICTORY|DEFEAT|A DRAW/.test(g.eval(TEXT + '(document.getElementById("ov"))')), 'the last screen names the result');
   g.eval('vsNextRound()'); assertEq(g.eval('VS.round'), 4, 'no fifth round');
 });
 

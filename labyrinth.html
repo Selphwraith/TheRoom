@@ -577,6 +577,16 @@ canvas{display:block}
 #levelUpGo.ready{background:rgba(201,168,76,.22);border-color:var(--gold);}
 #levelUpMsg{font-size:9px;letter-spacing:2px;color:#e8a0a0;min-height:12px;text-align:center;}
 #levelUpMsg.shake{animation:luShake .35s;}
+/* the end of a versus match (VERSUS_REWARDS_DESIGN) */
+@keyframes vsSlam{0%{transform:scale(3.2);opacity:0}55%{transform:scale(.9);opacity:1}78%{transform:scale(1.07)}100%{transform:scale(1)}}
+@keyframes vsShake{0%,100%{transform:translate(0,0)}20%{transform:translate(-6px,3px)}40%{transform:translate(5px,-4px)}60%{transform:translate(-4px,-2px)}80%{transform:translate(3px,2px)}}
+.vsFinBanner{font-family:'Cinzel',serif;font-size:calc(34px*var(--lf,1));letter-spacing:6px;line-height:1.2;margin-bottom:2px;}
+.vsFinBanner.slam{animation:vsSlam .55s cubic-bezier(.2,.9,.3,1.2) both;}
+.vsFinBanner.win{color:var(--gold);text-shadow:0 0 18px rgba(255,200,80,.7);}
+.vsFinBanner.lose{color:#b0463c;text-shadow:0 0 14px rgba(160,30,20,.6);}
+.vsFinBanner.draw{color:#cdb978;}
+#ov.vsShake{animation:vsShake .35s .3s;}
+@media (prefers-reduced-motion: reduce){.vsFinBanner.slam{animation:none;}#ov.vsShake{animation:none;}}
 @keyframes luShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
 .hpip.half{background:rgb(var(--c-hp));-webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3CclipPath id='h'%3E%3Crect width='12' height='24'/%3E%3C/clipPath%3E%3Cpath d='M12 21 C5 15.5 2 12 2 8 C2 5 4.2 3 7 3 C9 3 10.8 4 12 5.8 C13.2 4 15 3 17 3 C19.8 3 22 5 22 8 C22 12 19 15.5 12 21 Z' clip-path='url(%23h)'/%3E%3Cpath d='M12 21 C5 15.5 2 12 2 8 C2 5 4.2 3 7 3 C9 3 10.8 4 12 5.8 C13.2 4 15 3 17 3 C19.8 3 22 5 22 8 C22 12 19 15.5 12 21 Z' fill='none' stroke='%23000' stroke-width='2.4'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3CclipPath id='h'%3E%3Crect width='12' height='24'/%3E%3C/clipPath%3E%3Cpath d='M12 21 C5 15.5 2 12 2 8 C2 5 4.2 3 7 3 C9 3 10.8 4 12 5.8 C13.2 4 15 3 17 3 C19.8 3 22 5 22 8 C22 12 19 15.5 12 21 Z' clip-path='url(%23h)'/%3E%3Cpath d='M12 21 C5 15.5 2 12 2 8 C2 5 4.2 3 7 3 C9 3 10.8 4 12 5.8 C13.2 4 15 3 17 3 C19.8 3 22 5 22 8 C22 12 19 15.5 12 21 Z' fill='none' stroke='%23000' stroke-width='2.4'/%3E%3C/svg%3E");}
 
@@ -4211,7 +4221,7 @@ function vsAdvTeamOf(round){ return (VS&&VS.sides==='stay')?0:((round%2===1)?0:1
 function vsSidesDefault(spec){ const row=t=>spec.slice(t*4,t*4+4).some(c=>c&&c!=='bot'); return (row(0)&&row(1))?'swap':'stay'; }
 function vsSeats(){ // the seat board, as plain data (the lobby and the snapshots read this)
   if(!(vsMode&&VS)) return [];
-  const out=[]; VS.teams.forEach((t,ti)=>t.m.forEach((m,i)=>out.push({seat:ti*4+i,team:ti,place:i,name:m.name,bot:!!m.bot,ctl:m.ctl||null,me:ti*4+i===Cmd.me,ready:!!m.ready,side:vsNextSide(ti),kind:m.kind})));
+  const out=[]; VS.teams.forEach((t,ti)=>t.m.forEach((m,i)=>out.push({seat:ti*4+i,team:ti,place:i,name:m.name,bot:!!m.bot,ctl:m.ctl||null,me:ti*4+i===Cmd.me,ready:!!m.ready,side:vsNextSide(ti),kind:m.kind,streak:m.bot?0:(m.streak|0)})));
   return out;
 }
 // A person sits down in a bot's seat. Only at a merchant stop: a round is never changed under the ones playing it.
@@ -4229,7 +4239,7 @@ function seatLeave(seat){
   if(!(vsMode&&VS)) return false;
   const m=cmdMember(seat|0); if(!m||m.bot||(seat|0)===Cmd.me) return false;
   const who=m.name; // (the seat takes a bot's name below)
-  m.bot=true; m.ctl=null; m.name=m.botName||m.name; m.ready=false;
+  m.bot=true; m.ctl=null; m.name=m.botName||m.name; m.ready=false; m.streak=0;
   if(phase==='PLAY'){
     const a=cmdActor(seat|0);
     if(a&&a.E){ const E=a.E; E._human=false; E.input=null; E._mineAim=false; E._freeWalk=false; E.cachedPath=[]; E.pathStale=true; E.moving=false; E.sx=E.tx=E.rx=tx(E.c); E.sy=E.ty=E.ry=ty(E.r); if(E.state!=='CHARGING'&&E.state!=='LANE') E.state='HUNT'; }
@@ -4255,7 +4265,7 @@ function seatMove(from,to){
   if(!(vsMode&&VS)||VS.client||phase!=='VS'||VS.round!==0||to<0||to>7||from===to) return false; // before the first round only: a team is not changed under a match
   const src=cmdMember(from), dst=cmdMember(to); if(!src||!dst||src.bot||!dst.bot) return false;
   if(typeof dst.shopGold==='number'){ dst.gold=dst.shopGold; dst.perks={}; dst.abil={}; dst.kind='classic'; }
-  dst.shopGold=undefined; dst.bot=false; dst.ctl=src.ctl; dst.name=src.name; dst.ready=false; dst.bought=null;
+  dst.shopGold=undefined; dst.bot=false; dst.ctl=src.ctl; dst.name=src.name; dst.ready=false; dst.bought=null; dst.streak=src.streak|0; src.streak=0;
   src.bot=true; src.ctl=null; src.name=src.botName||VS_BOT_NAMES[from]; src.ready=false; src.gold=VS_GOLD_START; src.perks={}; src.abil={}; src.kind='classic';
   vsBotShopOne(src,from>>2,from&3);
   if(from===Cmd.me){ Cmd.me=to; vsTeamNames(); } else { const k=Net.conns[dst.ctl]; if(k) k.seat=to; }
@@ -4282,9 +4292,12 @@ function netKick(seat){
 }
 // A match over, the host starts another with everyone in his seat and the room still open
 function vsRematch(){
-  if(!(vsMode&&VS&&Net.role==='host')){ vsRestore(); vsStart(); return; }
-  const spec=vsSeatSpec(), names=[], sides=VS.sides, set=VS.sidesSet, online=VS.online; for(let i=0;i<8;i++){ const m=cmdMember(i); names.push(m&&!m.bot?m.name:null); }
-  vsRestore(true); vsStart({seats:spec,names:names,sides:sides,online:online}); VS.sidesSet=set;
+  clearInterval(vsFinal._iv);
+  const series=(VS&&VS.series)?VS.series.slice():null, crown=(VS&&typeof VS.crown==='number')?VS.crown:-1; // the room's score goes on, and the winners wear the crown
+  const carry=()=>{ if(VS){ VS.series=series; VS.crown=crown; try{ vsStop(); }catch(e){} } };
+  if(!(vsMode&&VS&&Net.role==='host')){ vsRestore(); vsStart(); carry(); return; }
+  const spec=vsSeatSpec(), names=[], streaks=[], sides=VS.sides, set=VS.sidesSet, online=VS.online; for(let i=0;i<8;i++){ const m=cmdMember(i); names.push(m&&!m.bot?m.name:null); streaks.push(m&&!m.bot?(m.streak|0):0); }
+  vsRestore(true); vsStart({seats:spec,names:names,sides:sides,online:online,streaks:streaks}); VS.sidesSet=set; carry();
 }
 // ── quick pings: four set phrases to my own team, with the place I stand (no free text anywhere) ──
 const VS_READY_MS=45000, VS_STOP_ONLINE_MS=60000, VS_SAY_GAP_MS=1500, VS_SAY_MS=4000;
@@ -4357,7 +4370,7 @@ function vsViewFor(seat){
   const a=cmdActor(seat|0); if(!a) return null;
   const team=(seat>>2)&1, side=phase==='PLAY'?(team===VS.advTeam?'adv':'mino'):vsNextSide(team); // at the stop: the side he plays next
   const v={seat:seat|0,team:team,side:side,phase:phase,pace:SETTINGS.pace||1,round:VS.round,rounds:VS.rounds,sides:VS.sides,t:Math.round(VS.t||0),total:VS.total.slice(),
-    gold:a.mem.gold,go:(VS.goAt?Math.max(0,Math.round(VS.goAt-performance.now())):0),seats:vsSeats(),exit:null,disc:null,key:null,mates:[],foes:[],pings:[],self:null};
+    gold:a.mem.gold,go:(VS.goAt?Math.max(0,Math.round(VS.goAt-performance.now())):0),seats:vsSeats(),series:VS.series||null,crown:(typeof VS.crown==='number'?VS.crown:-1),exit:null,disc:null,key:null,mates:[],foes:[],pings:[],self:null};
   if(phase!=='PLAY') return v;
   const advOf=pl=>{ const o={seat:cmdSeatOf(pl.vs),name:pl.name,hp:pl.hp,alive:!!pl.alive,out:!!pl.out,escaped:!!pl.escaped,lost:!!pl.lost,captive:!!pl.captive,hasKey:!!pl.hasExitKey};
     const an=pl===P?anim.player:(pl._ctx&&pl._ctx[1]); if(pl.pxOver&&an&&an.px) o.act={id:pl.pxOver,n:an.px.name,t:Math.round(an.px.t*100)/100,rt:an.px.rate,h:an.px.hold?1:0,d:pl.pxOverDir||null}; // the swing, shot or grab he is in the middle of
@@ -4429,6 +4442,7 @@ function netHostHello(from,m){
   if(want>=0&&seatTake(want,from,m.name)) seat=want;
   else for(let i=0;i<8&&seat<0;i++){ const mm=cmdMember(i); if(mm&&mm.bot&&i!==Cmd.me&&seatTake(i,from,m.name)) seat=i; }
   if(seat<0){ netSend(from,{t:'no',why:'full'}); return; }
+  { const mm=cmdMember(seat); if(mm) mm.streak=clamp(m.streak|0,0,999); } // his wins in a row against people, as his own device keeps them
   Net.conns[from]={seat:seat,ack:0,n:0,at:0,mv:-1,ev:Net.evId,seen:performance.now()};
   netSend(from,{t:'welcome',seat:seat,proto:NET_PROTO});
   try{ if(phase==='VS') vsStop(); }catch(e){}
@@ -4460,7 +4474,7 @@ function netSnapshot(seat){
   const v=vsViewFor(seat); if(!v) return null;
   const a=cmdActor(seat), mem=a&&a.mem;
   v.adv=VS.advTeam; v.mine=mem?{gold:mem.gold,perks:Object.assign({},mem.perks),abil:Object.assign({},mem.abil),kind:mem.kind}:null;
-  if(phase!=='PLAY'){ v.hist=VS.history; return v; }
+  if(phase!=='PLAY'){ v.hist=VS.history; if(VS.final) v.fin=VS.final; return v; }
   v.deal=VS.deal||null; v.cuts=netCuts(); v.clockMs=VS_CLOCK_MS; v.head=VS_HEAD_MS;
   const me=vsEyeOf(a)||a.E||a.pl, near=(r,c,d)=>!!me&&Math.abs(r-me.r)+Math.abs(c-me.c)<=d, light=Math.ceil(vsViewLight())+2;
   v.items=[]; v.traps=[]; v.shots=[];
@@ -4508,7 +4522,7 @@ function netJoin(name,seat){
   Net.c={name:netNameClean(name,'PLAYER'),want:(typeof seat==='number')?seat:-1,seat:-1,seq:0,un:[],n:0,view:null,deal:null,figs:{},sentAt:0,hbAt:0,helloAt:0,refused:null,stick:null,stop:''};
   netClientHello(); netLoopOn(); return true;
 }
-function netClientHello(){ const C=Net.c; C.helloAt=performance.now(); const m={t:'hello',proto:NET_PROTO,ver:GAME_VERSION,name:C.name}; if(C.want>=0) m.seat=C.want; netSend('host',m); }
+function netClientHello(){ const C=Net.c; C.helloAt=performance.now(); const m={t:'hello',proto:NET_PROTO,ver:GAME_VERSION,name:C.name}; if(C.want>=0) m.seat=C.want; try{ m.streak=vsRecOf().people.streak|0; }catch(e){} netSend('host',m); }
 function netLeave(){ if(Net.role==='client'){ netSend('host',{t:'bye'}); const out=Net.out.slice(); const was=vsMode; netReset(); Net.out=out; if(was) try{ vsRestore(); }catch(e){} Net.out=out; } }
 function netClientCmd(c){
   const C=Net.c; if(!C||C.seat<0) return false;
@@ -4663,12 +4677,14 @@ function netClientApply(v){
   if(!vsMode){ _vsSnap={score,tier,totalRuns,runs,gold,highScore}; vsMode=true; }
   if(!VS||!VS.client){ VS={client:true,auto:false,history:[],teams:[{name:'',m:[]},{name:'',m:[]}]}; vsOwnState(VS); }
   for(const st of v.seats){ const t=VS.teams[st.team], old=t.m[st.place]||{gold:0,perks:{},abil:{},caps:0,escapes:0,rescues:0};
-    t.m[st.place]=Object.assign(old,{name:st.name,bot:st.bot,ctl:st.ctl,ready:st.ready,kind:st.kind}); }
+    t.m[st.place]=Object.assign(old,{name:st.name,bot:st.bot,ctl:st.ctl,ready:st.ready,kind:st.kind,streak:st.streak|0}); }
   VS.goLocal=v.go>0?performance.now()+v.go:0;
   const mt=v.team; VS.teams[mt].name='YOUR TEAM'; VS.teams[1-mt].name='THE RIVALS';
   const me=vsMe(); if(v.mine){ me.gold=v.mine.gold; me.perks=v.mine.perks; me.abil=v.mine.abil; me.kind=v.mine.kind; gold=v.mine.gold; }
+  if(v.round<VS.round){ VS.final=null; VS.fin=null; clearInterval(vsFinal._iv); } // the host began another match: its end is a new one
   VS.round=v.round; VS.rounds=v.rounds; VS.sides=v.sides; VS.total=v.total; VS.advTeam=v.adv; VS.t=v.t;
-  if(v.hist) VS.history=v.hist;
+  VS.series=v.series||null; VS.crown=typeof v.crown==='number'?v.crown:-1;
+  if(v.hist) VS.history=v.hist; if(v.fin) VS.final=v.fin;
   if(v.phase!=='PLAY'){
     const sig=v.round+'|'+v.sides+'|'+v.seat+'|'+JSON.stringify(v.mine)+'|'+v.seats.map(x=>x.name+(x.ready?1:0)+(x.bot?'b':'p')).join();
     if(phase!=='VS'||C.stop!==sig){ C.stop=sig; phase='VS'; C.deal=null; try{ silenceRunSounds(true); }catch(e){} try{ if(v.round>=v.rounds&&v.hist&&v.hist.length>=v.rounds) vsFinal(); else vsStop(); }catch(e){} }
@@ -4752,7 +4768,7 @@ function netClientApply(v){
   traps=(v.traps||[]).map(t=>({r:t.r,c:t.c,owner:t.owner,hidden:t.hidden,def:WEAPONS.mine}));
   projectiles.length=0; for(const q of (v.shots||[])) projectiles.push({x:q.x*T,y:q.y*T,ox:q.x*T,oy:q.y*T,angle:q.a,speed:0,owner:q.o,def:WEAPONS[q.w]||WEAPONS.bow,rangeMult:1});
 }
-function vsMember(name,bot){ return {name:name,bot:bot,gold:VS_GOLD_START,perks:{},kind:'classic',abil:{},caps:0,escapes:0,rescues:0}; }
+function vsMember(name,bot){ return {name:name,bot:bot,gold:VS_GOLD_START,perks:{},kind:'classic',abil:{},caps:0,escapes:0,rescues:0,firsts:0,taken:0,ran:0,near:null,streak:0}; } // (firsts, taken, ran, near: counted over the match for the awards; streak: his wins in a row against people, shown in the lobby)
 function vsStart(opts){
   if(vsMode||hunterMode) return false;
   _vsSnap={score,tier,totalRuns,runs,gold,highScore};
@@ -4764,7 +4780,8 @@ function vsStart(opts){
   Cmd.me=mine;
   const nm=i=>(opts&&opts.names&&opts.names[i])||'';
   const mk=i=>{ const c=spec[i], bot=!c||c==='bot', m=vsMember(bot?VS_BOT_NAMES[i]:((c==='me'&&!nm(i))?'YOU':netNameClean(nm(i),'PLAYER '+(i+1))),bot);
-    m.ctl=bot?null:c; m.botName=VS_BOT_NAMES[i]; m.ready=false; return m; };
+    m.ctl=bot?null:c; m.botName=VS_BOT_NAMES[i]; m.ready=false;
+    m.streak=bot?0:(c==='me'?vsRecOf().people.streak:clamp(((opts&&opts.streaks&&opts.streaks[i])|0),0,999)); return m; };
   VS={round:0,rounds:VS_ROUNDS,total:[0,0],history:[],auto:!!(opts&&opts.auto), // auto: a bot plays my seat too (to watch, to test, to tune)
     teams:[{name:mine<4?'YOUR TEAM':'THE RIVALS',m:[mk(0),mk(1),mk(2),mk(3)]},
            {name:mine<4?'THE RIVALS':'YOUR TEAM',m:[mk(4),mk(5),mk(6),mk(7)]}]};
@@ -4795,7 +4812,7 @@ function vsRestore(keepNet){
   clearTimeout(vsStop._t);
   try{ clearRunSave(); }catch(e){}
 }
-function abandonVersus(){ if(vsMode) vsRestore(); }
+function abandonVersus(){ if(vsMode){ vsLeftEarly(); clearInterval(vsFinal._iv); vsRestore(); } }
 // Walking distance from (r0,c0) to every floor tile an adventurer can reach (-1 where he cannot)
 function vsDistMap(r0,c0){
   const D=Array.from({length:ROWS},()=>new Int16Array(COLS).fill(-1));
@@ -5018,6 +5035,7 @@ function vsCapture(pl,reason){
   VS.caps++;
   let by=null,bd=Infinity; for(const e of enemies){ if(!e.alive) continue; const dd=md(e.r,e.c,pl.r,pl.c); if(dd<bd){bd=dd;by=e;} }
   if(by){ by.caps=(by.caps||0)+1; if(by.vs) by.vs.caps++; }
+  if(pl.vs) pl.vs.taken=(pl.vs.taken|0)+1;
   const used=players.filter(q=>q.captive).map(q=>q.cell);
   let pool=VS.cells.filter(k=>used.indexOf(k)<0&&md(k.r,k.c,pl.r,pl.c)>=8);
   if(!pool.length) pool=VS.cells.filter(k=>used.indexOf(k)<0);
@@ -5036,7 +5054,7 @@ function vsFree(pl,by){
 function vsEscaped(pl){
   if(!vsMode||!VS||VS.over) return;
   pl.pts=VS_PTS.escape+(VS.firstOut?0:VS_PTS.first); pl.first=!VS.firstOut; VS.firstOut=true;
-  if(pl.vs) pl.vs.escapes++;
+  if(pl.vs){ pl.vs.escapes++; if(pl.first) pl.vs.firsts=(pl.vs.firsts|0)+1; }
   try{ showToast((pl===ME?'YOU ARE':pl.name+' IS')+' OUT'+(pl.first?' FIRST':''),2000); if(pl===ME) playSound('escape_win',0.7); }catch(e){}
 }
 // Versus: the exit is always sealed, and one key lies in the maze. Whoever takes it opens the door for the whole team, and it
@@ -5920,6 +5938,8 @@ function vsEndRound(why){
   if(!VS||VS.over) return;
   VS.over=true;
   const res=vsScoreRound(); res.why=why;
+  for(const pl of players){ const m=pl.vs; if(!m||pl.ghost) continue; m.ran=(m.ran|0)+1; // for the awards: the rounds he ran, and the nearest he came to the exit in one he did not get out of
+    if(!pl.escaped&&!pl.left&&typeof pl.minD==='number'&&(!m.near||pl.minD<=m.near.d)) m.near={d:pl.minD,round:VS.round}; }
   VS.total[0]+=res.pts[0]; VS.total[1]+=res.pts[1]; VS.history.push(res);
   const me=vsMe();
   me.gold=gold; // what I found in the maze is mine
@@ -6027,10 +6047,11 @@ function vsWire(id,fn){
 // The merchant stop between rounds: the last round's result, and what I spawn with next
 function vsStop(){
   const ov=document.getElementById('ov'); if(!ov) return;
+  if(VS.round>=VS.rounds&&VS.history.length>=VS.rounds){ vsFinal(); return; } // (someone left while the end screen was up: it is not the merchant's turn)
   const me=vsMe(), side=vsNextSide(vsMyTeam()), res=VS.history[VS.history.length-1];
   const board=vsBoardOn(), lobby=board&&VS.round===0;
   let h='<h2 style="margin-bottom:2px;">'+(lobby?'THE LOBBY':'VERSUS')+'</h2>'+(res?vsResultHTML(res):lobby?'<p style="font-size:9px;letter-spacing:1px;line-height:1.8;max-width:290px;">Take a seat. Every empty seat is a bot. People on one row play together against bots. People on both rows play each other. '+VS.rounds+' rounds.</p>':'<p style="font-size:9px;letter-spacing:1px;line-height:1.8;max-width:290px;">Four adventurers against four Minotaurs, bots in every other seat. '+VS.rounds+' rounds, sides swap each round. Escape, or get close, to score. A caught adventurer is held in a cell until a teammate frees him.</p>');
-  h+=vsBoardHTML();
+  h+=vsSeriesHTML()+vsBoardHTML();
   h+='<div style="font-size:10px;letter-spacing:2px;color:var(--gold);margin:8px 0 2px;">THE MERCHANT · ROUND '+(VS.round+1)+': YOU PLAY '+(side==='adv'?'AN ADVENTURER':'A MINOTAUR')+'</div>';
   h+='<div id="vsGold" style="font-size:10px;letter-spacing:2px;margin-bottom:4px;">GOLD '+me.gold+'</div><div id="vsList" style="max-height:38vh;overflow-y:auto;overflow-x:hidden;touch-action:pan-y;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;border-top:1px solid rgba(201,168,76,.25);border-bottom:1px solid rgba(201,168,76,.25);padding:2px 0;">';
   if(side==='adv'){
@@ -6076,7 +6097,7 @@ function vsBoardHTML(){
   else if(Sock.role==='host') h+='<div style="font-size:9px;letter-spacing:2px;color:#cdb978;">'+(Sock.state==='lost'?'THE RELAY CANNOT BE REACHED':'ASKING FOR A ROOM')+'</div>';
   for(let t=0;t<2;t++){
     h+='<div style="font-size:8px;letter-spacing:2px;color:#cdb978;margin:5px 0 2px;">'+(vsNextSide(t)==='adv'?'ADVENTURERS':'MINOTAURS')+(lobby?'':' NEXT ROUND')+(t===mt?' · YOUR ROW':'')+'</div><div style="display:flex;gap:4px;justify-content:center;">';
-    for(const s of seats) if(s.team===t) h+='<button id="vsSeat_'+s.seat+'" style="'+VS_SEAT+(s.me?'border-color:var(--gold);color:var(--gold);':s.bot?'color:#9d9070;':'')+'">'+vsEsc(s.name)+'<br><span style="font-size:7px;color:'+(s.bot?'#9d9070':s.ready?'rgb(var(--c-good))':'#cdb978')+';">'+(s.bot?(lobby?'BOT · SIT':'BOT'):((s.me&&s.name!=='YOU'?'YOU ':'')+(s.ready?'✓ READY':'CHOOSING')))+'</span></button>';
+    for(const s of seats) if(s.team===t) h+='<button id="vsSeat_'+s.seat+'" style="'+VS_SEAT+(s.me?'border-color:var(--gold);color:var(--gold);':s.bot?'color:#9d9070;':'')+'">'+((!s.bot&&VS.crown===s.team)?'👑 ':'')+vsEsc(s.name)+((!s.bot&&s.streak>=2)?' <span style="color:#e8a040;">🔥'+s.streak+'</span>':'')+'<br><span style="font-size:7px;color:'+(s.bot?'#9d9070':s.ready?'rgb(var(--c-good))':'#cdb978')+';">'+(s.bot?(lobby?'BOT · SIT':'BOT'):((s.me&&s.name!=='YOU'?'YOU ':'')+(s.ready?'✓ READY':'CHOOSING')))+'</span></button>';
     h+='</div>';
   }
   if(host) netAsks().forEach(([id,a],i)=>{ h+='<div style="font-size:9px;letter-spacing:1px;color:var(--gold);margin:6px 0 2px;">'+vsEsc(a.name)+' ASKS TO COME BACK<button id="vsYes_'+i+'" style="'+VS_MINI+'">LET IN</button><button id="vsNo_'+i+'" style="'+VS_MINI+'">REFUSE</button></div>'; });
@@ -6117,24 +6138,168 @@ function vsNextRound(){
   vsStop._armed=false; clearTimeout(vsStop._t); VS.goAt=0;
   vsStartRound();
 }
+// ═══ WHY A VERSUS MATCH IS WORTH WINNING (docs/HORNFALL_MASTER.md (VERSUS_REWARDS_DESIGN), slices R1 to R3) ═══
+// The finish (a banner, the score counted up round by round, the turning round), the awards, and the record a device keeps.
+// Rule for all of it: a reward is seen, never felt. Nothing here changes how anyone plays.
+const VS_MVP={escape:3,first:1,free:2,capture:2,taken:-1};   // what the MVP is counted by
+const VS_CLOSE_MAX=15;                                       // SO CLOSE: within this many steps of the exit, and not out
+const VS_FIN={BANNER_MS:1100,ROUND_MS:1000,AWARD_MS:650,TICK_MS:70};
+const VS_AWARDS={mvp:{icon:'🏆',name:'MVP'},first:{icon:'🚪',name:'FIRST OUT'},liberator:{icon:'🔓',name:'THE LIBERATOR'},jailer:{icon:'⛓️',name:'THE JAILER'},close:{icon:'📏',name:'SO CLOSE'},ghost:{icon:'👻',name:'GHOST'}};
+const VS_REC_KEY='labyrinth_versus_record'; // (starts with labyrinth_: it is in a backup by itself)
+function vsMvpPts(m){ return (m.escapes|0)*VS_MVP.escape+(m.firsts|0)*VS_MVP.first+(m.rescues|0)*VS_MVP.free+(m.caps|0)*VS_MVP.capture+(m.taken|0)*VS_MVP.taken; }
+// Who took the lead for the last time, and in which round. winner: 0, 1, or -1 for a draw
+function vsTurning(hist){
+  let a=0,b=0,lead=0,turn=0;
+  for(const r of hist){ a+=r.pts[0]; b+=r.pts[1]; const sg=Math.sign(a-b); if(sg===0) lead=0; else if(sg!==lead){ lead=sg; turn=r.round; } }
+  return a===b?{winner:-1,round:0}:{winner:a>b?0:1,round:turn};
+}
+// The awards of a match, counted by the host from what each seat did. One seat holds two at most; an award nobody earned is left out.
+function vsAwards(){
+  const all=[]; VS.teams.forEach((t,ti)=>t.m.forEach((m,i)=>all.push({seat:ti*4+i,team:ti,m:m})));
+  const win=vsTurning(VS.history).winner, held={}, out=[];
+  const free=a=>(held[a.seat]|0)<2;
+  const give=(id,list,detail)=>{ list=list.filter(free); if(!list.length) return; for(const a of list) held[a.seat]=(held[a.seat]|0)+1;
+    out.push({id:id,seats:list.map(a=>a.seat),names:list.map(a=>a.m.name),bots:list.map(a=>a.m.bot?1:0),detail:detail}); };
+  { const o=all.slice().sort((a,b)=>vsMvpPts(b.m)-vsMvpPts(a.m)||(a.m.taken|0)-(b.m.taken|0)||((b.team===win?1:0)-(a.team===win?1:0))||a.seat-b.seat);
+    if(vsMvpPts(o[0].m)>0) give('mvp',[o[0]],vsMvpPts(o[0].m)+' POINTS'); }
+  { const mx=Math.max.apply(null,all.map(a=>a.m.firsts|0)), w=all.filter(a=>(a.m.firsts|0)===mx); if(mx>0&&w.length===1) give('first',w,mx+(mx===1?' ROUND':' ROUNDS')); }
+  const most=(key,id,word)=>{ const mx=Math.max.apply(null,all.map(a=>a.m[key]|0)); if(mx>=2) give(id,all.filter(a=>(a.m[key]|0)===mx),mx+' '+word); };
+  most('rescues','liberator','FREED'); most('caps','jailer','CAPTURES');
+  { const c=all.filter(a=>a.m.near&&a.m.near.d<=VS_CLOSE_MAX&&free(a)).sort((a,b)=>a.m.near.d-b.m.near.d||b.m.near.round-a.m.near.round||a.seat-b.seat);
+    if(c.length) give('close',[c[0]],c[0].m.near.d+(c[0].m.near.d===1?' STEP':' STEPS')+' FROM THE EXIT IN ROUND '+c[0].m.near.round); }
+  give('ghost',all.filter(a=>(a.m.ran|0)>0&&(a.m.escapes|0)===(a.m.ran|0)&&!(a.m.taken|0)),'OUT EVERY ROUND, NEVER TAKEN');
+  return out;
+}
+// The host closes the match: the awards, what each seat did (for each device's own record), the room's score and the crown,
+// and each person's wins in a row against people as the lobby shows them (his own device keeps the true number)
+function vsFinalMake(){
+  const t=vsTurning(VS.history);
+  if(!VS.series) VS.series=[0,0];
+  if(t.winner>=0) VS.series[t.winner]++;
+  VS.crown=t.winner;
+  const stats=[]; for(let i=0;i<8;i++){ const m=cmdMember(i); stats.push(m?[m.escapes|0,m.rescues|0,m.caps|0]:[0,0,0]); }
+  const ppl=[0,1].map(ti=>VS.teams[ti].m.some(m=>!m.bot));
+  VS.teams.forEach((tm,ti)=>tm.m.forEach(m=>{ if(m.bot||!ppl[1-ti]||t.winner<0) return; m.streak=ti===t.winner?(m.streak|0)+1:0; }));
+  return {awards:vsAwards(),stats:stats};
+}
+// ── the record: kept on this device for each profile, in two books ──
+// WITH PEOPLE: at least one person on the other team at the end. WITH BOTS: everything else. It is for bragging among
+// friends, not a ladder: it lives on the device.
+function vsRecBlank(){ return {m:0,w:0,l:0,d:0,streak:0,best:0,esc:0,free:0,cap:0,mvp:0}; }
+function vsRecAll(){ try{ const o=JSON.parse(localStorage.getItem(VS_REC_KEY)||'null'); if(o&&typeof o==='object'&&o.by&&typeof o.by==='object') return o; }catch(e){} return {v:1,by:{}}; }
+function vsRecId(){ try{ const p=getActiveProfile(); return p&&p.id?String(p.id):'_'; }catch(e){ return '_'; } }
+function vsRecOf(){ const r=vsRecAll().by[vsRecId()]||{}; return {people:Object.assign(vsRecBlank(),r.people),bots:Object.assign(vsRecBlank(),r.bots)}; }
+function vsRecHas(){ try{ const r=vsRecOf(); return r.people.m+r.bots.m>0; }catch(e){ return false; } }
+function vsBook(){ const mt=vsMyTeam(); return vsSeats().some(s=>s.team!==mt&&!s.bot)?'people':'bots'; }
+function vsRecAdd(result,stats,mvp,book){ // result: 'w', 'l' or 'd'
+  const rec=vsRecOf(), b=rec[book||vsBook()];
+  b.m++; b[result]++;
+  if(result==='w'){ b.streak++; if(b.streak>b.best) b.best=b.streak; } else if(result==='l') b.streak=0; // (a draw leaves the run of wins as it was)
+  if(stats){ b.esc+=stats[0]|0; b.free+=stats[1]|0; b.cap+=stats[2]|0; }
+  if(mvp) b.mvp++;
+  if(!_backupFrozen){ try{ const all=vsRecAll(); all.by[vsRecId()]=rec; localStorage.setItem(VS_REC_KEY,JSON.stringify(all)); }catch(e){} }
+  return rec;
+}
+// A person on a joined device who walks out of a match that has begun has lost it. The host closing the room, a lost
+// line and being removed are no result for anyone (Sock.closing: the match ended under him).
+function vsLeftEarly(){ try{ if(vsMode&&VS&&VS.client&&!VS.auto&&VS.round>=1&&!VS.fin&&!Sock.closing) vsRecAdd('l'); }catch(e){} }
+function vsSeriesHTML(){
+  const sr=VS&&VS.series; if(!sr||sr[0]+sr[1]<1) return '';
+  const mt=vsMyTeam(); return '<div id="vsSeries" style="font-size:9px;letter-spacing:2px;color:#cdb978;margin:2px 0 4px;">THIS ROOM: YOU <span style="color:var(--gold)">'+sr[mt]+'</span> · THEM <span style="color:var(--gold)">'+sr[1-mt]+'</span></div>';
+}
+function vsRecLine(b){ return b.w+' WON · '+b.l+' LOST'+(b.d?' · '+b.d+' DRAWN':''); }
+function vsRecordScreen(){
+  const ov=document.getElementById('ov'); if(!ov) return; const rec=vsRecOf();
+  const book=(title,b,people)=>'<div style="font-size:10px;letter-spacing:3px;color:var(--gold);margin:10px 0 3px;">'+title+'</div>'+
+    (b.m?'<div style="font-size:9px;letter-spacing:1px;line-height:1.9;color:#e8dcc0;">'+b.m+(b.m===1?' MATCH: ':' MATCHES: ')+vsRecLine(b)+'<br>'+
+      (people?'WINS IN A ROW '+b.streak+' · ':'')+'BEST RUN OF WINS '+b.best+'<br>ESCAPES '+b.esc+' · TEAMMATES FREED '+b.free+' · CAPTURES '+b.cap+'<br>MVP '+b.mvp+(b.mvp===1?' TIME':' TIMES')+'</div>'
+      :'<div style="font-size:9px;letter-spacing:1px;color:#9d9070;">NO MATCH FINISHED YET</div>');
+  ov.innerHTML='<h2 style="margin-bottom:2px;">VERSUS RECORD</h2>'+book('WITH PEOPLE',rec.people,true)+book('WITH BOTS',rec.bots,false)+
+    '<div style="font-size:8px;letter-spacing:1px;color:#9d9070;margin-top:10px;max-width:280px;line-height:1.6;">KEPT ON THIS DEVICE FOR THIS PROFILE. A MATCH COUNTS WITH PEOPLE WHEN A PERSON IS ON THE OTHER TEAM AT THE END.</div>'+
+    '<button id="btnDailyBack" style="margin-top:10px;padding:7px 20px;background:transparent;border:1px solid rgba(255,255,255,.2);color:var(--dim);font-family:\'Cinzel\',serif;font-size:9px;letter-spacing:3px;cursor:pointer;border-radius:3px;">BACK</button>';
+  ov.style.display='flex';
+}
+// ── the finish ──
+function vsCalm(){ try{ return !!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches); }catch(e){ return false; } } // the device asks for less motion: no slam, no shake, the numbers at once
+function vsFinalPlan(){ const n=VS.history.length, k=((VS.final&&VS.final.awards)||[]).length, tA=VS_FIN.BANNER_MS+n*VS_FIN.ROUND_MS+300; return {rounds:n,awards:k,tAwards:tA,total:tA+k*VS_FIN.AWARD_MS+300}; }
 function vsFinal(){
   const ov=document.getElementById('ov'); if(!ov) return;
-  const res=VS.history[VS.history.length-1], mt=vsMyTeam(), a=VS.total[mt], b=VS.total[1-mt];
-  let h='<h2 style="margin-bottom:2px;">'+(a>b?'YOUR TEAM WINS':a<b?'THE RIVALS WIN':'A DRAW')+'</h2>'+vsResultHTML(res);
+  if(!VS.client&&!VS.final) VS.final=vsFinalMake();
+  let F=VS.fin;
+  if(!F){
+    const mt=vsMyTeam(), a=VS.total[mt], b=VS.total[1-mt], fin=VS.final||{};
+    F=VS.fin={t0:performance.now(),done:false,drawn:false,skipAt:0,step:-1,res:a>b?'w':a<b?'l':'d'};
+    if(!VS.auto){ // this device's own record, once a match
+      const mine=fin.stats&&fin.stats[Cmd.me], mvp=(fin.awards||[]).some(x=>x.id==='mvp'&&x.seats.indexOf(Cmd.me)>=0);
+      F.book=vsBook(); F.was=vsRecOf()[F.book]; F.now=vsRecAdd(F.res,mine,mvp,F.book)[F.book];
+      if(!VS.client){ const me=vsMe(); if(me&&!me.bot) me.streak=vsRecOf().people.streak; }
+    }
+    if(vsCalm()){ F.t0=-1e9; F.drawn=true; }
+    else { try{ ov.classList.add('vsShake'); setTimeout(()=>{ try{ ov.classList.remove('vsShake'); }catch(e){} },900); }catch(e){} }
+    try{ if(F.res!=='d') playSound(F.res==='w'?'vs_victory':'vs_defeat',0.8); }catch(e){}
+    clearInterval(vsFinal._iv); vsFinal._iv=setInterval(vsFinalTick,VS_FIN.TICK_MS);
+  }
+  vsFinalDraw();
+}
+function vsFinalTick(){
+  const F=vsMode&&VS&&VS.fin; if(!F||phase!=='VS'||F.done){ clearInterval(vsFinal._iv); return; }
+  const e=performance.now()-F.t0, pl=vsFinalPlan();
+  if(e<VS_FIN.BANNER_MS) return; // the banner lands: nothing is drawn over it
+  const step=Math.min(pl.rounds,Math.floor((e-VS_FIN.BANNER_MS)/VS_FIN.ROUND_MS)+1)+(e>=pl.tAwards?Math.min(pl.awards,Math.floor((e-pl.tAwards)/VS_FIN.AWARD_MS)+1):0);
+  if(e>=pl.total){ F.done=true; clearInterval(vsFinal._iv); }
+  else if(step!==F.step){ F.step=step; try{ playSound('vs_tick',0.5); }catch(er){} }
+  vsFinalDraw();
+}
+// A tap or a key takes it straight to the end
+function vsFinalSkip(){
+  const F=vsMode&&VS&&VS.fin; if(!F||F.done||phase!=='VS') return false;
+  F.t0=-1e9; F.skipAt=Date.now(); vsFinalTick(); return true;
+}
+try{ document.addEventListener('keydown',()=>{ vsFinalSkip(); }); document.addEventListener('pointerdown',()=>{ vsFinalSkip(); }); document.addEventListener('touchstart',()=>{ vsFinalSkip(); },{passive:true}); }catch(e){}
+function vsFinalHTML(e){
+  const F=VS.fin, fin=VS.final||{}, aw=fin.awards||[], mt=vsMyTeam(), H=VS.history, pl=vsFinalPlan(), turn=vsTurning(H), last=H.length?H[H.length-1].round:0;
+  let h='<div class="vsFinBanner '+(F.res==='w'?'win':F.res==='l'?'lose':'draw')+(F.drawn?'':' slam')+'">'+(F.res==='w'?'VICTORY':F.res==='l'?'DEFEAT':'A DRAW')+'</div>';
+  const k=clamp((e-VS_FIN.BANNER_MS)/VS_FIN.ROUND_MS,0,H.length), full=Math.floor(k);
+  let a=0,b=0; for(let i=0;i<H.length;i++){ const f=i<full?1:(i===full?k-full:0); a+=H[i].pts[mt]*f; b+=H[i].pts[1-mt]*f; }
+  h+='<div id="vsFinScore" style="font-size:15px;letter-spacing:3px;margin:4px 0 6px;">YOU <span style="color:var(--gold)">'+Math.round(a)+'</span> · THEM <span style="color:var(--gold)">'+Math.round(b)+'</span></div>';
+  h+='<div id="vsFinList" style="width:300px;max-width:92vw;max-height:46vh;overflow-y:auto;overflow-x:hidden;touch-action:pan-y;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;">';
   h+='<div style="font-size:9px;letter-spacing:1px;line-height:1.8;color:#cdb978;">';
-  for(const r of VS.history) h+='ROUND '+r.round+' ('+(r.advTeam===mt?'YOU ESCAPING':'YOU HUNTING')+'): '+r.pts[mt]+' to '+r.pts[1-mt]+'<br>';
-  h+='</div>'+(VS.client?'<div style="font-size:9px;letter-spacing:1px;color:#cdb978;margin-top:8px;">THE HOST CAN START ANOTHER MATCH. STAY TO PLAY AGAIN</div>':'<button id="vsAgain" style="margin-top:8px;">PLAY AGAIN</button>')+
+  for(let i=0;i<Math.min(H.length,Math.ceil(k));i++){ const r=H[i];
+    h+='ROUND '+r.round+' ('+(r.advTeam===mt?'YOU ESCAPING':'YOU HUNTING')+'): '+r.pts[mt]+' to '+r.pts[1-mt]+((turn.winner>=0&&turn.round===r.round&&r.round>1)?' <span style="color:var(--gold)">◆ THE TURNING ROUND</span>':'')+'<br>'; }
+  h+='</div>';
+  if(k>=H.length&&turn.winner>=0){ const won=turn.winner===mt, line=turn.round===last&&last>1?(won?'WON AT THE LAST GATE':'LOST AT THE LAST GATE'):turn.round<=1?(won?'AHEAD FROM THE FIRST ROUND':'BEHIND FROM THE FIRST ROUND'):'';
+    if(line) h+='<div style="font-size:10px;letter-spacing:3px;color:var(--gold);margin:4px 0;">'+line+'</div>'; }
+  const shown=e>=pl.tAwards?Math.min(aw.length,Math.floor((e-pl.tAwards)/VS_FIN.AWARD_MS)+1):0;
+  if(shown) h+='<div style="font-size:9px;letter-spacing:3px;color:#cdb978;margin:8px 0 3px;">AWARDS</div>';
+  for(let i=0;i<shown;i++){ const w=aw[i], d=VS_AWARDS[w.id]; if(!d) continue; const me=w.seats.indexOf(Cmd.me)>=0;
+    h+='<div style="font-size:9px;letter-spacing:1px;line-height:1.5;margin:3px auto;padding:4px 6px;border:1px solid '+(me?'var(--gold)':'rgba(201,168,76,.25)')+';border-radius:3px;color:#e8dcc0;">'+d.icon+' <span style="color:var(--gold);letter-spacing:2px;">'+d.name+'</span> '+
+      w.names.map((n,j)=>vsEsc(n)+(w.seats[j]===Cmd.me&&n!=='YOU'?' (YOU)':w.bots[j]?' (BOT)':'')).join(' AND ')+'<br><span style="font-size:8px;color:#9d9070;">'+vsEsc(w.detail)+'</span></div>'; }
+  if(F.done){
+    if(F.now) h+='<div id="vsFinRec" style="font-size:9px;letter-spacing:1px;color:#e8dcc0;margin:8px 0 2px;">'+(F.book==='people'?'WITH PEOPLE: ':'WITH BOTS: ')+vsRecLine(F.now)+((F.book==='people'&&F.now.streak>=2)?' · <span style="color:#e8a040;">🔥 '+F.now.streak+' IN A ROW</span>':'')+((F.now.best>F.was.best&&F.now.best>=2)?' · YOUR BEST RUN':'')+'</div>';
+    h+=vsSeriesHTML();
+    const res=H[H.length-1]; if(res) h+='<div style="border-top:1px solid rgba(201,168,76,.25);margin-top:6px;padding-top:2px;">'+vsResultHTML(res)+'</div>';
+  }
+  h+='</div>';
+  if(!F.done) return h+'<div style="font-size:8px;letter-spacing:2px;color:#9d9070;margin-top:8px;">TAP TO SKIP</div>';
+  return h+(VS.client?'<div style="font-size:9px;letter-spacing:1px;color:#cdb978;margin-top:8px;">THE HOST CAN START ANOTHER MATCH. STAY TO PLAY AGAIN</div>':'<button id="vsAgain" style="margin-top:8px;">PLAY AGAIN</button>')+
      '<button id="vsQuit" style="margin-top:4px;padding:6px 16px;background:transparent;border:1px solid var(--dim);color:var(--dim);font-family:\'Cinzel\',serif;font-size:9px;letter-spacing:2px;cursor:pointer;border-radius:3px;">MAIN MENU</button>';
-  ov.innerHTML=h; ov.style.display='flex';
-  vsWire('vsAgain',vsRematch); vsWire('vsQuit',vsLeave);
+}
+function vsFinalDraw(){
+  const ov=document.getElementById('ov'), F=VS&&VS.fin; if(!ov||!F) return;
+  const e=performance.now()-F.t0; if(e>=vsFinalPlan().total) F.done=true;
+  ov.innerHTML=vsFinalHTML(e); ov.style.display='flex'; F.drawn=true;
+  if(F.done){ const ok=()=>Date.now()-F.skipAt>400; // (the tap that skipped is not a tap on the button that appears under it)
+    vsWire('vsAgain',()=>{ if(ok()) vsRematch(); }); vsWire('vsQuit',()=>{ if(ok()) vsLeave(); }); }
 }
 function vsLeave(){
+  vsLeftEarly(); clearInterval(vsFinal._iv);
   vsRestore(); phase='MENU';
   try{ updateHighScoreDisplay(); addGold(0); buildTitleScreen(); document.getElementById('ov').style.display='flex'; }catch(e){}
 }
 function versusBtnHTML(){
   return `<button id="btnVersus" style="margin-top:4px;padding:7px 20px;background:transparent;border:1px solid rgba(120,170,230,.6);color:#a8c8f0;font-family:'Cinzel',serif;font-size:10px;letter-spacing:3px;cursor:pointer;border-radius:3px;">⚔ VERSUS (4 v 4, BOTS)</button>`+
-    (onlineReady()?`<button id="btnOnline" style="margin-top:4px;padding:7px 20px;background:transparent;border:1px solid rgba(120,170,230,.6);color:#a8c8f0;font-family:'Cinzel',serif;font-size:10px;letter-spacing:3px;cursor:pointer;border-radius:3px;">🌐 PLAY ONLINE (BETA)</button>`:'');
+    (onlineReady()?`<button id="btnOnline" style="margin-top:4px;padding:7px 20px;background:transparent;border:1px solid rgba(120,170,230,.6);color:#a8c8f0;font-family:'Cinzel',serif;font-size:10px;letter-spacing:3px;cursor:pointer;border-radius:3px;">🌐 PLAY ONLINE (BETA)</button>`:'')+
+    (vsRecHas()?`<button id="btnVsRecord" style="margin-top:4px;padding:5px 14px;background:transparent;border:1px solid rgba(120,170,230,.35);color:#8fb0d8;font-family:'Cinzel',serif;font-size:8px;letter-spacing:2px;cursor:pointer;border-radius:3px;">VERSUS RECORD</button>`:''); // (once a match has been finished)
 }
 // What only the versus mode draws in the maze: the captives' cells, and for a Minotaur the hint disc,
 // the noticed trails, the pack's pings and where the exit was called
@@ -7225,6 +7390,9 @@ const SOUND_FILES={
   escape_win:      'sounds/escape_win.mp3',      // reached the exit
   player_death:    'sounds/player_death.mp3',    // caught
   achievement:     'sounds/achievement.mp3',     // achievement banner
+  vs_victory:      'sounds/vs_victory.mp3',      // a versus match won: a horn call
+  vs_defeat:       'sounds/vs_defeat.mp3',       // a versus match lost: a low roar
+  vs_tick:         'sounds/vs_tick.mp3',         // the end of a versus match: each round counted, each award shown
   heartbeat_low:   'sounds/heartbeat_low.mp3',   // one lub-dub, repeated while one hit from death after being hurt
   blind_heartbeat: 'sounds/blind_heartbeat.mp3', // a person's Blind One hears an adventurer's heart beat as he moves: one soft thump per beat (chapter BLIND_SIGHT_DESIGN)
   blink_whoosh:    'sounds/blink_whoosh.mp3',    // the blink powerup teleports you
@@ -7415,6 +7583,12 @@ SOUND_STANDIN.player_death=()=>synthBuf(1.3,t=>{
     +_note(t,0,60,6,0.4)+_noise(t,0,18,0.25)+_note(t,0.18,150*(1-t*0.35),3,0.15);
 });
 SOUND_STANDIN.achievement=()=>synthBuf(1.0,t=>_bell(t,0,1318.5,5,0.4)+_bell(t,0.13,1568,5,0.4)+_bell(t,0.26,1975.5,3.5,0.45));
+SOUND_STANDIN.vs_victory=()=>synthBuf(1.7,t=>{ // a horn call: three notes up, the last held (each with two overtones for the brass)
+  let v=0; [[196,0,7],[261.63,0.22,7],[392,0.44,1.7]].forEach(([f,t0,k])=>{ v+=_note(t,t0,f,k,0.3)+_note(t,t0,f*2,k*1.2,0.16)+_note(t,t0,f*3,k*1.5,0.09); });
+  return v;
+});
+SOUND_STANDIN.vs_defeat=()=>{ const n=_lpNoise(); return synthBuf(1.6,t=>Math.sin(_TAU*(92*t-18*t*t))*Math.exp(-t*2.2)*Math.min(1,t/0.03)*0.5+n(0.05)*1.6*Math.exp(-t*2.6)*Math.min(1,t/0.05)+_note(t,0,46,3,0.25)); }; // a low roar falling away
+SOUND_STANDIN.vs_tick=()=>synthBuf(0.12,t=>_note(t,0,1244.5,40,0.5)+_note(t,0,2489,60,0.2));
 // a low-passed noise source: 'a' near 0 is a dull rumble, near 1 is bright hiss (stateful, called once per sample, in order)
 function _lpNoise(){ let y=0; return a=>{ y+=((Math.random()*2-1)-y)*a; return y; }; }
 SOUND_STANDIN.blind_heartbeat=()=>synthBuf(0.3,t=>_note(t,0,78,22,0.7)+_note(t,0,156,30,0.35)+_note(t,0.11,66,26,0.4)+_note(t,0.11,132,34,0.2)); // a soft double thump, quieter than the player's own heartbeat
@@ -15907,6 +16081,7 @@ const DEAD=0.22; let JMAX=38; // JMAX: how far the nub travels (grows with the U
     // at a bigger UI size the end screens and the level-up cards can be taller than the phone: let them scroll
     if(e.target.closest('#levelUpOv')) return; // the level up cards can be taller than the phone: always scrollable
     if(_uiFit&&e.target.closest('#ov')) return;
+    if(e.target.closest('#vsFinList')) return; // the end of a versus match: the rounds and the awards scroll
     e.preventDefault();
     if(JOY.tid===null) return;
     let touch=null;
@@ -18636,6 +18811,7 @@ function wireOvButtons(){
     if(id==='btnHunter'){openHunterSelect();return;}
     if(id==='btnVersus'){vsStart();return;}
     if(id==='btnOnline'){onlineMenu();return;}
+    if(id==='btnVsRecord'){vsRecordScreen();return;}
     if(id==='btnDailyBack'){buildTitleScreen();document.getElementById('ov').style.display='flex';return;}
     if(id==='btnEndTitle'){quitToTitleAfterRun();return;}
 

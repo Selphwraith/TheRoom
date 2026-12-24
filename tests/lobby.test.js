@@ -195,6 +195,7 @@ test('lobby: when the match is over the host starts another in the same room, wi
   const R = room(9560), { L, h, a, b, code } = R;
   a.eval('cmd("seat",{to:5})'); assert(L.until(() => a.eval('Cmd.me') === 5, 200)); play(R);
   h.eval('VS.rounds=1; vsEndRound("TIME")');
+  assert(L.until(() => a.eval('!!(VS&&VS.fin)'), 300), 'her end screen is up'); a.eval('vsFinalSkip()'); h.eval('vsFinalSkip()'); // (the count up is skipped)
   assert(L.until(() => /STAY TO PLAY AGAIN/.test(a.eval('document.getElementById("ov").innerHTML')), 300), 'her end screen waits for the host');
   assert(/vsAgain/.test(h.eval('document.getElementById("ov").innerHTML')), 'his has PLAY AGAIN');
   h.eval('vsRematch()');

@@ -5,7 +5,7 @@ const path = require('path');
 const { createGame } = require('./env');
 const { test, assert, assertEq } = require('./t');
 
-const NEW = ['cha_ching', 'buy_denied', 'coin_pickup', 'powerup_pickup', 'equip_click', 'level_up', 'escape_win', 'player_death', 'achievement', 'heartbeat_low', 'blink_whoosh', 'door_open'];
+const NEW = ['cha_ching', 'buy_denied', 'coin_pickup', 'powerup_pickup', 'equip_click', 'level_up', 'escape_win', 'player_death', 'achievement', 'heartbeat_low', 'blink_whoosh', 'door_open', 'vs_victory', 'vs_defeat', 'vs_tick'];
 
 function withAudio(g) {
   g.eval(`globalThis._made={}; audioCtx={sampleRate:44100,
