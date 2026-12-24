@@ -33,19 +33,17 @@ const DESC = {
   bless_all_run: 'Take Haste and Ward and Shadow and Blink in a single run',
 };
 const plain = s => s.replace(/(\d),(\d{3})/g, '$1$2').replace(/\u2019/g, "'").replace(/\s*[\u2014\u2013]\s*/g, ': ');
-// Gold is sent in hundreds: Play takes at most 10,000 steps. Slice P2 reads the same unit.
-const UNIT = { goldFound: 100 };
 
 function rows() {
   const g = createGame({ seed: 1 });
-  const { defs, fams, cats } = JSON.parse(g.eval('JSON.stringify({defs:ACH_DEFS,fams:ACH_FAMS,cats:ACH_CATS})'));
+  // steps and unit are the game's own (playSteps, PLAY_UNIT): what the app sends is what the console was given
+  const { defs, fams, cats, steps: stepsOf, unit: UNIT } = JSON.parse(g.eval('JSON.stringify({defs:ACH_DEFS,fams:ACH_FAMS,cats:ACH_CATS,steps:ACH_DEFS.map(playSteps),unit:PLAY_UNIT})'));
   const cat = id => cats.findIndex(c => c.id === id);
   const fam = id => fams.findIndex(f => f.id === id);
   const sorted = defs.slice().sort((a, b) => cat(a.cat) - cat(b.cat) || fam(a.fam) - fam(b.fam) || defs.indexOf(a) - defs.indexOf(b));
   return sorted.map((a, i) => {
     const f = fams[fam(a.fam)];
-    const steps = a.req / (UNIT[a.type] || 1);
-    const incremental = f.shape !== 'feat' && steps >= 2;
+    const steps = stepsOf[defs.indexOf(a)], incremental = steps > 0;
     return {
       id: a.id, fam: a.fam, shape: f.shape, tier: defs.filter(x => x.fam === a.fam).indexOf(a) + 1,
       name: plain(a.name), desc: DESC[a.id] || plain(a.desc),

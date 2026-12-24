@@ -721,7 +721,8 @@ html.ls #defuseWrap,html.ls #hideWrap,html.ls #digWrap{min-width:0;width:100%;bo
   <h2>ACHIEVEMENTS</h2>
   <div class="ach-tabs" id="achTabs"></div>
   <div class="ach-grid" id="achGrid"></div>
-  <button id="btnCloseAch" style="margin-top:20px;padding:9px 28px;background:transparent;border:1px solid var(--gold);color:var(--gold);font-family:Cinzel,serif;font-size:11px;letter-spacing:4px;cursor:pointer;border-radius:3px;">CLOSE</button>
+  <button id="btnPlayAch" style="display:none;margin-top:16px;padding:8px 22px;background:transparent;border:1px solid rgba(120,170,230,.45);color:#9fc0ff;font-family:Cinzel,serif;font-size:10px;letter-spacing:3px;cursor:pointer;border-radius:3px;">VIEW ON GOOGLE PLAY</button>
+  <button id="btnCloseAch" style="margin-top:10px;padding:9px 28px;background:transparent;border:1px solid var(--gold);color:var(--gold);font-family:Cinzel,serif;font-size:11px;letter-spacing:4px;cursor:pointer;border-radius:3px;">CLOSE</button>
 </div>
 <!-- Profile select overlay -->
 <div id="profileOv">
@@ -6897,6 +6898,7 @@ function saveAchievements(){
   try{
     localStorage.setItem(ACHIEVEMENTS_KEY,JSON.stringify({counters:achCounters,unlocked:achUnlocked}));
   }catch(e){warnStorageFail();}
+  try{ PlayAch.touch(); }catch(e){}
 }
 
 // What a type counts to now. Most are a counter; the sums and the sets are worked out from counters.
@@ -6961,7 +6963,56 @@ function checkAchievements(){
   const got=achSweep();
   saveAchievements();
   for(const a of got) showAchievementPopup(a);
+  PlayAch.unlocked(got);
 }
+
+// ─── Google Play achievements (docs/HORNFALL_MASTER.md (PLAY_ACHIEVEMENTS_DESIGN), slice P2) ───
+// Ours stay the truth: Play is a second place they are shown. All of this does nothing outside the phone app,
+// and nothing until Play Games says the player is signed in. Play is told "you are at 37" (setSteps), never
+// "one more": saying it twice does no harm.
+const PLAY_UNIT={goldFound:100}; // gold goes to Play in hundreds (Play takes at most 10,000 steps)
+function playSteps(a){ const n=a.req/(PLAY_UNIT[a.type]||1); return achFam(a.fam).shape!=='feat'&&n>=2?n:0; } // 0: unlocked once, no steps
+const PlayAch={
+  GAP_MS:5000,   // a counter that moves is sent at most this often
+  ids:null,      // our id -> Play's id (mobile/play-ids.json, copied beside the page by scripts/build-www.js)
+  on:false,      // the plugin is there, the table is read and the player is signed in to Play Games
+  sent:{},       // what Play has been told since the app started: true, or a number of steps
+  _timer:0, _asking:false,
+  plugin(){ try{ return (inPhoneApp()&&window.Capacitor.Plugins&&window.Capacitor.Plugins.PlayGames)||null; }catch(e){ return null; } },
+  call(method,arg){
+    const p=this.plugin(); if(!p||typeof p[method]!=='function') return Promise.resolve(null);
+    try{ return Promise.resolve(p[method](arg||{})).catch(()=>null); }catch(e){ return Promise.resolve(null); }
+  },
+  // At the start, and whenever the app comes back to the front (Play signs in by itself, sometimes after the page
+  // has loaded). Once signed in, everything earned so far is sent: that is how an old save, a restored backup or a
+  // week with no signal reaches Play.
+  wake(){
+    if(this.on||this._asking||!this.plugin()) return Promise.resolve(this.on);
+    this._asking=true;
+    const table=this.ids?Promise.resolve(this.ids):Promise.resolve().then(()=>fetch('play-ids.json')).then(r=>r.json()).then(j=>(j&&j.ids)||{}).catch(()=>null);
+    return table.then(ids=>{ if(!ids) return null; this.ids=ids; return this.call('status'); })
+      .then(st=>{ this._asking=false; if(st&&st.signedIn&&!this.on){ this.on=true; this.sent={}; this.flush(); } return this.on; },
+            ()=>{ this._asking=false; return false; });
+  },
+  // What Play should hold for one achievement now: true (unlocked), a number of steps, or null (nothing yet)
+  want(a){
+    const steps=playSteps(a);
+    if(!steps) return achUnlocked[a.id]?true:null;
+    const n=achUnlocked[a.id]?steps:Math.min(steps,Math.floor(achValue(a.type)/(PLAY_UNIT[a.type]||1)));
+    return n>0?n:null;
+  },
+  send(a){
+    const pid=this.ids&&this.ids[a.id]; if(!pid) return false; // no row for it: skipped, not an error
+    const w=this.want(a); if(w===null||this.sent[a.id]===w) return false;
+    this.sent[a.id]=w;
+    this.call(w===true?'unlock':'setSteps',w===true?{id:pid}:{id:pid,steps:w});
+    return true;
+  },
+  flush(){ clearTimeout(this._timer); this._timer=0; if(!this.on) return 0; let n=0; for(const a of ACH_DEFS) if(this.send(a)) n++; return n; },
+  touch(){ if(this.on&&!this._timer) this._timer=setTimeout(()=>{ this._timer=0; this.flush(); },this.GAP_MS); }, // a count moved
+  unlocked(list){ if(this.on) for(const a of list) this.send(a); },                                              // one was earned: at once
+  show(){ return this.call('show'); },                                                                             // Google's own screen
+};
 
 function hasSave(){
   try{return !!localStorage.getItem(SAVE_KEY);}catch(e){return false;}
@@ -8200,6 +8251,7 @@ function openAchievements(onClose){
   renderAchievements('all');
   setGameControlsActive(false);
   document.getElementById('achOv').style.display='flex';
+  try{ const b=document.getElementById('btnPlayAch'); if(b) b.style.display=PlayAch.on?'':'none'; }catch(e){} // in the phone app, signed in to Play Games
 }
 let _achReturnFn=null;
 let _achCurrentCat='all';
@@ -16319,6 +16371,7 @@ function showOverlay(type,reason=''){
   playSound(type==='win'?'escape_win':'player_death',type==='win'?0.8:0.7);
   clearRunSave(); // the run is over either way
   foldWardenStats(type==='win'); // the warden takes notes either way
+  try{ PlayAch.touch(); setTimeout(()=>PlayAch.flush(),0); }catch(e){} // a run ended: Play hears the counts now, not in a few seconds
   if(dailyMode){ showDailyResult(type,reason); return; } // dailies skip ALL progression
   if(ironmanMode){ if(type==='win') ironmanAdvance(); else endIronman(reason); return; } // one life
   if(endlessMode){ endEndless(reason); return; } // the siege only ends one way — tally and restore
@@ -19038,6 +19091,7 @@ function openHowTo(onClose){
     setGameControlsActive(true);
     if(_achReturnFn){_achReturnFn();_achReturnFn=null;}
   });
+  safeClose('btnPlayAch',()=>{ PlayAch.show(); });
   safeClose('btnCloseLb',()=>{
     document.getElementById('lbOv').style.display='none';
     setGameControlsActive(true);
@@ -19852,6 +19906,7 @@ function gpStart(){ if(GP._raf||typeof requestAnimationFrame!=='function') retur
 try{
   window.addEventListener('pagehide',()=>saveRunState(true));
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')saveRunState(true);});
+  document.addEventListener('visibilitychange',()=>{ try{ if(document.visibilityState==='hidden') PlayAch.flush(); else PlayAch.wake(); }catch(e){} });
   crashBootCheck(); // did the last session die mid-run? record it (diagnostics only)
   resizeCanvas();buildPalette();loadSprites();loadItemIcons();loadHeadIcons();fillHowToHeads();
   loadProgress();
@@ -20002,6 +20057,7 @@ function backupMarkDone(){ try{ localStorage.setItem(BACKUP_LAST_KEY,String(Date
 })();
 // A save from before the list changed is brought up to date (here, once the sounds and the screen exist)
 achCatchUp();
+try{ PlayAch.wake(); }catch(e){}
 // Hide title screen on load — splash buttons control what shows after dismissal
 document.getElementById('ov').style.display='none';
 </script>

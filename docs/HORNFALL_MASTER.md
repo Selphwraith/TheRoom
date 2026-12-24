@@ -600,6 +600,8 @@ round-robin, map-wide smash falloff, ✅ B11 fixed (file renamed; every referenc
 
 ✅ 2026-12-24: versus achievements count people only; the Play import file (132 achievements, 985 points). Not tried in the console.
 
+✅ 2026-12-24: Play achievements slice P2 (`PlayAch`, the plugin, `scripts/android-play.js`, `scripts/play-ids.js`). Not built with Gradle, not run on a phone, not tried against Play.
+
 ### DIFFICULTY
 
 *HORNFALL: difficulty*
@@ -4573,7 +4575,7 @@ Notes:
 **Rebuild after a game change:**
 ```
 cd mobile
-npm.cmd run sync                   # rebuild www/ + copy into the native project
+npm.cmd run sync                   # rebuild www/ + copy into the native project + scripts/android-play.js (our own Java files)
 cd android
 $env:JAVA_HOME="E:\TheRoom\tools\jdk\jdk-21.0.13.1+2"
 .\gradlew.bat assembleRelease bundleRelease
@@ -4613,6 +4615,8 @@ Needs: Node 22 or higher (Alex had 22.20.0), Git, Android Studio with the "Andro
 9. **Full screen (step 4b, written 20 Dec 2026, not yet run on the PC):** copy `mobile/MainActivity.java.template` over `mobile/android/app/src/main/java/com/hornfall/labyrinth/MainActivity.java`, then build as usual. See "Full screen on the phone" below.
 
 Until step 9 is done the phone app shows the Android status bar and the navigation buttons around the game.
+
+**Since 24 Dec 2026 `npm.cmd run sync` does step 9 by itself** (`scripts/android-play.js` copies `MainActivity` every time), and it puts the Play Games library line back into `app/build.gradle` if step 4 was done again after it. So: step 4 whenever needed, then a sync, then build. Chapter `PLAY_ACHIEVEMENTS_DESIGN`.
 
 ##### A joined screen shows and hears the match (20 Dec 2026)
 - Groundwork, step R3b: a joined device now shows trap rooms working (doors, plates, pits), hears the sounds near its player, reads what its own actions say, sees other figures walk and swing, and moves its own figure the moment a key is pressed. Still no button reaches online play, and nobody has tried it over the real internet.
@@ -4923,7 +4927,7 @@ Every id unique and none of the retired ids used; each ladder's tiers rise; a sa
 
 ### PLAY_ACHIEVEMENTS_DESIGN
 
-*The game's achievements shown as Google Play achievements too (design 24 Dec 2026; slice P1 built the same day)*
+*The game's achievements shown as Google Play achievements too (design 24 Dec 2026; slices P1 and P2 built the same day; P3 is Alex in the console)*
 
 #### What it is and why
 Alex, 24 Dec 2026: "Play first. Steam is a later build." The game has 62 achievements of its own (`ACH_DEFS`, saved in `labyrinth_achievements`, one set for the device). Google Play can show achievements on the store page and in the player's Play Games profile. This design mirrors ours onto Play. Ours stay the truth: Play is a second place they are shown.
@@ -4972,8 +4976,8 @@ Google's rules as read on 24 Dec 2026 (developer.android.com/games/pgs/achieveme
 2. Credentials: one Android credential for `com.hornfall.labyrinth` with the SHA-1 of the upload key, and one with the SHA-1 of Google's app signing key (both are shown on the App integrity page). Missing the second is the usual reason it works on his phone and for nobody else.
 3. Add himself (and the testers) as Play Games testers.
 4. Achievements: import `store/play-achievements.zip`. Save as draft.
-5. Export the ids; hand the file to the script, which writes `mobile/play-ids.json`. Put the Play Games project id (a long number) in `mobile/play-ids.json` too.
-6. Build the app, install, play: unlock one on a tester account and see it in the Play Games app.
+5. On the Play Games achievements page choose **Get resources**, copy the Android text into a file (any name, say `ids.txt`), then on the PC: `node scripts/play-ids.js ids.txt`. It writes `mobile/play-ids.json` (our id to Play's id, and the Play Games project number from `app_id`) and says which of ours got no id. If no number was found, type it into `mobile/play-ids.json` as `"projectId"` by hand: it is the long number under the game's name on the Play Games Configuration page. Push `mobile/play-ids.json` to GitHub: it is not a secret.
+6. `cd mobile`, `npm.cmd run sync` (it says "Play Games achievements: wired in"), build as in chapter SHIPPING, install, play: unlock one on a tester account and see it in the Play Games app.
 7. Publish the Play Games project (with the release). After that no achievement can be deleted, only changed.
 8. Data safety form: the app now uses a Play Games account. Add the line Google's form asks for. The privacy page gets one sentence.
 
@@ -5003,8 +5007,21 @@ The zip matches `ACH_DEFS` (kinds, steps, unique names, points sum); `PlayAch` w
 - Not tried in the Play Console.
 - Test: `tests/play_list.test.js`.
 
+#### As built: slice P2 (24 Dec 2026)
+- **In the game:** `PlayAch` in `labyrinth.html`. Off unless the page is in the phone app, the plugin is there, `play-ids.json` was read and Play Games says signed in. `wake()` runs at the start and each time the app comes back to the front; once signed in everything earned is sent (`flush`). An unlock is sent at once (`unlocked`); a count that moved is sent five seconds later at most (`touch`, from `saveAchievements`), and when a run ends or the app is left. `sent` remembers what Play was told since the app started, so nothing is said twice in one sitting.
+- **One rule for both sides:** `playSteps(a)` and `PLAY_UNIT` in the game say which achievement is counted and in what unit; `scripts/make-play-achievements.js` now reads them from the game, so the list in the console and what the app sends cannot drift apart. The zip did not change.
+- One unlocked under an older rule (a stun tier from before the numbers rose) is sent as complete.
+- **The button** VIEW ON GOOGLE PLAY is on the achievements screen when `PlayAch.on`.
+- **Android:** `mobile/PlayGamesPlugin.java.template` (status, unlock, setSteps, show), `mobile/HornfallApp.java.template` (starts Play Games), `scripts/android-play.js` (run by `npm run sync`; also `npm run play`). The library is `play-services-games-v2` 21.0.0 (the version Google's sign in page names; `LIB_VERSION` in the script).
+- **No project number, no Play:** while `mobile/play-ids.json` has an empty `projectId` the script installs only the full screen `MainActivity`, so the app builds and runs exactly as before. With the number it adds the rest. A second run changes nothing.
+- `scripts/build-www.js` copies `mobile/play-ids.json` beside the page (the PC app gets the file too and never reads it).
+- `scripts/play-ids.js` reads the console's export. It matches by name however the console spells it (letters and digits only are compared) or by our own id, and keeps rows already in the table.
+- **What has not been tried, and cannot be here:** the Java was compiled only against stand-in classes (it is valid Java; whether it builds against the real libraries is for the first Gradle build on Alex's PC), nothing has run on a phone, and the shape of the console's "Get resources" text is from memory, not seen. If the script cannot read it, any text with a name or our id and the Play id on one line will do.
+- If a call to Play fails it is not tried again until the app is next started (the catch up sends it then).
+- Tests: `tests/play_ach.test.js` (a pretend plugin), `tests/android_play.test.js` (the script on the three files of a fresh Capacitor 8.7.2 project, `tests/fixtures/android`). Also tried in a real browser with a pretend plugin: the catch up at the start, the five second hold and the button.
+
 #### Not built or open
-Slices P2 (the app talks to Play) and P3 (Alex in the console) are not built. Not planned here: Play leaderboards, cloud saves through Play (the backup file is the way for now), sign in on the web page.
+Slice P3 (Alex in the console, steps above) is not done. The privacy page still needs its one sentence (P3 step 8). Not planned here: Play leaderboards, cloud saves through Play (the backup file is the way for now), sign in on the web page.
 
 
 ### STEAM_DESIGN
@@ -5801,6 +5818,9 @@ The machinery for dungeon trap rooms is in (`registerTrapKind`, `stampTrapRooms`
 
 #### The Google Play achievement list (24 Dec 2026)
 - `store/play-achievements.zip` for the Play Console, made from the game's own list. Versus achievements count matches against people only. Chapter `PLAY_ACHIEVEMENTS_DESIGN`, slice P1.
+
+#### Achievements on Google Play, the app's side (24 Dec 2026)
+- In the phone app, signed in to Play Games, the game's achievements and counts are also sent to Google Play, and the achievements screen has VIEW ON GOOGLE PLAY. Asleep until the Play Games project number is in `mobile/play-ids.json`. Chapter `PLAY_ACHIEVEMENTS_DESIGN`, slice P2.
 
 ### GAME_MODES
 

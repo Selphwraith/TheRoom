@@ -5,7 +5,8 @@
   "private": true,
   "scripts": {
     "www": "node ../scripts/build-www.js mobile/www",
-    "sync": "node ../scripts/build-www.js mobile/www && npx cap sync android"
+    "sync": "node ../scripts/build-www.js mobile/www && npx cap sync android && node ../scripts/android-play.js",
+    "play": "node ../scripts/android-play.js"
   },
   "dependencies": {
     "@capacitor/android": "^8.7.1",

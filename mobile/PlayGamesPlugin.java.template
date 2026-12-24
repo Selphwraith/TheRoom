@@ -1,0 +1,80 @@
+package com.hornfall.labyrinth;
+
+import android.content.Intent;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+import com.google.android.gms.games.PlayGames;
+
+// The game's own small bridge to Google Play Games achievements (version 2 of Play Games Services).
+// The page calls it as Capacitor.Plugins.PlayGames (PlayAch in labyrinth.html). Four calls:
+//   status()             {signedIn: true or false}. Play Games signs the player in by itself when the app starts.
+//   unlock({id})         an achievement that is earned once
+//   setSteps({id,steps}) a counted achievement is at least this far (saying it twice does no harm)
+//   show()               Google's own achievements screen
+// The ids are Play's (CgkI...), from mobile/play-ids.json.
+// scripts/android-play.js copies this file into the Android project. Chapter PLAY_ACHIEVEMENTS_DESIGN.
+@CapacitorPlugin(name = "PlayGames")
+public class PlayGamesPlugin extends Plugin {
+    private static final int RC_ACHIEVEMENT_UI = 9003;
+
+    @PluginMethod
+    public void status(PluginCall call) {
+        try {
+            PlayGames.getGamesSignInClient(getActivity()).isAuthenticated().addOnCompleteListener(task -> {
+                JSObject ret = new JSObject();
+                ret.put("signedIn", task.isSuccessful() && task.getResult() != null && task.getResult().isAuthenticated());
+                call.resolve(ret);
+            });
+        } catch (Exception e) {
+            JSObject ret = new JSObject();
+            ret.put("signedIn", false);
+            call.resolve(ret);
+        }
+    }
+
+    @PluginMethod
+    public void unlock(PluginCall call) {
+        String id = call.getString("id");
+        if (id == null || id.isEmpty()) { call.reject("no id"); return; }
+        try {
+            PlayGames.getAchievementsClient(getActivity()).unlock(id);
+            call.resolve();
+        } catch (Exception e) {
+            call.reject(String.valueOf(e.getMessage()));
+        }
+    }
+
+    @PluginMethod
+    public void setSteps(PluginCall call) {
+        String id = call.getString("id");
+        Integer steps = call.getInt("steps");
+        if (id == null || id.isEmpty() || steps == null || steps < 1) { call.reject("no id or steps"); return; }
+        try {
+            PlayGames.getAchievementsClient(getActivity()).setSteps(id, steps);
+            call.resolve();
+        } catch (Exception e) {
+            call.reject(String.valueOf(e.getMessage()));
+        }
+    }
+
+    @PluginMethod
+    public void show(PluginCall call) {
+        try {
+            PlayGames.getAchievementsClient(getActivity()).getAchievementsIntent()
+                .addOnSuccessListener((Intent intent) -> {
+                    try {
+                        getActivity().startActivityForResult(intent, RC_ACHIEVEMENT_UI);
+                        call.resolve();
+                    } catch (Exception e) {
+                        call.reject(String.valueOf(e.getMessage()));
+                    }
+                })
+                .addOnFailureListener(e -> call.reject(String.valueOf(e.getMessage())));
+        } catch (Exception e) {
+            call.reject(String.valueOf(e.getMessage()));
+        }
+    }
+}
