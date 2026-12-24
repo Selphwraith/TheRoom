@@ -42,7 +42,7 @@ test('versus: the end of a match against people counts, one against bots does no
     VS.total[vsMyTeam()]=10; VS.total[1-vsMyTeam()]=0; phase='VS'; vsFinal();`;
   const bots = createGame({ seed: 903 }); bots.eval(end(''));
   assert(!got(bots, 'vs_win_1'), 'bots');
-  const people = createGame({ seed: 903 }); people.eval(end(`vsSeats().filter(s=>s.team!==vsMyTeam()).forEach(s=>s.bot=false);`));
+  const people = createGame({ seed: 903 }); people.eval(end(`VS.teams[1-vsMyTeam()].m.forEach(m=>m.bot=false);`));
   assert(got(people, 'vs_win_1'), 'people');
 });
 
