@@ -28,20 +28,22 @@ test('Hunter Mode: a catch counts, and by kind; a prey that escapes does not; th
   assert(got(g, 'hunt_kinds'));
 });
 
-test('versus: read from the record, added over profiles and both books; a save from before gets them once', () => {
+test('versus: read from the record, added over profiles, matches against people only; a save from before gets them once', () => {
   const storage = makeStorage();
   storage.setItem('labyrinth_versus_record', JSON.stringify({ v: 1, by: {
-    a: { people: { m: 8, w: 6, mvp: 1, free: 4, cap: 60 } }, b: { bots: { m: 5, w: 4, free: 7, cap: 40 } } } }));
+    a: { people: { m: 8, w: 6, mvp: 1, free: 4, cap: 60 } }, b: { people: { m: 5, w: 4, free: 7, cap: 40 }, bots: { m: 99, w: 99, mvp: 99, free: 99, cap: 99 } } } }));
   const g = createGame({ seed: 902, storage });
   for (const id of ['vs_win_1', 'vs_win_10', 'vs_mvp_1', 'vs_free_10', 'vs_cap_10', 'vs_cap_100']) assert(got(g, id), id);
   for (const id of ['vs_win_50', 'vs_mvp_10', 'vs_free_50']) assert(!got(g, id), id);
 });
 
-test('versus: the end of a match gives what it earned', () => {
-  const g = createGame({ seed: 903 });
-  g.eval(`vsStart({}); VS.history=[{round:1,advTeam:0,pts:[10,0],rows:[],caps:0,rescues:0}]; VS.round=1;
-    VS.total[vsMyTeam()]=10; VS.total[1-vsMyTeam()]=0; phase='VS'; vsFinal();`);
-  assert(got(g, 'vs_win_1'));
+test('versus: the end of a match against people counts, one against bots does not', () => {
+  const end = seed => `vsStart({}); ${seed} VS.history=[{round:1,advTeam:0,pts:[10,0],rows:[],caps:0,rescues:0}]; VS.round=1;
+    VS.total[vsMyTeam()]=10; VS.total[1-vsMyTeam()]=0; phase='VS'; vsFinal();`;
+  const bots = createGame({ seed: 903 }); bots.eval(end(''));
+  assert(!got(bots, 'vs_win_1'), 'bots');
+  const people = createGame({ seed: 903 }); people.eval(end(`VS.teams[1-vsMyTeam()].m.forEach(m=>m.bot=false);`));
+  assert(got(people, 'vs_win_1'), 'people');
 });
 
 test('the Daily: a clear counts once a date, a death does not', () => {
