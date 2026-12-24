@@ -30,7 +30,7 @@ test('trap contracts: taking the prize of an arrow wall room cleanly pays both c
   assertEq(g.eval('t.cleared'), true); assertEq(g.eval('t.done'), true);
   assertEq(runs(g), '[1,1,1]');
   assertEq(g.eval('cc("untouched")'), true);
-  assert(g.eval('!!achUnlocked.trap_arrow_wall'), 'ARROW DODGER');
+  assert(g.eval('!!achCounters.trap_arrow_wall'), 'ARROW DODGER');
   assertEq(g.eval('achCounters.trapClears'), 1);
   g.eval('tick(20);'); assertEq(runs(g), '[1,1,1]', 'a room counts once');
 });
@@ -44,7 +44,7 @@ test('trap contracts: a plate set off loses Untouched, a hit loses both; the roo
   g = real('arrow_wall', 6120);
   g.eval('enter(); t.hurt=1; take();');
   assertEq(runs(g), '[1,0,0]'); assertEq(g.eval('cc("untouched")'), false);
-  assert(g.eval('!!achUnlocked.trap_arrow_wall'));
+  assert(g.eval('!!achCounters.trap_arrow_wall'));
 });
 
 test('trap contracts: the pitfall is clean only with no tile broken; a prize that is an Aegis must be taken too', () => {
@@ -68,7 +68,7 @@ test('trap contracts: a shortcut counts when he leaves by the other door, not th
     assertEq(runs(g), '[0,0,0]', kind + ': dying inside is not a crossing');
     g.eval('enter(0); enter(1); at(t.doors[1].out[0],t.doors[1].out[1]); tick(2);');
     assertEq(g.eval('t.crossed'), true, kind); assertEq(runs(g), '[1,1,1]', kind + ' crossed unhurt is Untouched');
-    assert(g.eval(`!!achUnlocked['trap_${kind}']`), kind + ' achievement');
+    assertEq(g.eval(`achCounters['trap_${kind}']`), 1, kind + ' counted');
     g.eval('enter(1); enter(0); at(t.doors[0].out[0],t.doors[0].out[1]); tick(2);');
     assertEq(runs(g), '[1,1,1]', kind + ': once a room');
   }
@@ -79,7 +79,7 @@ test('trap contracts: a solved puzzle counts; a wrong lever, pad or glyph or a r
     let g = real(kind, 6300, 3);
     g.eval('enter(); trapRoomClear(t); tick(1);');
     assertEq(runs(g), '[1,1,1]', kind + ' clean');
-    assert(g.eval(`!!achUnlocked['trap_${kind}']`), kind + ' achievement');
+    assertEq(g.eval(`achCounters['trap_${kind}']`), 1, kind + ' counted');
     if (spoil) { g = real(kind, 6300, 3); g.eval(`enter(); ${spoil}; trapRoomClear(t); tick(1);`); assertEq(runs(g), '[1,1,0]', kind + ' with a mistake'); }
     g = real(kind, 6300, 3); g.eval('enter(); t.hurt=1; trapRoomClear(t); tick(1);'); assertEq(runs(g), '[1,0,0]', kind + ' after the gas bit');
   }
@@ -104,7 +104,7 @@ test('trap contracts: reaching a guarded vault clears the chamber and unlocks VA
   assertEq(g.eval('!!G.done'), false);
   g.eval('_runEnteredVault=true; trapRoomsTick(16);');
   assertEq(g.eval('G.done'), true); assert(g.eval('!!achUnlocked.trap_guard'), 'VAULT BREAKER');
-  assert(g.eval(`!!achUnlocked['trap_'+G.kind]`), 'and the kind itself');
+  assertEq(g.eval(`achCounters['trap_'+G.kind]`), 1, 'and the kind itself is counted');
   assertEq(g.eval('_runTrapLight'), 1);
 });
 
@@ -113,13 +113,13 @@ test('trap contracts: GRAVE ROBBER needs all twelve kinds, DUNGEONEER ten rooms;
   const kinds = JSON.parse(g.eval('JSON.stringify(Object.keys(TRAP_KINDS).filter(k=>!TRAP_KINDS[k].dev))'));
   assertEq(kinds.length, 12);
   assertEq(JSON.stringify(kinds.slice().sort()), g.eval('JSON.stringify(TRAP_ACH_KINDS.slice().sort())'));
-  for (const k of kinds) assert(g.eval(`ACH_DEFS.some(a=>a.id==='trap_${k}'&&a.type==='trap_${k}'&&a.cat==='traps')`), k);
+  for (const k of kinds) assert(g.eval(`!!ACH_RETIRED['trap_${k}']&&achMembers('graveRobber').length===12`), k);
   assertEq(g.eval('new Set(ACH_DEFS.map(a=>a.id)).size'), g.eval('ACH_DEFS.length'), 'ids are unique');
   assert(g.eval('ACH_CATS.some(c=>c.id==="traps")'), 'a TRAPS tab');
   g.eval(`for(const k of TRAP_ACH_KINDS) if(k!=='arrow_wall'&&k!=='plates') achProgress('trap_'+k);`);
-  assertEq(g.eval('!!achUnlocked.trap_all'), false); assertEq(g.eval('achCounters.trapEverSet'), 10);
+  assertEq(g.eval('!!achUnlocked.trap_all'), false); assertEq(g.eval(`achValue('trapEverSet')`), 10);
   g.eval('enter(); take();');
-  assertEq(g.eval('!!achUnlocked.trap_all'), false, 'eleven is not all'); assertEq(g.eval('achCounters.trapEverSet'), 11);
+  assertEq(g.eval('!!achUnlocked.trap_all'), false, 'eleven is not all'); assertEq(g.eval(`achValue('trapEverSet')`), 11);
   g.eval(`achProgress('trap_plates');`);
   assert(g.eval('!!achUnlocked.trap_all'), 'GRAVE ROBBER');
   g.eval(`achCounters.trapClears=9; achProgress('trapClears');`);
@@ -129,9 +129,9 @@ test('trap contracts: GRAVE ROBBER needs all twelve kinds, DUNGEONEER ten rooms;
 test('trap contracts: nothing counts in the look-at modes or the tutorial', () => {
   const g = createGame({ seed: 6700 });
   g.eval(`_trapDemo=true; _trapDemoOnly='arrow_wall'; achCounters={}; achUnlocked={}; tier=3; totalRuns=0; initGame(); phase='PLAY'; const t=trapRooms[0]; t.entered=true; t.cleared=true; trapRoomsTick(16);`);
-  assertEq(g.eval('trapRooms[0].done'), true); assertEq(runs(g), '[0,0,0]'); assertEq(g.eval('!!achUnlocked.trap_arrow_wall'), false);
+  assertEq(g.eval('trapRooms[0].done'), true); assertEq(runs(g), '[0,0,0]'); assertEq(g.eval('!!achUnlocked.trap_1'), false);
   const h = real('arrow_wall', 6710); h.eval('tutorialMode=true; enter(); take();');
-  assertEq(runs(h), '[0,0,0]'); assertEq(h.eval('!!achUnlocked.trap_arrow_wall'), false);
+  assertEq(runs(h), '[0,0,0]'); assertEq(h.eval('!!achUnlocked.trap_1'), false);
 });
 
 test('trap contracts: a suspended run keeps the counts and does not count a room twice', () => {
