@@ -1423,6 +1423,28 @@ let _runWeaponsHeld=new Set(); // weapon types picked up this run
 let _runStillTime=0;      // seconds standing still this run (warden fingerprint)
 let _runStartTs=0;        // wall-clock run start (death stats, pace ghost)
 let _runWarden={mines:0,stuns:0,defuses:0}; // per-run playstyle counters
+// Feats of skill (docs/HORNFALL_MASTER.md (ACHIEVEMENTS_REWORK_DESIGN)): kept for the run, saved with a suspended one
+let _runHurt=false;      // he lost a hit point or part of one (UNSCATHED)
+let _runHunted=false;    // a Minotaur had him as its quarry, or answered a bell of his (UNSEEN)
+let _runWards=0;         // hit points a Ward or an Aegis gave that are still held: a blow takes one of these first
+let _runBlessings=new Set(); // powerup kinds taken this run (EVERY BLESSING)
+let _achPuMs={shadow:0,speed:0}; // parts of a second under Shadow and Haste not yet counted
+// A hit point has gone, in a game of his own: a Ward takes it first
+function achBlow(lostPoint){
+  if(!achOwn()) return;
+  _runHurt=true;
+  if(lostPoint&&_runWards>0){ _runWards--; achProgress('wardBlows'); }
+}
+// What the run remembers for the feats, for the suspended save
+function achRunSave(){ return {hurt:_runHurt,hunted:_runHunted,wards:_runWards,bless:[..._runBlessings],held:[..._runWeaponsHeld],wd:_runWarden,mt:_runMoveTime}; }
+function achRunLoad(d){
+  if(!d||typeof d!=='object') return;
+  _runHurt=!!d.hurt; _runHunted=!!d.hunted; _runWards=Math.max(0,d.wards|0);
+  _runBlessings=new Set((Array.isArray(d.bless)?d.bless:[]).filter(t=>ACH_BLESSINGS.includes(t)));
+  _runWeaponsHeld=new Set((Array.isArray(d.held)?d.held:[]).filter(t=>typeof t==='string'));
+  if(d.wd&&typeof d.wd==='object') _runWarden={mines:+d.wd.mines||0,stuns:+d.wd.stuns||0,defuses:+d.wd.defuses||0};
+  if(typeof d.mt==='number'&&isFinite(d.mt)) _runMoveTime=Math.max(0,d.mt);
+}
 let powerupItems=[];   // separate array from weapons items
 
 // ═══════════════════════════════════════
@@ -6612,6 +6634,26 @@ const ACH_FAMS=[
   {id:'trapRooms',     cat:'traps',    shape:'ladder', label:'TRAP ROOMS',       icon:'🧭'},
   {id:'graveRobber',   cat:'traps',    shape:'set',    label:'GRAVE ROBBER',     icon:'💀'},
   {id:'vaults',        cat:'traps',    shape:'ladder', label:'VAULTS',           icon:'⚰️'},
+  // slice A2: counted from 24 Dec 2026 on (the game kept none of it before)
+  {id:'arms_master',   cat:'weapons',  shape:'set',    label:'MASTER OF ARMS',   icon:'⚔️'},
+  {id:'mastery',       cat:'weapons',  shape:'group',  label:'WEAPON MASTERY',   icon:'🎖️'},
+  {id:'sapper',        cat:'weapons',  shape:'ladder', label:'SAPPER',           icon:'💣'},
+  {id:'piper',         cat:'weapons',  shape:'ladder', label:'PIPER',            icon:'🔔'},
+  {id:'slayer',        cat:'stun',     shape:'ladder', label:'SLAYER',           icon:'🩸'},
+  {id:'extinction',    cat:'stun',     shape:'set',    label:'EXTINCTION',       icon:'☠️'},
+  {id:'shadow',        cat:'powers',   shape:'ladder', label:'SHADOW',           icon:'👁️'},
+  {id:'haste',         cat:'powers',   shape:'ladder', label:'HASTE',            icon:'⚡'},
+  {id:'ward',          cat:'powers',   shape:'ladder', label:'WARD',             icon:'🛡️'},
+  {id:'blink',         cat:'powers',   shape:'ladder', label:'BLINK',            icon:'✨'},
+  {id:'aegis',         cat:'powers',   shape:'ladder', label:'AEGIS',            icon:'💠'},
+  {id:'bless',         cat:'powers',   shape:'feat',   label:'EVERY BLESSING',   icon:'🌟'},
+  {id:'gold',          cat:'gold',     shape:'ladder', label:'GOLD',             icon:'💰'},
+  {id:'contracts',     cat:'gold',     shape:'ladder', label:'CONTRACTS',        icon:'📜'},
+  {id:'contract_set',  cat:'gold',     shape:'set',    label:'EVERY CONTRACT',   icon:'📜'},
+  {id:'unscathed',     cat:'skill',    shape:'ladder', label:'UNSCATHED',        icon:'🕊️'},
+  {id:'unseen',        cat:'skill',    shape:'ladder', label:'UNSEEN',           icon:'🌫️'},
+  {id:'pacifist',      cat:'skill',    shape:'ladder', label:'PACIFIST',         icon:'☮️'},
+  {id:'flawless',      cat:'skill',    shape:'ladder', label:'FLAWLESS ROOMS',   icon:'💎'},
 ];
 const ACH_DEFS=[
   // ── Run milestones ──
@@ -6687,6 +6729,61 @@ const ACH_DEFS=[
   {id:'trap_guard', cat:'traps', fam:'vaults', icon:'⚰️', name:'VAULT BREAKER', desc:'Reach a vault through its guard chamber', req:1, type:'trapGuard'},
   {id:'vault_5', cat:'traps', fam:'vaults', icon:'⚰️', desc:'Reach 5 vaults through the guard chamber', req:5, type:'trapGuard'},
   {id:'vault_25', cat:'traps', fam:'vaults', icon:'⚰️', desc:'Reach 25 vaults through the guard chamber', req:25, type:'trapGuard'},
+  // ── Slice A2. Weapons used: a use is a stun landed with it, or a mine or noisemaker set ──
+  {id:'arms_master', cat:'weapons', fam:'arms_master', icon:'⚔️', name:'MASTER OF ARMS', desc:'Land a stun with the knife, club, torch, bow and crossbow, and set a mine and a noisemaker', req:7, type:'armsSet'},
+  {id:'mastery_knife', cat:'weapons', fam:'mastery', icon:'🎖️', name:'BLADE DANCER', desc:'Land 25 stuns with the knife', req:25, type:'use_knife'},
+  {id:'mastery_club', cat:'weapons', fam:'mastery', icon:'🎖️', name:'SKULL CRACKER', desc:'Land 25 stuns with the club', req:25, type:'use_club'},
+  {id:'mastery_torch', cat:'weapons', fam:'mastery', icon:'🎖️', name:'FLAME BEARER', desc:'Land 25 stuns with the torch', req:25, type:'use_torch'},
+  {id:'mastery_bow', cat:'weapons', fam:'mastery', icon:'🎖️', name:'MARKSMAN', desc:'Land 25 stuns with the bow', req:25, type:'use_bow'},
+  {id:'mastery_xbow', cat:'weapons', fam:'mastery', icon:'🎖️', name:'BOLT MASTER', desc:'Land 25 stuns with the crossbow', req:25, type:'use_xbow'},
+  {id:'sapper_10', cat:'weapons', fam:'sapper', icon:'💣', desc:'Set 10 mines', req:10, type:'use_mine'},
+  {id:'sapper_50', cat:'weapons', fam:'sapper', icon:'💣', desc:'Set 50 mines', req:50, type:'use_mine'},
+  {id:'sapper_200', cat:'weapons', fam:'sapper', icon:'💣', desc:'Set 200 mines', req:200, type:'use_mine'},
+  {id:'piper_10', cat:'weapons', fam:'piper', icon:'🔔', desc:'Set 10 noisemakers', req:10, type:'use_noisemaker'},
+  {id:'piper_50', cat:'weapons', fam:'piper', icon:'🔔', desc:'Set 50 noisemakers', req:50, type:'use_noisemaker'},
+  {id:'piper_200', cat:'weapons', fam:'piper', icon:'🔔', desc:'Set 200 noisemakers', req:200, type:'use_noisemaker'},
+  // ── The Slayer ──
+  {id:'slayer_1', cat:'stun', fam:'slayer', icon:'🩸', desc:'Kill a Minotaur with the Slayer', req:1, type:'slayer'},
+  {id:'slayer_5', cat:'stun', fam:'slayer', icon:'🩸', desc:'Kill 5 Minotaurs with the Slayer', req:5, type:'slayer'},
+  {id:'slayer_25', cat:'stun', fam:'slayer', icon:'🩸', desc:'Kill 25 Minotaurs with the Slayer', req:25, type:'slayer'},
+  {id:'extinction', cat:'stun', fam:'extinction', icon:'☠️', name:'EXTINCTION', desc:'Kill one of each kind of Minotaur with the Slayer', req:5, type:'slayerSet'},
+  // ── Powerups. Time is kept in seconds of play ──
+  {id:'shadow_1', cat:'powers', fam:'shadow', icon:'👁️', desc:'Spend 1 minute under Shadow in all', req:60, type:'shadowSec', fmt:'time'},
+  {id:'shadow_10', cat:'powers', fam:'shadow', icon:'👁️', desc:'Spend 10 minutes under Shadow in all', req:600, type:'shadowSec', fmt:'time'},
+  {id:'shadow_60', cat:'powers', fam:'shadow', icon:'👁️', desc:'Spend 60 minutes under Shadow in all', req:3600, type:'shadowSec', fmt:'time'},
+  {id:'haste_1', cat:'powers', fam:'haste', icon:'⚡', desc:'Spend 1 minute under Haste in all', req:60, type:'hasteSec', fmt:'time'},
+  {id:'haste_10', cat:'powers', fam:'haste', icon:'⚡', desc:'Spend 10 minutes under Haste in all', req:600, type:'hasteSec', fmt:'time'},
+  {id:'haste_60', cat:'powers', fam:'haste', icon:'⚡', desc:'Spend 60 minutes under Haste in all', req:3600, type:'hasteSec', fmt:'time'},
+  {id:'ward_5', cat:'powers', fam:'ward', icon:'🛡️', desc:'Take 5 blows on a Ward', req:5, type:'wardBlows'},
+  {id:'ward_25', cat:'powers', fam:'ward', icon:'🛡️', desc:'Take 25 blows on a Ward', req:25, type:'wardBlows'},
+  {id:'ward_100', cat:'powers', fam:'ward', icon:'🛡️', desc:'Take 100 blows on a Ward', req:100, type:'wardBlows'},
+  {id:'blink_5', cat:'powers', fam:'blink', icon:'✨', desc:'Blink 5 times', req:5, type:'blinks'},
+  {id:'blink_25', cat:'powers', fam:'blink', icon:'✨', desc:'Blink 25 times', req:25, type:'blinks'},
+  {id:'blink_100', cat:'powers', fam:'blink', icon:'✨', desc:'Blink 100 times', req:100, type:'blinks'},
+  {id:'aegis_1', cat:'powers', fam:'aegis', icon:'💠', desc:'Find an Aegis', req:1, type:'aegisFound'},
+  {id:'aegis_10', cat:'powers', fam:'aegis', icon:'💠', desc:'Find 10 Aegis', req:10, type:'aegisFound'},
+  {id:'bless_all_run', cat:'powers', fam:'bless', icon:'🌟', name:'EVERY BLESSING', desc:'Take Haste, Ward, Shadow and Blink in a single run', req:4, type:'blessRunSet'},
+  // ── Gold picked up in the maze, and contracts that paid ──
+  {id:'gold_1000', cat:'gold', fam:'gold', icon:'💰', desc:'Pick up 1,000 gold in all', req:1000, type:'goldFound'},
+  {id:'gold_10000', cat:'gold', fam:'gold', icon:'💰', desc:'Pick up 10,000 gold in all', req:10000, type:'goldFound'},
+  {id:'gold_100000', cat:'gold', fam:'gold', icon:'💰', desc:'Pick up 100,000 gold in all', req:100000, type:'goldFound'},
+  {id:'contracts_5', cat:'gold', fam:'contracts', icon:'📜', desc:'Fulfil 5 contracts', req:5, type:'contracts'},
+  {id:'contracts_25', cat:'gold', fam:'contracts', icon:'📜', desc:'Fulfil 25 contracts', req:25, type:'contracts'},
+  {id:'contracts_100', cat:'gold', fam:'contracts', icon:'📜', desc:'Fulfil 100 contracts', req:100, type:'contracts'},
+  {id:'contracts_all', cat:'gold', fam:'contract_set', icon:'📜', name:'EVERY CONTRACT', desc:'Fulfil each kind of contract once', req:7, type:'contractSet'},
+  // ── Feats of skill: a run of your own only (not versus, Hunter Mode, the Daily or practice) ──
+  {id:'unscathed_1', cat:'skill', fam:'unscathed', icon:'🕊️', desc:'Escape without being struck once', req:1, type:'unscathed'},
+  {id:'unscathed_10', cat:'skill', fam:'unscathed', icon:'🕊️', desc:'Escape 10 times without being struck once', req:10, type:'unscathed'},
+  {id:'unscathed_50', cat:'skill', fam:'unscathed', icon:'🕊️', desc:'Escape 50 times without being struck once', req:50, type:'unscathed'},
+  {id:'unseen_1', cat:'skill', fam:'unseen', icon:'🌫️', desc:'Escape with no Minotaur ever hunting you', req:1, type:'unseen'},
+  {id:'unseen_5', cat:'skill', fam:'unseen', icon:'🌫️', desc:'Escape 5 times with no Minotaur ever hunting you', req:5, type:'unseen'},
+  {id:'unseen_25', cat:'skill', fam:'unseen', icon:'🌫️', desc:'Escape 25 times with no Minotaur ever hunting you', req:25, type:'unseen'},
+  {id:'pacifist_1', cat:'skill', fam:'pacifist', icon:'☮️', desc:'Escape without stunning a Minotaur', req:1, type:'pacifistRuns'},
+  {id:'pacifist_10', cat:'skill', fam:'pacifist', icon:'☮️', desc:'Escape 10 times without stunning a Minotaur', req:10, type:'pacifistRuns'},
+  {id:'pacifist_25', cat:'skill', fam:'pacifist', icon:'☮️', desc:'Escape 25 times without stunning a Minotaur', req:25, type:'pacifistRuns'},
+  {id:'flawless_1', cat:'skill', fam:'flawless', icon:'💎', desc:'Clear a trap room without one mistake', req:1, type:'trapFlawless'},
+  {id:'flawless_10', cat:'skill', fam:'flawless', icon:'💎', desc:'Clear 10 trap rooms without one mistake', req:10, type:'trapFlawless'},
+  {id:'flawless_25', cat:'skill', fam:'flawless', icon:'💎', desc:'Clear 25 trap rooms without one mistake', req:25, type:'trapFlawless'},
 ];
 // A ladder tier without a name of its own is called by its family and number: STUNS III.
 function achFam(id){ return ACH_FAMS.find(f=>f.id===id); }
@@ -6733,6 +6830,11 @@ function saveAchievements(){
 
 // What a type counts to now. Most are a counter; the sums and the sets are worked out from counters.
 const ACH_STUN_KINDS=['classic','bruiser','scout','blind','tactician'];
+const ACH_USE_KINDS=['knife','club','torch','bow','xbow'];           // a stun landed with one is a use (WEAPON MASTERY)
+const ACH_ARMS=['knife','club','torch','bow','xbow','mine','noisemaker']; // MASTER OF ARMS: the five above, a mine set, a noisemaker set
+const ACH_BLESSINGS=['speed','shield','shadow','blink'];              // EVERY BLESSING (the Aegis is not one of the four)
+// Is what is happening now the person's own doing in a game of their own? Versus and Hunter Mode count for their own families only.
+function achOwn(){ return !hunterMode&&!vsMode&&!tutorialMode&&isMe(); }
 function achValue(type){
   const n=k=>achCounters[k]||0;
   switch(type){
@@ -6741,6 +6843,9 @@ function achValue(type){
     case 'bestiary':      return ACH_STUN_KINDS.filter(v=>n('stun_'+v)>=1).length;
     case 'weaponEverSet': return ARSENAL_TYPES.filter(t=>n('weapon_'+t)>=1).length;
     case 'trapEverSet':   return TRAP_ACH_KINDS.filter(k=>n('trap_'+k)>=1).length;
+    case 'armsSet':       return ACH_ARMS.filter(t=>n('use_'+t)>=1).length;
+    case 'slayerSet':     return ACH_STUN_KINDS.filter(v=>n('slayer_'+v)>=1).length;
+    case 'contractSet':   return CONTRACTS.filter(c=>n('contract_'+c.id)>=1).length;
     case 'perkAny':       return PERM_PERKS.some(p=>n('perk_'+p.id)>=1)?1:0;
     case 'perkSet':       return PERM_PERKS.filter(p=>n('perk_'+p.id)>=1).length;
     case 'perksAllMaxed': return PERM_PERKS.every(p=>getPermStack(p.id)>=p.maxStacks)?1:n('perksAllMaxed');
@@ -6901,6 +7006,7 @@ function saveRunState(force){
       cgold:_runGoldEarned, cvault:_runEnteredVault, cstill:_runMaxStillMs, cnoise:_runCarriedNoisemaker,
       ctrap:[_runTrapClears,_runTrapLight,_runTrapClean], ctl:_runTrapLog,
       prs:pressuresSave(),
+      af:achRunSave(),
       sg:Math.round(_seeingMs),
       kit:_runKit,
     };
@@ -6994,6 +7100,7 @@ function restoreRun(){
     { const ct=data.ctrap||[0,0,0]; _runTrapClears=ct[0]||0; _runTrapLight=ct[1]||0; _runTrapClean=ct[2]||0; }
     _runTrapLog=Array.isArray(data.ctl)?data.ctl.slice(0,40):[];
     pressuresLoad(data.prs);
+    achRunLoad(data.af);
     _seeingMs=(typeof data.sg==='number'&&data.sg>0)?Math.min(SEEING_MS,data.sg):0;
     saveRunState();
     // Enemies — rebuild the saved roster
@@ -7980,6 +8087,9 @@ const ACH_CATS=[
   {id:'weapons',label:'WEAPONS'},
   {id:'perks', label:'PERKS'},
   {id:'traps', label:'TRAPS'},
+  {id:'powers',label:'POWERS'},
+  {id:'gold',  label:'GOLD'},
+  {id:'skill', label:'SKILL'},
   {id:'deep',  label:'THE DEEP'},
 ];
 
@@ -8005,6 +8115,9 @@ function achMembers(fam){
   if(fam==='collector') return ARSENAL_TYPES.map(t=>({name:WEAPONS[t].name, done:has('weapon_'+t)}));
   if(fam==='bestiary') return ACH_STUN_KINDS.map(v=>({name:VARIANTS[v].name, done:has('stun_'+v)}));
   if(fam==='upgrade_set') return PERM_PERKS.map(p=>({name:p.name, done:has('perk_'+p.id)}));
+  if(fam==='arms_master') return ACH_ARMS.map(t=>({name:WEAPONS[t].name+(WEAPONS[t].mine?' SET':' STUN'), done:has('use_'+t)}));
+  if(fam==='extinction') return ACH_STUN_KINDS.map(v=>({name:VARIANTS[v].name, done:has('slayer_'+v)}));
+  if(fam==='contract_set') return CONTRACTS.map(c=>({name:c.name, done:has('contract_'+c.id)}));
   if(fam==='graveRobber') return TRAP_ACH_KINDS.map(k=>({name:TRAP_KINDS[k].name+' \u00b7 '+ACH_RETIRED['trap_'+k], done:has('trap_'+k)}));
   return [];
 }
@@ -8029,7 +8142,10 @@ function achRow(f){
       lines=tiers.map((t,i)=>({name:_roman(i+1)+' \u00b7 '+(t.name===achTierName(t)?t.desc:t.name+': '+t.desc), done:!!achUnlocked[t.id]}));
     }
   }
-  return {got, total:tiers.length, done, sub, have:done?need:have, need, lines};
+  const shown=done?need:have, a0=next||tiers[tiers.length-1];
+  const clock=x=>Math.floor(x/60)+':'+String(x%60).padStart(2,'0'); // time under a powerup reads as minutes
+  const prog=(f.shape==='ladder'&&a0.fmt==='time')?clock(shown)+' / '+clock(need):shown+'/'+need;
+  return {got, total:tiers.length, done, sub, have:shown, need, lines, prog};
 }
 
 function renderAchievements(cat){
@@ -8058,7 +8174,7 @@ function renderAchievements(cat){
         <div class="ac-desc">${r.sub}</div>
         ${r.done
           ?`<div class="ac-check">\u2713</div><div class="ac-prog">COMPLETED</div>`
-          :`<div class="ac-prog">${r.have}/${r.need}</div>
+          :`<div class="ac-prog">${r.prog}</div>
            <div class="ac-bar"><div class="ac-bar-fill" style="width:${Math.round(r.have/r.need*100)}%"></div></div>`
         }
         ${open&&more?'<div class="ac-list">'+r.lines.map(l=>`<div class="ac-line${l.done?' done':''}">${l.done?'\u2713':'\u00b7'} ${l.name}</div>`).join('')+'</div>':''}
@@ -11341,6 +11457,7 @@ function trapRoomDone(room){
   try{
     achProgress('trap_'+room.kind); achProgress('trapClears');
     if(room.guard) achProgress('trapGuard');
+    if(trapRoomClean(room)&&achOwn()&&!dailyMode) achProgress('trapFlawless');
   }catch(e){}
 }
 // The Minotaur is not hurt by a room, it is slowed: an armed room costs extra to path through
@@ -13324,6 +13441,7 @@ function initGame(){
   _runWeaponsHeld=new Set();
   _runStillTime=0;
   _runWarden={mines:0,stuns:0,defuses:0};
+  _runHurt=false;_runHunted=false;_runWards=0;_runBlessings=new Set();_achPuMs={shadow:0,speed:0};
   // Merchant Contracts: dailies take none (they skip all progression, G15); otherwise
   // accepted contracts go live for this run, then the pending list is consumed.
   let _retryLeft=null;
@@ -13794,6 +13912,12 @@ function initGame(){
 function applyPowerup(type){
   const def=type==='aegis'?RARE_POWERUP:POWERUPS[type];
   if(hunterMode||!isMe()) return applyPowerupOther(type,def); // the prey, or another adventurer: the effect without this screen's toasts and bars
+  const _own=achOwn();
+  if(_own){
+    if(ACH_BLESSINGS.includes(type)){ _runBlessings.add(type); achSet('blessRunSet',_runBlessings.size); }
+    if(type==='shield'||type==='aegis') _runWards++;
+    if(type==='aegis') achProgress('aegisFound');
+  }
   switch(type){
     case 'speed':
       // Remove existing speed buff then add fresh one
@@ -13832,6 +13956,7 @@ function applyPowerup(type){
         fogX=P.rx;fogY=P.ry;
         for(const e of enemies) e.pathStale=true;
         playSound('blink_whoosh',0.85);
+        if(_own) achProgress('blinks');
         showToast('✨ BLINK — TELEPORTED',1200);
         shk=Math.max(shk,8);
       }
@@ -14970,6 +15095,7 @@ function movePlayer(dt){
         } else {
           const magnet=1+getPermStack('goldMagnet')*0.10;
           addGold(Math.round(it.amount*magnet));
+          if(achOwn()) achProgress('goldFound',Math.round(it.amount*magnet));
           showToast('💰 +'+it.amount+' GOLD',900);
         }
         pxPickup(); playSoundAt(dailyMode?'pickup':'coin_pickup',0.85,0,P.r,P.c);
@@ -15300,6 +15426,7 @@ function advFire(aimAng){
       if(placed==='ringing'){ showToast('A BELL IS ALREADY RINGING',1200); return; }
       if(placed==='hold'){ showToast('THE BELL IS NOT READY: '+Math.ceil(P._bellHold/1000)+' s',1200); return; }
       pxSet('noisemaker');
+      if(achOwn()) achProgress('use_noisemaker');
       removePlayerWeapon();
       showToast('🔔 NOISEMAKER PLACED: RINGING 5s',1600);
     } else if(w.isDynamite){
@@ -15316,6 +15443,7 @@ function advFire(aimAng){
       const placed={r:P.r,c:P.c,owner:'player',def:w,hidden:false};
       traps.push(placed);
       if(isMe()) _runWarden.mines++;
+      if(achOwn()) achProgress('use_mine');
       pxSet('mine');
       removePlayerWeapon();
       playSoundAt('mine_place',0.7,0,P.r,P.c);
@@ -15352,7 +15480,7 @@ function advFire(aimAng){
     if(dist<=Math.ceil(w.range)){
       pxAttack(Math.atan2(ne.r-P.r,ne.c-P.c)); // swing at the one he hits
       playSoundAt(weaponSwingSound(w),0.75,0.08,P.r,P.c);
-      if(isMe()) stunMinotaur(w.stunMs,'WEAPON: '+w.name); else stunEnemy(ne,w.stunMs,'WEAPON: '+w.name,P);
+      if(isMe()) stunMinotaur(w.stunMs,'WEAPON: '+w.name,w.type); else stunEnemy(ne,w.stunMs,'WEAPON: '+w.name,P);
       removePlayerWeapon();
     }
     else showToast('OUT OF RANGE ('+Math.ceil(w.range)+' tiles)',1000);
@@ -15518,11 +15646,12 @@ function nearestEnemy(){
 // The Minotaur Slayer: three landed charges on the SAME minotaur kill it
 // permanently. Each hit staggers (1.2s) so a solo three-hit is possible.
 // The slain beast drops a hoard of gold across its footprint.
-function applySlayerHit(E){
+function applySlayerHit(E,by){
   if(!E||!E.alive) return;
   E._slayerHits=(E._slayerHits||0)+1;
   if(E._slayerHits>=3){
     E.alive=false;
+    if(!by&&achOwn()){ achProgress('slayer'); achProgress('slayer_'+(E.variant||'classic')); }
     E.stunned=false;
     E._deathT=0; E.pxOver=null; // his death row plays from the start, then the body stays
     // Hoard: tier-scaled gold spread over the corpse tiles
@@ -15537,7 +15666,7 @@ function applySlayerHit(E){
     showToast('⚔️ '+name+' SLAIN — IT DROPS ITS HOARD',2200);
     shk=Math.max(shk,10);
   } else {
-    stunEnemy(E,1200,'SLAYER');
+    stunEnemy(E,1200,'SLAYER',by);
     showToast('⚔️ SLAYER MARK '+E._slayerHits+'/3',1300);
   }
 }
@@ -15556,12 +15685,13 @@ function loudNoise(r,c,range){
     E.lastKnownR=r;E.lastKnownC=c;E.cachedPath=[];E._wanderTarget=null;E._noiseAt=performance.now();
   }
 }
-function stunEnemy(E,ms,reason,by){
+function stunEnemy(E,ms,reason,by,wtype){
   if(!E||!E.alive) return; // guard FIRST — dead/null targets must not count (B8)
   const bot=!!by&&(hunterMode||by.bot||by!==ME); // struck by a bot or the prey of a hunt: none of my perks, feats or toasts
   // Achievement: stun by variant
   const vid=E.variant||'classic';
   if(!bot){ achProgress('stun_'+vid);
+  if(wtype&&ACH_USE_KINDS.includes(wtype)) achProgress('use_'+wtype); // the weapon that landed it
   _runWarden.stuns++; }
   // interrupting a defuse lets the mine survive — and restores the normal move cadence
   E._defuseTarget=null;
@@ -15581,9 +15711,9 @@ function stunEnemy(E,ms,reason,by){
 }
 
 // Compatibility shim — playerFire uses stunMinotaur(ms); stun the nearest enemy
-function stunMinotaur(ms,reason){
+function stunMinotaur(ms,reason,wtype){
   const ne=nearestEnemy();
-  if(ne) stunEnemy(ne,ms,reason);
+  if(ne) stunEnemy(ne,ms,reason,undefined,wtype);
 }
 
 function fireProjectile(sr,sc,tr,tc,owner,wDef,dmg=1){
@@ -15682,7 +15812,7 @@ function killPlayer(reason,dmg=1){
     if(P.hp>1){
       if(!P.hpFrac) P.hpFrac=0;
       P.hpFrac+=dmg;
-      if(P.hpFrac>=1){P.hp--;P.hpFrac-=1;}
+      { let _pt=false; if(P.hpFrac>=1){P.hp--;P.hpFrac-=1;_pt=true;} achBlow(_pt); }
       updateHealthHUD();
       shk=Math.max(shk,8);
       flashHit();
@@ -15696,6 +15826,7 @@ function killPlayer(reason,dmg=1){
   }
   if(P.hp>1){
     P.hp--;
+    achBlow(true);
     updateHealthHUD();
     shk=Math.max(shk,14);
     flashHit();
@@ -16099,6 +16230,12 @@ function showOverlay(type,reason=''){
     achProgress('runs',1);
     // Achievements: survival (movement time)
     achSet('moveTime',Math.floor(_runMoveTime));
+    // Feats of skill: this is a run of his own (the Daily, Ironman, the Siege and practice left above)
+    if(achOwn()){
+      if(!_runHurt) achProgress('unscathed');
+      if(!_runHunted) achProgress('unseen');
+      if(_runWarden.stuns===0) achProgress('pacifistRuns');
+    }
     // Submit to leaderboard
     submitLeaderboardEntry(score);
     // ── Merchant Contracts: pay GOLD for satisfied contracts (never score, so the
@@ -16110,6 +16247,7 @@ function showOverlay(type,reason=''){
       const ok=!!c.check();
       const pay=ok?(c.flat?c.flat:Math.round(_runGoldEarned*(c.mult-1))):0;
       if(pay>0) addGold(pay);
+      if(pay>0&&achOwn()){ achProgress('contracts'); achProgress('contract_'+c.id); } // one that paid
       _contractReport.push({icon:c.icon,name:c.name,ok,pay,why:ok?'':contractWhy(c)});
     }
     runContracts=[]; // consumed by this win
@@ -16692,6 +16830,7 @@ function update(dt){
     }
 
     minoSoftTick(E,dt);
+    if(!_runHunted&&E.alive&&!E._human&&phase==='PLAY'&&P&&P.alive&&minoHasHim(E)) _runHunted=true; // it has taken him as its quarry (UNSEEN)
     minoVoiceTick(E,dt); // snorts, growls, the notice growl and the roar
     // Per-enemy stun timer
     if(E.stunned){
@@ -16888,6 +17027,12 @@ function update(dt){
       dynamiteFuses.splice(i,1);
     }
   }
+  if(activePowerups.length&&achOwn()){ // time under Shadow and Haste, in whole seconds of play
+    for(const k of ['shadow','speed']) if(activePowerups.some(a=>a.type===k)){
+      _achPuMs[k]+=dt;
+      if(_achPuMs[k]>=1000){ const sec=Math.floor(_achPuMs[k]/1000); _achPuMs[k]-=sec*1000; achProgress(k==='shadow'?'shadowSec':'hasteSec',sec); }
+    }
+  }
   for(let i=activePowerups.length-1;i>=0;i--){
     activePowerups[i].timeLeft-=dt;
     if(activePowerups[i].timeLeft<=0){
@@ -16928,8 +17073,8 @@ function update(dt){
       // Player projectile — hits any of the 4 body tiles of the 2×2 footprint (projEnemyAt)
       const E=projEnemyAt(pr.x,pr.y);
       if(E){
-        if(pr.def.isSlayer) applySlayerHit(E);
-        else stunEnemy(E,pr.def.stunMs,'RANGED HIT',pr.by);
+        if(pr.def.isSlayer) applySlayerHit(E,pr.by);
+        else stunEnemy(E,pr.def.stunMs,'RANGED HIT',pr.by,pr.def.type);
         projectiles.splice(i,1);continue;
       }
     }
@@ -16958,6 +17103,7 @@ function update(dt){
       if(E.vDef&&E.vDef.soundHunter){
         if(E.soundR!==tr.r||E.soundC!==tr.c){
           E.soundR=tr.r;E.soundC=tr.c;
+          _runHunted=true; // the Blind One comes to his bell (UNSEEN)
           E.cachedPath=astar(E.r,E.c,tr.r,tr.c,null,false,2)||[];
         }
       }
@@ -18225,6 +18371,7 @@ function bellCall(E,bell){
   if(E.vDef&&E.vDef.soundHunter) return false; // the Blind One's own rule
   if(Math.hypot(E.r-bell.r,E.c-bell.c)>NOISE_HEAR||minoHasHim(E)||bellBusy(E)) return false;
   E._bell={r:bell.r,c:bell.c,left:(bell.noiseTimeLeft||0)+NOISE_STAND_MS,trap:bell}; E.cachedPath=[]; E._wanderTarget=null;
+  _runHunted=true; // it answered his bell (UNSEEN)
   return true;
 }
 // A called Minotaur's turn: walk to the bell while it rings, then stand
