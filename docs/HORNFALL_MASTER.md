@@ -4693,7 +4693,7 @@ This is done **before** the list goes to Google Play (chapter `PLAY_ACHIEVEMENTS
 - **A set.** One of each: every weapon picked up, every kind of Minotaur stunned. The row opens to a checklist of what is still missing.
 - **A feat.** One hard thing done once: every weapon carried in a single run, a Minotaur killed with the Slayer.
 
-#### The list (about 115; today 62)
+#### The list (about 130; today 62)
 
 | Family | Achievements | Numbers | New counting needed |
 | --- | --- | --- | --- |
@@ -4726,6 +4726,11 @@ This is done **before** the list goes to Google Play (chapter `PLAY_ACHIEVEMENTS
 | Hunter Mode | 3 + 3 + 1 | catch 1, 10, 50 prey; reach depth 3, 5, 10; catch with each of the 5 kinds | yes |
 | Versus | 3 + 2 + 2 + 2 | win 1, 10, 50; MVP 1, 10; free 10, 50 teammates; capture 10, 100 | no (the versus record) |
 | Daily | ladder of 3 | clear the Daily Gauntlet 1, 7, 30 times | yes |
+| Unscathed (skill) | ladder of 3 | escape 1, 10, 50 times without being struck once | yes: blows taken in a run |
+| Unseen (skill) | ladder of 3 | escape 1, 5, 25 times with no Minotaur ever giving chase to you | yes: whether one hunted you |
+| Pacifist (skill) | ladder of 3 | escape 1, 10, 25 times without stunning a Minotaur | no (the run already knows) |
+| Flawless rooms (skill) | ladder of 3 | clear 1, 10, 25 trap rooms without one mistake | no (the run already knows) |
+| Contracts | ladder of 3 and a set | fulfil 5, 25, 100 contracts; fulfil each of the 7 kinds once | yes: a count of what the win screen already works out |
 
 #### What happens to the nineteen easy ones
 - The seven "pick up a Knife" and the twelve "clear a Pitfall room" achievements are **retired**: no longer on the list, never sent to a store. Their ids are never used again and their counters stay, because Collector, Armed, Grave robber and the trap ladder are counted from them.
@@ -4752,15 +4757,23 @@ Counting that is new (uses by kind, powerups, the Slayer, gold, Hunter Mode, the
 - Points (1,000 in all on Play): 5 for a first tier, rising to 25 or 40 at the top of a long ladder.
 - Whether Play has a limit on how many achievements a game may have was not found; to be checked in the console before the list is made. If there is one, the last tiers of the longest ladders go first.
 
-#### What Alex decides before "go"
-1. Retire the nineteen, as above?
-2. The harder stun numbers (5, 25, 100 for each kind)?
-3. Any family to leave out, or numbers to change. The numbers are first guesses and are cheap to change until the list is published.
-4. Feats of skill (escape without being struck, 1, 10, 50; escape without being seen) are not on the list: each needs careful counting. Wanted?
+#### Decisions (Alex, 24 Dec 2026)
+1. The nineteen easy ones are retired as above: yes.
+2. The stun ladders by kind go to 5, 25, 100: yes.
+3. The families and numbers: "good so far". They stay first guesses until the list is published.
+4. Feats of skill: yes, "that could be interesting and difficult". They are the five skill rows in the list.
+
+#### The feats of skill, exactly
+- **Unscathed:** the escape counts when the adventurer lost no hit point and no Ward in the whole run: not to a Minotaur, a trap, a mine or a bomb. A blow a Ward took still breaks it.
+- **Unseen:** the escape counts when no Minotaur went into its hunt after you at any time in the run: not by sight, not by sound (the Blind One), not by a noisemaker of yours. A Minotaur that walks past without turning does not break it. The game has no such flag today; it is set where a Minotaur takes the person as its quarry, and tested on each kind.
+- **Pacifist** and **Flawless rooms** read what the contracts PACIFIST and UNTOUCHED already read (`_runWarden.stuns`, `_runTrapClean`), whether or not the contract was taken.
+- **Contracts** counts a contract that paid on the win screen.
+- All of them count in a run of one's own only (not versus, not Hunter Mode, not practice, not the Daily), on any tier. If Tier I makes Unseen too cheap in play, it is moved to Tier II and up before the list is published.
+- A run that was continued from a save counts as one run: the flags are saved with it.
 
 #### Slices
 - **A1 (Sonnet):** the shapes, the ladders and sets counted from what is already kept, the retired nineteen, the screen. No new counting.
-- **A2 (Fable):** the new counting in the run (uses by kind, mines and noisemakers set, powerups, the Slayer, gold).
+- **A2 (Fable):** the new counting in the run (uses by kind, mines and noisemakers set, powerups, the Slayer, gold, contracts) and the two skill flags (blows taken, hunted), saved with a run in progress.
 - **A3 (Sonnet):** Hunter Mode, versus and the Daily.
 - Then `PLAY_ACHIEVEMENTS_DESIGN` slice P1 makes the list for Google from the finished `ACH_DEFS`.
 
