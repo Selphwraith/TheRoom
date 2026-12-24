@@ -363,7 +363,7 @@ canvas{display:block}
   border-radius:6px;padding:12px 22px 12px 16px;
   min-width:280px;max-width:92vw;
   display:flex;align-items:center;gap:12px;
-  z-index:700;pointer-events:none;
+  z-index:1100;pointer-events:none;
   transition:bottom .45s cubic-bezier(.22,.68,0,1.2);
   box-shadow:0 0 32px rgba(201,168,76,.3);
 }
@@ -2717,6 +2717,10 @@ function showDailyResult(type,reason){
   const survived=Math.max(1,Math.round((performance.now()-_runStartTs)/1000));
   const won=type==='win';
   setDailyRecord(_dailyDate,{done:true,won:won,time:survived,stuns:_runWarden.stuns});
+  if(won){ // once a date, however many profiles clear it
+    const day=Number((_dailyDate||dailyDateStr()).replace(/-/g,''));
+    if(achCounters.dailyLast!==day){ achCounters.dailyLast=day; achProgress('dailyWins'); }
+  }
   _shareText='HORNFALL — DAILY '+_dailyDate+
     '\n'+(won?('🏛️ ESCAPED in '+survived+'s'):('💀 FALLEN — survived '+survived+'s'))+
     '\n⭐ '+_runWarden.stuns+' stuns · TIER III · one attempt';
@@ -3754,6 +3758,7 @@ function endHunter(win,reason){
   const cls=HUNTER_CLASSES.find(c=>c.id===savedCls)||HUNTER_CLASSES[0];
   if(win){
     submitHunterEntry(savedCumScore,{cls:savedCls,depth:savedDepth+1,time:survived},savedCls);
+    achProgress('huntCatch'); achProgress('huntCatch_'+savedCls);
     PreyShop.bank(); // the gold the prey gathered stays with it for the next depth
     _hmRestore(); // restore profile immediately; continue path re-snapshots in hunterNextRound
     const best=hunterBest(savedCls);
@@ -3817,6 +3822,7 @@ function hunterNextRound(){
   _hmSnap={score,tier,totalRuns,runs,gold,highScore}; // re-snapshot real profile for isolation
   hunterMode=true;
   hunterDepth++;
+  achSet('huntDepth',hunterDepth+1); // the depth he has reached, as the screens number it
   // Tier scales gradually with depth (1 → 2 at depth 3, → 3 at depth 5, etc.)
   // so wall color / difficulty ramps in organically rather than jumping to the
   // profile's real tier the moment the player clicks CONTINUE HUNT.
@@ -6329,6 +6335,7 @@ function vsFinal(){
     if(!VS.auto){ // this device's own record, once a match
       const mine=fin.stats&&fin.stats[Cmd.me], mvp=(fin.awards||[]).some(x=>x.id==='mvp'&&x.seats.indexOf(Cmd.me)>=0);
       F.book=vsBook(); F.was=vsRecOf()[F.book]; F.now=vsRecAdd(F.res,mine,mvp,F.book)[F.book];
+      checkAchievements();
       if(!VS.client){ const me=vsMe(); if(me&&!me.bot) me.streak=vsRecOf().people.streak; }
     }
     if(vsCalm()){ F.t0=-1e9; F.drawn=true; }
@@ -6688,6 +6695,15 @@ const ACH_FAMS=[
   {id:'unseen',        cat:'skill',    shape:'ladder', label:'UNSEEN',           icon:'🌫️'},
   {id:'pacifist',      cat:'skill',    shape:'ladder', label:'PACIFIST',         icon:'☮️'},
   {id:'flawless',      cat:'skill',    shape:'ladder', label:'FLAWLESS ROOMS',   icon:'💎'},
+  // slice A3: the other modes. They count for their own families only
+  {id:'hunt_catch',    cat:'modes',    shape:'ladder', label:'PREY CAUGHT',      icon:'🐾'},
+  {id:'hunt_depth',    cat:'modes',    shape:'ladder', label:'HUNT DEPTH',       icon:'🕳️'},
+  {id:'hunt_kinds',    cat:'modes',    shape:'set',    label:'EVERY HUNTER',     icon:'🎭'},
+  {id:'vs_wins',       cat:'modes',    shape:'ladder', label:'VERSUS WINS',      icon:'⚔️'},
+  {id:'vs_mvp',        cat:'modes',    shape:'ladder', label:'VERSUS MVP',       icon:'🏆'},
+  {id:'vs_free',       cat:'modes',    shape:'ladder', label:'LIBERATOR',        icon:'🔓'},
+  {id:'vs_cap',        cat:'modes',    shape:'ladder', label:'JAILER',           icon:'⛓️'},
+  {id:'daily',         cat:'modes',    shape:'ladder', label:'DAILY GAUNTLET',   icon:'📅'},
 ];
 const ACH_DEFS=[
   // ── Run milestones ──
@@ -6819,6 +6835,26 @@ const ACH_DEFS=[
   {id:'flawless_1', cat:'skill', fam:'flawless', icon:'💎', desc:'Clear a trap room without one mistake', req:1, type:'trapFlawless'},
   {id:'flawless_10', cat:'skill', fam:'flawless', icon:'💎', desc:'Clear 10 trap rooms without one mistake', req:10, type:'trapFlawless'},
   {id:'flawless_25', cat:'skill', fam:'flawless', icon:'💎', desc:'Clear 25 trap rooms without one mistake', req:25, type:'trapFlawless'},
+  // ── Slice A3: Hunter Mode, versus (read from the versus record) and the Daily ──
+  {id:'hunt_catch_1', cat:'modes', fam:'hunt_catch', icon:'🐾', desc:'Catch the prey in Hunter Mode', req:1, type:'huntCatch'},
+  {id:'hunt_catch_10', cat:'modes', fam:'hunt_catch', icon:'🐾', desc:'Catch the prey 10 times', req:10, type:'huntCatch'},
+  {id:'hunt_catch_50', cat:'modes', fam:'hunt_catch', icon:'🐾', desc:'Catch the prey 50 times', req:50, type:'huntCatch'},
+  {id:'hunt_depth_3', cat:'modes', fam:'hunt_depth', icon:'🕳️', desc:'Reach depth 3 in Hunter Mode', req:3, type:'huntDepth'},
+  {id:'hunt_depth_5', cat:'modes', fam:'hunt_depth', icon:'🕳️', desc:'Reach depth 5 in Hunter Mode', req:5, type:'huntDepth'},
+  {id:'hunt_depth_10', cat:'modes', fam:'hunt_depth', icon:'🕳️', desc:'Reach depth 10 in Hunter Mode', req:10, type:'huntDepth'},
+  {id:'hunt_kinds', cat:'modes', fam:'hunt_kinds', icon:'🎭', name:'EVERY HUNTER', desc:'Catch the prey as each of the five Minotaurs', req:5, type:'huntSet'},
+  {id:'vs_win_1', cat:'modes', fam:'vs_wins', icon:'⚔️', desc:'Win a versus match', req:1, type:'vsWins'},
+  {id:'vs_win_10', cat:'modes', fam:'vs_wins', icon:'⚔️', desc:'Win 10 versus matches', req:10, type:'vsWins'},
+  {id:'vs_win_50', cat:'modes', fam:'vs_wins', icon:'⚔️', desc:'Win 50 versus matches', req:50, type:'vsWins'},
+  {id:'vs_mvp_1', cat:'modes', fam:'vs_mvp', icon:'🏆', desc:'Be the MVP of a versus match', req:1, type:'vsMvp'},
+  {id:'vs_mvp_10', cat:'modes', fam:'vs_mvp', icon:'🏆', desc:'Be the MVP of 10 versus matches', req:10, type:'vsMvp'},
+  {id:'vs_free_10', cat:'modes', fam:'vs_free', icon:'🔓', desc:'Free 10 teammates in versus', req:10, type:'vsFree'},
+  {id:'vs_free_50', cat:'modes', fam:'vs_free', icon:'🔓', desc:'Free 50 teammates in versus', req:50, type:'vsFree'},
+  {id:'vs_cap_10', cat:'modes', fam:'vs_cap', icon:'⛓️', desc:'Capture 10 adventurers in versus', req:10, type:'vsCap'},
+  {id:'vs_cap_100', cat:'modes', fam:'vs_cap', icon:'⛓️', desc:'Capture 100 adventurers in versus', req:100, type:'vsCap'},
+  {id:'daily_1', cat:'modes', fam:'daily', icon:'📅', desc:'Clear the Daily Gauntlet', req:1, type:'dailyWins'},
+  {id:'daily_7', cat:'modes', fam:'daily', icon:'📅', desc:'Clear the Daily Gauntlet 7 times', req:7, type:'dailyWins'},
+  {id:'daily_30', cat:'modes', fam:'daily', icon:'📅', desc:'Clear the Daily Gauntlet 30 times', req:30, type:'dailyWins'},
 ];
 // A ladder tier without a name of its own is called by its family and number: STUNS III.
 function achFam(id){ return ACH_FAMS.find(f=>f.id===id); }
@@ -6867,12 +6903,19 @@ function saveAchievements(){
 const ACH_STUN_KINDS=['classic','bruiser','scout','blind','tactician'];
 const ACH_USE_KINDS=['knife','club','torch','bow','xbow'];           // a stun landed with one is a use (WEAPON MASTERY)
 const ACH_ARMS=['knife','club','torch','bow','xbow','mine','noisemaker']; // MASTER OF ARMS: the five above, a mine set, a noisemaker set
+// The versus record is kept by profile; the achievements are for everyone on the device, so it is added up.
+function achVsSum(key){ return Object.values(vsRecAll().by).reduce((t,r)=>t+((r.people&&r.people[key])|0)+((r.bots&&r.bots[key])|0),0); }
 const ACH_BLESSINGS=['speed','shield','shadow','blink'];              // EVERY BLESSING (the Aegis is not one of the four)
 // Is what is happening now the person's own doing in a game of their own? Versus and Hunter Mode count for their own families only.
 function achOwn(){ return !hunterMode&&!vsMode&&!tutorialMode&&isMe(); }
 function achValue(type){
   const n=k=>achCounters[k]||0;
   switch(type){
+    case 'huntSet':       return ACH_STUN_KINDS.filter(v=>n('huntCatch_'+v)>=1).length;
+    case 'vsWins':        return achVsSum('w');
+    case 'vsMvp':         return achVsSum('mvp');
+    case 'vsFree':        return achVsSum('free');
+    case 'vsCap':         return achVsSum('cap');
     case 'armed':         return Object.keys(achCounters).filter(k=>k.startsWith('weapon_')).reduce((t,k)=>t+n(k),0);
     case 'stunAll':       return ACH_STUN_KINDS.reduce((t,v)=>t+n('stun_'+v),0);
     case 'bestiary':      return ACH_STUN_KINDS.filter(v=>n('stun_'+v)>=1).length;
@@ -8148,6 +8191,7 @@ const ACH_CATS=[
   {id:'gold',  label:'GOLD'},
   {id:'skill', label:'SKILL'},
   {id:'deep',  label:'THE DEEP'},
+  {id:'modes', label:'MODES'},
 ];
 
 function openAchievements(onClose){
@@ -8175,6 +8219,7 @@ function achMembers(fam){
   if(fam==='arms_master') return ACH_ARMS.map(t=>({name:WEAPONS[t].name+(WEAPONS[t].mine?' SET':' STUN'), done:has('use_'+t)}));
   if(fam==='extinction') return ACH_STUN_KINDS.map(v=>({name:VARIANTS[v].name, done:has('slayer_'+v)}));
   if(fam==='contract_set') return CONTRACTS.map(c=>({name:c.name, done:has('contract_'+c.id)}));
+  if(fam==='hunt_kinds') return ACH_STUN_KINDS.map(v=>({name:VARIANTS[v].name, done:has('huntCatch_'+v)}));
   if(fam==='graveRobber') return TRAP_ACH_KINDS.map(k=>({name:TRAP_KINDS[k].name+' \u00b7 '+ACH_RETIRED['trap_'+k], done:has('trap_'+k)}));
   return [];
 }

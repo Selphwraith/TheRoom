@@ -596,6 +596,8 @@ round-robin, map-wide smash falloff, ✅ B11 fixed (file renamed; every referenc
 
 ✅ 2026-12-24: level ups every 2 escapes, the doubled upgrades and Quartermaster, old saves converted once, the KEPT box, swipe-proof stash buttons (chapter LEVEL_UP_DESIGN). Not played on a phone.
 
+✅ 2026-12-24: achievements slice A3 (Hunter Mode, versus, Daily) and the banner on top of the overlay. Not played on a phone.
+
 ### DIFFICULTY
 
 *HORNFALL: difficulty*
@@ -4777,7 +4779,7 @@ Where the phone says TAP, a PC says CLICK (contracts, stash, pack, level up, the
 
 ### ACHIEVEMENTS_REWORK_DESIGN
 
-*Achievements that mean more: ladders and sets in place of one-off pickups (design 24 Dec 2026; slices A1 and A2 built the same day)*
+*Achievements that mean more: ladders and sets in place of one-off pickups (design 24 Dec 2026; slices A1 to A3 built the same day)*
 
 #### What it is and why
 Alex, 24 Dec 2026: "Can we make the achievements more difficult to get to? Or mean more? Some are simple like equip this or that weapon." Today there are 62 (`ACH_DEFS`). Nineteen of them are given for doing a thing once that every player does in the first hour: seven for picking up each weapon, twelve for clearing each kind of trap room. Two upgrades (Gold Magnet, Endurance) have none, and nothing counts the Slayer, the powerups, gold, Hunter Mode, versus or the Daily.
@@ -4904,8 +4906,16 @@ Every id unique and none of the retired ids used; each ladder's tiers rise; a sa
 - The names of the five masteries (BLADE DANCER, SKULL CRACKER, FLAME BEARER, MARKSMAN, BOLT MASTER) are placeholders and Alex's to rename; the ids never change.
 - Test: `tests/achievements_counting.test.js`. Checked in a real browser at phone size; not played on a phone.
 
+#### As built: slice A3 (24 Dec 2026)
+19 more (132 in all), 8 families, on a new MODES tab.
+- **Hunter Mode.** `huntCatch` and `huntCatch_<kind>` on a catch; `huntDepth` is the depth he has reached as the screens number it, set when a deeper round starts. EVERY HUNTER is the five kinds (`huntSet`).
+- **Versus.** `vsWins`, `vsMvp`, `vsFree`, `vsCap` are read from the versus record, added over every profile and both books (with people and with bots), so a tester's past matches count at the first start. Swept when a match ends.
+- **Daily.** `dailyWins`, counted once a date however many profiles clear it.
+- Fixed with it: the achievement banner sat under the full screen overlay (z-index 700 under 999), so one earned on a win screen, a result screen or at startup could not be seen. It is now on top.
+- Test: `tests/achievements_modes.test.js`.
+
 #### Not built or open
-- Slice A3: Hunter Mode, versus and the Daily.
+- Wins against bots count for VERSUS WINS, as they are in the record. Whether they should is Alex's call before the list is published.
 - Whether UNSEEN is too easy on Tier I is for play to tell (then it is limited to Tier II and up before the list is published).
 
 
@@ -5774,6 +5784,9 @@ The machinery for dungeon trap rooms is in (`registerTrapKind`, `stampTrapRooms`
 
 #### Level ups, Quartermaster and the KEPT box (24 Dec 2026)
 - A level up every 2 escapes; most upgrades have twice the stacks in smaller steps, and a new one, Quartermaster, lets 3 or 4 stash weapons be brought. Stash items can be KEPT so they are not sold. Chapter `LEVEL_UP_DESIGN`.
+
+#### Achievements for Hunter Mode, versus and the Daily (24 Dec 2026)
+- 19 more on a MODES tab (132 in all). The achievement banner now shows over result screens. Chapter `ACHIEVEMENTS_REWORK_DESIGN`, slice A3.
 
 ### GAME_MODES
 
