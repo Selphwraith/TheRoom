@@ -6843,15 +6843,15 @@ const ACH_DEFS=[
   {id:'hunt_depth_5', cat:'modes', fam:'hunt_depth', icon:'🕳️', desc:'Reach depth 5 in Hunter Mode', req:5, type:'huntDepth'},
   {id:'hunt_depth_10', cat:'modes', fam:'hunt_depth', icon:'🕳️', desc:'Reach depth 10 in Hunter Mode', req:10, type:'huntDepth'},
   {id:'hunt_kinds', cat:'modes', fam:'hunt_kinds', icon:'🎭', name:'EVERY HUNTER', desc:'Catch the prey as each of the five Minotaurs', req:5, type:'huntSet'},
-  {id:'vs_win_1', cat:'modes', fam:'vs_wins', icon:'⚔️', desc:'Win a versus match', req:1, type:'vsWins'},
-  {id:'vs_win_10', cat:'modes', fam:'vs_wins', icon:'⚔️', desc:'Win 10 versus matches', req:10, type:'vsWins'},
-  {id:'vs_win_50', cat:'modes', fam:'vs_wins', icon:'⚔️', desc:'Win 50 versus matches', req:50, type:'vsWins'},
-  {id:'vs_mvp_1', cat:'modes', fam:'vs_mvp', icon:'🏆', desc:'Be the MVP of a versus match', req:1, type:'vsMvp'},
-  {id:'vs_mvp_10', cat:'modes', fam:'vs_mvp', icon:'🏆', desc:'Be the MVP of 10 versus matches', req:10, type:'vsMvp'},
-  {id:'vs_free_10', cat:'modes', fam:'vs_free', icon:'🔓', desc:'Free 10 teammates in versus', req:10, type:'vsFree'},
-  {id:'vs_free_50', cat:'modes', fam:'vs_free', icon:'🔓', desc:'Free 50 teammates in versus', req:50, type:'vsFree'},
-  {id:'vs_cap_10', cat:'modes', fam:'vs_cap', icon:'⛓️', desc:'Capture 10 adventurers in versus', req:10, type:'vsCap'},
-  {id:'vs_cap_100', cat:'modes', fam:'vs_cap', icon:'⛓️', desc:'Capture 100 adventurers in versus', req:100, type:'vsCap'},
+  {id:'vs_win_1', cat:'modes', fam:'vs_wins', icon:'⚔️', desc:'Win a versus match against people', req:1, type:'vsWins'},
+  {id:'vs_win_10', cat:'modes', fam:'vs_wins', icon:'⚔️', desc:'Win 10 versus matches against people', req:10, type:'vsWins'},
+  {id:'vs_win_50', cat:'modes', fam:'vs_wins', icon:'⚔️', desc:'Win 50 versus matches against people', req:50, type:'vsWins'},
+  {id:'vs_mvp_1', cat:'modes', fam:'vs_mvp', icon:'🏆', desc:'Be the MVP of a match against people', req:1, type:'vsMvp'},
+  {id:'vs_mvp_10', cat:'modes', fam:'vs_mvp', icon:'🏆', desc:'Be the MVP of 10 matches against people', req:10, type:'vsMvp'},
+  {id:'vs_free_10', cat:'modes', fam:'vs_free', icon:'🔓', desc:'Free 10 teammates in matches against people', req:10, type:'vsFree'},
+  {id:'vs_free_50', cat:'modes', fam:'vs_free', icon:'🔓', desc:'Free 50 teammates in matches against people', req:50, type:'vsFree'},
+  {id:'vs_cap_10', cat:'modes', fam:'vs_cap', icon:'⛓️', desc:'Capture 10 adventurers in matches against people', req:10, type:'vsCap'},
+  {id:'vs_cap_100', cat:'modes', fam:'vs_cap', icon:'⛓️', desc:'Capture 100 adventurers in matches against people', req:100, type:'vsCap'},
   {id:'daily_1', cat:'modes', fam:'daily', icon:'📅', desc:'Clear the Daily Gauntlet', req:1, type:'dailyWins'},
   {id:'daily_7', cat:'modes', fam:'daily', icon:'📅', desc:'Clear the Daily Gauntlet 7 times', req:7, type:'dailyWins'},
   {id:'daily_30', cat:'modes', fam:'daily', icon:'📅', desc:'Clear the Daily Gauntlet 30 times', req:30, type:'dailyWins'},
@@ -6903,8 +6903,8 @@ function saveAchievements(){
 const ACH_STUN_KINDS=['classic','bruiser','scout','blind','tactician'];
 const ACH_USE_KINDS=['knife','club','torch','bow','xbow'];           // a stun landed with one is a use (WEAPON MASTERY)
 const ACH_ARMS=['knife','club','torch','bow','xbow','mine','noisemaker']; // MASTER OF ARMS: the five above, a mine set, a noisemaker set
-// The versus record is kept by profile; the achievements are for everyone on the device, so it is added up.
-function achVsSum(key){ return Object.values(vsRecAll().by).reduce((t,r)=>t+((r.people&&r.people[key])|0)+((r.bots&&r.bots[key])|0),0); }
+// Versus achievements are for matches against people (bot matches get nothing here). The record is kept by profile; the achievements are for everyone on the device, so it is added up.
+function achVsSum(key){ return Object.values(vsRecAll().by).reduce((t,r)=>t+((r.people&&r.people[key])|0),0); }
 const ACH_BLESSINGS=['speed','shield','shadow','blink'];              // EVERY BLESSING (the Aegis is not one of the four)
 // Is what is happening now the person's own doing in a game of their own? Versus and Hunter Mode count for their own families only.
 function achOwn(){ return !hunterMode&&!vsMode&&!tutorialMode&&isMe(); }

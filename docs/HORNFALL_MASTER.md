@@ -4909,13 +4909,13 @@ Every id unique and none of the retired ids used; each ladder's tiers rise; a sa
 #### As built: slice A3 (24 Dec 2026)
 19 more (132 in all), 8 families, on a new MODES tab.
 - **Hunter Mode.** `huntCatch` and `huntCatch_<kind>` on a catch; `huntDepth` is the depth he has reached as the screens number it, set when a deeper round starts. EVERY HUNTER is the five kinds (`huntSet`).
-- **Versus.** `vsWins`, `vsMvp`, `vsFree`, `vsCap` are read from the versus record, added over every profile and both books (with people and with bots), so a tester's past matches count at the first start. Swept when a match ends.
+- **Versus.** `vsWins`, `vsMvp`, `vsFree`, `vsCap` are read from the versus record, added over every profile, **matches against people only** (Alex, 24 Dec 2026: "People only"), so a tester's past matches with people count at the first start. Swept when a match ends.
 - **Daily.** `dailyWins`, counted once a date however many profiles clear it.
 - Fixed with it: the achievement banner sat under the full screen overlay (z-index 700 under 999), so one earned on a win screen, a result screen or at startup could not be seen. It is now on top.
 - Test: `tests/achievements_modes.test.js`.
 
 #### Not built or open
-- Wins against bots count for VERSUS WINS, as they are in the record. Whether they should is Alex's call before the list is published.
+- Rewards of their own for versus against bots (Alex, 24 Dec 2026: "Bot versus can have its own reward system"): not designed yet.
 - Whether UNSEEN is too easy on Tier I is for play to tell (then it is limited to Tier II and up before the list is published).
 
 
