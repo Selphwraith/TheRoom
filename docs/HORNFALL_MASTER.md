@@ -14,6 +14,7 @@ The whole design, in one file. Every system has one chapter. To work on a system
   - [SYSTEMS_CHECKLIST](#systems_checklist)
   - [DIFFICULTY](#difficulty)
   - [GOLD](#gold)
+  - [LEVEL_UP_DESIGN](#level_up_design)
   - [AIMING](#aiming)
   - [LINE_OF_SIGHT](#line_of_sight)
   - [UI_SCALE](#ui_scale)
@@ -648,6 +649,73 @@ Gold is the shop currency. It is kept small on purpose so every purchase is a ch
   - The retry fee (50 a tier) is unchanged: it stays under a third of the fee plus a map.
 - **Not changed:** shop prices, sell values, the Gold Magnet perk, points for escaping (`SCORE_WIN`; the Hunter unlock ladder and leaderboard run on points).
 - Tests: `tests/escape_pay.test.js` (fee, piles, modes, Sprinter), `tests/core_unit.test.js` (the amount steps, in the Daily), `tests/contracts_test.js` (payouts now include the fee), `tests/tier_gold.test.js`.
+
+### LEVEL_UP_DESIGN
+
+*Level up more often, in smaller steps; bring more from the stash; a KEPT box (design, 24 Dec 2026: no code until Alex says go)*
+
+#### What it is and why
+Alex, 24 Dec 2026: "Level up more often. Like sooner than it is now. We have a lot of level up abilities... Maybe make some of them less effective but you have more you can take." And: "Ability to equip more weapons from stash (perhaps a level up ability)", and "a saved stash box where items we specifically save can be put aside so we dont accidentally sell them."
+
+Today a level up comes every 3 escapes, there are 24 stacks over 8 upgrades (all taken at 72 escapes), and 2 weapons come from the stash into a run.
+
+This is done before the achievements go to Google Play, because eight of them are "max out this upgrade" and a published achievement's number cannot be changed.
+
+#### The pace
+A level up every **2** escapes (Alex). The first is after the second escape.
+
+#### The upgrades
+Most have twice the stacks, each worth three quarters of today's, so one pick is a smaller step and a maxed one is half as strong again. Alex: a stronger maxed player is fine, "considering minotaurs get ridiculous eventually".
+
+| Upgrade | Today | New | Maxed today | Maxed new |
+| --- | --- | --- | --- | --- |
+| Swiftness | 3 of +8% speed | 6 of +5% | +24% | +30% (held back: speed decides whether a Minotaur can catch him) |
+| Clarity | 3 of half a tile | 6 of 3/8 of a tile | 1.5 tiles | 2.25 tiles |
+| Vitality | 4 of half a hit point | the same | +2 | +2 (doubling it would be +4 hit points) |
+| Breaker | 3 of +10% stun time | 6 of +7.5% | +30% | +45% |
+| Precision | 2 of +15% range | 4 of +11% | +30% | +44% |
+| Nimble Fingers | 3 of 15% quicker | 6 of 11% | 45% quicker | 66% quicker (the floor of 70% stays) |
+| Gold Magnet | 3 of +10% gold | 6 of +7.5% | +30% | +45% |
+| Endurance | 3 of 1 second | 6 of 0.75 s | 3 s | 4.5 s |
+| **Quartermaster** (new) | | 2 of 1 more weapon from the stash | 2 weapons | 4 weapons |
+
+46 stacks in all: everything is taken at 92 escapes (today 72).
+
+- **Quartermaster** (id `quartermaster`; the name is a placeholder and Alex's to rename). The stash screen says BRING UP TO 2, 3 or 4. The hotbar holds 5, so four brought and one found still fit. Not in the Daily, like every upgrade.
+- The level up screen shows each upgrade's step in its new size ("+5% move speed").
+
+#### A save from before
+The game is not out, so only test saves are touched. On the first start after the build, the stacks of the seven doubled upgrades are doubled once (a profile is marked so it is never done twice). A tester who had Swiftness maxed still has it maxed. Vitality is left as it is.
+
+#### The achievements
+- The eight "max out" achievements keep their ids; the number each needs is read from the upgrade itself, so the two can never disagree.
+- One new one for Quartermaster (113 in all). WELL ROUNDED becomes one of each of the 9; ASCENDED is all 9 maxed.
+- One already unlocked stays unlocked.
+
+#### The KEPT box
+- Each stash item gets a small **KEEP** button beside SELL. A kept item moves to a KEPT row above the others and has no SELL button, so it cannot be sold by a slip of the thumb. **UNKEEP** puts it back.
+- A kept item is still tapped to bring it into a run, and still counts toward the 10 the stash holds.
+- Saved on the item (`k:1`), so it stays kept after a restart and in a backup.
+
+#### Slices
+- **L1 (Sonnet):** the pace, the new numbers, Quartermaster, the old save doubled, the achievements.
+- **L2 (Sonnet):** the KEPT box.
+
+#### Tests
+A level up is offered after escapes 2, 4, 6 and not 1, 3; each upgrade's maxed effect is the number in the table; an old profile is doubled once and not twice; Quartermaster lets 3 and 4 be picked and no more, and a retry brings them back; the achievements read the new numbers; a kept item has no SELL, survives a restart, and can be brought.
+
+#### Rules to remember
+- An upgrade's id is never renamed: saves and achievements use it.
+- A new upgrade gets its "max out" achievement in the same build.
+
+#### Decisions
+Alex, 24 Dec 2026: 1. every 2 escapes. 2. a stronger maxed player is fine, Swiftness held to 30%. 3. the stash upgrade at 1 more weapon a stack, 2 stacks, is fine.
+
+#### Not built or open
+- Nothing is built.
+- A bigger hotbar (Alex: "would be nice too eventually"). Not in these slices: the hotbar's five slots are tied to the keys 1 to 5, the pad's shoulder buttons and the phone layout, so it is its own design.
+- Whether the Minotaurs need to be looked at again once players are maxed at the new strength is for play to tell.
+
 
 ### AIMING
 
