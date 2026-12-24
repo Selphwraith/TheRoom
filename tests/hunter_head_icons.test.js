@@ -31,5 +31,6 @@ test('head icons: Hunter button, stun achievements and how-to spans use head pic
   assert(g.eval('hunterBtnHTML()').includes('head_minotaur.png'), 'button has the head');
   assert(!g.eval('hunterBtnHTML()').replace(/alt="[^"]*"/g,'').includes('🐂'), 'no emoji besides the alt text');
   assert(/fillHowToHeads/.test(src));
-  assert(/a\.cat==='stun'&&HEAD_FILES/.test(src), 'stun achievements pick the head');
+  g.eval('openAchievements()');
+  assert(g.eval(`document.getElementById('achGrid').innerHTML`).includes('head_bruiser.png'), 'stun achievements pick the head');
 });

@@ -55,7 +55,7 @@ test('COLLECTOR composite: all 7 canonical weapon types ever picked', () => {
 test('ASCENDED composite: maxing every perm perk', () => {
   const g = createGame({ seed: 86 });
   g.eval(`PERM_PERKS.forEach(p=>{permPerks[p.id]=p.maxStacks;})`);
-  g.eval('checkCompositeAchievements()');
+  g.eval('checkAchievements()');
   assert(g.eval(`!!achUnlocked['perk_all_max']`));
 });
 
@@ -64,7 +64,7 @@ test('popup queue: unlock shows toast popup, auto-hides after ~3.7s', () => {
   for (let i = 0; i < 5; i++) g.eval(`achProgress('stun_classic')`);
   const popup = g.document.getElementById('achPopup');
   assert(popup.classList.contains('show'), 'popup not shown on unlock');
-  g.clock.advance(4000);
+  g.clock.advance(8000); // STUNS II and MINOTAUR STUNS I, one after the other
   assert(!popup.classList.contains('show'), 'popup never hid');
 });
 
@@ -103,4 +103,56 @@ test('progress UI data: counters/req render math stays in [0,100]%', () => {
     return Math.round(Math.min((achCounters[a.type]||0)/a.req,1)*100);
   })()`);
   assertEq(pct, 100);
+});
+
+test('list: ids unique, no retired id used, every ladder rises, every entry has a family', () => {
+  const g = createGame({ seed: 90 });
+  const d = JSON.parse(g.eval('JSON.stringify(ACH_DEFS)'));
+  assertEq(new Set(d.map(a => a.id)).size, d.length);
+  const gone = JSON.parse(g.eval('JSON.stringify(Object.keys(ACH_RETIRED))'));
+  assertEq(gone.length, 19);
+  for (const a of d) { assert(!gone.includes(a.id), a.id); assert(g.eval(`!!achFam('${a.fam}')`), a.id); assert(a.name, a.id); }
+  for (const f of JSON.parse(g.eval('JSON.stringify(ACH_FAMS)'))) {
+    const t = d.filter(a => a.fam === f.id);
+    assert(t.length, f.id + ' is empty');
+    if (f.shape === 'ladder') for (let i = 1; i < t.length; i++) assert(t[i].req > t[i - 1].req, f.id);
+  }
+});
+
+test('a save from before gets what it has earned once, in one line', () => {
+  const storage = makeStorage();
+  storage.setItem('labyrinth_achievements', JSON.stringify({
+    counters: { stun_classic: 30, stun_scout: 2, weapon_knife: 20, weapon_bow: 6, trapClears: 12, perk_swiftness: 1 },
+    unlocked: { weapon_knife: 5, stun_classic_5: 5 } }));
+  const g = createGame({ seed: 91, storage });
+  for (const id of ['stuns_1', 'stuns_10', 'stun_classic_15', 'armed_1', 'armed_25', 'trap_1', 'trap_10', 'upgrade_first'])
+    assert(g.eval(`!!achUnlocked['${id}']`), id);
+  assertEq(g.eval(`!!achUnlocked['stun_classic_30']`), false, 'needs 100 now');
+  assertEq(g.eval(`achUnlocked['stun_classic_5']`), 5, 'an old unlock is left as it was');
+  assertEq(g.document.getElementById('achName').textContent, 'ACHIEVEMENTS UPDATED');
+  assertEq(g.eval('_achQueue.length'), 0, 'one banner, not one each');
+  const again = createGame({ seed: 91, storage });
+  assert(!again.document.getElementById('achPopup').classList.contains('show'), 'said twice');
+});
+
+test('a count below the next tier is still saved', () => {
+  const storage = makeStorage();
+  const g = createGame({ seed: 92, storage });
+  g.eval(`achProgress('stun_bruiser'); achProgress('stun_bruiser');`);
+  assertEq(JSON.parse(storage.getItem('labyrinth_achievements')).counters.stun_bruiser, 2);
+});
+
+test('screen: a row per family, a ladder says its tier, a set lists what is missing', () => {
+  const g = createGame({ seed: 93 });
+  g.eval(`for(let i=0;i<10;i++) achProgress('stun_classic'); achProgress('weapon_knife');`);
+  g.eval('openAchievements()');
+  let html = g.eval(`document.getElementById('achGrid').innerHTML`);
+  assertEq((html.match(/data-fam=/g) || []).length, g.eval('ACH_FAMS.length'));
+  assert(html.includes('TIER II OF V'), 'tier');
+  g.eval(`achToggle('collector')`);
+  html = g.eval(`document.getElementById('achGrid').innerHTML`);
+  assert(/done">\u2713 KNIFE/.test(html), 'knife done'); assert(/ac-line">\u00b7 CLUB/.test(html), 'club missing');
+  g.eval(`achToggle('collector')`);
+  assert(!g.eval(`document.getElementById('achGrid').innerHTML`).includes('ac-list'), 'closes');
+  for (const f of JSON.parse(g.eval('JSON.stringify(ACH_FAMS.map(f=>f.id))'))) g.eval(`achToggle('${f}')`);
 });

@@ -589,6 +589,8 @@ round-robin, map-wide smash falloff, ✅ B11 fixed (file renamed; every referenc
 
 ✅ 2026-12-14: CREDITS screen (main menu and SETTINGS, INFO) and real Minotaur voice recordings (chapter CREDITS_ATTRIBUTIONS): every credit shows author, link, licence and changes; every voice file exists. Not listened to; the older sounds, music, art and fonts are not credited yet (listed in the credits doc to check before the stores).
 
+✅ 2026-12-24: achievements in ladders and sets (chapter ACHIEVEMENTS_REWORK_DESIGN, slice A1): every old id kept or retired, old saves caught up in one banner, counts saved as made. Not checked on a phone.
+
 ### DIFFICULTY
 
 *HORNFALL: difficulty*
@@ -4694,7 +4696,7 @@ Where the phone says TAP, a PC says CLICK (contracts, stash, pack, level up, the
 
 ### ACHIEVEMENTS_REWORK_DESIGN
 
-*Achievements that mean more: ladders and sets in place of one-off pickups (design, 24 Dec 2026: no code until Alex says go)*
+*Achievements that mean more: ladders and sets in place of one-off pickups (design 24 Dec 2026; slice A1 built the same day)*
 
 #### What it is and why
 Alex, 24 Dec 2026: "Can we make the achievements more difficult to get to? Or mean more? Some are simple like equip this or that weapon." Today there are 62 (`ACH_DEFS`). Nineteen of them are given for doing a thing once that every player does in the first hour: seven for picking up each weapon, twelve for clearing each kind of trap room. Two upgrades (Gold Magnet, Endurance) have none, and nothing counts the Slayer, the powerups, gold, Hunter Mode, versus or the Daily.
@@ -4797,8 +4799,17 @@ Every id unique and none of the retired ids used; each ladder's tiers rise; a sa
 - An id is never renamed and a retired id is never used again.
 - A new achievement is added to its family here before it is added to a store.
 
+#### As built: slice A1 (24 Dec 2026)
+- `ACH_FAMS` (20 rows, each with a shape: ladder, set, feat, group) and `ACH_DEFS` (62 entries, one for each achievement). The 19 easy ones are in `ACH_RETIRED` with their old names, which show in Grave robber's checklist.
+- `achValue(type)` works out the sums and sets (`armed`, `stunAll`, `bestiary`, `perkAny`, `perkSet`, the weapon and trap sets) from the counters already kept. `achSweep` marks what is met; `checkAchievements` shows a banner for each.
+- `achCatchUp` runs at the end of the page's load: a save from before gets what it has earned with one banner.
+- A ladder tier with no name of its own is called by its family and number (STUNS III). The banner of a ladder says the tier, with the tier's own name under it where it has one.
+- Screen: one row for each family, tap to open its tiers or checklist (`achToggle`, `achRow`).
+- Fixed with it: a count below the next tier was only written to storage when something unlocked, so it could be lost when the app closed. Every count is now saved as it is made.
+- Test: `tests/achievements.test.js`. Checked in a real browser at phone size; not on a phone.
+
 #### Not built or open
-Nothing is built.
+Slices A2 (new counting and the skill feats) and A3 (Hunter Mode, versus, the Daily).
 
 
 ### PLAY_ACHIEVEMENTS_DESIGN
@@ -5659,6 +5670,9 @@ The machinery for dungeon trap rooms is in (`registerTrapKind`, `stampTrapRooms`
 
 #### Richer mazes at higher tiers (18 Dec 2026)
 - Gold piles pay 25 percent more for each tier above the first (double at Tier V), better weapons turn up more often, and the vault holds a rare prize more often. Shop prices and sell values are the same. Chapter `GOLD`. Test: `tests/tier_gold.test.js`.
+
+#### Achievements in ladders and sets (24 Dec 2026)
+- The one-off pickup and trap room achievements are gone. Stuns, weapons picked up, trap rooms, vaults and upgrades are now ladders and sets, one row each on the screen, tap to see what is left. 62 today; chapter `ACHIEVEMENTS_REWORK_DESIGN`.
 
 ### GAME_MODES
 

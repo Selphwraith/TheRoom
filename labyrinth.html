@@ -382,7 +382,7 @@ canvas{display:block}
 .ach-tab{padding:5px 14px;background:transparent;border:1px solid rgba(255,255,255,.15);color:var(--dim);font-family:'Cinzel',serif;font-size:8px;letter-spacing:2px;cursor:pointer;border-radius:3px;transition:all .2s;}
 .ach-tab.active{border-color:var(--gold);color:var(--gold);background:rgba(201,168,76,.08);}
 .ach-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px;width:100%;max-width:700px;}
-.ach-card{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:5px;padding:10px;display:flex;flex-direction:column;gap:3px;position:relative;transition:border-color .2s;}
+.ach-card{font-family:inherit;color:inherit;text-align:left;cursor:pointer;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:5px;padding:10px;display:flex;flex-direction:column;gap:3px;position:relative;transition:border-color .2s;}
 .ach-card.unlocked{border-color:rgba(201,168,76,.45);background:rgba(201,168,76,.05);}
 .ach-card .ac-icon{font-size:24px;margin-bottom:2px;}
 .ach-card .ac-name{font-size:8px;letter-spacing:2px;font-weight:700;color:var(--fg);}
@@ -390,6 +390,11 @@ canvas{display:block}
 .ach-card .ac-prog{font-size:7px;letter-spacing:1px;color:rgba(201,168,76,.6);margin-top:3px;}
 .ach-card.locked .ac-icon{filter:grayscale(1);opacity:.35;}
 .ach-card.locked .ac-name{color:var(--dim);}
+.ach-card.open{grid-column:1/-1;}
+.ach-card .ac-more{color:var(--gold);}
+.ach-card .ac-list{margin-top:6px;border-top:1px solid rgba(255,255,255,.08);padding-top:6px;}
+.ach-card .ac-line{font-size:8px;letter-spacing:1px;color:var(--dim);line-height:1.9;}
+.ach-card .ac-line.done{color:var(--gold);}
 .ach-card .ac-check{position:absolute;top:6px;right:7px;font-size:10px;}
 .ach-card .ac-bar{height:3px;background:rgba(255,255,255,.08);border-radius:2px;margin-top:4px;overflow:hidden;}
 .ach-card .ac-bar-fill{height:100%;background:rgba(201,168,76,.5);border-radius:2px;transition:width .4s;}
@@ -6582,88 +6587,122 @@ function endEndless(reason){
 // ═══════════════════════════════════════
 // ACHIEVEMENTS  (global — persist across all profiles)
 // ═══════════════════════════════════════
+// Ladders, sets and feats (docs/HORNFALL_MASTER.md (ACHIEVEMENTS_REWORK_DESIGN)). One entry is one
+// achievement in a store. An id is never renamed, and a retired id (ACH_RETIRED) is never used again.
+// One row on the screen for each family. shape: 'ladder' (tiers of one count), 'set' (one of each),
+// 'feat' (one hard thing), 'group' (several of a kind shown together).
+const ACH_FAMS=[
+  {id:'runs',          cat:'runs',     shape:'ladder', label:'ESCAPES',          icon:'🏃'},
+  {id:'deep',          cat:'deep',     shape:'ladder', label:'THE DEEP',         icon:'🕯️'},
+  {id:'survival',      cat:'survival', shape:'ladder', label:'SURVIVAL',         icon:'⏱️'},
+  {id:'armed',         cat:'weapons',  shape:'ladder', label:'ARMED',            icon:'🗡️'},
+  {id:'collector',     cat:'weapons',  shape:'set',    label:'COLLECTOR',        icon:'🎒'},
+  {id:'arsenal',       cat:'weapons',  shape:'feat',   label:'ARSENAL',          icon:'🎒'},
+  {id:'stuns',         cat:'stun',     shape:'ladder', label:'STUNS',            icon:'💫'},
+  {id:'stun_classic',  cat:'stun',     shape:'ladder', label:'MINOTAUR STUNS',   icon:'🐂'},
+  {id:'stun_bruiser',  cat:'stun',     shape:'ladder', label:'BRUISER STUNS',    icon:'🦬'},
+  {id:'stun_scout',    cat:'stun',     shape:'ladder', label:'SCOUT STUNS',      icon:'🦅'},
+  {id:'stun_blind',    cat:'stun',     shape:'ladder', label:'BLIND ONE STUNS',  icon:'🙈'},
+  {id:'stun_tactician',cat:'stun',     shape:'ladder', label:'TACTICIAN STUNS',  icon:'💣'},
+  {id:'bestiary',      cat:'stun',     shape:'set',    label:'BESTIARY',         icon:'📖'},
+  {id:'upgrade_first', cat:'perks',    shape:'feat',   label:'FIRST UPGRADE',    icon:'⬆️'},
+  {id:'upgrade_set',   cat:'perks',    shape:'set',    label:'WELL ROUNDED',     icon:'🧰'},
+  {id:'maxed',         cat:'perks',    shape:'group',  label:'MASTERED UPGRADES',icon:'⚡'},
+  {id:'ascended',      cat:'perks',    shape:'feat',   label:'ASCENDED',         icon:'👑'},
+  {id:'trapRooms',     cat:'traps',    shape:'ladder', label:'TRAP ROOMS',       icon:'🧭'},
+  {id:'graveRobber',   cat:'traps',    shape:'set',    label:'GRAVE ROBBER',     icon:'💀'},
+  {id:'vaults',        cat:'traps',    shape:'ladder', label:'VAULTS',           icon:'⚰️'},
+];
 const ACH_DEFS=[
   // ── Run milestones ──
-  {id:'runs_5',   cat:'runs', icon:'🏃', name:'FIRST STEPS',       desc:'Complete 5 runs',                        req:5,  type:'runs'},
-  {id:'runs_10',  cat:'runs', icon:'🏃', name:'SEASONED',           desc:'Complete 10 runs',                       req:10, type:'runs'},
-  {id:'runs_20',  cat:'runs', icon:'🏅', name:'VETERAN',            desc:'Complete 20 runs',                       req:20, type:'runs'},
-  {id:'runs_30',  cat:'runs', icon:'🏅', name:'HARDENED',           desc:'Complete 30 runs',                       req:30, type:'runs'},
-  {id:'runs_50',  cat:'runs', icon:'🥇', name:'LEGEND OF THE MAZE', desc:'Complete 50 runs',                       req:50, type:'runs'},
-  {id:'runs_100', cat:'runs', icon:'👑', name:'ETERNAL RUNNER',     desc:'Complete 100 runs',                      req:100,type:'runs'},
+  {id:'runs_5',   cat:'runs', fam:'runs', icon:'🏃', name:'FIRST STEPS',       desc:'Complete 5 runs',                        req:5,  type:'runs'},
+  {id:'runs_10',  cat:'runs', fam:'runs', icon:'🏃', name:'SEASONED',           desc:'Complete 10 runs',                       req:10, type:'runs'},
+  {id:'runs_20',  cat:'runs', fam:'runs', icon:'🏅', name:'VETERAN',            desc:'Complete 20 runs',                       req:20, type:'runs'},
+  {id:'runs_30',  cat:'runs', fam:'runs', icon:'🏅', name:'HARDENED',           desc:'Complete 30 runs',                       req:30, type:'runs'},
+  {id:'runs_50',  cat:'runs', fam:'runs', icon:'🥇', name:'LEGEND OF THE MAZE', desc:'Complete 50 runs',                       req:50, type:'runs'},
+  {id:'runs_100', cat:'runs', fam:'runs', icon:'👑', name:'ETERNAL RUNNER',     desc:'Complete 100 runs',                      req:100,type:'runs'},
   // ── The Deep: escapes on one climb (the milestones, MILESTONES) ──
-  {id:'deep_25',  cat:'deep', icon:'🕯️', name:'DELVER',      desc:'Reach 25 escapes on one climb: the Deep begins', req:25, type:'deep'},
-  {id:'deep_50',  cat:'deep', icon:'🏅', name:'DEEPWALKER',  desc:'Reach 50 escapes on one climb',                 req:50, type:'deep'},
-  {id:'deep_75',  cat:'deep', icon:'🏅', name:'WALLREADER',  desc:'Reach 75 escapes on one climb',                 req:75, type:'deep'},
-  {id:'deep_100', cat:'deep', icon:'🥇', name:'MAZEBREAKER', desc:'Reach 100 escapes on one climb',                req:100,type:'deep'},
-  {id:'deep_150', cat:'deep', icon:'🥇', name:'UNCAUGHT',    desc:'Reach 150 escapes on one climb',                req:150,type:'deep'},
-  {id:'deep_200', cat:'deep', icon:'👑', name:'THREADLESS',  desc:'Reach 200 escapes on one climb',                req:200,type:'deep'},
-  {id:'deep_250', cat:'deep', icon:'👑', name:'MAZEBORN',    desc:'Reach 250 escapes on one climb',                req:250,type:'deep'},
-
-  // ── Stun kills — Classic ──
-  {id:'stun_classic_5',  cat:'stun', icon:'🐂', name:'BEAST TAMER',     desc:'Stun the Minotaur 5 times',              req:5,  type:'stun_classic'},
-  {id:'stun_classic_15', cat:'stun', icon:'🐂', name:'MINOTAUR HUNTER', desc:'Stun the Minotaur 15 times',             req:15, type:'stun_classic'},
-  {id:'stun_classic_30', cat:'stun', icon:'🐂', name:'BULL BREAKER',    desc:'Stun the Minotaur 30 times',             req:30, type:'stun_classic'},
-
-  // ── Stun kills — Bruiser ──
-  {id:'stun_bruiser_3',  cat:'stun', icon:'🦬', name:'WALL BUSTER',     desc:'Stun the Bruiser 3 times',               req:3,  type:'stun_bruiser'},
-  {id:'stun_bruiser_10', cat:'stun', icon:'🦬', name:'TITAN SLAPPER',   desc:'Stun the Bruiser 10 times',              req:10, type:'stun_bruiser'},
-  {id:'stun_bruiser_20', cat:'stun', icon:'🦬', name:'BRUISER BREAKER', desc:'Stun the Bruiser 20 times',              req:20, type:'stun_bruiser'},
-
-  // ── Stun kills — Scout ──
-  {id:'stun_scout_3',  cat:'stun', icon:'🦅', name:'QUICK SHOT',      desc:'Stun the Scout 3 times',                 req:3,  type:'stun_scout'},
-  {id:'stun_scout_10', cat:'stun', icon:'🦅', name:'EAGLE DOWN',      desc:'Stun the Scout 10 times',                req:10, type:'stun_scout'},
-  {id:'stun_scout_20', cat:'stun', icon:'🦅', name:'SHARPSHOOTER',    desc:'Stun the Scout 20 times',                req:20, type:'stun_scout'},
-
-  // ── Stun kills — Blind One ──
-  {id:'stun_blind_3',  cat:'stun', icon:'🙈', name:'SILENT STRIKE',   desc:'Stun the Blind One 3 times',             req:3,  type:'stun_blind'},
-  {id:'stun_blind_10', cat:'stun', icon:'🙈', name:'SOUND OF SILENCE',desc:'Stun the Blind One 10 times',            req:10, type:'stun_blind'},
-  {id:'stun_blind_20', cat:'stun', icon:'🙈', name:'GHOST HUNTER',    desc:'Stun the Blind One 20 times',            req:20, type:'stun_blind'},
-  {id:'stun_tactician_3',  cat:'stun', icon:'💣', name:'DEFUSER',        desc:'Stun the Tactician 3 times',             req:3,  type:'stun_tactician'},
-  {id:'stun_tactician_10', cat:'stun', icon:'💣', name:'BOMB SQUAD',     desc:'Stun the Tactician 10 times',            req:10, type:'stun_tactician'},
-  {id:'stun_tactician_20', cat:'stun', icon:'💣', name:'MINE SWEEPER',   desc:'Stun the Tactician 20 times',            req:20, type:'stun_tactician'},
+  {id:'deep_25',  cat:'deep', fam:'deep', icon:'🕯️', name:'DELVER',      desc:'Reach 25 escapes on one climb: the Deep begins', req:25, type:'deep'},
+  {id:'deep_50',  cat:'deep', fam:'deep', icon:'🏅', name:'DEEPWALKER',  desc:'Reach 50 escapes on one climb',                 req:50, type:'deep'},
+  {id:'deep_75',  cat:'deep', fam:'deep', icon:'🏅', name:'WALLREADER',  desc:'Reach 75 escapes on one climb',                 req:75, type:'deep'},
+  {id:'deep_100', cat:'deep', fam:'deep', icon:'🥇', name:'MAZEBREAKER', desc:'Reach 100 escapes on one climb',                req:100,type:'deep'},
+  {id:'deep_150', cat:'deep', fam:'deep', icon:'🥇', name:'UNCAUGHT',    desc:'Reach 150 escapes on one climb',                req:150,type:'deep'},
+  {id:'deep_200', cat:'deep', fam:'deep', icon:'👑', name:'THREADLESS',  desc:'Reach 200 escapes on one climb',                req:200,type:'deep'},
+  {id:'deep_250', cat:'deep', fam:'deep', icon:'👑', name:'MAZEBORN',    desc:'Reach 250 escapes on one climb',                req:250,type:'deep'},
 
   // ── Survival (movement-only time) ──
-  {id:'survive_60',  cat:'survival', icon:'⏱️', name:'RABBIT',         desc:'Survive 60s of movement in one run',    req:60,  type:'moveTime'},
-  {id:'survive_180', cat:'survival', icon:'⏱️', name:'ENDURANCE',      desc:'Survive 180s of movement in one run',   req:180, type:'moveTime'},
-  {id:'survive_300', cat:'survival', icon:'⏱️', name:'MARATHON',       desc:'Survive 5 min of movement in one run \u2014 idling doesn\u2019t count', req:300, type:'moveTime'},
-
-  // ── Weapon collector ──
-  {id:'weapon_knife', cat:'weapons', icon:'🗡️', name:'ARMED',          desc:'Pick up a Knife',                        req:1, type:'weapon_knife'},
-  {id:'weapon_club',  cat:'weapons', icon:'🪓', name:'CLUBBED',         desc:'Pick up a Club',                         req:1, type:'weapon_club'},
-  {id:'weapon_torch', cat:'weapons', icon:'🔦', name:'LIT UP',          desc:'Pick up a Torch',                        req:1, type:'weapon_torch'},
-  {id:'weapon_bow',   cat:'weapons', icon:'🏹', name:'ARCHER',          desc:'Pick up a Bow',                          req:1, type:'weapon_bow'},
-  {id:'weapon_xbow',  cat:'weapons', icon:'⚔️', name:'CROSSBOWMAN',     desc:'Pick up a Crossbow',                     req:1, type:'weapon_xbow'},
-  {id:'weapon_mine',  cat:'weapons', icon:'💣', name:'MINER',           desc:'Pick up a Mine',                         req:1, type:'weapon_mine'},
-  {id:'weapon_noisemaker',cat:'weapons',icon:'🔔',name:'NOISEMAKER',   desc:'Pick up a Noisemaker',                   req:1, type:'weapon_noisemaker'},
-  {id:'weapon_all_run',cat:'weapons', icon:'🎒', name:'ARSENAL',        desc:'Carry every weapon type in a single run',req:7, type:'weaponRunSet'},
-  {id:'weapon_all_ever',cat:'weapons',icon:'🎒', name:'COLLECTOR',      desc:'Pick up every weapon type across any runs',req:7,type:'weaponEverSet'},
-
-  // ── Shop / perk completionist ──
-  {id:'perk_swiftness_max', cat:'perks', icon:'⚡', name:'SWIFT AS WIND',   desc:'Max out Swiftness (3 stacks)',   req:3, type:'perk_swiftness'},
-  {id:'perk_clarity_max',   cat:'perks', icon:'👁️', name:'ALL-SEEING',       desc:'Max out Clarity (3 stacks)',     req:3, type:'perk_clarity'},
-  {id:'perk_vitality_max',  cat:'perks', icon:'🩸', name:'IRON CONSTITUTION',desc:'Max out Vitality (4 stacks)',    req:4, type:'perk_vitality'},
-  {id:'perk_breaker_max',   cat:'perks', icon:'⛓️', name:'CHAIN BREAKER',    desc:'Max out Breaker (3 stacks)',     req:3, type:'perk_breaker'},
-  {id:'perk_precision_max', cat:'perks', icon:'🎯', name:'DEAD EYE',         desc:'Max out Precision (2 stacks)',   req:2, type:'perk_precision'},
-  {id:'perk_nimble_max',    cat:'perks', icon:'🤲', name:'NIMBLE MASTER',    desc:'Max out Nimble Fingers (3 stacks)',req:3,type:'perk_nimble'},
-  {id:'perk_all_max',       cat:'perks', icon:'👑', name:'ASCENDED',         desc:'Max out every permanent perk',   req:1, type:'perksAllMaxed'},
-
-  // ── Trap rooms: one for each kind (the type is 'trap_' + the kind id), the guarded vault, and all twelve ──
-  {id:'trap_arrow_wall',   cat:'traps', icon:'🏹', name:'ARROW DODGER',      desc:'Take the prize from an Arrow Wall room',      req:1, type:'trap_arrow_wall'},
-  {id:'trap_blades',       cat:'traps', icon:'🗡️', name:'BETWEEN THE BLADES',desc:'Cross a Hallway of Blades',                   req:1, type:'trap_blades'},
-  {id:'trap_pitfall',      cat:'traps', icon:'🕳️', name:'SURE FOOTED',       desc:'Take the prize from a Pitfall room',          req:1, type:'trap_pitfall'},
-  {id:'trap_rolling_stone',cat:'traps', icon:'🪨', name:'STONE RUNNER',      desc:'Cross a Rolling Stone hallway',               req:1, type:'trap_rolling_stone'},
-  {id:'trap_hinge_door',   cat:'traps', icon:'🚪', name:'DOOR DANCER',       desc:'Cross a Spiked Hinge Door hallway',           req:1, type:'trap_hinge_door'},
-  {id:'trap_fire_vents',   cat:'traps', icon:'🔥', name:'FIREWALKER',        desc:'Take the prize from a Fire Vents room',       req:1, type:'trap_fire_vents'},
-  {id:'trap_statues',      cat:'traps', icon:'🗿', name:'FACE TO FACE',      desc:'Solve a Statue Room',                         req:1, type:'trap_statues'},
-  {id:'trap_levers',       cat:'traps', icon:'🎚️', name:'IN ORDER',          desc:'Solve a Lever Room',                          req:1, type:'trap_levers'},
-  {id:'trap_memory',       cat:'traps', icon:'🔔', name:'PERFECT RECALL',    desc:'Solve a Memory Tiles room',                   req:1, type:'trap_memory'},
-  {id:'trap_runes',        cat:'traps', icon:'🌀', name:'RUNE READER',       desc:'Solve a Rune Wheels room',                    req:1, type:'trap_runes'},
-  {id:'trap_glyphs',       cat:'traps', icon:'🔣', name:'HOPSCOTCH',         desc:'Solve a Glyph Hopscotch room',                req:1, type:'trap_glyphs'},
-  {id:'trap_plates',       cat:'traps', icon:'🧱', name:'HEAVY LIFTING',     desc:'Solve a Plates and Blocks room',              req:1, type:'trap_plates'},
-  {id:'trap_guard',        cat:'traps', icon:'⚰️', name:'VAULT BREAKER',     desc:'Reach a vault through its guard chamber',     req:1, type:'trapGuard'},
-  {id:'trap_10',           cat:'traps', icon:'🧭', name:'DUNGEONEER',        desc:'Clear 10 trap rooms',                         req:10,type:'trapClears'},
-  {id:'trap_all',          cat:'traps', icon:'💀', name:'GRAVE ROBBER',      desc:'Clear every kind of trap room',               req:12,type:'trapEverSet'},
+  {id:'survive_60',  cat:'survival', fam:'survival', icon:'⏱️', name:'RABBIT',         desc:'Survive 60s of movement in one run',    req:60,  type:'moveTime'},
+  {id:'survive_180', cat:'survival', fam:'survival', icon:'⏱️', name:'ENDURANCE',      desc:'Survive 180s of movement in one run',   req:180, type:'moveTime'},
+  {id:'survive_300', cat:'survival', fam:'survival', icon:'⏱️', name:'MARATHON',       desc:'Survive 5 min of movement in one run \u2014 idling doesn\u2019t count', req:300, type:'moveTime'},
+  // ── Armed: weapons picked up, all told (the sum of the weapon_<kind> counters) ──
+  {id:'armed_1', cat:'weapons', fam:'armed', icon:'🗡️', desc:'Pick up a weapon', req:1, type:'armed'},
+  {id:'armed_25', cat:'weapons', fam:'armed', icon:'🗡️', desc:'Pick up 25 weapons', req:25, type:'armed'},
+  {id:'armed_100', cat:'weapons', fam:'armed', icon:'🗡️', desc:'Pick up 100 weapons', req:100, type:'armed'},
+  {id:'armed_500', cat:'weapons', fam:'armed', icon:'🗡️', desc:'Pick up 500 weapons', req:500, type:'armed'},
+  // ── Collector (a set) and Arsenal (a feat) ──
+  {id:'weapon_all_ever', cat:'weapons', fam:'collector', icon:'🎒', name:'COLLECTOR', desc:'Pick up every weapon type across any runs', req:7, type:'weaponEverSet'},
+  {id:'weapon_all_run', cat:'weapons', fam:'arsenal', icon:'🎒', name:'ARSENAL', desc:'Carry every weapon type in a single run', req:7, type:'weaponRunSet'},
+  // ── Stuns, any Minotaur (the sum of the stun_<kind> counters) ──
+  {id:'stuns_1', cat:'stun', fam:'stuns', icon:'💫', desc:'Stun a Minotaur once', req:1, type:'stunAll'},
+  {id:'stuns_10', cat:'stun', fam:'stuns', icon:'💫', desc:'Stun Minotaurs 10 times', req:10, type:'stunAll'},
+  {id:'stuns_50', cat:'stun', fam:'stuns', icon:'💫', desc:'Stun Minotaurs 50 times', req:50, type:'stunAll'},
+  {id:'stuns_250', cat:'stun', fam:'stuns', icon:'💫', desc:'Stun Minotaurs 250 times', req:250, type:'stunAll'},
+  {id:'stuns_1000', cat:'stun', fam:'stuns', icon:'💫', desc:'Stun Minotaurs 1000 times', req:1000, type:'stunAll'},
+  // ── Stuns by kind. The number in an old id is only a name: ids never change ──
+  {id:'stun_classic_5', cat:'stun', fam:'stun_classic', icon:'🐂', name:'BEAST TAMER', desc:'Stun the Minotaur 5 times', req:5, type:'stun_classic'},
+  {id:'stun_classic_15', cat:'stun', fam:'stun_classic', icon:'🐂', name:'MINOTAUR HUNTER', desc:'Stun the Minotaur 25 times', req:25, type:'stun_classic'},
+  {id:'stun_classic_30', cat:'stun', fam:'stun_classic', icon:'🐂', name:'BULL BREAKER', desc:'Stun the Minotaur 100 times', req:100, type:'stun_classic'},
+  {id:'stun_bruiser_3', cat:'stun', fam:'stun_bruiser', icon:'🦬', name:'WALL BUSTER', desc:'Stun the Bruiser 5 times', req:5, type:'stun_bruiser'},
+  {id:'stun_bruiser_10', cat:'stun', fam:'stun_bruiser', icon:'🦬', name:'TITAN SLAPPER', desc:'Stun the Bruiser 25 times', req:25, type:'stun_bruiser'},
+  {id:'stun_bruiser_20', cat:'stun', fam:'stun_bruiser', icon:'🦬', name:'BRUISER BREAKER', desc:'Stun the Bruiser 100 times', req:100, type:'stun_bruiser'},
+  {id:'stun_scout_3', cat:'stun', fam:'stun_scout', icon:'🦅', name:'QUICK SHOT', desc:'Stun the Scout 5 times', req:5, type:'stun_scout'},
+  {id:'stun_scout_10', cat:'stun', fam:'stun_scout', icon:'🦅', name:'EAGLE DOWN', desc:'Stun the Scout 25 times', req:25, type:'stun_scout'},
+  {id:'stun_scout_20', cat:'stun', fam:'stun_scout', icon:'🦅', name:'SHARPSHOOTER', desc:'Stun the Scout 100 times', req:100, type:'stun_scout'},
+  {id:'stun_blind_3', cat:'stun', fam:'stun_blind', icon:'🙈', name:'SILENT STRIKE', desc:'Stun the Blind One 5 times', req:5, type:'stun_blind'},
+  {id:'stun_blind_10', cat:'stun', fam:'stun_blind', icon:'🙈', name:'SOUND OF SILENCE', desc:'Stun the Blind One 25 times', req:25, type:'stun_blind'},
+  {id:'stun_blind_20', cat:'stun', fam:'stun_blind', icon:'🙈', name:'GHOST HUNTER', desc:'Stun the Blind One 100 times', req:100, type:'stun_blind'},
+  {id:'stun_tactician_3', cat:'stun', fam:'stun_tactician', icon:'💣', name:'DEFUSER', desc:'Stun the Tactician 5 times', req:5, type:'stun_tactician'},
+  {id:'stun_tactician_10', cat:'stun', fam:'stun_tactician', icon:'💣', name:'BOMB SQUAD', desc:'Stun the Tactician 25 times', req:25, type:'stun_tactician'},
+  {id:'stun_tactician_20', cat:'stun', fam:'stun_tactician', icon:'💣', name:'MINE SWEEPER', desc:'Stun the Tactician 100 times', req:100, type:'stun_tactician'},
+  // ── Bestiary (a set) ──
+  {id:'bestiary', cat:'stun', fam:'bestiary', icon:'📖', name:'BESTIARY', desc:'Stun one of each kind of Minotaur', req:5, type:'bestiary'},
+  // ── Upgrades ──
+  {id:'upgrade_first', cat:'perks', fam:'upgrade_first', icon:'⬆️', name:'FIRST UPGRADE', desc:'Take a permanent upgrade', req:1, type:'perkAny'},
+  {id:'upgrade_set', cat:'perks', fam:'upgrade_set', icon:'🧰', name:'WELL ROUNDED', desc:'Take every kind of permanent upgrade', req:8, type:'perkSet'},
+  {id:'perk_swiftness_max', cat:'perks', fam:'maxed', icon:'⚡', name:'SWIFT AS WIND', desc:'Max out Swiftness (3 stacks)', req:3, type:'perk_swiftness'},
+  {id:'perk_clarity_max', cat:'perks', fam:'maxed', icon:'👁️', name:'ALL-SEEING', desc:'Max out Clarity (3 stacks)', req:3, type:'perk_clarity'},
+  {id:'perk_vitality_max', cat:'perks', fam:'maxed', icon:'🩸', name:'IRON CONSTITUTION', desc:'Max out Vitality (4 stacks)', req:4, type:'perk_vitality'},
+  {id:'perk_breaker_max', cat:'perks', fam:'maxed', icon:'⛓️', name:'CHAIN BREAKER', desc:'Max out Breaker (3 stacks)', req:3, type:'perk_breaker'},
+  {id:'perk_precision_max', cat:'perks', fam:'maxed', icon:'🎯', name:'DEAD EYE', desc:'Max out Precision (2 stacks)', req:2, type:'perk_precision'},
+  {id:'perk_nimble_max', cat:'perks', fam:'maxed', icon:'🤲', name:'NIMBLE MASTER', desc:'Max out Nimble Fingers (3 stacks)', req:3, type:'perk_nimble'},
+  {id:'perk_goldMagnet_max', cat:'perks', fam:'maxed', icon:'🧲', name:'MIDAS PULL', desc:'Max out Gold Magnet (3 stacks)', req:3, type:'perk_goldMagnet'},
+  {id:'perk_endurance_max', cat:'perks', fam:'maxed', icon:'🫁', name:'DEEP LUNGS', desc:'Max out Endurance (3 stacks)', req:3, type:'perk_endurance'},
+  {id:'perk_all_max', cat:'perks', fam:'ascended', icon:'👑', name:'ASCENDED', desc:'Max out every permanent upgrade', req:1, type:'perksAllMaxed'},
+  // ── Trap rooms ──
+  {id:'trap_1', cat:'traps', fam:'trapRooms', icon:'🧭', desc:'Clear a trap room', req:1, type:'trapClears'},
+  {id:'trap_10', cat:'traps', fam:'trapRooms', icon:'🧭', name:'DUNGEONEER', desc:'Clear 10 trap rooms', req:10, type:'trapClears'},
+  {id:'trap_50', cat:'traps', fam:'trapRooms', icon:'🧭', desc:'Clear 50 trap rooms', req:50, type:'trapClears'},
+  {id:'trap_200', cat:'traps', fam:'trapRooms', icon:'🧭', desc:'Clear 200 trap rooms', req:200, type:'trapClears'},
+  {id:'trap_all', cat:'traps', fam:'graveRobber', icon:'💀', name:'GRAVE ROBBER', desc:'Clear every kind of trap room', req:12, type:'trapEverSet'},
+  {id:'trap_guard', cat:'traps', fam:'vaults', icon:'⚰️', name:'VAULT BREAKER', desc:'Reach a vault through its guard chamber', req:1, type:'trapGuard'},
+  {id:'vault_5', cat:'traps', fam:'vaults', icon:'⚰️', desc:'Reach 5 vaults through the guard chamber', req:5, type:'trapGuard'},
+  {id:'vault_25', cat:'traps', fam:'vaults', icon:'⚰️', desc:'Reach 25 vaults through the guard chamber', req:25, type:'trapGuard'},
 ];
+// A ladder tier without a name of its own is called by its family and number: STUNS III.
+function achFam(id){ return ACH_FAMS.find(f=>f.id===id); }
+function achTiers(fam){ return ACH_DEFS.filter(a=>a.fam===fam); }
+function achTierName(a){ return achFam(a.fam).label+' '+_roman(achTiers(a.fam).indexOf(a)+1); }
+for(const a of ACH_DEFS) if(!a.name) a.name=achTierName(a);
+// Given for doing a thing once that every player does in the first hour. Off the list since 24 Dec 2026;
+// their counters stay (Armed, Collector, Grave robber and Trap rooms are counted from them).
+const ACH_RETIRED={
+  weapon_knife:'ARMED', weapon_club:'CLUBBED', weapon_torch:'LIT UP', weapon_bow:'ARCHER', weapon_xbow:'CROSSBOWMAN',
+  weapon_mine:'MINER', weapon_noisemaker:'NOISEMAKER',
+  trap_arrow_wall:'ARROW DODGER', trap_blades:'BETWEEN THE BLADES', trap_pitfall:'SURE FOOTED',
+  trap_rolling_stone:'STONE RUNNER', trap_hinge_door:'DOOR DANCER', trap_fire_vents:'FIREWALKER',
+  trap_statues:'FACE TO FACE', trap_levers:'IN ORDER', trap_memory:'PERFECT RECALL', trap_runes:'RUNE READER',
+  trap_glyphs:'HOPSCOTCH', trap_plates:'HEAVY LIFTING',
+};
 // The twelve room kinds GRAVE ROBBER counts (ids are saved: never rename).
 const TRAP_ACH_KINDS=['arrow_wall','blades','pitfall','rolling_stone','hinge_door','fire_vents','statues','levers','memory','runes','glyphs','plates'];
 
@@ -6692,54 +6731,53 @@ function saveAchievements(){
   }catch(e){warnStorageFail();}
 }
 
+// What a type counts to now. Most are a counter; the sums and the sets are worked out from counters.
+const ACH_STUN_KINDS=['classic','bruiser','scout','blind','tactician'];
+function achValue(type){
+  const n=k=>achCounters[k]||0;
+  switch(type){
+    case 'armed':         return Object.keys(achCounters).filter(k=>k.startsWith('weapon_')).reduce((t,k)=>t+n(k),0);
+    case 'stunAll':       return ACH_STUN_KINDS.reduce((t,v)=>t+n('stun_'+v),0);
+    case 'bestiary':      return ACH_STUN_KINDS.filter(v=>n('stun_'+v)>=1).length;
+    case 'weaponEverSet': return ARSENAL_TYPES.filter(t=>n('weapon_'+t)>=1).length;
+    case 'trapEverSet':   return TRAP_ACH_KINDS.filter(k=>n('trap_'+k)>=1).length;
+    case 'perkAny':       return PERM_PERKS.some(p=>n('perk_'+p.id)>=1)?1:0;
+    case 'perkSet':       return PERM_PERKS.filter(p=>n('perk_'+p.id)>=1).length;
+    case 'perksAllMaxed': return PERM_PERKS.every(p=>getPermStack(p.id)>=p.maxStacks)?1:n('perksAllMaxed');
+    default:              return n(type);
+  }
+}
+// Marks every achievement now met and returns them. Nothing is shown here.
+function achSweep(){
+  const got=ACH_DEFS.filter(a=>!achUnlocked[a.id]&&achValue(a.type)>=a.req);
+  for(const a of got) achUnlocked[a.id]=Date.now();
+  if(got.length) saveAchievements();
+  return got;
+}
+// A save from before a change to the list: what it has already earned comes in one line, not one banner each.
+function achCatchUp(){
+  const got=achSweep();
+  if(got.length===1) showAchievementPopup(got[0]);
+  else if(got.length) showAchievementPopup({icon:'🏆', name:'ACHIEVEMENTS UPDATED', desc:got.length+' earned from what you have already done'});
+}
+
 // Core: increment a counter and check for unlocks
 function achProgress(type,amount=1){
   if(tutorialMode) return; // practice does not count
   achCounters[type]=(achCounters[type]||0)+amount;
-  checkAchievements(type);
+  checkAchievements();
 }
 
 function achSet(type,value){
   if(tutorialMode) return;
   achCounters[type]=Math.max(achCounters[type]||0,value);
-  checkAchievements(type);
+  checkAchievements();
 }
 
-function checkAchievements(type){
-  const relevant=ACH_DEFS.filter(a=>a.type===type&&!achUnlocked[a.id]);
-  for(const ach of relevant){
-    const count=achCounters[type]||0;
-    if(count>=ach.req){
-      achUnlocked[ach.id]=Date.now();
-      saveAchievements();
-      showAchievementPopup(ach);
-    }
-  }
-  // Special composite checks
-  if(type.startsWith('weapon_')||type==='weaponRunSet'||type==='weaponEverSet'||type.startsWith('perk_')||type==='perksAllMaxed'||type.startsWith('trap_')){
-    checkCompositeAchievements();
-  }
-}
-
-function checkCompositeAchievements(){
-  // weapon_all_ever: picked up all 7 canonical weapon types at least once
-  const everCount=ARSENAL_TYPES.filter(t=>(achCounters['weapon_'+t]||0)>=1).length;
-  if(!achUnlocked['weapon_all_ever']){
-    achCounters['weaponEverSet']=everCount;
-    if(everCount>=7){ achUnlocked['weapon_all_ever']=Date.now(); saveAchievements(); showAchievementPopup(ACH_DEFS.find(a=>a.id==='weapon_all_ever')); }
-  }
-  // trap_all: every kind of trap room cleared at least once
-  if(!achUnlocked['trap_all']){
-    const kinds=TRAP_ACH_KINDS.filter(k=>(achCounters['trap_'+k]||0)>=1).length;
-    achCounters['trapEverSet']=kinds;
-    if(kinds>=TRAP_ACH_KINDS.length){ achUnlocked['trap_all']=Date.now(); saveAchievements(); showAchievementPopup(ACH_DEFS.find(a=>a.id==='trap_all')); }
-  }
-  // perksAllMaxed: all perks at max
-  const allMaxed=PERM_PERKS.every(p=>getPermStack(p.id)>=p.maxStacks);
-  if(allMaxed&&!achUnlocked['perk_all_max']){
-    achUnlocked['perk_all_max']=Date.now(); saveAchievements();
-    showAchievementPopup(ACH_DEFS.find(a=>a.id==='perk_all_max'));
-  }
+function checkAchievements(){
+  const got=achSweep();
+  saveAchievements();
+  for(const a of got) showAchievementPopup(a);
 }
 
 function hasSave(){
@@ -7362,7 +7400,6 @@ function openLevelUp(onDone){
     permPerks[perk.id]=(permPerks[perk.id]||0)+1;
     // Achievement: perk stack progress
     achSet('perk_'+perk.id, permPerks[perk.id]);
-    checkCompositeAchievements();
     { const _lp=getActiveProfile(); if(_lp) delete _lp.levelUpDue; }
     syncProfileFromGame(); saveProfiles();
     ov.style.display='none';
@@ -7921,8 +7958,10 @@ function _drainAchQueue(){
   playSound('achievement',0.7);
   const popup=document.getElementById('achPopup');
   document.getElementById('achBadge').textContent=ach.icon;
-  document.getElementById('achName').textContent=ach.name;
-  document.getElementById('achDesc').textContent=ach.desc;
+  // a ladder tier says which tier it is; one with a name of its own keeps it on the second line
+  const tier=ach.fam&&achFam(ach.fam).shape==='ladder'?achTierName(ach):'';
+  document.getElementById('achName').textContent=tier||ach.name;
+  document.getElementById('achDesc').textContent=(tier&&tier!==ach.name)?ach.name+': '+ach.desc:ach.desc;
   popup.classList.add('show');
   setTimeout(()=>{
     popup.classList.remove('show');
@@ -7946,12 +7985,52 @@ const ACH_CATS=[
 
 function openAchievements(onClose){
   _achReturnFn=onClose||null;
+  _achOpenFam=null;
   renderAchievements('all');
   setGameControlsActive(false);
   document.getElementById('achOv').style.display='flex';
 }
 let _achReturnFn=null;
 let _achCurrentCat='all';
+let _achOpenFam=null; // the one row that is open
+
+function achToggle(fam){
+  _achOpenFam=_achOpenFam===fam?null:fam;
+  renderAchievements(_achCurrentCat);
+}
+
+// The lines of a set: what is in it and whether it has been done
+function achMembers(fam){
+  const has=k=>(achCounters[k]||0)>=1;
+  if(fam==='collector') return ARSENAL_TYPES.map(t=>({name:WEAPONS[t].name, done:has('weapon_'+t)}));
+  if(fam==='bestiary') return ACH_STUN_KINDS.map(v=>({name:VARIANTS[v].name, done:has('stun_'+v)}));
+  if(fam==='upgrade_set') return PERM_PERKS.map(p=>({name:p.name, done:has('perk_'+p.id)}));
+  if(fam==='graveRobber') return TRAP_ACH_KINDS.map(k=>({name:TRAP_KINDS[k].name+' \u00b7 '+ACH_RETIRED['trap_'+k], done:has('trap_'+k)}));
+  return [];
+}
+
+// What one row shows: the line under the name, how far it is, and the list it opens to
+function achRow(f){
+  const tiers=achTiers(f.id), got=tiers.filter(a=>achUnlocked[a.id]).length;
+  const next=tiers.find(a=>!achUnlocked[a.id]);
+  const done=!next;
+  let sub='', have=0, need=1, lines=[];
+  if(f.shape==='group'){
+    have=got; need=tiers.length; sub=got+' OF '+tiers.length;
+    lines=tiers.map(a=>({name:a.name+' \u00b7 '+a.desc, done:!!achUnlocked[a.id]}));
+  } else if(f.shape==='set'){
+    const m=achMembers(f.id);
+    have=m.filter(x=>x.done).length; need=m.length; sub=tiers[0].desc; lines=m;
+  } else {
+    const a=next||tiers[tiers.length-1];
+    have=Math.min(achValue(a.type),a.req); need=a.req; sub=a.desc;
+    if(f.shape==='ladder'){
+      sub=(got?'TIER '+_roman(got)+' OF '+_roman(tiers.length)+' \u00b7 ':'')+(done?'':'NEXT: ')+a.desc;
+      lines=tiers.map((t,i)=>({name:_roman(i+1)+' \u00b7 '+(t.name===achTierName(t)?t.desc:t.name+': '+t.desc), done:!!achUnlocked[t.id]}));
+    }
+  }
+  return {got, total:tiers.length, done, sub, have:done?need:have, need, lines};
+}
 
 function renderAchievements(cat){
   _achCurrentCat=cat;
@@ -7964,28 +8043,28 @@ function renderAchievements(cat){
     btn.addEventListener('click',()=>renderAchievements(btn.dataset.cat));
     btn.addEventListener('touchend',e=>{e.preventDefault();renderAchievements(btn.dataset.cat);},{passive:false});
   });
-  // Grid
+  // Rows, one for each family. The count above them is of achievements, tiers included.
   const list=cat==='all'?ACH_DEFS:ACH_DEFS.filter(a=>a.cat===cat);
   const total=list.length, unlocked=list.filter(a=>achUnlocked[a.id]).length;
   const gridEl=document.getElementById('achGrid');
   gridEl.innerHTML=
     `<div style="grid-column:1/-1;font-size:8px;letter-spacing:2px;color:var(--dim);text-align:right;margin-bottom:4px">${unlocked}/${total} UNLOCKED</div>`+
-    list.map(a=>{
-      const done=!!achUnlocked[a.id];
-      const counter=achCounters[a.type]||0;
-      const prog=Math.min(counter/a.req,1);
-      const pct=Math.round(prog*100);
-      return `<div class="ach-card ${done?'unlocked':'locked'}">
-        <div class="ac-icon">${(a.cat==='stun'&&HEAD_FILES[a.type.slice(5)])?headHTML(a.type.slice(5),26):a.icon}</div>
-        <div class="ac-name">${a.name}</div>
-        <div class="ac-desc">${a.desc}</div>
-        ${done
-          ?`<div class="ac-check">✓</div><div class="ac-prog">COMPLETED</div>`
-          :`<div class="ac-prog">${counter}/${a.req}</div>
-           <div class="ac-bar"><div class="ac-bar-fill" style="width:${pct}%"></div></div>`
+    ACH_FAMS.filter(f=>cat==='all'||f.cat===cat).map(f=>{
+      const r=achRow(f), open=_achOpenFam===f.id, more=r.lines.length>0;
+      const kind=f.id.startsWith('stun_')?f.id.slice(5):'';
+      return `<button class="ach-card ${r.got?'unlocked':'locked'}${open?' open':''}" data-fam="${f.id}">
+        <div class="ac-icon">${HEAD_FILES[kind]?headHTML(kind,26):f.icon}</div>
+        <div class="ac-name">${f.label}${more?' <span class="ac-more">'+(open?'\u25b4':'\u25be')+'</span>':''}</div>
+        <div class="ac-desc">${r.sub}</div>
+        ${r.done
+          ?`<div class="ac-check">\u2713</div><div class="ac-prog">COMPLETED</div>`
+          :`<div class="ac-prog">${r.have}/${r.need}</div>
+           <div class="ac-bar"><div class="ac-bar-fill" style="width:${Math.round(r.have/r.need*100)}%"></div></div>`
         }
-      </div>`;
+        ${open&&more?'<div class="ac-list">'+r.lines.map(l=>`<div class="ac-line${l.done?' done':''}">${l.done?'\u2713':'\u00b7'} ${l.name}</div>`).join('')+'</div>':''}
+      </button>`;
     }).join('');
+  gridEl.onclick=e=>{ const card=e.target&&e.target.closest&&e.target.closest('[data-fam]'); if(card) achToggle(card.getAttribute('data-fam')); };
 }
 
 function openLeaderboard(onClose){
@@ -19667,6 +19746,8 @@ function backupMarkDone(){ try{ localStorage.setItem(BACKUP_LAST_KEY,String(Date
   window._openDiag=open;
   wire('pbDiag',open); wire('diagClose',close); wire('diagCopy',copy); wire('diagClear',clear);
 })();
+// A save from before the list changed is brought up to date (here, once the sounds and the screen exist)
+achCatchUp();
 // Hide title screen on load — splash buttons control what shows after dismissal
 document.getElementById('ov').style.display='none';
 </script>
