@@ -66,7 +66,7 @@ test('sounds: selling a stash item rings the register', () => {
   const g = createGame({ seed: 5 });
   g.eval(`initGame(); const p=getActiveProfile(); p.stash=['knife']; gold=0; openShop();`);
   spy(g);
-  g.eval(`const w=document.getElementById('stashGrid').children[0]; const sell=w.children[w.children.length-1]; sell.dispatch('click');`);
+  g.eval(`const w=document.getElementById('stashGrid').children[0]; const sell=w.children.find(c=>String(c.textContent).startsWith('SELL')); sell.dispatch('click');`);
   assert(played(g).includes('cha_ching'), 'sold, and it rang');
   assertEq(g.eval('getActiveProfile().stash.length'), 0, 'the item is gone');
 });

@@ -472,7 +472,7 @@ enemies) · Aegis rare (30%/run): +1 HP + haste ✅.
 | Tier I-V every 5 wins (speed/reaction/count/doors) | ✅ tested |
 | Maze growth every 5 wins → 87×67 cap | ✅ tested |
 | Shop: 11 items, one-run perks | ✅ purchase lifecycle tested |
-| Perm perks: 7 defs, level-up every 3 wins, stack caps | ✅ math tested |
+| Perm perks: 9 defs, level-up every 2 wins, stack caps | ✅ math tested |
 | Profiles: 3 free slots, per-profile everything except achievements | ✅ ; A5 "unlock more" stub; T4 orphaned keys on delete |
 | Achievements: 40 defs in 6 categories, global | ✅ thresholds/composites/popup tested, B4 ARSENAL + B8 pre-guard count fixed; T6 survival only on win |
 | Leaderboard: top-20 stored / top-10 shown, best per profile | ✅ names escaped at render (B13) |
@@ -594,6 +594,8 @@ round-robin, map-wide smash falloff, ✅ B11 fixed (file renamed; every referenc
 
 ✅ 2026-12-24: achievements, the new counting and the feats of skill (slice A2): each counter moves on its deed and not on a bot's, not in versus, Hunter Mode or practice; the flags survive a suspended run. Not played on a phone; UNSEEN on Tier I not judged.
 
+✅ 2026-12-24: level ups every 2 escapes, the doubled upgrades and Quartermaster, old saves converted once, the KEPT box, swipe-proof stash buttons (chapter LEVEL_UP_DESIGN). Not played on a phone.
+
 ### DIFFICULTY
 
 *HORNFALL: difficulty*
@@ -652,12 +654,12 @@ Gold is the shop currency. It is kept small on purpose so every purchase is a ch
 
 ### LEVEL_UP_DESIGN
 
-*Level up more often, in smaller steps; bring more from the stash; a KEPT box (design, 24 Dec 2026: no code until Alex says go)*
+*Level up more often, in smaller steps; bring more from the stash; a KEPT box (design and build, 24 Dec 2026)*
 
 #### What it is and why
 Alex, 24 Dec 2026: "Level up more often. Like sooner than it is now. We have a lot of level up abilities... Maybe make some of them less effective but you have more you can take." And: "Ability to equip more weapons from stash (perhaps a level up ability)", and "a saved stash box where items we specifically save can be put aside so we dont accidentally sell them."
 
-Today a level up comes every 3 escapes, there are 24 stacks over 8 upgrades (all taken at 72 escapes), and 2 weapons come from the stash into a run.
+Before this, a level up came every 3 escapes, there were 24 stacks over 8 upgrades (all taken at 72 escapes), and 2 weapons came from the stash into a run.
 
 This is done before the achievements go to Google Play, because eight of them are "max out this upgrade" and a published achievement's number cannot be changed.
 
@@ -711,9 +713,18 @@ A level up is offered after escapes 2, 4, 6 and not 1, 3; each upgrade's maxed e
 #### Decisions
 Alex, 24 Dec 2026: 1. every 2 escapes. 2. a stronger maxed player is fine, Swiftness held to 30%. 3. the stash upgrade at 1 more weapon a stack, 2 stacks, is fine.
 
+#### As built (24 Dec 2026, slices L1 and L2 on one branch, as both change the stash screen)
+- `PERM_PERKS` holds the new numbers and Quartermaster; `LEVEL_EVERY=2` and `levelUpAt`; `stashBring()` is 2 plus Quartermaster (2 in the Daily).
+- An old profile has no `perkV`: `perkUpgradeProfile` doubles the seven once at load (and for the old single save when it is imported). A restored backup is converted the same way.
+- The "max out" achievements take their number from the upgrade. Quartermaster's is PACK MULE (a placeholder name, Alex's to rename). WELL ROUNDED is 9 of 9.
+- HOW TO PLAY has the new numbers and now lists all nine upgrades (Gold Magnet and Endurance were missing).
+- KEPT: `k:1` on the stash entry, `_kept` on the weapon while it is carried (in the suspended run as `kp`), so it goes back kept after an escape or a death. On an escape with a full stash, kept items are banked first.
+- The stash buttons ignore a swipe: before, a scroll that started on SELL could sell the item.
+- A kept weapon that is used up in the maze (a knife swung, a bow's last shot) is gone, like any other. KEEP guards against selling, not against using.
+- Tests: `tests/level_up.test.js`. Checked in a real browser at phone size; not played on a phone.
+
 #### Not built or open
-- Nothing is built.
-- A bigger hotbar (Alex: "would be nice too eventually"). Not in these slices: the hotbar's five slots are tied to the keys 1 to 5, the pad's shoulder buttons and the phone layout, so it is its own design.
+- A bigger hotbar (Alex: "would be nice too eventually"): the five slots are tied to the keys 1 to 5, the pad's shoulder buttons and the phone layout, so it is its own design.
 - Whether the Minotaurs need to be looked at again once players are maxed at the new strength is for play to tell.
 
 
@@ -4806,7 +4817,7 @@ This is done **before** the list goes to Google Play (chapter `PLAY_ACHIEVEMENTS
 | Blink | ladder of 3 | 5, 25, 100 Blinks | yes |
 | Aegis | ladder of 2 | find 1, 10 | yes |
 | Every blessing | feat | all four powerups in a single run | yes |
-| Upgrades | 1 first, 1 set, 8 maxed, 1 all | buy one; one stack of each of the 8; max each; max all (ASCENDED) | no (two new rows: Gold Magnet, Endurance) |
+| Upgrades | 1 first, 1 set, 9 maxed, 1 all | buy one; one stack of each of the 9; max each; max all (ASCENDED) | no (two new rows: Gold Magnet, Endurance) |
 | Gold | ladder of 3 | pick up 1,000, 10,000, 100,000 in all | yes |
 | Hunter Mode | 3 + 3 + 1 | catch 1, 10, 50 prey; reach depth 3, 5, 10; catch with each of the 5 kinds | yes |
 | Versus | 3 + 2 + 2 + 2 | win 1, 10, 50; MVP 1, 10; free 10, 50 teammates; capture 10, 100 | no (the versus record) |
@@ -4879,7 +4890,7 @@ Every id unique and none of the retired ids used; each ladder's tiers rise; a sa
 - Test: `tests/achievements.test.js`. Checked in a real browser at phone size; not on a phone.
 
 #### As built: slice A2 (24 Dec 2026)
-50 more achievements (112 in all) in 19 new families, and three new tabs: POWERS, GOLD, SKILL. Nothing here was kept before, so every count starts at nothing.
+50 more achievements (112 in all, 113 with PACK MULE from LEVEL_UP_DESIGN) in 19 new families, and three new tabs: POWERS, GOLD, SKILL. Nothing here was kept before, so every count starts at nothing.
 - **Who counts.** `achOwn()`: the person's own adventurer, not in versus, Hunter Mode or practice. The stun by weapon follows the stun itself (so it counts as an adventurer in versus, like the stun ladders).
 - **Weapons used.** `stunEnemy` takes the weapon's type as a fifth argument: `use_knife`, `use_club`, `use_torch`, `use_bow`, `use_xbow`. A stun bow and a mine's blast are not one of the five. `use_mine` and `use_noisemaker` count one set down. MASTER OF ARMS is the seven of them (`armsSet`).
 - **The Slayer.** `applySlayerHit(E, by)`: the third mark counts `slayer` and `slayer_<kind>`; EXTINCTION is the five kinds (`slayerSet`).
@@ -5760,6 +5771,9 @@ The machinery for dungeon trap rooms is in (`registerTrapKind`, `stampTrapRooms`
 #### Achievements in ladders and sets (24 Dec 2026)
 - The one-off pickup and trap room achievements are gone. Stuns, weapons picked up, trap rooms, vaults and upgrades are now ladders and sets, one row each on the screen, tap to see what is left. 62 today; chapter `ACHIEVEMENTS_REWORK_DESIGN`.
 - 50 more (112): weapons used, mines and noisemakers set, the Slayer, time under Shadow and Haste, Wards, Blinks, the Aegis, gold, contracts, and the feats of skill (UNSCATHED, UNSEEN, PACIFIST, FLAWLESS ROOMS). A paused and continued run now keeps its stuns and its time.
+
+#### Level ups, Quartermaster and the KEPT box (24 Dec 2026)
+- A level up every 2 escapes; most upgrades have twice the stacks in smaller steps, and a new one, Quartermaster, lets 3 or 4 stash weapons be brought. Stash items can be KEPT so they are not sold. Chapter `LEVEL_UP_DESIGN`.
 
 ### GAME_MODES
 
