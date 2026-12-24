@@ -598,6 +598,8 @@ round-robin, map-wide smash falloff, ✅ B11 fixed (file renamed; every referenc
 
 ✅ 2026-12-24: achievements slice A3 (Hunter Mode, versus, Daily) and the banner on top of the overlay. Not played on a phone.
 
+✅ 2026-12-24: versus achievements count people only; the Play import file (132 achievements, 985 points). Not tried in the console.
+
 ### DIFFICULTY
 
 *HORNFALL: difficulty*
@@ -4921,7 +4923,7 @@ Every id unique and none of the retired ids used; each ladder's tiers rise; a sa
 
 ### PLAY_ACHIEVEMENTS_DESIGN
 
-*The game's achievements shown as Google Play achievements too (design, 24 Dec 2026: no code until Alex says go)*
+*The game's achievements shown as Google Play achievements too (design 24 Dec 2026; slice P1 built the same day)*
 
 #### What it is and why
 Alex, 24 Dec 2026: "Play first. Steam is a later build." The game has 62 achievements of its own (`ACH_DEFS`, saved in `labyrinth_achievements`, one set for the device). Google Play can show achievements on the store page and in the player's Play Games profile. This design mirrors ours onto Play. Ours stay the truth: Play is a second place they are shown.
@@ -4992,8 +4994,17 @@ The zip matches `ACH_DEFS` (kinds, steps, unique names, points sum); `PlayAch` w
 - Play before Steam (Alex, 24 Dec 2026). Steam is chapter `STEAM_DESIGN`, Step B, and will use the same idea: our ids, a permanent table, catching up at start.
 - Our own plugin over a third party one.
 
+#### As built: slice P1 (24 Dec 2026)
+- `node scripts/make-play-achievements.js` writes `store/play-achievements.zip` (upload this), `store/play-achievements.md` (the table) and `store/play-achievements.png` (all the icons on one sheet). No packages. Run it again whenever `ACH_DEFS` changes; a test fails until it is.
+- **132 rows.** Ladders and sets of 2 or more are incremental; feats and first tiers of 1 are standard. **Gold is sent in hundreds** (10, 100, 1,000 steps): P2 sends gold divided by 100.
+- **Google's limits, read again on the day:** 2,000 points (one translated page still says 1,000), 400 achievements in a game's life, 2 to 10,000 steps, no commas in a name or description. **985 points used**, so it fits either figure and later ones have room.
+- Store descriptions are the game's, without the thousands commas; two that listed things with commas are reworded in the script (`DESC`).
+- **Icons:** the popup's gold ring on dark stone, the game's own weapon and Minotaur art where there is some and a 16 by 16 drawing where there is not, a pip for each tier of a ladder, a star over a weapon mastery. No two are the same. Not yet looked over by Alex.
+- Not tried in the Play Console.
+- Test: `tests/play_list.test.js`.
+
 #### Not built or open
-Nothing is built. Not planned here: Play leaderboards, cloud saves through Play (the backup file is the way for now), sign in on the web page. Open: the icon style, and the points total Google allows (1,000 or 2,000).
+Slices P2 (the app talks to Play) and P3 (Alex in the console) are not built. Not planned here: Play leaderboards, cloud saves through Play (the backup file is the way for now), sign in on the web page.
 
 
 ### STEAM_DESIGN
@@ -5787,6 +5798,9 @@ The machinery for dungeon trap rooms is in (`registerTrapKind`, `stampTrapRooms`
 
 #### Achievements for Hunter Mode, versus and the Daily (24 Dec 2026)
 - 19 more on a MODES tab (132 in all). The achievement banner now shows over result screens. Chapter `ACHIEVEMENTS_REWORK_DESIGN`, slice A3.
+
+#### The Google Play achievement list (24 Dec 2026)
+- `store/play-achievements.zip` for the Play Console, made from the game's own list. Versus achievements count matches against people only. Chapter `PLAY_ACHIEVEMENTS_DESIGN`, slice P1.
 
 ### GAME_MODES
 
