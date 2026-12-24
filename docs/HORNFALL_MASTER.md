@@ -48,6 +48,8 @@ The whole design, in one file. Every system has one chapter. To work on a system
 - [PART 5: SHIPPING](#part-5-shipping)
   - [SHIPPING](#shipping)
   - [PC_POLISH](#pc_polish)
+  - [ACHIEVEMENTS_REWORK_DESIGN](#achievements_rework_design)
+  - [PLAY_ACHIEVEMENTS_DESIGN](#play_achievements_design)
   - [STEAM_DESIGN](#steam_design)
   - [RELEASE_READINESS](#release_readiness)
   - [STORE_LISTING](#store_listing)
@@ -4676,6 +4678,179 @@ Where the phone says TAP, a PC says CLICK (contracts, stash, pack, level up, the
 - No rumble.
 - Text entry (a profile name) needs a keyboard. On Steam Deck the Steam key and X opens one.
 - The profile list has per-profile buttons that were not each tried with a controller.
+
+### ACHIEVEMENTS_REWORK_DESIGN
+
+*Achievements that mean more: ladders and sets in place of one-off pickups (design, 24 Dec 2026: no code until Alex says go)*
+
+#### What it is and why
+Alex, 24 Dec 2026: "Can we make the achievements more difficult to get to? Or mean more? Some are simple like equip this or that weapon." Today there are 62 (`ACH_DEFS`). Nineteen of them are given for doing a thing once that every player does in the first hour: seven for picking up each weapon, twelve for clearing each kind of trap room. Two upgrades (Gold Magnet, Endurance) have none, and nothing counts the Slayer, the powerups, gold, Hunter Mode, versus or the Daily.
+
+This is done **before** the list goes to Google Play (chapter `PLAY_ACHIEVEMENTS_DESIGN`), because a published achievement cannot be deleted.
+
+#### The three shapes
+- **A ladder.** One thing counted for ever, with tiers: stun 1, 10, 50, 250, 1000. Each tier is its own achievement (its own row on Play and Steam). In the game's screen a ladder is one row that shows the tier reached and the bar to the next.
+- **A set.** One of each: every weapon picked up, every kind of Minotaur stunned. The row opens to a checklist of what is still missing.
+- **A feat.** One hard thing done once: every weapon carried in a single run, a Minotaur killed with the Slayer.
+
+#### The list (about 115; today 62)
+
+| Family | Achievements | Numbers | New counting needed |
+| --- | --- | --- | --- |
+| Escapes | ladder of 6 (as now) | 5, 10, 20, 30, 50, 100 runs | no |
+| The Deep | ladder of 7 (as now) | 25 to 250 on one climb | no |
+| Survival | ladder of 3 (as now) | 60, 180, 300 s moving in one run | no |
+| Armed | ladder of 4 | pick up 1, 25, 100, 500 weapons | no (the sum of today's counters) |
+| Collector | set (as now) | pick up one of each of the 7 kinds | no |
+| Arsenal | feat (as now) | carry all 7 in a single run | no |
+| Master of arms | set | land a stun with each of the 5 hand and bow weapons, set a mine, set a noisemaker | yes: uses by kind |
+| Weapon mastery | 5, one a weapon | 25 stuns with the knife; the club; the torch; the bow; the crossbow | yes: uses by kind |
+| Sapper | ladder of 3 | set 10, 50, 200 mines | yes |
+| Piper | ladder of 3 | set 10, 50, 200 noisemakers | yes |
+| Stuns | ladder of 5 | stun any Minotaur 1, 10, 50, 250, 1000 times | no (the sum of today's counters) |
+| Stuns by kind | 5 ladders of 3 (as now, harder) | 5, 25, 100 of each kind (today 5, 15, 30 and 3, 10, 20) | no |
+| Bestiary | set | stun one of each of the 5 kinds | no |
+| Slayer | ladder of 3 | kill 1, 5, 25 Minotaurs with the Slayer | yes |
+| Extinction | set | kill one of each kind with the Slayer | yes |
+| Trap rooms | ladder of 4 | clear 1, 10, 50, 200 | no |
+| Grave robber | set (as now) | clear one of each of the 12 kinds | no |
+| Vaults | ladder of 3 | reach 1, 5, 25 vaults through the guard chamber | no |
+| Shadow | ladder of 3 | 1, 10, 60 minutes under Shadow in all | yes |
+| Haste | ladder of 3 | 1, 10, 60 minutes under Haste in all | yes |
+| Ward | ladder of 3 | 5, 25, 100 blows taken on a Ward | yes |
+| Blink | ladder of 3 | 5, 25, 100 Blinks | yes |
+| Aegis | ladder of 2 | find 1, 10 | yes |
+| Every blessing | feat | all four powerups in a single run | yes |
+| Upgrades | 1 first, 1 set, 8 maxed, 1 all | buy one; one stack of each of the 8; max each; max all (ASCENDED) | no (two new rows: Gold Magnet, Endurance) |
+| Gold | ladder of 3 | pick up 1,000, 10,000, 100,000 in all | yes |
+| Hunter Mode | 3 + 3 + 1 | catch 1, 10, 50 prey; reach depth 3, 5, 10; catch with each of the 5 kinds | yes |
+| Versus | 3 + 2 + 2 + 2 | win 1, 10, 50; MVP 1, 10; free 10, 50 teammates; capture 10, 100 | no (the versus record) |
+| Daily | ladder of 3 | clear the Daily Gauntlet 1, 7, 30 times | yes |
+
+#### What happens to the nineteen easy ones
+- The seven "pick up a Knife" and the twelve "clear a Pitfall room" achievements are **retired**: no longer on the list, never sent to a store. Their ids are never used again and their counters stay, because Collector, Armed, Grave robber and the trap ladder are counted from them.
+- Their names are not lost: they become the lines of the checklists (ARROW DODGER beside the Arrow Wall in Grave robber's list).
+- A save that had them unlocked loses nothing else. The game is not out, so only test saves are touched.
+
+#### A save from before
+Every ladder that says "no" above is counted from numbers the game already keeps, so a tester's save gets its tiers at the first start after the build, quietly (one line, not forty popups). The stun ladders by kind keep their ids (`stun_classic_5` now needs 5, `stun_classic_15` 25, `stun_classic_30` 100: the number in an id is only a name; ids never change). One already unlocked stays unlocked.
+Counting that is new (uses by kind, powerups, the Slayer, gold, Hunter Mode, the Daily) starts at nothing: the game never kept it.
+
+#### What counts
+- **A use** is a stun landed with that weapon, or a mine or noisemaker set. A swing at the air is not one.
+- Only the person's own doing, as now: nothing a bot does, nothing in practice.
+- Versus and Hunter Mode count for their own families only. A stun as an adventurer in versus counts for the stun ladders (it is the same deed); a capture as a Minotaur counts for versus only.
+- Time under a powerup is counted while a run is being played, not while paused.
+
+#### In the game's screen
+- A ladder is one row: name, tier (I to V), a bar to the next number. Tapping it lists the tiers.
+- A set is one row with n of m, opening to its checklist.
+- The popup says the tier: STUNS III.
+
+#### For the stores
+- Play: a ladder tier is an incremental achievement with its own steps; a set is incremental with one step for each member; a feat is standard. Gold is sent in hundreds (Play allows at most 10,000 steps).
+- Points (1,000 in all on Play): 5 for a first tier, rising to 25 or 40 at the top of a long ladder.
+- Whether Play has a limit on how many achievements a game may have was not found; to be checked in the console before the list is made. If there is one, the last tiers of the longest ladders go first.
+
+#### What Alex decides before "go"
+1. Retire the nineteen, as above?
+2. The harder stun numbers (5, 25, 100 for each kind)?
+3. Any family to leave out, or numbers to change. The numbers are first guesses and are cheap to change until the list is published.
+4. Feats of skill (escape without being struck, 1, 10, 50; escape without being seen) are not on the list: each needs careful counting. Wanted?
+
+#### Slices
+- **A1 (Sonnet):** the shapes, the ladders and sets counted from what is already kept, the retired nineteen, the screen. No new counting.
+- **A2 (Fable):** the new counting in the run (uses by kind, mines and noisemakers set, powerups, the Slayer, gold).
+- **A3 (Sonnet):** Hunter Mode, versus and the Daily.
+- Then `PLAY_ACHIEVEMENTS_DESIGN` slice P1 makes the list for Google from the finished `ACH_DEFS`.
+
+#### Tests
+Every id unique and none of the retired ids used; each ladder's tiers rise; a save from before gets its tiers once and one line; each new counter moves on its deed and not on a bot's; sets list what is missing; the Play list matches.
+
+#### Rules to remember
+- An id is never renamed and a retired id is never used again.
+- A new achievement is added to its family here before it is added to a store.
+
+#### Not built or open
+Nothing is built.
+
+
+### PLAY_ACHIEVEMENTS_DESIGN
+
+*The game's achievements shown as Google Play achievements too (design, 24 Dec 2026: no code until Alex says go)*
+
+#### What it is and why
+Alex, 24 Dec 2026: "Play first. Steam is a later build." The game has 62 achievements of its own (`ACH_DEFS`, saved in `labyrinth_achievements`, one set for the device). Google Play can show achievements on the store page and in the player's Play Games profile. This design mirrors ours onto Play. Ours stay the truth: Play is a second place they are shown.
+
+**The list changes first.** Chapter `ACHIEVEMENTS_REWORK_DESIGN` (same day) replaces the 62 with about 115 in ladders and sets. Where this chapter says 62, 21 and 41, read the list as it stands when slice P1 is built.
+
+Google's rules as read on 24 Dec 2026 (developer.android.com/games/pgs/achievements and integrate-achievements, the Android Developers Blog of 30 June 2025). Check them again on the day of the build:
+- Play Games Services version 2 only. Version 1 cannot be published after May 2026.
+- An achievement is standard (unlocked once) or incremental (2 to 10,000 steps, Play unlocks it when the steps are reached).
+- Points are multiples of 5, at most 200 for one achievement. The total allowed is given as 1,000 in one place and 2,000 in another: plan for 1,000.
+- A published achievement can never be deleted. Names must be unique, 100 characters at most; descriptions 500.
+- The console takes all of them at once from a zip: `AchievementsMetadata.csv` (Name, Description, Incremental value, Steps Needed, Initial State, Points, List Order), an optional `AchievementsIconsMappings.csv`, and the icons (PNG or JPEG), no folders.
+- Google asks for at least 10 to 15 spread over the life of the game, mostly incremental, with about 5 that can be earned in the first two hours. We have 62, of which 41 are counted.
+
+#### The three slices
+
+##### Slice P1: the list for the console (Sonnet, no app change)
+- `scripts/make-play-achievements.js` reads `ACH_DEFS` from `labyrinth.html` and writes `store/play-achievements.zip` in Google's format, with a 512 pixel icon for each, and a table to read (`store/play-achievements.md`).
+- **Kind.** `req` of 1: standard (21). `req` of 2 or more: incremental with `req` steps (41; the largest is well under 10,000).
+- **Names and descriptions** are ours as they stand, in sentence case for the description. All 62 names are already different.
+- **Initial state:** all revealed. We have no hidden ones.
+- **Points.** 1,000 over 62, by how hard each is: 5 for a first step (first escape, first stun, one trap room), 10 for the middle of a ladder, 15 to 25 for the top of one, 40 for the three hardest (ASCENDED, GRAVE ROBBER, the 100 escapes one). The script holds the table and a test checks the sum is 1,000 or less, each a multiple of 5.
+- **List order:** as in the game's own screen, by category.
+- **Icons.** Made by the script from the game's own art: the gold ring of the achievement popup on the dark stone, with the achievement's symbol drawn in the game's pixel style. Not the phone's emoji picture, which belongs to whoever made the phone's font. To be looked at by Alex before upload.
+- A test holds the script to `ACH_DEFS`: a new achievement in the game without a row fails it.
+
+##### Slice P2: the app talks to Play (Fable, the risky one)
+- **Our own small plugin, not someone else's.** The Android side is about 80 lines of Java against Google's own library (`play-services-games-v2`). A plugin from a stranger would be one more thing to break on each Capacitor version. `mobile/` already keeps `MainActivity.java.template`; this adds beside it:
+  - `PlayGamesPlugin.java.template`: four calls for the page. `status` (is the player signed in to Play Games), `unlock(id)`, `setSteps(id, n)`, `show` (Google's own achievements screen).
+  - `HornfallApp.java.template`: starts Play Games when the app starts.
+  - `scripts/android-play.js`: after `npx cap add android` or a sync, copies those in and adds the three things the Android project needs (the library in `app/build.gradle`, the app class and the Play Games id in `AndroidManifest.xml`, the id in `strings.xml`). It changes nothing it has already changed. `npm run sync` in `mobile/` runs it.
+- **The table.** `mobile/play-ids.json`: our id to Play's id (Play makes its own, like `CgkI...`, when the zip is imported). The script of P1 fills it from the console's export. Our ids never change, so the table is permanent. An achievement with no row is skipped, not an error.
+- **In the game** (`PlayAch`, in `labyrinth.html`, doing nothing unless `inPhoneApp()` and the plugin is there, so the web page, the PC app and the tests are as they are):
+  - When our own code unlocks one (`checkAchievements`, `checkCompositeAchievements`): `unlock` for a standard one, `setSteps(req)` for a counted one.
+  - When a counter moves (`achProgress`, `achSet`): `setSteps` with the counter, at most once every few seconds for each achievement and once more when a run ends, so a counter that moves every frame (time spent moving) is not a call every frame.
+  - `setSteps`, never `increment`: saying "you are at 37" twice does no harm; saying "one more" twice would count double.
+  - **Catching up.** At each start of the app, once Play says the player is signed in, everything already unlocked is sent, and every counter. This is how a save from before this build, a restored backup, or a week played with no signal reaches Play.
+- **Signing in** is Play Games' own: it happens by itself when the app opens, for a player who has a Play Games profile. We add no sign in screen and never ask twice. Not signed in: nothing is sent and nothing is said; the game's own achievements work as now.
+- **One button.** On the game's achievements screen, in the phone app, when signed in: VIEW ON GOOGLE PLAY opens Google's screen.
+- **Never taken away.** Play cannot remove an unlock and we never try. A profile reset or a new profile on the device does not touch Play.
+- **Three profiles, one Play account.** Our achievements are already one set for the device, not one for each profile, so there is nothing to choose.
+- **Practice does not count** (as now: `achProgress` returns in the tutorial).
+
+##### Slice P3: Alex, in the Play Console (his; about an hour, the app must already be in the console)
+1. Play Games Services: set up, "No, my game does not use Google APIs yet", create the project.
+2. Credentials: one Android credential for `com.hornfall.labyrinth` with the SHA-1 of the upload key, and one with the SHA-1 of Google's app signing key (both are shown on the App integrity page). Missing the second is the usual reason it works on his phone and for nobody else.
+3. Add himself (and the testers) as Play Games testers.
+4. Achievements: import `store/play-achievements.zip`. Save as draft.
+5. Export the ids; hand the file to the script, which writes `mobile/play-ids.json`. Put the Play Games project id (a long number) in `mobile/play-ids.json` too.
+6. Build the app, install, play: unlock one on a tester account and see it in the Play Games app.
+7. Publish the Play Games project (with the release). After that no achievement can be deleted, only changed.
+8. Data safety form: the app now uses a Play Games account. Add the line Google's form asks for. The privacy page gets one sentence.
+
+#### What Alex decides before "go"
+1. **All 62, or fewer?** All 62 is the plan: they are spread over a long time and most are counted, which is what Google asks for. Once published none can be deleted.
+2. **Points**: he can leave the table to me and change any he likes on the sheet.
+3. **Versus achievements** (win a match, MVP, free ten teammates): not in the game yet. If wanted they are a small design of their own, added before the list is published, since the list is easier to grow than to prune.
+
+#### Tests
+The zip matches `ACH_DEFS` (kinds, steps, unique names, points sum); `PlayAch` with a pretend plugin: an unlock sends one call, a counter is held to a few seconds, catching up sends everything once, nothing is sent with no plugin or not signed in, an id with no row is skipped; `scripts/android-play.js` on a copy of a fresh Android project changes it once and not twice. The real thing (a phone, a tester account) can only be tried by Alex.
+
+#### Rules to remember
+- Our ids never change; `mobile/play-ids.json` is permanent.
+- `setSteps`, never `increment`.
+- Nothing is sent from the web page, the PC app or a test.
+
+#### Decisions
+- Play before Steam (Alex, 24 Dec 2026). Steam is chapter `STEAM_DESIGN`, Step B, and will use the same idea: our ids, a permanent table, catching up at start.
+- Our own plugin over a third party one.
+
+#### Not built or open
+Nothing is built. Not planned here: Play leaderboards, cloud saves through Play (the backup file is the way for now), sign in on the web page. Open: the icon style, and the points total Google allows (1,000 or 2,000).
+
 
 ### STEAM_DESIGN
 
