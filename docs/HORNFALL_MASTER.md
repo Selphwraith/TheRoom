@@ -48,6 +48,7 @@ The whole design, in one file. Every system has one chapter. To work on a system
 - [PART 5: SHIPPING](#part-5-shipping)
   - [SHIPPING](#shipping)
   - [PC_POLISH](#pc_polish)
+  - [ACHIEVEMENTS_REWORK_DESIGN](#achievements_rework_design)
   - [PLAY_ACHIEVEMENTS_DESIGN](#play_achievements_design)
   - [STEAM_DESIGN](#steam_design)
   - [RELEASE_READINESS](#release_readiness)
@@ -4678,12 +4679,110 @@ Where the phone says TAP, a PC says CLICK (contracts, stash, pack, level up, the
 - Text entry (a profile name) needs a keyboard. On Steam Deck the Steam key and X opens one.
 - The profile list has per-profile buttons that were not each tried with a controller.
 
+### ACHIEVEMENTS_REWORK_DESIGN
+
+*Achievements that mean more: ladders and sets in place of one-off pickups (design, 24 Dec 2026: no code until Alex says go)*
+
+#### What it is and why
+Alex, 24 Dec 2026: "Can we make the achievements more difficult to get to? Or mean more? Some are simple like equip this or that weapon." Today there are 62 (`ACH_DEFS`). Nineteen of them are given for doing a thing once that every player does in the first hour: seven for picking up each weapon, twelve for clearing each kind of trap room. Two upgrades (Gold Magnet, Endurance) have none, and nothing counts the Slayer, the powerups, gold, Hunter Mode, versus or the Daily.
+
+This is done **before** the list goes to Google Play (chapter `PLAY_ACHIEVEMENTS_DESIGN`), because a published achievement cannot be deleted.
+
+#### The three shapes
+- **A ladder.** One thing counted for ever, with tiers: stun 1, 10, 50, 250, 1000. Each tier is its own achievement (its own row on Play and Steam). In the game's screen a ladder is one row that shows the tier reached and the bar to the next.
+- **A set.** One of each: every weapon picked up, every kind of Minotaur stunned. The row opens to a checklist of what is still missing.
+- **A feat.** One hard thing done once: every weapon carried in a single run, a Minotaur killed with the Slayer.
+
+#### The list (about 115; today 62)
+
+| Family | Achievements | Numbers | New counting needed |
+| --- | --- | --- | --- |
+| Escapes | ladder of 6 (as now) | 5, 10, 20, 30, 50, 100 runs | no |
+| The Deep | ladder of 7 (as now) | 25 to 250 on one climb | no |
+| Survival | ladder of 3 (as now) | 60, 180, 300 s moving in one run | no |
+| Armed | ladder of 4 | pick up 1, 25, 100, 500 weapons | no (the sum of today's counters) |
+| Collector | set (as now) | pick up one of each of the 7 kinds | no |
+| Arsenal | feat (as now) | carry all 7 in a single run | no |
+| Master of arms | set | land a stun with each of the 5 hand and bow weapons, set a mine, set a noisemaker | yes: uses by kind |
+| Weapon mastery | 5, one a weapon | 25 stuns with the knife; the club; the torch; the bow; the crossbow | yes: uses by kind |
+| Sapper | ladder of 3 | set 10, 50, 200 mines | yes |
+| Piper | ladder of 3 | set 10, 50, 200 noisemakers | yes |
+| Stuns | ladder of 5 | stun any Minotaur 1, 10, 50, 250, 1000 times | no (the sum of today's counters) |
+| Stuns by kind | 5 ladders of 3 (as now, harder) | 5, 25, 100 of each kind (today 5, 15, 30 and 3, 10, 20) | no |
+| Bestiary | set | stun one of each of the 5 kinds | no |
+| Slayer | ladder of 3 | kill 1, 5, 25 Minotaurs with the Slayer | yes |
+| Extinction | set | kill one of each kind with the Slayer | yes |
+| Trap rooms | ladder of 4 | clear 1, 10, 50, 200 | no |
+| Grave robber | set (as now) | clear one of each of the 12 kinds | no |
+| Vaults | ladder of 3 | reach 1, 5, 25 vaults through the guard chamber | no |
+| Shadow | ladder of 3 | 1, 10, 60 minutes under Shadow in all | yes |
+| Haste | ladder of 3 | 1, 10, 60 minutes under Haste in all | yes |
+| Ward | ladder of 3 | 5, 25, 100 blows taken on a Ward | yes |
+| Blink | ladder of 3 | 5, 25, 100 Blinks | yes |
+| Aegis | ladder of 2 | find 1, 10 | yes |
+| Every blessing | feat | all four powerups in a single run | yes |
+| Upgrades | 1 first, 1 set, 8 maxed, 1 all | buy one; one stack of each of the 8; max each; max all (ASCENDED) | no (two new rows: Gold Magnet, Endurance) |
+| Gold | ladder of 3 | pick up 1,000, 10,000, 100,000 in all | yes |
+| Hunter Mode | 3 + 3 + 1 | catch 1, 10, 50 prey; reach depth 3, 5, 10; catch with each of the 5 kinds | yes |
+| Versus | 3 + 2 + 2 + 2 | win 1, 10, 50; MVP 1, 10; free 10, 50 teammates; capture 10, 100 | no (the versus record) |
+| Daily | ladder of 3 | clear the Daily Gauntlet 1, 7, 30 times | yes |
+
+#### What happens to the nineteen easy ones
+- The seven "pick up a Knife" and the twelve "clear a Pitfall room" achievements are **retired**: no longer on the list, never sent to a store. Their ids are never used again and their counters stay, because Collector, Armed, Grave robber and the trap ladder are counted from them.
+- Their names are not lost: they become the lines of the checklists (ARROW DODGER beside the Arrow Wall in Grave robber's list).
+- A save that had them unlocked loses nothing else. The game is not out, so only test saves are touched.
+
+#### A save from before
+Every ladder that says "no" above is counted from numbers the game already keeps, so a tester's save gets its tiers at the first start after the build, quietly (one line, not forty popups). The stun ladders by kind keep their ids (`stun_classic_5` now needs 5, `stun_classic_15` 25, `stun_classic_30` 100: the number in an id is only a name; ids never change). One already unlocked stays unlocked.
+Counting that is new (uses by kind, powerups, the Slayer, gold, Hunter Mode, the Daily) starts at nothing: the game never kept it.
+
+#### What counts
+- **A use** is a stun landed with that weapon, or a mine or noisemaker set. A swing at the air is not one.
+- Only the person's own doing, as now: nothing a bot does, nothing in practice.
+- Versus and Hunter Mode count for their own families only. A stun as an adventurer in versus counts for the stun ladders (it is the same deed); a capture as a Minotaur counts for versus only.
+- Time under a powerup is counted while a run is being played, not while paused.
+
+#### In the game's screen
+- A ladder is one row: name, tier (I to V), a bar to the next number. Tapping it lists the tiers.
+- A set is one row with n of m, opening to its checklist.
+- The popup says the tier: STUNS III.
+
+#### For the stores
+- Play: a ladder tier is an incremental achievement with its own steps; a set is incremental with one step for each member; a feat is standard. Gold is sent in hundreds (Play allows at most 10,000 steps).
+- Points (1,000 in all on Play): 5 for a first tier, rising to 25 or 40 at the top of a long ladder.
+- Whether Play has a limit on how many achievements a game may have was not found; to be checked in the console before the list is made. If there is one, the last tiers of the longest ladders go first.
+
+#### What Alex decides before "go"
+1. Retire the nineteen, as above?
+2. The harder stun numbers (5, 25, 100 for each kind)?
+3. Any family to leave out, or numbers to change. The numbers are first guesses and are cheap to change until the list is published.
+4. Feats of skill (escape without being struck, 1, 10, 50; escape without being seen) are not on the list: each needs careful counting. Wanted?
+
+#### Slices
+- **A1 (Sonnet):** the shapes, the ladders and sets counted from what is already kept, the retired nineteen, the screen. No new counting.
+- **A2 (Fable):** the new counting in the run (uses by kind, mines and noisemakers set, powerups, the Slayer, gold).
+- **A3 (Sonnet):** Hunter Mode, versus and the Daily.
+- Then `PLAY_ACHIEVEMENTS_DESIGN` slice P1 makes the list for Google from the finished `ACH_DEFS`.
+
+#### Tests
+Every id unique and none of the retired ids used; each ladder's tiers rise; a save from before gets its tiers once and one line; each new counter moves on its deed and not on a bot's; sets list what is missing; the Play list matches.
+
+#### Rules to remember
+- An id is never renamed and a retired id is never used again.
+- A new achievement is added to its family here before it is added to a store.
+
+#### Not built or open
+Nothing is built.
+
+
 ### PLAY_ACHIEVEMENTS_DESIGN
 
 *The game's achievements shown as Google Play achievements too (design, 24 Dec 2026: no code until Alex says go)*
 
 #### What it is and why
 Alex, 24 Dec 2026: "Play first. Steam is a later build." The game has 62 achievements of its own (`ACH_DEFS`, saved in `labyrinth_achievements`, one set for the device). Google Play can show achievements on the store page and in the player's Play Games profile. This design mirrors ours onto Play. Ours stay the truth: Play is a second place they are shown.
+
+**The list changes first.** Chapter `ACHIEVEMENTS_REWORK_DESIGN` (same day) replaces the 62 with about 115 in ladders and sets. Where this chapter says 62, 21 and 41, read the list as it stands when slice P1 is built.
 
 Google's rules as read on 24 Dec 2026 (developer.android.com/games/pgs/achievements and integrate-achievements, the Android Developers Blog of 30 June 2025). Check them again on the day of the build:
 - Play Games Services version 2 only. Version 1 cannot be published after May 2026.
