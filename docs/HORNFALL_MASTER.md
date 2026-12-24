@@ -48,6 +48,7 @@ The whole design, in one file. Every system has one chapter. To work on a system
 - [PART 5: SHIPPING](#part-5-shipping)
   - [SHIPPING](#shipping)
   - [PC_POLISH](#pc_polish)
+  - [PLAY_ACHIEVEMENTS_DESIGN](#play_achievements_design)
   - [STEAM_DESIGN](#steam_design)
   - [RELEASE_READINESS](#release_readiness)
   - [STORE_LISTING](#store_listing)
@@ -4676,6 +4677,81 @@ Where the phone says TAP, a PC says CLICK (contracts, stash, pack, level up, the
 - No rumble.
 - Text entry (a profile name) needs a keyboard. On Steam Deck the Steam key and X opens one.
 - The profile list has per-profile buttons that were not each tried with a controller.
+
+### PLAY_ACHIEVEMENTS_DESIGN
+
+*The game's achievements shown as Google Play achievements too (design, 24 Dec 2026: no code until Alex says go)*
+
+#### What it is and why
+Alex, 24 Dec 2026: "Play first. Steam is a later build." The game has 62 achievements of its own (`ACH_DEFS`, saved in `labyrinth_achievements`, one set for the device). Google Play can show achievements on the store page and in the player's Play Games profile. This design mirrors ours onto Play. Ours stay the truth: Play is a second place they are shown.
+
+Google's rules as read on 24 Dec 2026 (developer.android.com/games/pgs/achievements and integrate-achievements, the Android Developers Blog of 30 June 2025). Check them again on the day of the build:
+- Play Games Services version 2 only. Version 1 cannot be published after May 2026.
+- An achievement is standard (unlocked once) or incremental (2 to 10,000 steps, Play unlocks it when the steps are reached).
+- Points are multiples of 5, at most 200 for one achievement. The total allowed is given as 1,000 in one place and 2,000 in another: plan for 1,000.
+- A published achievement can never be deleted. Names must be unique, 100 characters at most; descriptions 500.
+- The console takes all of them at once from a zip: `AchievementsMetadata.csv` (Name, Description, Incremental value, Steps Needed, Initial State, Points, List Order), an optional `AchievementsIconsMappings.csv`, and the icons (PNG or JPEG), no folders.
+- Google asks for at least 10 to 15 spread over the life of the game, mostly incremental, with about 5 that can be earned in the first two hours. We have 62, of which 41 are counted.
+
+#### The three slices
+
+##### Slice P1: the list for the console (Sonnet, no app change)
+- `scripts/make-play-achievements.js` reads `ACH_DEFS` from `labyrinth.html` and writes `store/play-achievements.zip` in Google's format, with a 512 pixel icon for each, and a table to read (`store/play-achievements.md`).
+- **Kind.** `req` of 1: standard (21). `req` of 2 or more: incremental with `req` steps (41; the largest is well under 10,000).
+- **Names and descriptions** are ours as they stand, in sentence case for the description. All 62 names are already different.
+- **Initial state:** all revealed. We have no hidden ones.
+- **Points.** 1,000 over 62, by how hard each is: 5 for a first step (first escape, first stun, one trap room), 10 for the middle of a ladder, 15 to 25 for the top of one, 40 for the three hardest (ASCENDED, GRAVE ROBBER, the 100 escapes one). The script holds the table and a test checks the sum is 1,000 or less, each a multiple of 5.
+- **List order:** as in the game's own screen, by category.
+- **Icons.** Made by the script from the game's own art: the gold ring of the achievement popup on the dark stone, with the achievement's symbol drawn in the game's pixel style. Not the phone's emoji picture, which belongs to whoever made the phone's font. To be looked at by Alex before upload.
+- A test holds the script to `ACH_DEFS`: a new achievement in the game without a row fails it.
+
+##### Slice P2: the app talks to Play (Fable, the risky one)
+- **Our own small plugin, not someone else's.** The Android side is about 80 lines of Java against Google's own library (`play-services-games-v2`). A plugin from a stranger would be one more thing to break on each Capacitor version. `mobile/` already keeps `MainActivity.java.template`; this adds beside it:
+  - `PlayGamesPlugin.java.template`: four calls for the page. `status` (is the player signed in to Play Games), `unlock(id)`, `setSteps(id, n)`, `show` (Google's own achievements screen).
+  - `HornfallApp.java.template`: starts Play Games when the app starts.
+  - `scripts/android-play.js`: after `npx cap add android` or a sync, copies those in and adds the three things the Android project needs (the library in `app/build.gradle`, the app class and the Play Games id in `AndroidManifest.xml`, the id in `strings.xml`). It changes nothing it has already changed. `npm run sync` in `mobile/` runs it.
+- **The table.** `mobile/play-ids.json`: our id to Play's id (Play makes its own, like `CgkI...`, when the zip is imported). The script of P1 fills it from the console's export. Our ids never change, so the table is permanent. An achievement with no row is skipped, not an error.
+- **In the game** (`PlayAch`, in `labyrinth.html`, doing nothing unless `inPhoneApp()` and the plugin is there, so the web page, the PC app and the tests are as they are):
+  - When our own code unlocks one (`checkAchievements`, `checkCompositeAchievements`): `unlock` for a standard one, `setSteps(req)` for a counted one.
+  - When a counter moves (`achProgress`, `achSet`): `setSteps` with the counter, at most once every few seconds for each achievement and once more when a run ends, so a counter that moves every frame (time spent moving) is not a call every frame.
+  - `setSteps`, never `increment`: saying "you are at 37" twice does no harm; saying "one more" twice would count double.
+  - **Catching up.** At each start of the app, once Play says the player is signed in, everything already unlocked is sent, and every counter. This is how a save from before this build, a restored backup, or a week played with no signal reaches Play.
+- **Signing in** is Play Games' own: it happens by itself when the app opens, for a player who has a Play Games profile. We add no sign in screen and never ask twice. Not signed in: nothing is sent and nothing is said; the game's own achievements work as now.
+- **One button.** On the game's achievements screen, in the phone app, when signed in: VIEW ON GOOGLE PLAY opens Google's screen.
+- **Never taken away.** Play cannot remove an unlock and we never try. A profile reset or a new profile on the device does not touch Play.
+- **Three profiles, one Play account.** Our achievements are already one set for the device, not one for each profile, so there is nothing to choose.
+- **Practice does not count** (as now: `achProgress` returns in the tutorial).
+
+##### Slice P3: Alex, in the Play Console (his; about an hour, the app must already be in the console)
+1. Play Games Services: set up, "No, my game does not use Google APIs yet", create the project.
+2. Credentials: one Android credential for `com.hornfall.labyrinth` with the SHA-1 of the upload key, and one with the SHA-1 of Google's app signing key (both are shown on the App integrity page). Missing the second is the usual reason it works on his phone and for nobody else.
+3. Add himself (and the testers) as Play Games testers.
+4. Achievements: import `store/play-achievements.zip`. Save as draft.
+5. Export the ids; hand the file to the script, which writes `mobile/play-ids.json`. Put the Play Games project id (a long number) in `mobile/play-ids.json` too.
+6. Build the app, install, play: unlock one on a tester account and see it in the Play Games app.
+7. Publish the Play Games project (with the release). After that no achievement can be deleted, only changed.
+8. Data safety form: the app now uses a Play Games account. Add the line Google's form asks for. The privacy page gets one sentence.
+
+#### What Alex decides before "go"
+1. **All 62, or fewer?** All 62 is the plan: they are spread over a long time and most are counted, which is what Google asks for. Once published none can be deleted.
+2. **Points**: he can leave the table to me and change any he likes on the sheet.
+3. **Versus achievements** (win a match, MVP, free ten teammates): not in the game yet. If wanted they are a small design of their own, added before the list is published, since the list is easier to grow than to prune.
+
+#### Tests
+The zip matches `ACH_DEFS` (kinds, steps, unique names, points sum); `PlayAch` with a pretend plugin: an unlock sends one call, a counter is held to a few seconds, catching up sends everything once, nothing is sent with no plugin or not signed in, an id with no row is skipped; `scripts/android-play.js` on a copy of a fresh Android project changes it once and not twice. The real thing (a phone, a tester account) can only be tried by Alex.
+
+#### Rules to remember
+- Our ids never change; `mobile/play-ids.json` is permanent.
+- `setSteps`, never `increment`.
+- Nothing is sent from the web page, the PC app or a test.
+
+#### Decisions
+- Play before Steam (Alex, 24 Dec 2026). Steam is chapter `STEAM_DESIGN`, Step B, and will use the same idea: our ids, a permanent table, catching up at start.
+- Our own plugin over a third party one.
+
+#### Not built or open
+Nothing is built. Not planned here: Play leaderboards, cloud saves through Play (the backup file is the way for now), sign in on the web page. Open: the icon style, and the points total Google allows (1,000 or 2,000).
+
 
 ### STEAM_DESIGN
 
