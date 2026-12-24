@@ -181,9 +181,9 @@ test('a suspended run keeps its flags, its stuns and its time', () => {
   b.eval('restoreRun()'); assertEq(b.eval(`phase`), a.eval(`phase`)); assertEq(b.eval('_runHurt||_runHunted'), false);
 });
 
-test('the list: 112 now, the new rows on their tabs, time reads as minutes', () => {
+test('the list: 113 now, the new rows on their tabs, time reads as minutes', () => {
   const g = createGame({ seed: 770 });
-  assertEq(g.eval('ACH_DEFS.length'), 112);
+  assertEq(g.eval('ACH_DEFS.length'), 113);
   for (const c of ['powers', 'gold', 'skill']) assert(g.eval(`ACH_CATS.some(c=>c.id==='${c}')&&ACH_FAMS.some(f=>f.cat==='${c}')`), c);
   g.eval(`achProgress('hasteSec',95)`);
   assertEq(g.eval(`achRow(achFam('haste')).prog`), '1:35 / 10:00');

@@ -240,8 +240,13 @@ canvas{display:block}
 #stashSection{display:none;width:100%;max-width:560px;margin:4px 0 10px;text-align:center;}
 #stashSection h3{color:var(--gold);font-size:11px;letter-spacing:3px;margin:0 0 2px;font-family:'Cinzel',serif;}
 #stashHint{font-size:8px;color:var(--dim);letter-spacing:1px;margin-bottom:8px;}
-#stashGrid{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;}
-#stashGrid .wslot.selected{border-color:#6fd06f;box-shadow:0 0 12px rgba(80,200,80,.5);background:rgba(80,200,80,.1);}
+#stashGrid,#keptGrid{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;}
+#keptHead{display:none;font-size:8px;color:var(--gold);letter-spacing:3px;margin:2px 0 5px;}
+#keptGrid{margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid rgba(201,168,76,.25);}
+#keptGrid:empty{display:none;}
+.stashBtn{background:rgba(201,168,76,.12);border:1px solid rgba(201,168,76,.45);color:var(--gold);font-family:inherit;font-size:7px;letter-spacing:1px;padding:5px 8px;border-radius:3px;cursor:pointer;}
+.stashBtn.keep{background:transparent;border-color:rgba(255,255,255,.2);color:var(--dim);}
+#stashGrid .wslot.selected,#keptGrid .wslot.selected{border-color:#6fd06f;box-shadow:0 0 12px rgba(80,200,80,.5);background:rgba(80,200,80,.1);}
 /* On non-touch devices the HUD stays inside wrap as overlay */
 @media(pointer:fine){
   #weaponHUD{
@@ -876,22 +881,25 @@ html.ls #defuseWrap,html.ls #hideWrap,html.ls #digWrap{min-width:0;width:100%;bo
     <!-- LEVEL-UPS -->
     <div class="htPane" id="htPane-levelups">
       <div class="htSection">
-        <h3>PERMANENT UPGRADES — UNLOCKED EVERY 3 WINS</h3>
-        <p style="font-size:13px;letter-spacing:0.3px;color:#a89060;margin-bottom:12px;line-height:1.85">After winning runs 3, 6, 9, 12… a level-up screen appears before the shop. Choose one perk from all available options. These are permanent — they never reset and stack across every future run. Each has a maximum stack count.</p>
+        <h3>PERMANENT UPGRADES: UNLOCKED EVERY 2 WINS</h3>
+        <p style="font-size:13px;letter-spacing:0.3px;color:#a89060;margin-bottom:12px;line-height:1.85">After winning runs 2, 4, 6, 8… a level-up screen appears before the shop. Choose one perk from all available options. These are permanent: they never reset and stack across every future run. Each has a maximum stack count.</p>
         <div class="htGrid">
-          <div class="htCard"><div class="ci">⚡</div><div class="cn">SWIFTNESS</div><div class="cd">+8% base movement speed per stack. Stacks with Fleet Foot shop item.</div><div class="cs">Max 3 · up to +24%</div></div>
-          <div class="htCard"><div class="ci">👁️</div><div class="cn">CLARITY</div><div class="cd">You see 0.5 tiles farther per stack. Stacks with Lantern shop item.</div><div class="cs">Max 3 · up to +1.5 tiles</div></div>
+          <div class="htCard"><div class="ci">⚡</div><div class="cn">SWIFTNESS</div><div class="cd">+5% base movement speed per stack. Stacks with Fleet Foot shop item.</div><div class="cs">Max 6 · up to +30%</div></div>
+          <div class="htCard"><div class="ci">👁️</div><div class="cn">CLARITY</div><div class="cd">You see 3/8 of a tile farther per stack. Stacks with Lantern shop item.</div><div class="cs">Max 6 · up to +2.25 tiles</div></div>
           <div class="htCard"><div class="ci">🩸</div><div class="cn">VITALITY</div><div class="cd">+½ HP per stack. Every 2 stacks = 1 full extra starting HP. A half-filled pip in the health bar shows a pending half.</div><div class="cs">Max 4 · up to +2 full HP</div></div>
-          <div class="htCard"><div class="ci">⛓️</div><div class="cn">BREAKER</div><div class="cd">+10% stun duration on all your weapon hits per stack. Stacks with Iron Grip shop item.</div><div class="cs">Max 3 · up to +30%</div></div>
-          <div class="htCard"><div class="ci">🎯</div><div class="cn">PRECISION</div><div class="cd">+15% projectile range per stack. Makes bow and crossbow reach further. Stacks with Iron Grip.</div><div class="cs">Max 2 · up to +30%</div></div>
-          <div class="htCard"><div class="ci">🤲</div><div class="cn">NIMBLE FINGERS</div><div class="cd">-15% time to defuse and camouflage mines per stack. Stacks with Steady Hands shop item. Floor is 30% of base time.</div><div class="cs">Max 3 · up to -45%</div></div>
+          <div class="htCard"><div class="ci">⛓️</div><div class="cn">BREAKER</div><div class="cd">+7.5% stun duration on all your weapon hits per stack. Stacks with Iron Grip shop item.</div><div class="cs">Max 6 · up to +45%</div></div>
+          <div class="htCard"><div class="ci">🎯</div><div class="cn">PRECISION</div><div class="cd">+11% projectile range per stack. Makes bow and crossbow reach further. Stacks with Iron Grip.</div><div class="cs">Max 4 · up to +44%</div></div>
+          <div class="htCard"><div class="ci">🤲</div><div class="cn">NIMBLE FINGERS</div><div class="cd">-11% time to defuse and camouflage mines per stack. Stacks with Steady Hands shop item. Floor is 30% of base time.</div><div class="cs">Max 6 · up to -66%</div></div>
+          <div class="htCard"><div class="ci">🧲</div><div class="cn">GOLD MAGNET</div><div class="cd">+7.5% gold from each pile you pick up, per stack.</div><div class="cs">Max 6 · up to +45%</div></div>
+          <div class="htCard"><div class="ci">🫁</div><div class="cn">ENDURANCE</div><div class="cd">You can run 3/4 of a second longer per stack.</div><div class="cs">Max 6 · up to +4.5 seconds</div></div>
+          <div class="htCard"><div class="ci">🧳</div><div class="cn">QUARTERMASTER</div><div class="cd">Bring 1 more weapon from your stash into each run, per stack.</div><div class="cs">Max 2 · bring up to 4</div></div>
         </div>
       </div>
       <div class="htSection">
         <h3>STACKING EXAMPLES</h3>
-        <div class="htRow"><div class="htIcon">⚡</div><div class="htDesc">Max Swiftness (+24%) + Fleet Foot (+30%) = <b>+61% total speed</b></div></div>
-        <div class="htRow"><div class="htIcon">🤲</div><div class="htDesc">Max Nimble Fingers (-45%) + Steady Hands (-50%) = <b>camouflage in ~0.55 seconds</b></div></div>
-        <div class="htRow"><div class="htIcon">⛓️</div><div class="htDesc">Max Breaker (+30%) + Iron Grip (+50%) = crossbow stuns for <b>9.75 seconds</b></div></div>
+        <div class="htRow"><div class="htIcon">⚡</div><div class="htDesc">Max Swiftness (+30%) + Fleet Foot (+30%) = <b>+69% total speed</b></div></div>
+        <div class="htRow"><div class="htIcon">🤲</div><div class="htDesc">Max Nimble Fingers (-66%) + Steady Hands (-50%) = <b>camouflage in ~0.34 seconds</b></div></div>
+        <div class="htRow"><div class="htIcon">⛓️</div><div class="htDesc">Max Breaker (+45%) + Iron Grip (+50%) = crossbow stuns for <b>10.9 seconds</b></div></div>
       </div>
     </div>
 
@@ -1015,6 +1023,8 @@ html.ls #defuseWrap,html.ls #hideWrap,html.ls #digWrap{min-width:0;width:100%;bo
   <div id="stashSection">
     <h3>🎒 YOUR STASH</h3>
     <div id="stashHint"></div>
+    <div id="keptHead">KEPT</div>
+    <div id="keptGrid"></div>
     <div id="stashGrid"></div>
   </div>
   <div id="shopBtns">
@@ -1309,6 +1319,26 @@ const ITEM_TYPES=['knife','club','torch','bow','xbow','mine','noisemaker','dynam
 // Stash entries are type strings (legacy) or {t,sl} objects carrying shot pools
 function stashType(s){return typeof s==='string'?s:(s&&s.t);}
 function stashShots(s){return (s&&typeof s==='object'&&typeof s.sl==='number')?s.sl:null;}
+function stashKept(s){return !!(s&&typeof s==='object'&&s.k);}
+// What goes into the stash for a weapon carried out: its shots, and whether he had it KEPT
+function stashEntry(w){
+  const sl=(typeof w._shotsLeft==='number'&&isFinite(w._shotsLeft))?w._shotsLeft:null;
+  if(sl===null&&!w._kept) return w.type;
+  const e={t:w.type}; if(sl!==null) e.sl=sl; if(w._kept) e.k=1; return e;
+}
+function stashSetKept(i,on){
+  const p=getActiveProfile(), e=p&&p.stash&&p.stash[i]; if(e===undefined) return;
+  const o=typeof e==='object'?e:{t:e};
+  if(on) o.k=1; else delete o.k;
+  p.stash[i]=o;
+}
+// A button in a list that scrolls: a swipe that starts on it is not a tap
+function onTap(el,fn){
+  let x=0,y=0;
+  el.addEventListener('touchstart',e=>{ const t=e.touches&&e.touches[0]; if(t){ x=t.clientX; y=t.clientY; } },{passive:true});
+  el.addEventListener('touchend',e=>{ const t=e.changedTouches&&e.changedTouches[0]; if(t&&Math.hypot(t.clientX-x,t.clientY-y)>=10) return; fn(e); },{passive:false});
+  el.addEventListener('click',fn);
+}
 // ─── Sell values: what the merchant pays for stash items ───
 const SELL_VALUES={seeingstone:90,knife:15,torch:25,bow:30,xbow:50,mine:35,noisemaker:20,dynamite:60,stunbow:120,stunxbow:250,slayer:400,pickaxe:0,club:10};
 // ─── Gold piles ───
@@ -2513,6 +2543,7 @@ function defaultProfile(playerName='PLAYER', profileName='HERO'){
     warden:{mines:0,stuns:0,defuses:0,still:0,move:0,fast:0,n:0}, // playstyle fingerprint
     ghosts:{}, // per-bracket best clear time (pace ghost)
     permPerks: {}, // filled by applyProfileToGame once PERM_PERKS is defined
+    perkV:2, // made after the upgrades were doubled: nothing to convert
   };
 }
 
@@ -2533,6 +2564,7 @@ function saveProfiles(){
 
 function loadProfiles(){
   try{
+    let _upgraded=false;
     const raw=localStorage.getItem(PROFILES_KEY);
     if(raw){ profiles=JSON.parse(raw); }
     if(!Array.isArray(profiles)) profiles=[];
@@ -2551,6 +2583,7 @@ function loadProfiles(){
       p.stash=p.stash.filter(s=>typeof s==='string'||(s&&typeof s==='object'&&typeof s.t==='string'));
       if(!p.permPerks||typeof p.permPerks!=='object') p.permPerks={};
       if(p.permPerks.pickaxe) p.permPerks.pickaxe=0; // pickaxe is per-run now
+      if(perkUpgradeProfile(p)) _upgraded=true;
       if(!p.warden||typeof p.warden!=='object') p.warden={mines:0,stuns:0,defuses:0,still:0,move:0,fast:0,n:0};
       if(!p.ghosts||typeof p.ghosts!=='object') p.ghosts={};
     }
@@ -2568,6 +2601,7 @@ function loadProfiles(){
         saveProfiles();
       }
     }
+    if(_upgraded) saveProfiles();
     const savedId=localStorage.getItem(ACTIVE_PROFILE_KEY);
     const found=profiles.find(p=>p.id===savedId);
     activeProfileId=found?found.id:profiles[0].id;
@@ -6719,6 +6753,7 @@ const ACH_DEFS=[
   {id:'perk_nimble_max', cat:'perks', fam:'maxed', icon:'🤲', name:'NIMBLE MASTER', desc:'Max out Nimble Fingers (3 stacks)', req:3, type:'perk_nimble'},
   {id:'perk_goldMagnet_max', cat:'perks', fam:'maxed', icon:'🧲', name:'MIDAS PULL', desc:'Max out Gold Magnet (3 stacks)', req:3, type:'perk_goldMagnet'},
   {id:'perk_endurance_max', cat:'perks', fam:'maxed', icon:'🫁', name:'DEEP LUNGS', desc:'Max out Endurance (3 stacks)', req:3, type:'perk_endurance'},
+  {id:'perk_quartermaster_max', cat:'perks', fam:'maxed', icon:'🧳', name:'PACK MULE', desc:'Max out Quartermaster (2 stacks)', req:2, type:'perk_quartermaster'},
   {id:'perk_all_max', cat:'perks', fam:'ascended', icon:'👑', name:'ASCENDED', desc:'Max out every permanent upgrade', req:1, type:'perksAllMaxed'},
   // ── Trap rooms ──
   {id:'trap_1', cat:'traps', fam:'trapRooms', icon:'🧭', desc:'Clear a trap room', req:1, type:'trapClears'},
@@ -6922,8 +6957,10 @@ function loadProgress(){
       if(typeof data.highScore==='number') p.highScore=highScore=data.highScore;
       if(data.permPerks&&typeof data.permPerks==='object'){
         for(const id of Object.keys(permPerks)){
-          if(typeof data.permPerks[id]==='number'){ permPerks[id]=data.permPerks[id]; p.permPerks[id]=data.permPerks[id]; }
+          if(typeof data.permPerks[id]==='number') p.permPerks[id]=data.permPerks[id];
         }
+        delete p.perkV; perkUpgradeProfile(p); // the old single save is from before the doubling too
+        for(const id of Object.keys(permPerks)) permPerks[id]=p.permPerks[id]||0;
       }
       saveProfiles();
     }
@@ -6972,7 +7009,7 @@ function saveRunState(force){
       trooms:trapRoomsSave(),
       lock:{on:exitLocked,has:!!(P&&P.hasExitKey)},
       p:{r:P.r,c:P.c,hp:P.hp,hpf:P.hpFrac||0,dir:P.dir,
-         weapons:P.weapons.map(w=>({type:w.type,sl:(w._shotsLeft===Infinity?'inf':(w._shotsLeft??null)),rt:w._reloadTimer||0,k:w._kit?1:0})),
+         weapons:P.weapons.map(w=>({type:w.type,sl:(w._shotsLeft===Infinity?'inf':(w._shotsLeft??null)),rt:w._reloadTimer||0,k:w._kit?1:0,kp:w._kept?1:0})),
          hotbar:P.hotbar.map(w=>w?wIdx(w):-1),
          active:P.activeWeapon?wIdx(P.activeWeapon):-1,
          perks:{...P.perks}, pk:{...(P.pk||{uses:0,cool:0})}},
@@ -7086,6 +7123,7 @@ function restoreRun(){
       const o={r:-1,c:-1,type:w.type,def:def};
       if(w.sl!==null&&w.sl!==undefined){o._shotsLeft=(w.sl==='inf'?Infinity:w.sl);o._reloadTimer=w.rt||0;}
       if(w.k) o._kit=true;
+      if(w.kp) o._kept=true;
       return o;
     }).filter(Boolean);
     P.hotbar=(data.p.hotbar||[]).map(i=>i>=0?(P.weapons[i]||null):null);
@@ -7352,15 +7390,34 @@ const SHOP_ITEMS=[
 // Chosen once per won run, small permanent buffs that stack.
 // permPerks persists across all runs.
 const PERM_PERKS=[
-  {id:'swiftness', icon:'⚡', name:'SWIFTNESS',      effect:'+8% move speed',              maxStacks:3, color:'#e8d040'},
-  {id:'clarity',   icon:'👁️', name:'CLARITY',        effect:'See 0.5 tiles farther',        maxStacks:3, color:'#60c0e0'},
+  {id:'swiftness', icon:'⚡', name:'SWIFTNESS',      effect:'+5% move speed',              maxStacks:6, color:'#e8d040'},
+  {id:'clarity',   icon:'👁️', name:'CLARITY',        effect:'See 3/8 of a tile farther',    maxStacks:6, color:'#60c0e0'},
   {id:'vitality',  icon:'🩸', name:'VITALITY',       effect:'+½ HP (×2 = full HP)',        maxStacks:4, color:'#e04040'},
-  {id:'breaker',   icon:'⛓️', name:'BREAKER',        effect:'+10% stun duration',          maxStacks:3, color:'#6090d0'},
-  {id:'precision', icon:'🎯', name:'PRECISION',      effect:'+15% projectile range',       maxStacks:2, color:'#80d060'},
-  {id:'nimble',    icon:'🤲', name:'NIMBLE FINGERS', effect:'-15% defuse & hide time',     maxStacks:3, color:'#40d0a0'},
-  {id:'goldMagnet',icon:'🧲', name:'GOLD MAGNET',    effect:'+10% gold from piles',        maxStacks:3, color:'#e8c84a'},
-  {id:'endurance', icon:'🫁', name:'ENDURANCE',      effect:'Run 1 second longer',          maxStacks:3, color:'#70c8a0'},
+  {id:'breaker',   icon:'⛓️', name:'BREAKER',        effect:'+7.5% stun duration',         maxStacks:6, color:'#6090d0'},
+  {id:'precision', icon:'🎯', name:'PRECISION',      effect:'+11% projectile range',       maxStacks:4, color:'#80d060'},
+  {id:'nimble',    icon:'🤲', name:'NIMBLE FINGERS', effect:'-11% defuse & hide time',     maxStacks:6, color:'#40d0a0'},
+  {id:'goldMagnet',icon:'🧲', name:'GOLD MAGNET',    effect:'+7.5% gold from piles',       maxStacks:6, color:'#e8c84a'},
+  {id:'endurance', icon:'🫁', name:'ENDURANCE',      effect:'Run 3/4 of a second longer',   maxStacks:6, color:'#70c8a0'},
+  {id:'quartermaster',icon:'🧳',name:'QUARTERMASTER',effect:'Bring 1 more stash weapon',    maxStacks:2, color:'#c89060'},
 ];
+// A level up comes every LEVEL_EVERY escapes (docs/HORNFALL_MASTER.md (LEVEL_UP_DESIGN))
+const LEVEL_EVERY=2;
+function levelUpAt(n){ return n>0&&n%LEVEL_EVERY===0; }
+// Profiles from before 24 Dec 2026: these upgrades got twice the stacks, so what was taken is doubled, once
+const PERK_VERSION=2;
+const PERK_DOUBLED=['swiftness','clarity','breaker','precision','nimble','goldMagnet','endurance'];
+function perkUpgradeProfile(p){
+  if(!p||p.perkV===PERK_VERSION) return false;
+  if(p.permPerks) for(const id of PERK_DOUBLED){ const v=p.permPerks[id]|0; if(v>0) p.permPerks[id]=Math.min(v*2,PERM_PERKS.find(k=>k.id===id).maxStacks); }
+  p.perkV=PERK_VERSION; return true;
+}
+// How many stash weapons he may bring into a run
+function stashBring(){ return 2+(dailyMode?0:getPermStack('quartermaster')); }
+// The "max out" achievements ask for what the upgrade itself holds, so the two cannot disagree
+for(const a of ACH_DEFS){
+  if(a.fam==='maxed'){ const k=PERM_PERKS.find(x=>'perk_'+x.id===a.type); a.req=k.maxStacks; a.desc=a.desc.replace(/\(\d+ stacks\)/,'('+k.maxStacks+' stacks)'); }
+  if(a.id==='upgrade_set') a.req=PERM_PERKS.length;
+}
 
 // Persistent — survives across runs, only resets on full page reload
 const permPerks={}; // {id: stackCount}
@@ -7424,8 +7481,8 @@ function getPermStack(id){return permPerks[id]||0;}
 // Apply perm perk multipliers — called wherever the stat is used
 // All perm-perk multipliers neutralize in dailyMode — a level-40 account and
 // a fresh install compete on identical terms.
-function permSpeedMult(){return dailyMode?1:1+getPermStack('swiftness')*0.08;}
-function permFogBonus(){return dailyMode?0:getPermStack('clarity')*0.5;}
+function permSpeedMult(){return dailyMode?1:1+getPermStack('swiftness')*0.05;}
+function permFogBonus(){return dailyMode?0:getPermStack('clarity')*0.375;}
 // All light bonuses in one place: LANTERN perk, CLARITY stacks,
 // and a held torch — it's literal fire, it lights the way (+2 tiles)
 const FOG_BONUS_MIN=-4.5; // however the dark is stacked (fading light, the Darkness contract) he keeps this much sight
@@ -7437,10 +7494,10 @@ function fogBonus(){
        - pressureFadeTiles()                // pressure: FADING LIGHT
        + (contractActive('darkness')?-2:0)); // Merchant Contract: DARKNESS
 }
-function permStunMult(){return dailyMode?1:1+getPermStack('breaker')*0.10;}
-function permRangeBonus(){return dailyMode?1:1+getPermStack('precision')*0.15;}
-// Nimble Fingers: -15% per stack to defuse/hide time (multiply needed time down)
-function permSteadyMult(){return dailyMode?1:Math.max(0.3,1-getPermStack('nimble')*0.15);}
+function permStunMult(){return dailyMode?1:1+getPermStack('breaker')*0.075;}
+function permRangeBonus(){return dailyMode?1:1+getPermStack('precision')*0.11;}
+// Nimble Fingers: -11% per stack to defuse/hide time (multiply needed time down)
+function permSteadyMult(){return dailyMode?1:Math.max(0.3,1-getPermStack('nimble')*0.11);}
 // HP from vitality: 0.5 per stack, only counts full integers toward max HP
 function permMaxHP(){return dailyMode?1:1+Math.floor(getPermStack('vitality')/2);}
 function permHalfHP(){return dailyMode?false:(getPermStack('vitality')%2)===1;} // has a pending half
@@ -13642,6 +13699,7 @@ function initGame(){
       if(!t||!WEAPONS[t]) continue;
       const savedShots=stashShots(entry);
       const w={r:-1,c:-1,type:t,def:WEAPONS[t],_kit:true};
+      if(stashKept(entry)) w._kept=true;
       if(t==='stunbow'){w._reloadTimer=0;w._shotsLeft=savedShots!==null?savedShots:3;}
       if(t==='stunxbow'){w._reloadTimer=0;w._shotsLeft=savedShots!==null?savedShots:10;}
       if(t==='slayer'){w._reloadTimer=0;w._shotsLeft=savedShots!==null?savedShots:3;}
@@ -14919,7 +14977,7 @@ function walkBeat(movedPx,tilesPerSec){
 // ── RUN AND CHARGE (docs/HORNFALL_MASTER.md (RUN_AND_CHARGE_DESIGN)) ──
 // An adventurer runs (SHIFT, the left trigger, or the stick pushed to its edge) while his stamina lasts. A Minotaur
 // that is not a Bruiser charges down the lane it faces. Every number is here.
-const RUN={SPEED:1.45, SECS:3, UP_S:1, REFILL_S:5, WAIT_MS:1000, BACK:0.25, STICK:0.85, NOISE:1.5,
+const RUN={SPEED:1.45, SECS:3, UP_S:0.75, REFILL_S:5, WAIT_MS:1000, BACK:0.25, STICK:0.85, NOISE:1.5,
   CHARGE_TILES:6, CHARGE_SPEED:2.5, CHARGE_STUN:3000, CHARGE_CD:10000, CHARGE_WIND:500, SHAKE_R:8, BOT_EXIT:8};
 function stamMax(pl){ return (RUN.SECS+((pl===ME&&!dailyMode&&!vsMode&&!hunterMode)?getPermStack('endurance'):0)*RUN.UP_S)*1000; }
 // Does the adventurer being moved want to run this frame? (ME: the key, the trigger, the stick's edge. A bot: its own mind.)
@@ -15093,7 +15151,7 @@ function movePlayer(dt){
         if(dailyMode){
           showToast('💰 GOLD STAYS IN THE GAUNTLET',900);
         } else {
-          const magnet=1+getPermStack('goldMagnet')*0.10;
+          const magnet=1+getPermStack('goldMagnet')*0.075;
           addGold(Math.round(it.amount*magnet));
           if(achOwn()) achProgress('goldFound',Math.round(it.amount*magnet));
           showToast('💰 +'+it.amount+' GOLD',900);
@@ -15954,11 +16012,13 @@ function openShop(preserveScroll){
   const sWrap=document.getElementById('stashSection');
   const sGrid=document.getElementById('stashGrid');
   sGrid.innerHTML='';
+  const kGrid=document.getElementById('keptGrid'); kGrid.innerHTML='';
+  document.getElementById('keptHead').style.display=_stp.stash.some(stashKept)?'block':'none';
   if(!_stp.stash.length){
     sWrap.style.display='none';
   } else {
     sWrap.style.display='block';
-    document.getElementById('stashHint').textContent=(isTouchDevice?'TAP':'CLICK')+' TO BRING (MAX 2) · OR SELL FOR GOLD';
+    document.getElementById('stashHint').textContent=(isTouchDevice?'TAP':'CLICK')+' TO BRING (MAX '+stashBring()+') · SELL FOR GOLD · KEEP SO IT IS NOT SOLD';
     _stp.stash.forEach((entry,si)=>{
       const t=stashType(entry);
       const def=WEAPONS[t]; if(!def) return;
@@ -15972,23 +16032,23 @@ function openShop(preserveScroll){
         e.preventDefault();e.stopPropagation();
         const ix=pendingLoadout.indexOf(si);
         if(ix>=0) pendingLoadout.splice(ix,1);
-        else if(pendingLoadout.length<2) pendingLoadout.push(si);
-        else showToast('MAX 2 ITEMS',700);
+        else if(pendingLoadout.length<stashBring()) pendingLoadout.push(si);
+        else showToast('MAX '+stashBring()+' ITEMS',700);
         openShop(true); // re-render, keep scroll position
       }
-      el.addEventListener('click',tapStash);
-      el.addEventListener('touchend',tapStash,{passive:false});
+      onTap(el,tapStash);
       wrap.appendChild(el);
+      const kept=stashKept(entry);
       const sv=SELL_VALUES[t]||0;
       // partially-spent stun weapons sell pro-rata
       let svFinal=sv;
       if(shots!==null&&WEAPONS[t]&&isFinite(WEAPONS[t].maxShots)&&WEAPONS[t].maxShots>0){
         svFinal=Math.max(5,Math.round(sv*shots/WEAPONS[t].maxShots));
       }
-      if(sv>0){
+      if(sv>0&&!kept){ // a kept item has no SELL
         const sell=document.createElement('button');
         sell.textContent='SELL '+svFinal+'💰';
-        sell.style.cssText='background:rgba(201,168,76,.12);border:1px solid rgba(201,168,76,.45);color:var(--gold);font-family:inherit;font-size:7px;letter-spacing:1px;padding:3px 7px;border-radius:3px;cursor:pointer;';
+        sell.className='stashBtn';
         function doSell(e){
           e.preventDefault();e.stopPropagation();
           // selling shifts indices — drop any loadout picks at/after this slot
@@ -16000,11 +16060,15 @@ function openShop(preserveScroll){
           showToast('SOLD '+def.name+' — +'+svFinal+' GOLD',1000);
           openShop(true); // re-render, keep scroll position
         }
-        sell.addEventListener('click',doSell);
-        sell.addEventListener('touchend',doSell,{passive:false});
+        onTap(sell,doSell);
         wrap.appendChild(sell);
       }
-      sGrid.appendChild(wrap);
+      const keep=document.createElement('button');
+      keep.className='stashBtn keep';
+      keep.textContent=kept?'UNKEEP':'KEEP';
+      onTap(keep,e=>{ e.preventDefault();e.stopPropagation(); stashSetKept(si,!kept); openShop(true); });
+      wrap.appendChild(keep);
+      (kept?kGrid:sGrid).appendChild(wrap);
     });
   }
   setupContractsUI(preserveScroll);
@@ -16256,10 +16320,9 @@ function showOverlay(type,reason=''){
     const _sp=getActiveProfile();
     _sp.stash=_sp.stash||[];
     var stashedN=0;
-    for(const w of P.weapons){
+    for(const w of [...P.weapons].sort((a,b)=>(b._kept?1:0)-(a._kept?1:0))){ // a KEPT one is never the one a full stash leaves behind
       if(_sp.stash.length<10){
-        const sl=(typeof w._shotsLeft==='number'&&isFinite(w._shotsLeft))?w._shotsLeft:null;
-        _sp.stash.push(sl!==null?{t:w.type,sl:sl}:w.type);
+        _sp.stash.push(stashEntry(w));
         stashedN++;
       }
     }
@@ -16301,7 +16364,7 @@ function showOverlay(type,reason=''){
     const nextTier=getTier();
     const tierUp=(totalRuns%5===0);
     // Level-up offered after beating run 3, 6, 9, 12…
-    const offerLevelUp=totalRuns%3===0;
+    const offerLevelUp=levelUpAt(totalRuns);
     const ov=document.getElementById('ov');ov.style.display='flex';
     ov.innerHTML=
       `<div class="rune">🏛️</div>`+
@@ -18755,12 +18818,11 @@ function retryOnDeath(){
   const kit=_runKit||{perks:{},picks:[],contracts:[],offers:[]};
   p.stash=p.stash||[];
   pendingLoadout=[];
-  for(const e of kit.picks){ p.stash.push(e); if(pendingLoadout.length<2) pendingLoadout.push(p.stash.length-1); }
+  for(const e of kit.picks){ p.stash.push(e); if(pendingLoadout.length<stashBring()) pendingLoadout.push(p.stash.length-1); }
   let banked=0;
   for(const w of P.weapons){
     if(w._kit||p.stash.length>=10) continue;
-    const sl=(typeof w._shotsLeft==='number'&&isFinite(w._shotsLeft))?w._shotsLeft:null;
-    p.stash.push(sl!==null?{t:w.type,sl:sl}:w.type); banked++;
+    p.stash.push(stashEntry(w)); banked++;
   }
   pendingPerks=Object.assign({},kit.perks);
   pendingContracts=kit.contracts.slice();
@@ -18821,7 +18883,7 @@ function shopPendingRestore(){
     pendingPerks={};
     if(sp.perks&&typeof sp.perks==='object') for(const k of Object.keys(sp.perks)){ if(sp.perks[k]&&SHOP_ITEMS.some(i=>i.id===k)) pendingPerks[k]=true; }
     const n=(p.stash||[]).length;
-    pendingLoadout=Array.isArray(sp.loadout)?sp.loadout.filter(i=>Number.isInteger(i)&&i>=0&&i<n).slice(0,2):[];
+    pendingLoadout=Array.isArray(sp.loadout)?sp.loadout.filter(i=>Number.isInteger(i)&&i>=0&&i<n).slice(0,stashBring()):[];
     // the two contracts offered and the ones accepted: the same offer comes back, nothing is rolled again
     const ok=id=>typeof id==='string'&&!!contractById(id);
     if(Array.isArray(sp.offers)&&sp.offers.length===2&&sp.offers.every(ok)&&sp.offers[0]!==sp.offers[1]){
@@ -19213,7 +19275,7 @@ function wireOvButtons(){
       const isDeath=newOv.querySelector('#btnShopDeath')!==null;
       newOv.style.display='none';
       if(isWin){
-        const offerLevelUp=totalRuns>0&&totalRuns%3===0;
+        const offerLevelUp=levelUpAt(totalRuns);
         if(offerLevelUp) openLevelUp(()=>openShop());
         else openShop();
       } else if(isDeath){

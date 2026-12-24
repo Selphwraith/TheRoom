@@ -120,9 +120,9 @@ test('goldAmount: always one of the 20 fixed steps, 5..150 (where escape pay is 
 test('perm perk math: speed/stun/steady multipliers and HP halves', () => {
   const g = createGame({ seed: 16 });
   g.eval(`permPerks.swiftness=3; permPerks.breaker=3; permPerks.nimble=3; permPerks.vitality=3;`);
-  assertEq(g.eval('permSpeedMult()'), 1.24);
-  assert(Math.abs(g.eval('permStunMult()') - 1.30) < 1e-9, 'breaker x3 = 1.30');
-  assert(Math.abs(g.eval('permSteadyMult()') - 0.55) < 1e-9, 'nimble x3 = 0.55');
+  assertEq(g.eval('permSpeedMult()'), 1.15);
+  assert(Math.abs(g.eval('permStunMult()') - 1.225) < 1e-9, 'breaker x3 = 1.225');
+  assert(Math.abs(g.eval('permSteadyMult()') - 0.67) < 1e-9, 'nimble x3 = 0.67');
   assertEq(g.eval('permMaxHP()'), 2, 'vitality 3 stacks = +1 full HP');
   assertEq(g.eval('permHalfHP()'), true, 'vitality 3 stacks leaves a pending half');
   g.eval('permPerks.nimble=10'); // hypothetical overstack

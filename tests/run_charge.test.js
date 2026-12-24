@@ -33,14 +33,14 @@ test('run: an empty bar makes him walk until it is back to a quarter; it refills
   assertEq(g.eval('P.stam'), g.eval('stamMax(P)'), 'and full after the refill time');
 });
 
-test('run: pushing on a wall with SHIFT held costs nothing; ENDURANCE adds a second a stack, three at most', () => {
+test('run: pushing on a wall with SHIFT held costs nothing; ENDURANCE adds three quarters of a second a stack, six at most', () => {
   const g = run(803);
   g.eval('grid[10][5]=WALL; grid[9][5]=WALL; grid[11][5]=WALL; invalidateFloorCache(); P.c=4; P.rx=tx(4);');
   g.setKeys({ shift: true, d: true }); step(g, 600); step(g, 600);
   const lost = g.eval('stamMax(P)-P.stam');
   assert(lost < 500, 'against the wall the bar barely moves: ' + lost);
-  assertEq(g.eval('PERM_PERKS.find(p=>p.id==="endurance").maxStacks'), 3);
-  g.eval('permPerks.endurance=3'); assertEq(g.eval('stamMax(ME)'), g.eval('(RUN.SECS+3*RUN.UP_S)*1000'));
+  assertEq(g.eval('PERM_PERKS.find(p=>p.id==="endurance").maxStacks'), 6);
+  g.eval('permPerks.endurance=6'); assertEq(g.eval('stamMax(ME)'), g.eval('(RUN.SECS+6*RUN.UP_S)*1000'));
   g.eval('dailyMode=true'); assertEq(g.eval('stamMax(ME)'), g.eval('RUN.SECS*1000'), 'not in the daily'); g.eval('dailyMode=false; permPerks.endurance=0');
 });
 

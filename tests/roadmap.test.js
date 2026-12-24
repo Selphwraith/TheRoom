@@ -348,7 +348,7 @@ test('P5: dailies leave normal progression completely untouched', () => {
   assertEq(g.eval('score'), 400, 'daily death cost score');
   assertEq(g.eval('totalRuns'), 7, 'daily changed run count');
   assertEq(g.eval('gold'), 150, 'daily changed gold');
-  assertEq(g.eval('permSpeedMult()'), 1.24, 'perm perks broken after daily');
+  assertEq(g.eval('permSpeedMult()'), 1.15, 'perm perks broken after daily');
   assert(!g.eval('getActiveProfile().atMerchant'), 'daily parked player at merchant');
   const rec = g.eval(`JSON.parse(JSON.stringify(getDailyRecord(dailyDateStr())))`);
   assertEq(rec.done, true); assertEq(rec.won, false);
