@@ -4221,7 +4221,7 @@ function vsAdvTeamOf(round){ return (VS&&VS.sides==='stay')?0:((round%2===1)?0:1
 function vsSidesDefault(spec){ const row=t=>spec.slice(t*4,t*4+4).some(c=>c&&c!=='bot'); return (row(0)&&row(1))?'swap':'stay'; }
 function vsSeats(){ // the seat board, as plain data (the lobby and the snapshots read this)
   if(!(vsMode&&VS)) return [];
-  const out=[]; VS.teams.forEach((t,ti)=>t.m.forEach((m,i)=>out.push({seat:ti*4+i,team:ti,place:i,name:m.name,bot:!!m.bot,ctl:m.ctl||null,me:ti*4+i===Cmd.me,ready:!!m.ready,side:vsNextSide(ti),kind:m.kind,streak:m.bot?0:(m.streak|0)})));
+  const out=[]; VS.teams.forEach((t,ti)=>t.m.forEach((m,i)=>out.push({seat:ti*4+i,team:ti,place:i,name:m.name,bot:!!m.bot,ctl:m.ctl||null,me:ti*4+i===Cmd.me,ready:!!m.ready,side:vsNextSide(ti),kind:m.kind,streak:m.bot?0:(m.streak|0),look:m.bot?null:(m.look||null)})));
   return out;
 }
 // A person sits down in a bot's seat. Only at a merchant stop: a round is never changed under the ones playing it.
@@ -4239,7 +4239,7 @@ function seatLeave(seat){
   if(!(vsMode&&VS)) return false;
   const m=cmdMember(seat|0); if(!m||m.bot||(seat|0)===Cmd.me) return false;
   const who=m.name; // (the seat takes a bot's name below)
-  m.bot=true; m.ctl=null; m.name=m.botName||m.name; m.ready=false; m.streak=0;
+  m.bot=true; m.ctl=null; m.name=m.botName||m.name; m.ready=false; m.streak=0; m.look=null;
   if(phase==='PLAY'){
     const a=cmdActor(seat|0);
     if(a&&a.E){ const E=a.E; E._human=false; E.input=null; E._mineAim=false; E._freeWalk=false; E.cachedPath=[]; E.pathStale=true; E.moving=false; E.sx=E.tx=E.rx=tx(E.c); E.sy=E.ty=E.ry=ty(E.r); if(E.state!=='CHARGING'&&E.state!=='LANE') E.state='HUNT'; }
@@ -4265,7 +4265,7 @@ function seatMove(from,to){
   if(!(vsMode&&VS)||VS.client||phase!=='VS'||VS.round!==0||to<0||to>7||from===to) return false; // before the first round only: a team is not changed under a match
   const src=cmdMember(from), dst=cmdMember(to); if(!src||!dst||src.bot||!dst.bot) return false;
   if(typeof dst.shopGold==='number'){ dst.gold=dst.shopGold; dst.perks={}; dst.abil={}; dst.kind='classic'; }
-  dst.shopGold=undefined; dst.bot=false; dst.ctl=src.ctl; dst.name=src.name; dst.ready=false; dst.bought=null; dst.streak=src.streak|0; src.streak=0;
+  dst.shopGold=undefined; dst.bot=false; dst.ctl=src.ctl; dst.name=src.name; dst.ready=false; dst.bought=null; dst.streak=src.streak|0; src.streak=0; dst.look=src.look||null; src.look=null;
   src.bot=true; src.ctl=null; src.name=src.botName||VS_BOT_NAMES[from]; src.ready=false; src.gold=VS_GOLD_START; src.perks={}; src.abil={}; src.kind='classic';
   vsBotShopOne(src,from>>2,from&3);
   if(from===Cmd.me){ Cmd.me=to; vsTeamNames(); } else { const k=Net.conns[dst.ctl]; if(k) k.seat=to; }
@@ -4296,8 +4296,8 @@ function vsRematch(){
   const series=(VS&&VS.series)?VS.series.slice():null, crown=(VS&&typeof VS.crown==='number')?VS.crown:-1; // the room's score goes on, and the winners wear the crown
   const carry=()=>{ if(VS){ VS.series=series; VS.crown=crown; try{ vsStop(); }catch(e){} } };
   if(!(vsMode&&VS&&Net.role==='host')){ vsRestore(); vsStart(); carry(); return; }
-  const spec=vsSeatSpec(), names=[], streaks=[], sides=VS.sides, set=VS.sidesSet, online=VS.online; for(let i=0;i<8;i++){ const m=cmdMember(i); names.push(m&&!m.bot?m.name:null); streaks.push(m&&!m.bot?(m.streak|0):0); }
-  vsRestore(true); vsStart({seats:spec,names:names,sides:sides,online:online,streaks:streaks}); VS.sidesSet=set; carry();
+  const spec=vsSeatSpec(), names=[], streaks=[], looks=[], sides=VS.sides, set=VS.sidesSet, online=VS.online; for(let i=0;i<8;i++){ const m=cmdMember(i); names.push(m&&!m.bot?m.name:null); streaks.push(m&&!m.bot?(m.streak|0):0); looks.push(m&&!m.bot?(m.look||null):null); }
+  vsRestore(true); vsStart({seats:spec,names:names,sides:sides,online:online,streaks:streaks,looks:looks}); VS.sidesSet=set; carry();
 }
 // ── quick pings: four set phrases to my own team, with the place I stand (no free text anywhere) ──
 const VS_READY_MS=45000, VS_STOP_ONLINE_MS=60000, VS_SAY_GAP_MS=1500, VS_SAY_MS=4000;
@@ -4442,7 +4442,7 @@ function netHostHello(from,m){
   if(want>=0&&seatTake(want,from,m.name)) seat=want;
   else for(let i=0;i<8&&seat<0;i++){ const mm=cmdMember(i); if(mm&&mm.bot&&i!==Cmd.me&&seatTake(i,from,m.name)) seat=i; }
   if(seat<0){ netSend(from,{t:'no',why:'full'}); return; }
-  { const mm=cmdMember(seat); if(mm) mm.streak=clamp(m.streak|0,0,999); } // his wins in a row against people, as his own device keeps them
+  { const mm=cmdMember(seat); if(mm){ mm.streak=clamp(m.streak|0,0,999); mm.look=lookClean(m.look); } } // his wins in a row against people, as his own device keeps them
   Net.conns[from]={seat:seat,ack:0,n:0,at:0,mv:-1,ev:Net.evId,seen:performance.now()};
   netSend(from,{t:'welcome',seat:seat,proto:NET_PROTO});
   try{ if(phase==='VS') vsStop(); }catch(e){}
@@ -4522,7 +4522,7 @@ function netJoin(name,seat){
   Net.c={name:netNameClean(name,'PLAYER'),want:(typeof seat==='number')?seat:-1,seat:-1,seq:0,un:[],n:0,view:null,deal:null,figs:{},sentAt:0,hbAt:0,helloAt:0,refused:null,stick:null,stop:''};
   netClientHello(); netLoopOn(); return true;
 }
-function netClientHello(){ const C=Net.c; C.helloAt=performance.now(); const m={t:'hello',proto:NET_PROTO,ver:GAME_VERSION,name:C.name}; if(C.want>=0) m.seat=C.want; try{ m.streak=vsRecOf().people.streak|0; }catch(e){} netSend('host',m); }
+function netClientHello(){ const C=Net.c; C.helloAt=performance.now(); const m={t:'hello',proto:NET_PROTO,ver:GAME_VERSION,name:C.name}; if(C.want>=0) m.seat=C.want; try{ m.streak=vsRecOf().people.streak|0; const lk=lookMine(); if(lk) m.look=lk; }catch(e){} netSend('host',m); }
 function netLeave(){ if(Net.role==='client'){ netSend('host',{t:'bye'}); const out=Net.out.slice(); const was=vsMode; netReset(); Net.out=out; if(was) try{ vsRestore(); }catch(e){} Net.out=out; } }
 function netClientCmd(c){
   const C=Net.c; if(!C||C.seat<0) return false;
@@ -4677,7 +4677,7 @@ function netClientApply(v){
   if(!vsMode){ _vsSnap={score,tier,totalRuns,runs,gold,highScore}; vsMode=true; }
   if(!VS||!VS.client){ VS={client:true,auto:false,history:[],teams:[{name:'',m:[]},{name:'',m:[]}]}; vsOwnState(VS); }
   for(const st of v.seats){ const t=VS.teams[st.team], old=t.m[st.place]||{gold:0,perks:{},abil:{},caps:0,escapes:0,rescues:0};
-    t.m[st.place]=Object.assign(old,{name:st.name,bot:st.bot,ctl:st.ctl,ready:st.ready,kind:st.kind,streak:st.streak|0}); }
+    t.m[st.place]=Object.assign(old,{name:st.name,bot:st.bot,ctl:st.ctl,ready:st.ready,kind:st.kind,streak:st.streak|0,look:lookClean(st.look)}); }
   VS.goLocal=v.go>0?performance.now()+v.go:0;
   const mt=v.team; VS.teams[mt].name='YOUR TEAM'; VS.teams[1-mt].name='THE RIVALS';
   const me=vsMe(); if(v.mine){ me.gold=v.mine.gold; me.perks=v.mine.perks; me.abil=v.mine.abil; me.kind=v.mine.kind; gold=v.mine.gold; }
@@ -4719,6 +4719,7 @@ function netClientApply(v){
     if(!own||fresh||performance.now()-(C.movedAt||0)>250){ o.r=d.r; o.c=d.c; if(d.dir){ o.dir8=d.dir; o.dir=String(d.dir).split('-')[0]; } } }; // (while he steers his own figure, its square and facing are his own device's)
   const advFig=(d,own)=>{ let o=own||C.figs[d.seat];
     if(!o){ o=newPlayer(d.r||0,d.c||0,d.hp||1,{}); o.input={x:0,y:0}; C.figs[d.seat]=o; }
+    o.lookSeat=d.seat; // (whose look he is drawn in)
     if(!own&&!o._an) o._an={frame:0,timer:0};
     if(!own&&d.wpn!==(o.activeWeapon&&o.activeWeapon.type)) o.activeWeapon=d.wpn?{r:-1,c:-1,type:d.wpn,def:WEAPONS[d.wpn]}:null; // what he is seen to hold
     netAct(o,own?anim.player:o._an,d,false);
@@ -4727,6 +4728,7 @@ function netClientApply(v){
   const minoFig=(d,own)=>{ let o=C.figs[d.seat];
     if(!o||o.variant!==d.kind){ o=makeEnemy(d.r,d.c,d.kind); o.rx=d.x*T; o.ry=d.y*T; C.figs[d.seat]=o; }
     if(!o.anim) o.anim={frame:0,timer:0};
+    o.lookSeat=d.seat;
     netAct(o,o.anim,d,true); o.state=d.ch?'CHARGING':'HUNT';
     o.vs=cmdMember(d.seat); o.alive=d.alive; o.stunned=d.stunned; place(o,d,own); return o; };
   if(v.side==='adv'){
@@ -4781,7 +4783,8 @@ function vsStart(opts){
   const nm=i=>(opts&&opts.names&&opts.names[i])||'';
   const mk=i=>{ const c=spec[i], bot=!c||c==='bot', m=vsMember(bot?VS_BOT_NAMES[i]:((c==='me'&&!nm(i))?'YOU':netNameClean(nm(i),'PLAYER '+(i+1))),bot);
     m.ctl=bot?null:c; m.botName=VS_BOT_NAMES[i]; m.ready=false;
-    m.streak=bot?0:(c==='me'?vsRecOf().people.streak:clamp(((opts&&opts.streaks&&opts.streaks[i])|0),0,999)); return m; };
+    m.streak=bot?0:(c==='me'?vsRecOf().people.streak:clamp(((opts&&opts.streaks&&opts.streaks[i])|0),0,999));
+    m.look=bot?null:(c==='me'?lookMine():lookClean(opts&&opts.looks&&opts.looks[i])); return m; };
   VS={round:0,rounds:VS_ROUNDS,total:[0,0],history:[],auto:!!(opts&&opts.auto), // auto: a bot plays my seat too (to watch, to test, to tune)
     teams:[{name:mine<4?'YOUR TEAM':'THE RIVALS',m:[mk(0),mk(1),mk(2),mk(3)]},
            {name:mine<4?'THE RIVALS':'YOUR TEAM',m:[mk(4),mk(5),mk(6),mk(7)]}]};
@@ -6188,7 +6191,7 @@ function vsFinalMake(){
 function vsRecBlank(){ return {m:0,w:0,l:0,d:0,streak:0,best:0,esc:0,free:0,cap:0,mvp:0}; }
 function vsRecAll(){ try{ const o=JSON.parse(localStorage.getItem(VS_REC_KEY)||'null'); if(o&&typeof o==='object'&&o.by&&typeof o.by==='object') return o; }catch(e){} return {v:1,by:{}}; }
 function vsRecId(){ try{ const p=getActiveProfile(); return p&&p.id?String(p.id):'_'; }catch(e){ return '_'; } }
-function vsRecOf(){ const r=vsRecAll().by[vsRecId()]||{}; return {people:Object.assign(vsRecBlank(),r.people),bots:Object.assign(vsRecBlank(),r.bots)}; }
+function vsRecOf(){ const r=vsRecAll().by[vsRecId()]||{}; return {people:Object.assign(vsRecBlank(),r.people),bots:Object.assign(vsRecBlank(),r.bots),look:r.look||null}; }
 function vsRecHas(){ try{ const r=vsRecOf(); return r.people.m+r.bots.m>0; }catch(e){ return false; } }
 function vsBook(){ const mt=vsMyTeam(); return vsSeats().some(s=>s.team!==mt&&!s.bot)?'people':'bots'; }
 function vsRecAdd(result,stats,mvp,book){ // result: 'w', 'l' or 'd'
@@ -6214,10 +6217,43 @@ function vsRecordScreen(){
     (b.m?'<div style="font-size:9px;letter-spacing:1px;line-height:1.9;color:#e8dcc0;">'+b.m+(b.m===1?' MATCH: ':' MATCHES: ')+vsRecLine(b)+'<br>'+
       (people?'WINS IN A ROW '+b.streak+' · ':'')+'BEST RUN OF WINS '+b.best+'<br>ESCAPES '+b.esc+' · TEAMMATES FREED '+b.free+' · CAPTURES '+b.cap+'<br>MVP '+b.mvp+(b.mvp===1?' TIME':' TIMES')+'</div>'
       :'<div style="font-size:9px;letter-spacing:1px;color:#9d9070;">NO MATCH FINISHED YET</div>');
-  ov.innerHTML='<h2 style="margin-bottom:2px;">VERSUS RECORD</h2>'+book('WITH PEOPLE',rec.people,true)+book('WITH BOTS',rec.bots,false)+
-    '<div style="font-size:8px;letter-spacing:1px;color:#9d9070;margin-top:10px;max-width:280px;line-height:1.6;">KEPT ON THIS DEVICE FOR THIS PROFILE. A MATCH COUNTS WITH PEOPLE WHEN A PERSON IS ON THE OTHER TEAM AT THE END.</div>'+
+  ov.innerHTML='<h2 style="margin-bottom:2px;">VERSUS RECORD</h2>'+
+    '<div id="vsFinList" style="text-align:center;width:310px;max-width:94vw;max-height:62vh;overflow-y:auto;overflow-x:hidden;touch-action:pan-y;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;">'+
+    book('WITH PEOPLE',rec.people,true)+book('WITH BOTS',rec.bots,false)+looksHTML()+
+    '<div style="font-size:8px;letter-spacing:1px;color:#9d9070;margin-top:10px;line-height:1.6;">KEPT ON THIS DEVICE FOR THIS PROFILE. A MATCH COUNTS WITH PEOPLE WHEN A PERSON IS ON THE OTHER TEAM AT THE END.</div></div>'+
     '<button id="btnDailyBack" style="margin-top:10px;padding:7px 20px;background:transparent;border:1px solid rgba(255,255,255,.2);color:var(--dim);font-family:\'Cinzel\',serif;font-size:9px;letter-spacing:3px;cursor:pointer;border-radius:3px;">BACK</button>';
   ov.style.display='flex';
+  looksPreview(0);
+}
+// ── the looks a win opens: chosen here, worn in versus and in a run of one's own ──
+function looksHTML(){
+  const mine=lookMine()||{}, B='padding:5px 7px;margin:2px;background:transparent;font-family:\'Cinzel\',serif;font-size:8px;letter-spacing:1px;border-radius:3px;';
+  const row=(slot,title)=>{ let h='<div style="font-size:8px;letter-spacing:2px;color:#cdb978;margin:8px 0 2px;">'+title+'</div><div style="display:flex;flex-wrap:wrap;justify-content:center;">';
+    h+='<button id="lk_'+slot+'_" style="'+B+'cursor:pointer;border:1px solid '+(!mine[slot]?'var(--gold)':'rgba(255,255,255,.2)')+';color:'+(!mine[slot]?'var(--gold)':'#cdb978')+';">PLAIN</button>';
+    for(const d of LOOK_LIST) if(d.slot===slot){ const open=lookOpen(slot,d.id), on=mine[slot]===d.id, sw=(slot==='c'?Looks.CLOAK:slot==='a'?Looks.ARMOR:Looks.HORN)[d.id], col=sw[sw.length-(slot==='h'?2:1)];
+      h+=open?'<button id="lk_'+slot+'_'+d.id+'" style="'+B+'cursor:pointer;border:1px solid '+(on?'var(--gold)':'rgba(255,255,255,.2)')+';color:'+(on?'var(--gold)':'#e8dcc0')+';"><span style="display:inline-block;width:8px;height:8px;margin-right:4px;background:rgb('+col.join()+');pointer-events:none;"></span>'+d.name.split(' ')[0]+'</button>'
+             :'<button disabled style="'+B+'border:1px solid rgba(255,255,255,.08);color:#6f6650;">🔒 '+d.name.split(' ')[0]+'<br><span style="font-size:7px;">'+d.need+'</span></button>'; }
+    return h+'</div>'; };
+  return '<div style="font-size:10px;letter-spacing:3px;color:var(--gold);margin:14px 0 2px;">LOOKS</div>'+
+    '<div style="display:flex;justify-content:center;gap:6px;"><canvas id="lkPrevP" width="120" height="120" style="width:96px;height:96px;image-rendering:pixelated;"></canvas><canvas id="lkPrevM" width="160" height="160" style="width:96px;height:96px;image-rendering:pixelated;"></canvas></div>'+
+    row('c','CLOAK')+row('h','HORNS (CLASSIC, SCOUT AND TACTICIAN)')+
+    '<button id="lk_others" style="'+B+'margin-top:8px;cursor:pointer;border:1px solid rgba(255,255,255,.2);color:#cdb978;">OTHER PLAYERS\' LOOKS: '+(lookOthers()?'SHOWN':'HIDDEN')+'</button>'+
+    '<div style="font-size:7px;letter-spacing:1px;color:#9d9070;margin-top:4px;line-height:1.6;">A LOOK CHANGES NOTHING BUT THE PICTURE. CHOOSE BEFORE YOU HOST OR JOIN.</div>';
+}
+function lookTap(id){
+  if(id==='lk_others') lookOthersSet(!lookOthers());
+  else { const m=/^lk_([cah])_(.*)$/.exec(id); if(!m) return; lookSet(m[1],m[2]); }
+  _lookMineAt=-1; const l=document.getElementById('vsFinList'), st=l?l.scrollTop:0; vsRecordScreen(); const l2=document.getElementById('vsFinList'); if(l2) l2.scrollTop=st;
+}
+// The two small pictures on that screen: the adventurer and the Classic in what is chosen (tried again while the sheets load)
+function looksPreview(n){
+  try{
+    const cp=document.getElementById('lkPrevP'), cm=document.getElementById('lkPrevM'); if(!cp||!cm||!cp.getContext) return;
+    const lk=lookMine()||{}, t=performance.now()/1000;
+    const a=cp.getContext('2d'); a.clearRect(0,0,120,120); const okP=PX.draw(a,'player','walk','down',t,60,112,84,{look:lk});
+    const b=cm.getContext('2d'); b.clearRect(0,0,160,160); const okM=PX.draw(b,'minotaur','idle','down',t,80,150,120,{look:lk});
+    if(n<400&&document.getElementById('lkPrevP')===cp) setTimeout(()=>looksPreview(n+1),(okP&&okM)?120:350); // (it walks on the spot)
+  }catch(e){}
 }
 // ── the finish ──
 function vsCalm(){ try{ return !!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches); }catch(e){ return false; } } // the device asks for less motion: no slam, no shake, the numbers at once
@@ -6299,7 +6335,7 @@ function vsLeave(){
 function versusBtnHTML(){
   return `<button id="btnVersus" style="margin-top:4px;padding:7px 20px;background:transparent;border:1px solid rgba(120,170,230,.6);color:#a8c8f0;font-family:'Cinzel',serif;font-size:10px;letter-spacing:3px;cursor:pointer;border-radius:3px;">⚔ VERSUS (4 v 4, BOTS)</button>`+
     (onlineReady()?`<button id="btnOnline" style="margin-top:4px;padding:7px 20px;background:transparent;border:1px solid rgba(120,170,230,.6);color:#a8c8f0;font-family:'Cinzel',serif;font-size:10px;letter-spacing:3px;cursor:pointer;border-radius:3px;">🌐 PLAY ONLINE (BETA)</button>`:'')+
-    (vsRecHas()?`<button id="btnVsRecord" style="margin-top:4px;padding:5px 14px;background:transparent;border:1px solid rgba(120,170,230,.35);color:#8fb0d8;font-family:'Cinzel',serif;font-size:8px;letter-spacing:2px;cursor:pointer;border-radius:3px;">VERSUS RECORD</button>`:''); // (once a match has been finished)
+    (vsRecHas()?`<button id="btnVsRecord" style="margin-top:4px;padding:5px 14px;background:transparent;border:1px solid rgba(120,170,230,.35);color:#8fb0d8;font-family:'Cinzel',serif;font-size:8px;letter-spacing:2px;cursor:pointer;border-radius:3px;">VERSUS RECORD AND LOOKS</button>`:''); // (once a match has been finished)
 }
 // What only the versus mode draws in the maze: the captives' cells, and for a Minotaur the hint disc,
 // the noticed trails, the pack's pings and where the exit was called
@@ -8881,13 +8917,143 @@ var PX=(function(){
     if(o.alpha!=null) c.globalAlpha=o.alpha;
     const dx=Math.round(footX-L.cell[0]/2*sc);
     if(mf){ c.translate(2*dx+L.cell[0]*sc,0); c.scale(-1,1); }
-    c.drawImage(e.img,r.sx,r.sy,r.sw,r.sh,
+    const lk=o.look?Looks.frame(e,r,name,o.look):null; // (the frame wearing a look, if this figure has one)
+    c.drawImage(lk||e.img,lk?0:r.sx,lk?0:r.sy,r.sw,r.sh,
       dx,Math.round(footY-(foot-r.bob)*sc),L.cell[0]*sc,L.cell[1]*sc);
     c.restore();
     return true;
   }
   return {register,loadAll,want,failed,asked,has,ready,sector,nearest,frames,duration,rect,draw,DIRS8,MIRROR,_reg:reg};
 })();
+
+// ═══ LOOKS (docs/HORNFALL_MASTER.md (VERSUS_REWARDS_DESIGN), slice R4) ═══
+// Horn colours, armour colours and cloaks, made in code over the Pixellab sheets. A look is seen, never felt: nothing here is read
+// by the simulation, the fog or a Minotaur's sight. A frame with a look is made once from the sheet's own pixels and kept (the
+// last LOOK_KEEP of them); a page opened as a file cannot read its pictures, and draws everyone plain.
+var Looks=(function(){
+  const CLOAK={forest:[[8,30,14],[24,78,38],[50,122,64]],crimson:[[38,4,8],[105,14,20],[165,28,32]],royal:[[10,14,48],[28,44,125],[58,86,190]],violet:[[28,8,42],[80,28,112],[130,62,168]],gold:[[66,38,4],[165,108,16],[224,170,50]]};
+  const ARMOR={white:[[70,70,82],[160,162,176],[224,226,234]]};
+  const HORN={obsidian:[[6,6,12],[28,28,44],[70,72,104],[170,180,220]],jade:[[0,35,20],[10,110,65],[70,200,120],[210,255,215]],ember:[[50,4,0],[170,30,0],[255,120,10],[255,235,130]],frost:[[8,30,60],[40,110,170],[130,210,245],[240,255,255]],gold:[[60,30,0],[190,120,10],[255,205,50],[255,250,190]]};
+  const HORN_SHEETS={minotaur:1,tactician:1,tactician_bomb:1,scout:1}; // the sheets scripts/make_horn_masks.py has found the horns of
+  const LOOK_KEEP=420, FIG_H=49, FIG_SHOULDER=16; // (the adventurer's sheets all hold the same figure: 49 pixels tall)
+  const cache=new Map(), horns={}; let off=false;
+  function ramp(cols,t,d,i){ t=Math.max(0,Math.min(0.999,t))*(cols.length-1); const k=Math.floor(t), f=t-k, a=cols[k], b=cols[Math.min(k+1,cols.length-1)];
+    d[i]=a[0]*(1-f)+b[0]*f; d[i+1]=a[1]*(1-f)+b[1]*f; d[i+2]=a[2]*(1-f)+b[2]*f; }
+  const lum=(d,i)=>(d[i]*0.3+d[i+1]*0.59+d[i+2]*0.11)/255;
+  // ── an adventurer's frame: the green cloth recoloured, and a cloak hung from the shoulders ──
+  // d: RGBA of one cell (w by h). dir: the facing of the sheet's row. f of n: which frame of the row (the cloak sways with a walk).
+  function player(d,w,h,dir,name,look,f,n,foot){
+    const cloth=new Uint8Array(w*h), rowN=new Uint16Array(h);
+    for(let y=0;y<h;y++) for(let x=0;x<w;x++){ const i=(y*w+x)*4; if(d[i+3]>200&&d[i+1]>=d[i]-1&&d[i+1]>d[i+2]-3&&lum(d,i)>0.09){ cloth[y*w+x]=1; rowN[y]++; } }
+    // The shoulder line. Not read from the cloth (it comes and goes from frame to frame): a standing figure's is FIG_SHOULDER below
+    // the top of his head, which is FIG_H above his soles; one bent low has it that far below the top of whatever is over his middle.
+    const mid=Math.round(w/2); let top=-1;
+    for(let y=0;y<h&&top<0;y++){ let k=0; for(let x=mid-8;x<=mid+8;x++) if(d[(y*w+x)*4+3]>200) k++; if(k>=3) top=y; }
+    if(top<0) return;
+    const sy=Math.max(Math.round(foot)-FIG_H+FIG_SHOULDER,top+FIG_SHOULDER);
+    const A=look.a&&ARMOR[look.a];
+    if(A) for(let y=0;y<h;y++) for(let x=0;x<w;x++) if(cloth[y*w+x]){ const i=(y*w+x)*4; ramp(A,(lum(d,i)-0.08)*3,d,i); }
+    const C=look.c&&CLOAK[look.c];
+    if(!C||/death/.test(String(name))) return; // a falling figure wears none
+    let sx=0,sn=0; for(let y=Math.max(0,sy-11);y<sy-2;y++) for(let x=mid-13;x<=mid+13;x++) if(d[(y*w+x)*4+3]>200){ sx+=x; sn++; } // he leans with his head
+    const cx=sn?sx/sn:mid, hem=Math.min(h-2,Math.round(foot)-4), H=hem-sy;
+    if(H<9) return; // crouched right down: no room for one
+    const D=String(dir), north=D.indexOf('north')===0, flat=(D==='east'||D==='west'), back=D.indexOf('east')>=0?-1:D.indexOf('west')>=0?1:0; // back: which way the cloak trails
+    const sway=(/walk|run/.test(String(name))&&n>1)?Math.sin(f/n*Math.PI*2):0;
+    const tone=new Int8Array(w*h).fill(-1), over=new Uint8Array(w*h);
+    for(let i=0;i<H;i++){ const t=i/H, y=sy+i; let l,r,ovFrom=null;
+      if(flat){ const tail=cx+back*(5.5+t*9.5+sway*1.8*t), body=cx-back*(0.5-t*1.5); l=Math.min(tail,body); r=Math.max(tail,body); ovFrom=cx+back*1.5; } // from the side it lies over the back and trails behind
+      else if(north){ const hw=7.5+t*4.5, m=cx+back*0.45*(3+t*4)+sway*1.4*t; l=m-hw; r=m+hw; }
+      else { const hw=10+t*4.5, m=cx+back*0.6*(2+t*6)+sway*1.4*t; l=m-hw; r=m+hw; }
+      l=Math.round(l); r=Math.round(r);
+      for(let x=Math.max(0,l);x<=Math.min(w-1,r);x++){
+        if(i===H-1&&((x+(f|0))%5)<2) continue; // a ragged hem
+        const fo=Math.sin((x-(l+r)/2)*1.05/(1+0.35*t)+0.6);
+        tone[y*w+x]=(fo>0.55&&t>0.08)?2:(fo<-0.55?0:1);
+        over[y*w+x]=north?1:(flat&&(back<0?x<=ovFrom:x>=ovFrom))?1:0;
+      } }
+    const was=new Uint8Array(w*h); for(let p=0;p<w*h;p++) was[p]=d[p*4+3]>40?1:0; // where the figure is
+    for(let p=0;p<w*h;p++){ if(tone[p]<0) continue; if(!over[p]&&was[p]) continue; const i=p*4, c=C[tone[p]]; d[i]=c[0]; d[i+1]=c[1]; d[i+2]=c[2]; d[i+3]=255; }
+    for(let y=1;y<h-1;y++) for(let x=1;x<w-1;x++){ const p=y*w+x; if(tone[p]<0||(!over[p]&&was[p])) continue; // a dark line round it, on the empty side
+      for(const q of [p-1,p+1,p-w,p+w]) if(tone[q]<0&&!was[q]){ const i=q*4; d[i]=6; d[i+1]=4; d[i+2]=6; d[i+3]=255; } }
+    if(!north&&!flat){ // facing us: a collar over the shoulders and a clasp
+      for(let y=sy;y<sy+3&&y<h;y++) for(let x=Math.round(cx-9);x<=Math.round(cx+9);x++){ if(x<0||x>=w) continue; const p=y*w+x, i=p*4; if(cloth[p]&&lum(d,i)<0.42){ const c=C[y===sy?2:y===sy+1?1:0]; d[i]=c[0]; d[i+1]=c[1]; d[i+2]=c[2]; } }
+      const kx=Math.round(cx-back*0.6*4); for(let y=sy+2;y<sy+4&&y<h;y++) for(let x=kx;x<kx+2;x++) if(x>=0&&x<w&&was[y*w+x]){ const i=(y*w+x)*4; d[i]=235; d[i+1]=190; d[i+2]=70; }
+    }
+  }
+  // ── a Minotaur's frame: the horn pixels (found once, by the script) recoloured, keeping their shading ──
+  function hornRuns(id,cell){
+    let hd=horns[id];
+    if(hd===undefined){ horns[id]=hd=null; if(HORN_SHEETS[id]&&typeof document!=='undefined'){ try{ const s=document.createElement('script'); s.src='sprites/px/horns/'+id+'.js'; s.onload=()=>{ horns[id]=decode(window.PX_HORNS&&window.PX_HORNS[id]); }; document.head.appendChild(s); }catch(e){} } }
+    return (hd&&hd.cells[cell])||null;
+  }
+  function decode(o){ // {cols,rows,d: base64 of, for each cell, a count of runs (2 bytes) and the runs (y, x, length)}
+    if(!o||!o.d) return null;
+    const bin=atob(o.d), cells=[]; let p=0;
+    while(p<bin.length){ const k=(bin.charCodeAt(p)<<8)|bin.charCodeAt(p+1); p+=2; const runs=new Uint8Array(k*3); for(let j=0;j<k*3;j++) runs[j]=bin.charCodeAt(p+j); p+=k*3; cells.push(runs); }
+    return {cols:o.cols,rows:o.rows,cells:cells};
+  }
+  function mino(d,w,h,runs,look){
+    const R=HORN[look.h]; if(!R||!runs) return;
+    for(let j=0;j<runs.length;j+=3){ const y=runs[j]; for(let x=runs[j+1],e=x+runs[j+2];x<e;x++){ const i=(y*w+x)*4; if(d[i+3]>40) ramp(R,(lum(d,i)-0.12)/0.6,d,i); } }
+  }
+  // The frame of sheet e at rect r wearing `look`, as a small canvas; null = draw the sheet as it is.
+  function frame(e,r,name,look){
+    if(off||!look||!e||!e.img) return null;
+    const isP=e.id.indexOf('player')===0, key=isP?((look.a&&ARMOR[look.a]?look.a:'')+'/'+(look.c&&CLOAK[look.c]?look.c:'')):(look.h&&HORN[look.h]&&HORN_SHEETS[e.id]?look.h:'');
+    if(key===''||key==='/') return null;
+    let runs=null;
+    if(!isP){ const hd=(hornRuns(e.id,0),horns[e.id]); if(!hd) return null; runs=hd.cells[Math.round(r.sy/r.sh)*hd.cols+Math.round(r.sx/r.sw)]; if(!runs||!runs.length) return null; }
+    const k=e.id+'|'+r.sx+'|'+r.sy+'|'+key; let c=cache.get(k);
+    if(c){ cache.delete(k); cache.set(k,c); return c; }
+    try{
+      c=document.createElement('canvas'); c.width=r.sw; c.height=r.sh; const x=c.getContext('2d'); x.drawImage(e.img,r.sx,r.sy,r.sw,r.sh,0,0,r.sw,r.sh);
+      const im=x.getImageData(0,0,r.sw,r.sh), L=e.L;
+      if(isP) player(im.data,r.sw,r.sh,r.dir,name,look,r.frame,r.n,L.foot!=null?L.foot:(L.cell[1]-L.char[1])/2+L.char[1]); else mino(im.data,r.sw,r.sh,runs,look);
+      x.putImageData(im,0,0);
+    }catch(err){ off=true; return null; }
+    cache.set(k,c); if(cache.size>LOOK_KEEP) cache.delete(cache.keys().next().value);
+    return c;
+  }
+  return {CLOAK,ARMOR,HORN,HORN_SHEETS,player,mino,decode,frame,clear:()=>cache.clear(),isOff:()=>off,_cache:cache,_horns:horns};
+})();
+// ── which looks there are, what opens each, and the one this profile wears ──
+// (ids are saved and cross the line: never rename one)
+const LOOK_LIST=[
+  {slot:'c',id:'forest', name:'FOREST CLOAK', need:'FINISH A VERSUS MATCH',        open:r=>r.m>=1},
+  {slot:'c',id:'crimson',name:'CRIMSON CLOAK',need:'WIN A MATCH',                  open:r=>r.w>=1},
+  {slot:'c',id:'royal',  name:'ROYAL CLOAK',  need:'WIN 5 MATCHES',                open:r=>r.w>=5},
+  {slot:'c',id:'violet', name:'VIOLET CLOAK', need:'FREE 15 TEAMMATES',            open:r=>r.free>=15},
+  {slot:'c',id:'gold',   name:'GOLD CLOAK',   need:'5 WINS IN A ROW WITH PEOPLE',  open:r=>r.pbest>=5},
+  // (armour colours are not offered yet: the recolour does not take on every weapon's sheet. Looks.ARMOR and the code stay for when it does)
+  {slot:'h',id:'obsidian',name:'OBSIDIAN HORNS',need:'10 CAPTURES',                open:r=>r.cap>=10},
+  {slot:'h',id:'jade',   name:'JADE HORNS',   need:'25 CAPTURES',                  open:r=>r.cap>=25},
+  {slot:'h',id:'ember',  name:'EMBER HORNS',  need:'5 WINS WITH PEOPLE',           open:r=>r.pw>=5},
+  {slot:'h',id:'frost',  name:'FROST HORNS',  need:'10 WINS WITH PEOPLE',          open:r=>r.pw>=10},
+  {slot:'h',id:'gold',   name:'GOLD HORNS',   need:'5 WINS IN A ROW WITH PEOPLE',  open:r=>r.pbest>=5},
+];
+function lookSums(){ const r=vsRecOf(), p=r.people, b=r.bots; return {m:p.m+b.m,w:p.w+b.w,free:p.free+b.free,cap:p.cap+b.cap,mvp:p.mvp+b.mvp,pw:p.w,pbest:p.best}; }
+function lookOpen(slot,id){ const d=LOOK_LIST.find(x=>x.slot===slot&&x.id===id); if(!d) return false; try{ return !!d.open(lookSums()); }catch(e){ return false; } }
+// What came over the line, or out of a save: only ids there are
+function lookClean(l){ const o={}; if(l&&typeof l==='object') for(const s of ['c','a','h']) if(typeof l[s]==='string'&&LOOK_LIST.some(x=>x.slot===s&&x.id===l[s])) o[s]=l[s]; return (o.c||o.a||o.h)?o:null; }
+function lookMine(){ try{ const l=lookClean(vsRecOf().look); if(!l) return null; for(const s of ['c','a','h']) if(l[s]&&!lookOpen(s,l[s])) delete l[s]; return (l.c||l.a||l.h)?l:null; }catch(e){ return null; } }
+function lookSet(slot,id){ // id '' takes it off
+  const all=vsRecAll(), k=vsRecId(), rec=all.by[k]||(all.by[k]={}), l=lookClean(rec.look)||{};
+  if(id&&lookOpen(slot,id)) l[slot]=id; else delete l[slot];
+  rec.look=l; if(!_backupFrozen){ try{ localStorage.setItem(VS_REC_KEY,JSON.stringify(all)); }catch(e){} } try{ Looks.clear(); }catch(e){}
+  return lookMine();
+}
+function lookOthers(){ try{ return vsRecAll().others!==false; }catch(e){ return true; } }
+function lookOthersSet(on){ const all=vsRecAll(); all.others=!!on; if(!_backupFrozen){ try{ localStorage.setItem(VS_REC_KEY,JSON.stringify(all)); }catch(e){} } }
+// The look a figure is drawn in (null = plain). An adventurer or a Minotaur a person holds; a bot never has one.
+let _lookMineAt=-1, _lookMine=null;
+function lookOf(o,isMino){
+  if(!o) return null;
+  if(vsMode&&VS){ const m=o.vs||(typeof o.lookSeat==='number'?cmdMember(o.lookSeat):null); if(!m||m.bot||!m.look) return null; if(m!==vsMe()&&!lookOthers()) return null; return m.look; }
+  if(isMino?!(hunterMode&&o===enemies[0]):(o!==P||hunterMode)) return null; // (in Hunter Mode the person is the Minotaur: the prey is plain)
+  const now=performance.now(); if(now-_lookMineAt>2000||now<_lookMineAt){ _lookMineAt=now; _lookMine=lookMine(); } // (read from the save every two seconds at most)
+  return _lookMine;
+}
 
 // ── Which Pixellab sheet an actor draws from (null = use the old sheets) ──
 // Once the player has a Pixellab sheet, every weapon uses the Pixellab look: the
@@ -17225,7 +17391,7 @@ function drawPlayer(){
   const frame=anim.player.frame;
   let usedSprite=false;
   if(pxId){
-    usedSprite=PX.draw(ctx,pxId,pose.name,dir8,pose.t,x,y+T*PX_PLAYER_FOOT,T*PX_PLAYER_H,{alpha,once:pose.once});
+    usedSprite=PX.draw(ctx,pxId,pose.name,dir8,pose.t,x,y+T*PX_PLAYER_FOOT,T*PX_PLAYER_H,{alpha,once:pose.once,look:lookOf(P)});
   }
   if(!usedSprite){
     const playerSp=getPlayerSprite();
@@ -17287,7 +17453,7 @@ function drawMinotaur(E){
 function drawMinotaurBody(E){
   if(E.alive===false){ // slain: only his body, if his sheet has a death row
     const pose=pxEnemyPose(E), sm=(E.vDef&&E.vDef.drawSizeMult)||1.0;
-    if(pose.id) PX.draw(ctx,pose.id,pose.name,pose.dir,pose.t,E.rx,E.ry+T*PX_MINO_FOOT,pxEnemyFigH(pose.id,sm),{once:true});
+    if(pose.id) PX.draw(ctx,pose.id,pose.name,pose.dir,pose.t,E.rx,E.ry+T*PX_MINO_FOOT,pxEnemyFigH(pose.id,sm),{once:true,look:lookOf(E,true)});
     return;
   }
   const x=E.rx;
@@ -17360,7 +17526,7 @@ function drawMinotaurBody(E){
   let usedSprite=false;
   if(pxId){
     const pose=pxPoseE;
-    usedSprite=PX.draw(ctx,pxId,pose.name,dir8,pose.t,x,E.ry+T*PX_MINO_FOOT,pxEnemyFigH(pxId,sizeMult),{alpha:stunAlpha,once:pose.once});
+    usedSprite=PX.draw(ctx,pxId,pose.name,dir8,pose.t,x,E.ry+T*PX_MINO_FOOT,pxEnemyFigH(pxId,sizeMult),{alpha:stunAlpha,once:pose.once,look:lookOf(E,true)});
   }
   if(!usedSprite) usedSprite=drawSprite(varSprite,row,frame,x,y,drawSize,stunAlpha);
 
@@ -18306,7 +18472,7 @@ function drawPlayerOnFogAt(x,y){
   const frame=anim.player.frame;
 
   if(pxId){
-    if(PX.draw(fogCtx,pxId,pose.name,dir8,pose.t,x,y+T*PX_PLAYER_FOOT,T*PX_PLAYER_H,{alpha,once:pose.once})) return;
+    if(PX.draw(fogCtx,pxId,pose.name,dir8,pose.t,x,y+T*PX_PLAYER_FOOT,T*PX_PLAYER_H,{alpha,once:pose.once,look:lookOf(P)})) return;
   }
   if(SPRITE.player.loaded&&SPRITE.player.img){
     const sp=getPlayerSprite();
@@ -18812,6 +18978,7 @@ function wireOvButtons(){
     if(id==='btnVersus'){vsStart();return;}
     if(id==='btnOnline'){onlineMenu();return;}
     if(id==='btnVsRecord'){vsRecordScreen();return;}
+    if(id.indexOf('lk_')===0){ lookTap(id); return; }
     if(id==='btnDailyBack'){buildTitleScreen();document.getElementById('ov').style.display='flex';return;}
     if(id==='btnEndTitle'){quitToTitleAfterRun();return;}
 
