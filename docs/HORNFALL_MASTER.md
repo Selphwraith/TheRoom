@@ -5152,7 +5152,9 @@ Nothing else needs paying for 1.0. A code signing certificate for the Windows ex
 | Support page | `docs/support.html` |
 | Play icon 512 and feature graphic 1024 by 500 | `store/` |
 | PC app: settings, fullscreen, controller, window | chapter `PC_POLISH` |
-| Save backup and restore | the save backup chapter (built 19 Dec 2026, its own branch) |
+| Save backup and restore | in the game (Settings, Info) |
+| Colourblind mode | chapter `COLOURBLIND_DESIGN` (built 20 Dec 2026; not yet seen by a colourblind person) |
+| Google Play achievement list and the app's link to Play | `store/play-achievements.zip`, chapter `PLAY_ACHIEVEMENTS_DESIGN` slices P1 and P2 (never built with Gradle or run on a phone) |
 
 #### 4. Not made yet
 
@@ -5164,7 +5166,10 @@ Nothing else needs paying for 1.0. A code signing certificate for the Windows ex
 | Steam build: achievements, cloud saves, unpacked Windows folder (Step B) | Fable job | needs a Steam app id to test fully, so it can be built before paying but only proved after |
 | 12 Play testers with Google accounts | Alex | friends and family; ask for 15 in case one drops out, and do not upload new builds during the 14 days unless needed |
 | Price on each store | Alex | |
-| Colourblind mode, low end phone check, audit | see their chapters when written | before release, not before paying |
+| Google Play Games setup (slice P3) | Alex | console steps in `PLAY_ACHIEVEMENTS_DESIGN`; look over the icons first, published achievements cannot be deleted |
+| A Gradle build and phone test of the newest code | Alex | the Play Games Java has only been compiled against stand-ins |
+| Bug audit of the current game | Fable job | the last written one (`AUDIT`) is from June 2026 |
+| A real low end phone | Alex, if one can be borrowed | section 5b was a slowed browser |
 
 #### 5. The order
 
@@ -5263,20 +5268,22 @@ MODES
 - Ironman: one life, no resume.
 - Endless Siege: no exit, waves of hunters, survive as long as you can.
 - Hunter Mode: play as the Minotaur.
+- Versus: adventurers against Minotaurs, four a side, with bots in empty seats.
+- Online (beta): join friends by room code, together or against each other.
 - Local leaderboards, achievements and up to three player profiles.
 
 PLAYS ANYWHERE
-- Works fully offline once installed.
-- No ads, no timers, no energy system.
+- Play offline once installed. Online play is optional.
+- No ads, no energy system.
 - Touch controls with an analog joystick, or play with a keyboard on a larger screen.
 
 Can you escape Hornfall?
 ```
 
-**TODO:** the line "No ads, no timers, no energy system" is true today. Remove it if
+**TODO:** the line "No ads, no energy system" is true today. Remove it if
 you add ads or purchases later, and update the Data safety form at the same time.
 
-**Category:** Games, then Action or Adventure. **Tags:** Roguelike, Maze, Offline, Single player.
+**Category:** Games, then Action or Adventure. **Tags:** Roguelike, Maze, Offline, Single player, Multiplayer.
 
 **Keyword placement:** Google Play ranks on the title and the description text. The
 description above already carries maze, roguelite, minotaur, labyrinth, traps, escape and
@@ -5318,6 +5325,17 @@ the blood and gore question.
 | Is data encrypted in transit? | Yes (`wss`). |
 | Can users request data deletion? | Nothing is kept after the match, on the relay or anywhere off the device. |
 
+**Google Play Games (25 Dec 2026).** A build with a Play Games project number in `mobile/play-ids.json` sends achievement progress to Google, so it changes the form again. Google lists what its library collects at developer.android.com/games/pgs/data-collection (read 25 Dec 2026: gamer name and picture, analytics, diagnostics, and the achievements the game reports; encrypted in transit; deleted by the player through their Play Games profile). The answers below are my reading of the form's headings: check them against that page on the day.
+
+| Question | Answer with Play Games |
+|---|---|
+| Does the app collect or share user data? | Yes, collected, through Google's library. Not shared by the developer. |
+| Data types | Personal info: user IDs. App activity: app interactions and other actions (achievements). App info and performance: diagnostics. |
+| Purpose | App functionality and analytics. |
+| Required or optional | Optional: only a player signed in to Play Games. |
+| Is data encrypted in transit? | Yes. |
+| Can users request data deletion? | Yes, through the Play Games profile or Google Account. |
+
 **Fonts (done 20 Dec 2026):** the two display fonts are bundled in `fonts/` and the Google Fonts link is gone, so the game makes no web request at all unless the player hosts or joins an online match. The privacy page no longer has a Google paragraph.
 
 #### 3. itch.io
@@ -5327,9 +5345,8 @@ the blood and gore question.
 **Kind of project:** HTML (play in browser) plus downloads for Windows and Android.
 **Genre:** Action. **Tags:** roguelike, roguelite, maze, minotaur, procedural-generation,
 stealth, fantasy, singleplayer, offline, pixel-art, traps, mythology.
-**AI disclosure:** the sprites are made with Pixel Lab, an AI pixel-art tool, so itch.io's
-AI disclosure applies. **TODO:** say whether the splash illustration, music and sounds were
-AI-made too and tick the matching boxes. Steam asks the same question.
+**AI disclosure:** yes, tick the boxes for graphics and music. The sentence is in chapter
+`RELEASE_READINESS` section 2.
 **Pricing:** **TODO** your call. A paid or pay-what-you-want page works well for a
 finished game. Free in the browser with a paid download is another common pattern.
 
@@ -5349,8 +5366,8 @@ Touch: on-screen joystick and buttons.
 `docs/privacy-policy.html` is a complete single-page policy. Google Play needs a public URL.
 Easiest options, pick one:
 
-1. GitHub Pages on this repo (Settings, Pages, deploy from `main` and `/docs`), giving
-   `https://selphwraith.github.io/TheRoom/privacy-policy.html`.
+1. GitHub Pages on this repo, which already serves it:
+   `https://selphwraith.github.io/TheRoom/docs/privacy-policy.html`.
 2. Paste it into an itch.io devlog or page and use that link.
 3. Any web host you already have.
 
@@ -5359,7 +5376,7 @@ The contact email in the policy and the support page is `selphwraith@gmail.com` 
 #### 5. Release checklist
 
 1. Pick the title (done: Hornfall) and run the name through Play search, Steam and the USPTO.
-2. Merge the rename branch, bump `versionCode` and `versionName` in
+2. Bump `versionCode` and `versionName` in
    `mobile/android/app/build.gradle`, and bump `version` in `desktop/package.json`.
 3. Rerun the icon scripts (section 2), then `npm run dist` in `desktop/` and
    `npm run sync` plus the Gradle release in `mobile/`.
@@ -5385,7 +5402,7 @@ A roguelite maze where the Minotaurs hunt you by scent and sound. Every run is a
 ```
 SOMETHING IS HUNTING YOU, AND IT IS SMARTER THAN YOU THINK
 
-Hornfall drops you into a fresh labyrinth every run with Minotaurs on your trail. They follow your scent, listen for your footsteps, cut off your road to the exit and learn how you play. You cannot kill them. You can only slow them, fool them and get out.
+Hornfall drops you into a fresh labyrinth every run with Minotaurs on your trail. They follow your scent, listen for your footsteps, cut off your road to the exit and learn how you play. Killing one takes a rare relic. Mostly you slow them, fool them and get out.
 
 HUNTERS THAT THINK
 Five kinds of Minotaur, each tracking you its own way: Classics that work as a pack, Bruisers that charge through walls, crossbow Scouts, the Blind One that hears every step, and Tacticians that mine your escape routes. The Warden studies your habits and sends the hunters that counter them.
@@ -5401,20 +5418,21 @@ Each escape makes the maze larger and the hunters sharper. Spend gold at the mer
 
 MODES
 - Daily Gauntlet: one shared maze a day, one attempt.
-- Ironman: one life, nothing carried over.
+- Ironman: one life, no resume.
 - Endless Siege: no exit, waves of hunters.
 - Hunter Mode: be the Minotaur and catch the prey.
-- Versus: four adventurers against four Minotaurs, with bots in every empty seat.
+- Versus: four adventurers against four Minotaurs, with bots in empty seats.
+- Online (beta): join friends by room code, together or against each other.
 
 PLAYS YOUR WAY
 Keyboard and mouse or a controller. No ads, no purchases in the game, no account. Works offline.
 ```
 
-**TODO before pasting:** read it against the game on the day. Every line must be true of the build that ships (Steam's review checks the page against the build). Versus is bots only until the online buttons ship (step R5): do not tick online multiplayer before then, and tick Online PvP and Online Co-op from that build on.
+**TODO before pasting:** read it against the game on the day. Every line must be true of the build that ships (Steam's review checks the page against the build). The online buttons are in the build now (step R5), so tick Online PvP and Online Co-op.
 
 **Genre:** Action, Indie. **Tags to pick first** (the first five weigh most): Roguelite, Stealth, Maze, Top-Down, Singleplayer, then Action Roguelike, Procedural Generation, Pixel Graphics, Mythology, Difficult, Controller, Dark Fantasy, Survival, Traps.
 
-**Features to tick:** Single-player, Steam Achievements (after Step B), Steam Cloud (after Step B), Full controller support (only after a full controller play through), Family Sharing.
+**Features to tick:** Single-player, Online PvP, Online Co-op, Steam Achievements (after Step B), Steam Cloud (after Step B), Full controller support (only after a full controller play through), Family Sharing.
 
 **Languages:** English: interface yes, full audio no (there is no speech), subtitles no.
 
@@ -5428,7 +5446,7 @@ Keyboard and mouse or a controller. No ads, no purchases in the game, no account
 | Graphics | Any with hardware acceleration |
 | Storage | 500 MB (check the size of the built folder) |
 
-**Content survey.** Fantasy violence against monsters and the player, no blood to speak of (confirm the death screen), no nudity, no drugs, no gambling, no chat between players. **AI content:** yes, pre-generated: the sprites, the opening video, the title art and the music. The sentence is in chapter `RELEASE_READINESS` section 2. No AI content is made while the game runs.
+**Content survey.** Fantasy violence against monsters and the player, no blood to speak of (confirm the death screen), no nudity, no drugs, no gambling, no chat between players (online players see each other's short names). **AI content:** yes, pre-generated: the sprites, the opening video, the title art and the music. The sentence is in chapter `RELEASE_READINESS` section 2. No AI content is made while the game runs.
 
 **Pictures** (all need the name readable; no review quotes or award text on them)
 
