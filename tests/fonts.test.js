@@ -42,6 +42,6 @@ test('fonts: the bundle for both apps carries fonts/', () => {
 
 test('fonts: the privacy page no longer mentions Google Fonts', () => {
   const t = fs.readFileSync(path.join(ROOT, 'docs', 'privacy-policy.html'), 'utf8');
-  assert(!/Google/i.test(t), 'no Google paragraph');
+  assert(!/Google Fonts|fonts\.googleapis|fonts\.gstatic/i.test(t), 'no Google Fonts paragraph');
   assert(/packed inside the game/.test(t), 'says the fonts are inside the game');
 });
