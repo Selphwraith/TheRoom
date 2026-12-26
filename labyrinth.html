@@ -585,6 +585,21 @@ canvas{display:block}
 #levelUpBar{position:sticky;bottom:0;width:100%;margin-top:auto;padding:10px 0 14px;display:flex;flex-direction:column;align-items:center;gap:8px;background:#06040a;box-shadow:0 -10px 14px #06040a;}
 #levelUpGo{font-family:'Cinzel',serif;font-size:11px;letter-spacing:4px;color:var(--gold);background:rgba(201,168,76,.08);border:1.5px solid rgba(201,168,76,.5);border-radius:5px;padding:12px 26px;cursor:pointer;}
 #levelUpGo.ready{background:rgba(201,168,76,.22);border-color:var(--gold);}
+/* a phone held sideways: the heading and the bar took the screen and left the cards a 70 px slit (found 25 Dec 2026) */
+@media (max-height:480px) and (orientation:landscape){
+  #levelUpOv{gap:6px;padding-top:6px;}
+  #levelUpOv .luSpark,#levelUpOv .savedNote{display:none;}
+  #levelUpOv h2{margin:0;font-size:14px;}
+  #levelUpOv .luSub{margin:0;}
+  #levelUpCards{max-width:none;gap:6px;}
+  .luCard{width:118px;min-height:0;padding:7px 6px 6px;gap:3px;}
+  .luCard .luIcon{font-size:18px;}
+  .luCard .luName{letter-spacing:1px;}
+  #levelUpBar{flex-direction:row;justify-content:center;flex-wrap:wrap;padding:6px 0 8px;gap:6px 10px;}
+  #levelUpMsg{width:100%;min-height:0;}
+  #levelUpMsg:empty{display:none;}
+  #levelUpGo{padding:8px 18px;}
+}
 #levelUpMsg{font-size:9px;letter-spacing:2px;color:#e8a0a0;min-height:12px;text-align:center;}
 #levelUpMsg.shake{animation:luShake .35s;}
 /* the end of a versus match (VERSUS_REWARDS_DESIGN) */
@@ -684,6 +699,7 @@ html.ls #rmRow{height:calc(var(--chipH) + 3px);margin-bottom:2px;}
 html.ls #weaponHUD{bottom:14px;left:150px;right:210px;}
 html.ls #msgStrip{top:auto;bottom:150px;left:6px;right:auto;width:calc(var(--sideW,170px) - 12px);flex-direction:column;align-items:center;justify-content:flex-end;flex-wrap:nowrap;}
 html.ls #msgStrip>#tutBar{max-width:100%;}
+html.ls #msgStrip>div{max-width:100%;box-sizing:border-box;} /* a long message ran off the left edge of a phone held sideways (found 25 Dec 2026) */
 html.ls #defuseWrap,html.ls #hideWrap,html.ls #digWrap{min-width:0;width:100%;box-sizing:border-box;}
 </style>
 </head>
@@ -980,7 +996,7 @@ html.ls #defuseWrap,html.ls #hideWrap,html.ls #digWrap{min-width:0;width:100%;bo
     <button id="howtoDone">GOT IT — CLOSE</button>
 </div>
 <div id="levelUpOv">
-  <div style="font-size:clamp(22px,4vw,36px);margin-bottom:2px">✨</div>
+  <div class="luSpark" style="font-size:clamp(22px,4vw,36px);margin-bottom:2px">✨</div>
   <h2>LEVEL UP</h2>
   <p class="luSub">Tap one to select it, then confirm</p>
   <div id="levelUpCards"></div>
@@ -2563,12 +2579,20 @@ function saveProfiles(){
   try{ localStorage.setItem(PROFILES_KEY,JSON.stringify(profiles)); }catch(e){warnStorageFail();}
 }
 
+// The saved profiles could not be read whole: the text as it was is put aside once, before anything is written over it
+const PROFILES_RESCUE_KEY='labyrinth_profiles_rescue';
+function profilesRescue(raw){ try{ if(typeof raw==='string'&&raw.length>2&&!localStorage.getItem(PROFILES_RESCUE_KEY)) localStorage.setItem(PROFILES_RESCUE_KEY,raw); }catch(e){} }
 function loadProfiles(){
+  let _raw=null;
   try{
     let _upgraded=false;
     const raw=localStorage.getItem(PROFILES_KEY);
+    _raw=raw;
     if(raw){ profiles=JSON.parse(raw); }
     if(!Array.isArray(profiles)) profiles=[];
+    // one damaged entry used to throw below and take every profile with it (found 25 Dec 2026)
+    { const n0=profiles.length; profiles=profiles.filter(p=>p&&typeof p==='object'&&!Array.isArray(p)); if(profiles.length<n0) profilesRescue(raw); }
+    for(const p of profiles){ if(typeof p.id!=='string'||!p.id){ p.id=Date.now()+'_'+Math.floor(Math.random()*9999); _upgraded=true; } if(typeof p.playerName!=='string') p.playerName='PLAYER'; if(typeof p.profileName!=='string') p.profileName='HERO'; }
     // Normalize: profiles saved by older builds may lack newer fields.
     // A missing numeric field becomes NaN downstream and crashes rendering.
     for(const p of profiles){
@@ -2584,6 +2608,7 @@ function loadProfiles(){
       p.stash=p.stash.filter(s=>typeof s==='string'||(s&&typeof s==='object'&&typeof s.t==='string'));
       if(!p.permPerks||typeof p.permPerks!=='object') p.permPerks={};
       if(p.permPerks.pickaxe) p.permPerks.pickaxe=0; // pickaxe is per-run now
+      perkCleanProfile(p);
       if(perkUpgradeProfile(p)) _upgraded=true;
       if(!p.warden||typeof p.warden!=='object') p.warden={mines:0,stuns:0,defuses:0,still:0,move:0,fast:0,n:0};
       if(!p.ghosts||typeof p.ghosts!=='object') p.ghosts={};
@@ -2607,6 +2632,7 @@ function loadProfiles(){
     const found=profiles.find(p=>p.id===savedId);
     activeProfileId=found?found.id:profiles[0].id;
   }catch(e){
+    if(_raw&&_raw!=='[]') profilesRescue(_raw);
     profiles=[defaultProfile('PLAYER','HERO')];
     activeProfileId=profiles[0].id;
   }
@@ -2652,10 +2678,16 @@ function syncProfileFromGame(){
 // Entry: {profileId, profileName, playerName, score, runs, ts}
 // Top 10 stored, sorted desc by score
 // ═══════════════════════════════════════
+// A board as kept: a list of entries with a score. Anything else in its place (a damaged save) reads as an empty board,
+// so a board is never lost to a throw and the next score is still kept (found 25 Dec 2026).
+function lbRead(key){
+  let b=null; try{ b=JSON.parse(localStorage.getItem(key)||'[]'); }catch(e){ return []; }
+  return Array.isArray(b)?b.filter(e=>e&&typeof e==='object'&&typeof e.score==='number'&&isFinite(e.score)):[];
+}
 function submitLeaderboardEntry(sc){
   try{
     const p=getActiveProfile();
-    let board=JSON.parse(localStorage.getItem(LEADERBOARD_KEY)||'[]');
+    let board=lbRead(LEADERBOARD_KEY);
     // One entry per profile — keep best score
     const idx=board.findIndex(e=>e.profileId===p.id);
     const runsNow=Math.max(p.totalRuns||0,totalRuns||0); // the escape just made is not on the profile yet (it used to be one short)
@@ -2673,7 +2705,7 @@ function submitLeaderboardEntry(sc){
 }
 
 function getLeaderboard(){
-  try{ return JSON.parse(localStorage.getItem(LEADERBOARD_KEY)||'[]'); }catch(e){ return []; }
+  try{ return lbRead(LEADERBOARD_KEY); }catch(e){ return []; }
 }
 
 // ═══════════════════════════════════════
@@ -2752,7 +2784,7 @@ function dailyBtnHTML(){
 const IRONMAN_UNLOCK_MIN=10000; // unlocks on highScore (was Tier V) — gauged off the Hunter ladder
 function ironmanUnlocked(){ const p=getActiveProfile(); return !!(p&&(p.highScore||0)>=IRONMAN_UNLOCK_MIN); }
 function ironmanBest(){
-  try{ const p=getActiveProfile(); const e=JSON.parse(localStorage.getItem(IRONMAN_LB_KEY)||'[]').find(x=>x.profileId===p.id); return e?e.score:0; }
+  try{ const p=getActiveProfile(); const e=lbRead(IRONMAN_LB_KEY).find(x=>x.profileId===p.id); return e?e.score:0; }
   catch(e){ return 0; }
 }
 function ironmanBtnHTML(){
@@ -2764,7 +2796,7 @@ function ironmanBtnHTML(){
 function submitIronmanEntry(sc,depth){
   try{
     const p=getActiveProfile();
-    let board=JSON.parse(localStorage.getItem(IRONMAN_LB_KEY)||'[]');
+    let board=lbRead(IRONMAN_LB_KEY);
     const idx=board.findIndex(e=>e.profileId===p.id);
     if(idx>=0){ if(sc>board[idx].score){ board[idx].score=sc; board[idx].depth=depth; board[idx].ts=Date.now(); } }
     else board.push({profileId:p.id,profileName:p.profileName,playerName:p.playerName,score:sc,depth:depth,ts:Date.now()});
@@ -2864,7 +2896,7 @@ function hunterClassesUnlocked(hs){ return HUNTER_CLASSES.filter(c=>hs>=c.unlock
 function hunterUnlocked(){ return profileHighScore()>=HUNTER_UNLOCK_MIN; }
 function hunterLbKey(cls){ return HUNTER_LB_KEY+'_'+(cls||hunterClass); }
 function hunterBest(cls){
-  try{ const p=getActiveProfile(); const e=JSON.parse(localStorage.getItem(hunterLbKey(cls))||'[]').find(x=>x.profileId===p.id); return e?e.score:0; }
+  try{ const p=getActiveProfile(); const e=lbRead(hunterLbKey(cls)).find(x=>x.profileId===p.id); return e?e.score:0; }
   catch(e){ return 0; }
 }
 function hunterBestAll(){ return HUNTER_CLASSES.reduce((mx,c)=>Math.max(mx,hunterBest(c.id)),0); }
@@ -2872,7 +2904,7 @@ function submitHunterEntry(sc,extra,cls){
   try{
     const p=getActiveProfile();
     const key=hunterLbKey(cls);
-    let board=JSON.parse(localStorage.getItem(key)||'[]');
+    let board=lbRead(key);
     const idx=board.findIndex(e=>e.profileId===p.id);
     const row={profileId:p.id,profileName:p.profileName,playerName:p.playerName,score:sc,ts:Date.now()};
     if(extra&&typeof extra==='object') Object.assign(row,extra);
@@ -3841,7 +3873,7 @@ function openHunterBoon(onPick){
   const ov=document.getElementById('ov'); ov.style.display='flex';
   const pool=[...HUNTER_BOONS].sort(()=>Math.random()-0.5).slice(0,3);
   { const up=hunterTrickOffer(); if(up) pool.push(up); } // and one upgrade for a trick
-  const btnStyle='display:block;width:260px;margin:5px auto;padding:10px 14px;background:rgba(210,90,90,.1);border:1px solid rgba(210,90,90,.5);color:#e8dcc0;font-family:Cinzel,serif;font-size:11px;letter-spacing:2px;cursor:pointer;border-radius:4px;text-align:left;-webkit-tap-highlight-color:transparent;';
+  const btnStyle='display:block;width:260px;max-width:100%;margin:5px auto;padding:10px 14px;background:rgba(210,90,90,.1);border:1px solid rgba(210,90,90,.5);color:#e8dcc0;font-family:Cinzel,serif;font-size:11px;letter-spacing:2px;cursor:pointer;border-radius:4px;text-align:left;-webkit-tap-highlight-color:transparent;';
   ov.innerHTML=
     `<div class="rune">${headHTML(hunterClass,44)}</div>`+
     `<h2>CHOOSE A BOON</h2>`+
@@ -6103,7 +6135,7 @@ function vsResultHTML(res){
   h+='<div style="font-size:11px;letter-spacing:3px;margin-bottom:6px;">MATCH: YOU <span style="color:var(--gold)">'+VS.total[mt]+'</span> · THEM <span style="color:var(--gold)">'+VS.total[1-mt]+'</span></div>';
   return h;
 }
-const VS_BTN='display:block;width:270px;max-width:86vw;margin:4px auto;padding:7px 10px;background:rgba(201,168,76,.08);border:1px solid rgba(201,168,76,.5);color:#e8dcc0;font-family:\'Cinzel\',serif;font-size:9px;letter-spacing:1px;cursor:pointer;border-radius:3px;text-align:left;';
+const VS_BTN='display:block;width:270px;max-width:100%;margin:4px auto;padding:7px 10px;background:rgba(201,168,76,.08);border:1px solid rgba(201,168,76,.5);color:#e8dcc0;font-family:\'Cinzel\',serif;font-size:9px;letter-spacing:1px;cursor:pointer;border-radius:3px;text-align:left;';
 // A button of the versus screens. A finger that slid (he was scrolling the list) is not a tap.
 function vsWire(id,fn){
   const b=document.getElementById(id); if(!b) return;
@@ -6163,7 +6195,7 @@ function vsNextLabel(){
 function vsBoardHTML(){
   if(!vsBoardOn()) return '';
   const seats=vsSeats(), lobby=VS.round===0, host=Net.role==='host', row=t=>seats.some(s=>s.team===t&&!s.bot), mt=vsMyTeam();
-  let h='<div id="vsBoard" style="width:290px;max-width:92vw;margin:4px auto 6px;text-align:center;">';
+  let h='<div id="vsBoard" style="width:290px;max-width:100%;margin:4px auto 6px;text-align:center;">';
   if(Sock.code) h+='<div style="font-size:12px;letter-spacing:3px;color:var(--gold);">ROOM '+vsEsc(Sock.code)+'<button id="vsCopy" style="'+VS_MINI+'">COPY</button></div><div style="font-size:8px;letter-spacing:1px;color:#9d9070;margin-bottom:2px;">'+(host?'GIVE THIS CODE TO YOUR FRIENDS · ':'')+'ONLINE PLAY IS IN BETA</div>';
   else if(Sock.role==='host') h+='<div style="font-size:9px;letter-spacing:2px;color:#cdb978;">'+(Sock.state==='lost'?'THE RELAY CANNOT BE REACHED':'ASKING FOR A ROOM')+'</div>';
   for(let t=0;t<2;t++){
@@ -6286,7 +6318,7 @@ function vsRecordScreen(){
       (people?'WINS IN A ROW '+b.streak+' · ':'')+'BEST RUN OF WINS '+b.best+'<br>ESCAPES '+b.esc+' · TEAMMATES FREED '+b.free+' · CAPTURES '+b.cap+'<br>MVP '+b.mvp+(b.mvp===1?' TIME':' TIMES')+'</div>'
       :'<div style="font-size:9px;letter-spacing:1px;color:#9d9070;">NO MATCH FINISHED YET</div>');
   ov.innerHTML='<h2 style="margin-bottom:2px;">VERSUS RECORD</h2>'+
-    '<div id="vsFinList" style="text-align:center;width:310px;max-width:94vw;max-height:62vh;overflow-y:auto;overflow-x:hidden;touch-action:pan-y;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;">'+
+    '<div id="vsFinList" style="text-align:center;width:310px;max-width:100%;max-height:62vh;overflow-y:auto;overflow-x:hidden;touch-action:pan-y;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;">'+
     book('WITH PEOPLE',rec.people,true)+book('WITH BOTS',rec.bots,false)+looksHTML()+
     '<div style="font-size:8px;letter-spacing:1px;color:#9d9070;margin-top:10px;line-height:1.6;">KEPT ON THIS DEVICE FOR THIS PROFILE. A MATCH COUNTS WITH PEOPLE WHEN A PERSON IS ON THE OTHER TEAM AT THE END.</div></div>'+
     '<button id="btnDailyBack" style="margin-top:10px;padding:7px 20px;background:transparent;border:1px solid rgba(255,255,255,.2);color:var(--dim);font-family:\'Cinzel\',serif;font-size:9px;letter-spacing:3px;cursor:pointer;border-radius:3px;">BACK</button>';
@@ -6367,7 +6399,7 @@ function vsFinalHTML(e){
   const k=clamp((e-VS_FIN.BANNER_MS)/VS_FIN.ROUND_MS,0,H.length), full=Math.floor(k);
   let a=0,b=0; for(let i=0;i<H.length;i++){ const f=i<full?1:(i===full?k-full:0); a+=H[i].pts[mt]*f; b+=H[i].pts[1-mt]*f; }
   h+='<div id="vsFinScore" style="font-size:15px;letter-spacing:3px;margin:4px 0 6px;">YOU <span style="color:var(--gold)">'+Math.round(a)+'</span> · THEM <span style="color:var(--gold)">'+Math.round(b)+'</span></div>';
-  h+='<div id="vsFinList" style="width:300px;max-width:92vw;max-height:46vh;overflow-y:auto;overflow-x:hidden;touch-action:pan-y;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;">';
+  h+='<div id="vsFinList" style="width:300px;max-width:100%;max-height:46vh;overflow-y:auto;overflow-x:hidden;touch-action:pan-y;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;">';
   h+='<div style="font-size:9px;letter-spacing:1px;line-height:1.8;color:#cdb978;">';
   for(let i=0;i<Math.min(H.length,Math.ceil(k));i++){ const r=H[i];
     h+='ROUND '+r.round+' ('+(r.advTeam===mt?'YOU ESCAPING':'YOU HUNTING')+'): '+r.pts[mt]+' to '+r.pts[1-mt]+((turn.winner>=0&&turn.round===r.round&&r.round>1)?' <span style="color:var(--gold)">◆ THE TURNING ROUND</span>':'')+'<br>'; }
@@ -6458,7 +6490,7 @@ function openHunterSelect(){
   const ov=document.getElementById('ov'); ov.style.display='flex';
   const cards=ids.map(id=>{
     const c=HUNTER_CLASSES.find(x=>x.id===id), v=VARIANTS[id];
-    return `<button id="btnHunterCls_${id}" style="display:block;width:250px;margin:5px auto;padding:8px 12px;background:rgba(210,90,90,.08);border:1px solid rgba(210,90,90,.5);color:#e8dcc0;font-family:'Cinzel',serif;font-size:11px;letter-spacing:2px;cursor:pointer;border-radius:4px;text-align:left;-webkit-tap-highlight-color:transparent;">`+
+    return `<button id="btnHunterCls_${id}" style="display:block;width:250px;max-width:100%;margin:5px auto;padding:8px 12px;background:rgba(210,90,90,.08);border:1px solid rgba(210,90,90,.5);color:#e8dcc0;font-family:'Cinzel',serif;font-size:11px;letter-spacing:2px;cursor:pointer;border-radius:4px;text-align:left;-webkit-tap-highlight-color:transparent;">`+
       `${headHTML(c.id,22)} ${c.name}<br><span style="font-size:8px;color:#9a8a6a;letter-spacing:1px">${v?v.desc:''}</span></button>`;
   }).join('');
   const locked=HUNTER_CLASSES.filter(c=>!ids.includes(c.id))
@@ -6489,7 +6521,7 @@ const ENDLESS_UNLOCK_MIN=15000; // highScore gate — between Ironman (10k) and 
 const ENDLESS_MAX_ENEMIES=7;    // A* budget cap — waves keep coming, hunters don't stack past this
 function endlessUnlocked(){ const p=getActiveProfile(); return !!(p&&(p.highScore||0)>=ENDLESS_UNLOCK_MIN); }
 function endlessBest(){
-  try{ const p=getActiveProfile(); const e=JSON.parse(localStorage.getItem(ENDLESS_LB_KEY)||'[]').find(x=>x.profileId===p.id); return e?e.score:0; }
+  try{ const p=getActiveProfile(); const e=lbRead(ENDLESS_LB_KEY).find(x=>x.profileId===p.id); return e?e.score:0; }
   catch(e){ return 0; }
 }
 function endlessBtnHTML(){
@@ -6501,7 +6533,7 @@ function endlessBtnHTML(){
 function submitEndlessEntry(sc,waves){
   try{
     const p=getActiveProfile();
-    let board=JSON.parse(localStorage.getItem(ENDLESS_LB_KEY)||'[]');
+    let board=lbRead(ENDLESS_LB_KEY);
     const idx=board.findIndex(e=>e.profileId===p.id);
     if(idx>=0){ if(sc>board[idx].score){ board[idx].score=sc; board[idx].waves=waves; board[idx].ts=Date.now(); } }
     else board.push({profileId:p.id,profileName:p.profileName,playerName:p.playerName,score:sc,waves:waves,ts:Date.now()});
@@ -6888,8 +6920,9 @@ function loadAchievements(){
     const raw=localStorage.getItem(ACHIEVEMENTS_KEY);
     if(raw){
       const data=JSON.parse(raw);
-      achCounters=data.counters||{};
-      achUnlocked=data.unlocked||{};
+      const obj=o=>(o&&typeof o==='object'&&!Array.isArray(o))?o:{};
+      achCounters=obj(data.counters); achUnlocked=obj(data.unlocked);
+      for(const k of Object.keys(achCounters)){ const v=achCounters[k]; if(typeof v!=='number'||!isFinite(v)) delete achCounters[k]; } // a count that is not a number would never count again
     }
   }catch(e){}
 }
@@ -7075,7 +7108,7 @@ function purgeProfileStorage(pid){
                 ...HUNTER_CLASSES.map(c=>HUNTER_LB_KEY+'_'+c.id)];
   for(const key of boards){
     try{
-      const b=JSON.parse(localStorage.getItem(key)||'[]');
+      const b=lbRead(key);
       const kept=b.filter(e=>e.profileId!==pid);
       if(kept.length!==b.length) localStorage.setItem(key,JSON.stringify(kept));
     }catch(e){}
@@ -7500,6 +7533,11 @@ function levelUpAt(n){ return n>0&&n%LEVEL_EVERY===0; }
 // Profiles from before 24 Dec 2026: these upgrades got twice the stacks, so what was taken is doubled, once
 const PERK_VERSION=2;
 const PERK_DOUBLED=['swiftness','clarity','breaker','precision','nimble','goldMagnet','endurance'];
+// A saved upgrade count is a whole number from 0 to that upgrade's most (a damaged save could hold anything)
+function perkCleanProfile(p){
+  if(!p||!p.permPerks) return;
+  for(const k of PERM_PERKS){ if(!(k.id in p.permPerks)) continue; const v=Math.floor(+p.permPerks[k.id]); p.permPerks[k.id]=(v>0&&isFinite(v))?Math.min(v,k.maxStacks):0; }
+}
 function perkUpgradeProfile(p){
   if(!p||p.perkV===PERK_VERSION) return false;
   if(p.permPerks) for(const id of PERK_DOUBLED){ const v=p.permPerks[id]|0; if(v>0) p.permPerks[id]=Math.min(v*2,PERM_PERKS.find(k=>k.id===id).maxStacks); }
