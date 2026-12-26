@@ -524,6 +524,7 @@ enemies) · Aegis rare (30%/run): +1 HP + haste ✅.
 | Leaver, ready clock, ENTER to join, PC sound (online, 21 Dec 2026) | `seatLeave`, `vsGoArm`, `vsGoSecs`, `vsNextLabel`, `VS_READY_MS`, event kind `a`, `soundFileNotice`, `scripts/serve.js`, `scripts/play-on-pc.bat` | ✅ tests/lobby.test.js, tests/pc_play.test.js. Checked in Chromium that sounds load from `http://localhost` and not from `file://` |
 | Removed player asking back (online, 21 Dec 2026) | `netKick`, `netAsks`, `netAskAnswer`, `NET_ASK_MS`, `Net.kickedNames`, `Net.asks` | `tests/lobby.test.js` | host must say yes; 45 s no answer is no; a new name is seated at once |
 | Check of 20 Dec 2026: arrow hit area, blade reach | `projEnemyAt`, `bodyDist`, `nearestEnemy` | ✅ tests/audit_dec20.test.js |
+| Check of 25 Dec 2026: damaged saves, sideways level up, seat board width | `profilesRescue`, `lbRead`, `perkCleanProfile` | ✅ tests/audit_dec25.test.js |
 | Seats, SIDES and views (online groundwork, R2) | `vsStart({seats,names,sides})`, `vsMe`, `vsMyTeam`, `vsSeats`, `seatTake`, `seatLeave`, `vsAdvTeamOf`, `vsSidesDefault`, `vsViewFor`, `vsAdvSees`, `VS.notes`, `mem.ready` | ✅ tests/seats.test.js; the title menu's versus run in a real browser |
 | DEVOURED screen: its buttons, the fade, the music | `btnDeathAch`, `btnDeathLb`, `silenceRunSounds(cut, fadeSec)`, `DEATH_FADE_S`, `deathMusic` | ✅ tests/devoured.test.js; buttons tapped and clicked in a real browser; the sound not heard by a person yet |
 | The command door (online groundwork, R1) | `cmd`, `cmdSend`, `cmdApply`, `cmdActor`, `Cmd`, `CMD_TYPES`, `CMD_LOCAL_ONLY`, `localMove`, `advFire`, `advInteract`, `vsOwnState`, `vsSeesFor` | ✅ tests/commands.test.js (R1 and R1b: `asOther`, `otherInteract`, `otherHoldTick`, `defuseFinish`, `hideFinish`, `digFinish`, `bar`); real browser run of keys, merchant and backpack |
@@ -3596,6 +3597,35 @@ Asked for by Alex after steps R1, R1b and R2, "especially what we just made with
 
 **Not covered.** The single player balance (tiers, the Warden, contracts) was not measured again. Nothing here was played by a person.
 
+#### Check of 25 Dec 2026 (the release check, branch `release-audit`)
+
+Asked for by Alex as pass 2 of the release passes: saves, the new upgrades and achievements, online play, phone layouts. Tests: `tests/audit_dec25.test.js` (6).
+
+**How it was checked.**
+- **The whole suite**: 1,265 tests before, 1,271 after, none failing.
+- **A real browser** (Chromium) at seven sizes, from a 320 wide phone to a PC, touch and mouse: every menu screen opened and scanned for a button off the screen, under another, or too small for a finger; the main game, versus on both sides, Endless, Hunter Mode and Ironman each played for 25 seconds of random keys, with every upgrade at its most and four stash weapons brought. No error from the page and nothing in the crash log.
+- **Damaged saves.** The game started on thirteen saves that were cut short, the wrong shape, or held rubbish (profiles, upgrades, stash, achievements, the versus record, settings, the boards, a suspended run), then every screen opened and a run started.
+- **Every achievement** read against the code: 132, no id twice, every ladder rising, every count fed by something in the game, and the Play list's steps taken from the same numbers the app sends.
+- **The hosted lobby** drawn at three phone sizes with people seated, one removed and asking to come back.
+
+**Found and fixed.**
+1. **One damaged profile entry took every profile.** A `null` in the saved list threw while the list was read; the game then started a fresh PLAYER profile and saved it over the rest. Damaged entries are now left out and the others kept, and whenever the saved list cannot be read whole the text as it was is put aside once in `labyrinth_profiles_rescue` before anything is written (`profilesRescue`).
+2. **Achievement counts that were not numbers.** A save whose counters were text made every later count throw (`achProgress`), in the middle of play. Counts that are not numbers are dropped on load.
+3. **A board that was not a list** threw when the leaderboard was opened, and no score was ever kept again. All nine places read a board through `lbRead`, which gives an empty board for anything else.
+4. **Saved upgrade counts** are held to a whole number from 0 to that upgrade's most (`perkCleanProfile`).
+5. **Level up on a phone held sideways** left the nine cards a slit 70 px high between the heading and the buttons. It has its own layout there: no sparkle, smaller cards, the two buttons side by side.
+6. **The seat board ran off the right edge of a 360 wide phone** (the fourth seat of each row cut, LET IN half off the screen). Its width was held to the screen's width, but the text size setting enlarges the screen it sits in by a quarter. It, the two match end lists and the versus and Hunter buttons are now held to the width of what they sit in.
+7. **A long message on a phone held sideways ran off the left edge** (ROUND 1 OF 4: YOU ARE THE ADVENTURERS... lost its first third). Messages wrap inside the side column there.
+
+**Looked at and found sound.** The stash screen's SELL, KEEP and bring taps (one tap, one action; a swipe is not a tap); the loadout with Quartermaster (four weapons arrive, the stash loses those four); the upgrade doubling for old saves, and the "max out" achievements following the new limits; a damaged suspended run, versus record or settings; the saves never written in the modes that keep their own.
+
+**Known, not changed.**
+- An achievement banner sits over the stick and the fire button for a few seconds on a phone. Taps pass through it.
+- The achievement tabs and the sound sliders are 23 px high on a phone held sideways (small for a thumb, still pressable).
+- On a 320 wide phone the merchant stop of a versus match can still be scrolled sideways by a few pixels.
+
+**Not covered.** Nothing here went through the real relay or two real devices (the sandbox cannot reach it): online play rests on Alex's own tests of 21 and 22 Dec. The Play Games code has still not been built with Gradle or run on a phone. Balance was not measured again. A real slow phone was not used.
+
 #### How it will work when several people have the app (explained 20 Dec 2026; R3 to R5 not built)
 
 1. **One person hosts.** He taps VERSUS, then HOST, and is given a room code (like `HORN-4K7Q`). His device runs the whole game: the maze, the Minotaurs, the bots, the clock, the scores. It works the same from the phone app, the PC app or a browser.
@@ -5021,7 +5051,7 @@ The zip matches `ACH_DEFS` (kinds, steps, unique names, points sum); `PlayAch` w
 - Tests: `tests/play_ach.test.js` (a pretend plugin), `tests/android_play.test.js` (the script on the three files of a fresh Capacitor 8.7.2 project, `tests/fixtures/android`). Also tried in a real browser with a pretend plugin: the catch up at the start, the five second hold and the button.
 
 #### Not built or open
-Slice P3 (Alex in the console, steps above) is not done. The privacy page still needs its one sentence (P3 step 8). Not planned here: Play leaderboards, cloud saves through Play (the backup file is the way for now), sign in on the web page.
+Slice P3 (Alex in the console, steps above) is not done. The privacy page has its Play Games section and chapter `STORE_LISTING` has the Data safety answers (25 Dec 2026): step 8 is only filling in the form. Not planned here: Play leaderboards, cloud saves through Play (the backup file is the way for now), sign in on the web page.
 
 
 ### STEAM_DESIGN
@@ -5139,7 +5169,7 @@ Nothing else needs paying for 1.0. A code signing certificate for the Windows ex
 7. **Fonts from Google:** settled 20 Dec 2026. Bundled in `fonts/`; the game makes no web request, and the privacy page has no Google paragraph.
 8. **Contact email:** settled. `selphwraith@gmail.com`, on both pages.
 9. **Web address for the two pages.** GitHub Pages already serves this repo, so they are at `https://selphwraith.github.io/TheRoom/docs/privacy-policy.html` and `.../docs/support.html` once merged. Open both once to be sure.
-10. **Play-test** of the December builds, and the audit (a Fable job) after the older items.
+10. **Play-test** of the December builds (Alex). The audit is done: "Check of 25 Dec 2026" in chapter `MULTIPLAYER_DESIGN`.
 
 #### 3. Ready now
 
@@ -5168,7 +5198,6 @@ Nothing else needs paying for 1.0. A code signing certificate for the Windows ex
 | Price on each store | Alex | |
 | Google Play Games setup (slice P3) | Alex | console steps in `PLAY_ACHIEVEMENTS_DESIGN`; look over the icons first, published achievements cannot be deleted |
 | A Gradle build and phone test of the newest code | Alex | the Play Games Java has only been compiled against stand-ins |
-| Bug audit of the current game | Fable job | the last written one (`AUDIT`) is from June 2026 |
 | A real low end phone | Alex, if one can be borrowed | section 5b was a slowed browser |
 
 #### 5. The order

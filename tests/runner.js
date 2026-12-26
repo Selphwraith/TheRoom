@@ -56,7 +56,7 @@ const FILES = [
   'shop_sounds.test.js',
   'aiming.test.js',
   'variant_unlocks.test.js',
-  'hunter_no_fog.test.js', 'hunter_retry.test.js', 'mino_tricks.test.js', 'mino_rubble.test.js', 'mino_decoy.test.js', 'mino_upgrades.test.js', 'mino_trick_ai.test.js', 'mino_aim.test.js', 'vs_rooms.test.js', 'quit_title.test.js', 'retry.test.js', 'tier_gold.test.js', 'escape_pay.test.js', 'landscape_layout.test.js', 'player_feet.test.js', 'credits_scroll.test.js', 'save_backup.test.js', 'weapon_sounds.test.js', 'colourblind.test.js', 'fonts.test.js', 'android_shell.test.js', 'aim_help.test.js', 'commands.test.js', 'devoured.test.js', 'seats.test.js', 'audit_dec20.test.js', 'net.test.js', 'relay.test.js', 'lobby.test.js', 'pc_play.test.js', 'versus_rewards.test.js', 'looks.test.js', 'foot_sync.test.js', 'buff_bars.test.js', 'explosions_fullscreen.test.js', 'load_veil.test.js',
+  'hunter_no_fog.test.js', 'hunter_retry.test.js', 'mino_tricks.test.js', 'mino_rubble.test.js', 'mino_decoy.test.js', 'mino_upgrades.test.js', 'mino_trick_ai.test.js', 'mino_aim.test.js', 'vs_rooms.test.js', 'quit_title.test.js', 'retry.test.js', 'tier_gold.test.js', 'escape_pay.test.js', 'landscape_layout.test.js', 'player_feet.test.js', 'credits_scroll.test.js', 'save_backup.test.js', 'weapon_sounds.test.js', 'colourblind.test.js', 'fonts.test.js', 'android_shell.test.js', 'aim_help.test.js', 'commands.test.js', 'devoured.test.js', 'seats.test.js', 'audit_dec20.test.js', 'audit_dec25.test.js', 'net.test.js', 'relay.test.js', 'lobby.test.js', 'pc_play.test.js', 'versus_rewards.test.js', 'looks.test.js', 'foot_sync.test.js', 'buff_bars.test.js', 'explosions_fullscreen.test.js', 'load_veil.test.js',
   'hunter_head_icons.test.js',
   'sound_cutoff.test.js',
   'trap_rooms.test.js',
