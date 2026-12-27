@@ -3635,6 +3635,57 @@ Asked for by Alex as pass 2 of the release passes: saves, the new upgrades and a
 5. **If someone drops,** a bot takes his seat at once. He can come back, or a new person can join, at the next merchant stop.
 6. **What is done and what is not.** Done and tested without any network: the records (R1, R1b), the seats, SIDES and the views (R2). Not built: sending the views and drawing from them (R3), the relay and the room codes (R4), the seat board screen (R5). The relay needs a small free cloud service in Alex's name, and the store pages and the privacy page must be updated before online play ships.
 
+#### Design: quick phrases (27 Dec 2026, design only, nothing built)
+
+Asked for by Alex: a way for a team to talk. Decided the same day: **set phrases only. No typed chat and no voice**; people who want to talk use Discord.
+
+**What it is and why.** The four pings of step R5 (OVER HERE, HELP ME, DANGER HERE, GOOD) are the same on both sides and say little. Each side gets its own eight, picked in two presses. It stays set phrases, so no player can send another his own words and there is nothing to moderate.
+
+**The phrases.** An id is what is sent and is never renamed. The four old ids stay.
+
+| Place | Adventurers | id | Minotaurs | id |
+|---|---|---|---|---|
+| 1 | OVER HERE | `here` | OVER HERE | `here` |
+| 2 | HELP ME | `help` | HE IS HERE | `prey` |
+| 3 | MINOTAUR HERE | `danger` | CUT HIM OFF | `cutoff` |
+| 4 | TO THE EXIT | `exit` | SPREAD OUT | `spread` |
+| 5 | CELL HERE | `cell` | GUARD THE CELLS | `guard` |
+| 6 | I WILL RESCUE | `rescue` | WAIT IN AMBUSH | `ambush` |
+| 7 | WAIT | `wait` | I HAVE THIS ONE | `mine` |
+| 8 | GOOD | `good` | GOOD | `good` |
+
+**A phrase tells only where the speaker stands.** The ring is drawn at his own place, as now. The game never adds what he has not said: CELL HERE does not mark the cell and TO THE EXIT does not mark the exit. A captive's phrase carries no place, as now.
+
+**How it is used.**
+- **Phone:** the round button at the top right opens a panel of two columns by four. Tap one: it is sent and the panel closes. It closes by itself after 5 s. The stick and the fire button work while it is open, so the panel must not lie over them, upright or sideways.
+- **Keyboard:** Q opens the panel, 1 to 8 pick, and Q again sends OVER HERE (so Q twice is the old Q). ESC closes it and does not pause. While it is open the number keys pick phrases, not weapons.
+- **Controller:** the View button (8, free today) opens it, the D-pad moves, A sends, B closes. The left stick still walks. The panel must not count as a menu (`gpMenuMode`), or the walk stops.
+- **When:** in a round, online matches only, as now.
+
+**Not a drum roll.** One every 1.5 s as now, and no more than 4 in 10 s. The host decides, not the sender's device.
+
+**Mute.** On the seat board and the pause screen each person on my team has a MUTE button. It hides his phrases on this device until the match ends. He is not told.
+
+**What changes in the code.**
+- `VS_PINGS` becomes one table of phrases with the side each belongs to. `vsPing` refuses a phrase of the other side.
+- **The words are put together on the device that shows them.** Today the host sends the finished line (`e.m`) and a joined game shows it as it comes, so a changed copy of the game used as host could show any words at all. The record will carry only the id and the seat; the name comes from the seat list and passes `netNameClean` again. `NET_PROTO` goes up by one, so every device needs the new build.
+- Team only is already so: `netSnapshot` gives a phrase to seats of the same team only. A test holds it for all the new ids.
+
+**Slices.**
+
+| Slice | What | Model |
+|---|---|---|
+| Q1 | The phrases, the panel on phone, keyboard and controller, the limit, MUTE, the words made on the device | Sonnet |
+| Q2 | Bots on my team answer some: HELP ME and CELL HERE call the nearest free adventurer, CUT HIM OFF and SPREAD OUT steer the pack. It must use only the place the speaker stood, never what the game knows | Fable |
+
+**When.** Q1 before the build the 12 testers get, if it is wanted in 1.0: a new build in the middle of the test is another review. Q2 can wait for an update.
+
+**Tests for Q1.** Every phrase reaches its own team and never the other; a phrase of the other side is refused; words added to a record are not shown; a host's own words are not shown; the limit; MUTE; a captive's phrase has no place; Q then a number picks a phrase and does not change the weapon; the panel clear of the stick and the fire button at the phone sizes of the 25 Dec check.
+
+**Stores.** The content rating answers do not change (preset phrases, no chat, no voice). That Google's rules for content made by players do not reach set phrases is our reading, not something its page says.
+
+**Alex decides before "go":** the wording of the sixteen; whether Q1 goes in before the testers' build; whether a GOOD GAME that the whole room sees is wanted at the end of a match (not in the plan: everything here is team only).
+
 #### Next
 
 | Step | What | Model |
