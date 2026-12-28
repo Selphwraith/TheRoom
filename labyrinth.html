@@ -11163,7 +11163,7 @@ function tutorialTick(){
         try{playSoundAt('hit_minotaur',0.8,0.05,M.dummy[0],M.dummy[1]);}catch(e){}
         t.room=3; _tutOpen('g2');
         items.push({r:M.gold[0],c:M.gold[1],type:'gold',def:GOLD_DEF,amount:25});
-        powerupItems.push({r:M.power[0],c:M.power[1],type:'haste',def:POWERUPS.haste});
+        powerupItems.push({r:M.power[0],c:M.power[1],type:'speed',def:POWERUPS.speed}); // HASTE (its id is speed: 'haste' is no kind, and drawing it broke every frame, 28 Dec 2026)
         _tutItem('bow',M.bow2); _tutItem('club',M.club); t.ring=M.gold;
         showToast('A HIT STUNS A MINOTAUR. IT DOES NOT KILL IT. A BOW IS ONE SHOT.',3000);
         _tutSay(3,'NEXT ROOM: PICK UP EVERYTHING. GOLD, A POWER-UP AND TWO WEAPONS.');
@@ -17831,6 +17831,7 @@ function drawItems(){
     const x=tx(pu.c),y=ty(pu.r);
     if(!onScreen(x,y,T*2)||(_hid&&trapRoomAt(pu.r,pu.c))) continue;
     const def=pu.type==='aegis'?RARE_POWERUP:POWERUPS[pu.type];
+    if(!def) continue; // a kind this build does not know is not drawn, and the rest of the frame is
     const g=ctx.createRadialGradient(x,y,0,x,y,T*1.0);
     g.addColorStop(0,`rgba(${hexRgb(def.color)},${0.55*pulse})`);
         g.addColorStop(1,'rgba(0,0,0,0)');

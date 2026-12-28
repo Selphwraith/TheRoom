@@ -27,7 +27,9 @@ function walkTo(g, r, c, opt = {}) {
   g.releaseKeys();
   return g.eval(`P.r===${r}&&P.c===${c}`);
 }
-const settle = (g, n = 3) => { for (let i = 0; i < n; i++) g.tick(16); };
+// (a frame is drawn too: on 28 Dec 2026 the pickup room held a power-up of a kind that does not exist, which no test saw
+// because none drew, and on a phone every frame from there on broke)
+const settle = (g, n = 3) => { for (let i = 0; i < n; i++) g.tick(16); g.eval('camX=Math.max(0,P.rx-200);camY=Math.max(0,P.ry-200); drawAll(); 0'); };
 const text = g => g.eval(`document.getElementById('tutText').textContent`);
 const room = g => g.eval('_tut.room');
 const go = g => { g.eval('tutorialContinue()'); settle(g, 2); };
@@ -117,7 +119,7 @@ test('tutorial: every step can be done with the real controls, by the blades and
   for (let i = 0; i < 120 && room(g) === 2; i++) g.tick(16);
   assertEq(room(g), 3, 'the target was hit');
   // 3 gold, a power-up, two weapons, and a change of weapon
-  for (const k of ['gold', 'power', 'bow2']) { assert(walkTo(g, M[k][0], M[k][1])); settle(g); }
+  for (const k of ['gold', 'power', 'bow2']) { assert(walkTo(g, M[k][0], M[k][1])); settle(g); if (k === 'power') assert(g.eval('activePowerups.some(a=>a.type==="speed")'), 'the power-up is HASTE and it works'); }
   assertEq(room(g), 3); assert(/PICK UP EVERYTHING/.test(text(g)), text(g));
   assert(walkTo(g, M.club[0], M.club[1])); settle(g);
   assertEq(g.eval('gold'), 25, 'the gold was picked up'); assertEq(g.eval('powerupItems.length'), 0);
