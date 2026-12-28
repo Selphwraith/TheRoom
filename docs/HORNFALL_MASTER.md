@@ -20,6 +20,7 @@ The whole design, in one file. Every system has one chapter. To work on a system
   - [UI_SCALE](#ui_scale)
   - [GAME_PACE](#game_pace)
   - [TUTORIAL](#tutorial)
+  - [TUTORIAL_LESSONS_DESIGN](#tutorial_lessons_design)
   - [VARIANT_UNLOCKS](#variant_unlocks)
   - [TRAP_ROOMS_DESIGN](#trap_rooms_design)
   - [ENDLESS_CLIMB_DESIGN](#endless_climb_design)
@@ -973,6 +974,135 @@ The end card names the four other kinds in one line each (Scout, Bruiser, Tactic
 
 #### Sight
 The tutorial uses the line of sight like a normal run. The room 2 toast now reads "WALLS HIDE WHAT IS BEHIND THEM. LISTEN FOR WHAT YOU CANNOT SEE." (the old line shows with the old round light).
+
+### TUTORIAL_LESSONS_DESIGN
+
+*Three lessons, and tips in real runs*
+
+Design of 28 Dec 2026, agreed with Alex in outline. **Nothing built.** What stands today is chapter `TUTORIAL`.
+
+#### What it is and why
+
+The tutorial teaches walking, the bow, mines, the key and one Minotaur. It says nothing of running, gold, the Merchant, level ups, versus or the quick phrases, and How To Play has no word on versus. One long lesson would lose people, so there are three short ones, each offered when it is needed, and one-line tips in real runs.
+
+**Decided by Alex (28 Dec 2026):** three lessons; an achievement for all three and no gold; all of it in the build the testers get; tutorials can be turned off and on both while one is running and in Settings; a simple trap in the first lesson; the sealed door is met before the key, and there are two ways to the key.
+
+#### The menu
+
+The TUTORIAL button on the title opens a list of the three, each with its length and a tick when done. Any can be played again.
+
+| Lesson | Offered by itself | Length |
+|---|---|---|
+| 1 The basics | the first press of start on a device (the headphones card, as today) | about 5 minutes |
+| 2 Between runs | the first visit to the Merchant | about 2 minutes |
+| 3 Versus | the first press of VERSUS or PLAY ONLINE | about 4 minutes |
+
+An offer has three answers: PLAY IT, NOT NOW, TURN TUTORIALS OFF. NOT NOW means it is not offered again, the menu still has it. A profile with 5 escapes or more is not offered lesson 2, and one that has finished a versus match is not offered lesson 3.
+
+#### On and off
+
+One switch, TUTORIALS: ON or OFF. Off means no offers and no tips. The TUTORIAL button still works, because then he asked for it.
+
+- **While a lesson runs:** the banner's SKIP opens a small box: KEEP GOING, SKIP THIS LESSON, TURN TUTORIALS OFF. The world stands still while it is open. The pause menu has the same switch.
+- **On a tip:** a small OFF button beside the line.
+- **Settings, GAME:** TUTORIALS: ON or OFF, and START THE TUTORIALS OVER (all offers and tips again). It takes the place of SHOW THE FIRST RUN TIPS AGAIN, which today only brings back the headphones card.
+- Kept with the settings on the device, not in a profile.
+
+#### Lesson 1: the basics
+
+| Step | He learns | He must |
+|---|---|---|
+| 1 | Walk, then run. The bar under his feet is breath | reach the ring, then run to the second ring |
+| 2 | The bow. The aim line. Hold and drag to aim (phone), the mouse or facing (PC) | hit the target. A miss gives the bow back |
+| 3 | Gold, a power-up, a second weapon, changing weapon, the backpack | pick all three up and change weapon once |
+| 4 | Mines | set one, hide it, defuse the practice mine |
+| 5 | **The sealed door** | walk up to it. SEALED with its lock, as in a real run |
+| 6 | **The key, two ways** | fetch the key, by the blades or the long way round |
+| 7 | The way out | come back to the door and leave |
+
+**The last part is a loop.** He comes in beside the sealed door and the banner says: THIS DOOR IS SEALED. THE KEY IS BEYOND THE MINOTAUR. THE BLADES ARE THE SHORT WAY. THE LONG WAY IS SAFER UNDERFOOT, BUT HE WALKS IT. Both ways meet at the key, so whichever way the Minotaur comes, the other is open. Nobody is ever shut in with him.
+
+- **The short way** is the HALLWAY OF BLADES of the real game (`blades`): 2 wide, a blade on every second tile, the tiles between always safe. A Minotaur may follow, and is slower in it. Slow blades here, set by hand and the same every time.
+- **The long way** is a wide passage round the outside with pillars to break his sight. The Minotaur starts halfway along it.
+- **Sound:** the world stops once for LISTEN. HE IS TO YOUR RIGHT, with his steps playing from that side, before he can be seen.
+- A bow and a mine lie at the door, and come back if he has nothing left.
+- **Hurt by a blade or caught:** nothing is lost. Back to the sealed door, the Minotaur back at his place with no scent. **The key is kept** if he had it, or the lesson could go round for ever.
+- The dotted line that shows the Minotaur's way stays, and so do the two stops (not noticed, has your scent).
+- The end card names the other four kinds as today, and offers lesson 2.
+
+#### Lesson 2: between runs
+
+The real Merchant screen with 300 practice gold and a practice stash of three. The ring moves from thing to thing and only that thing can be pressed.
+
+1. Gold buys help for one run: buy IRON SKIN.
+2. A contract pays if you keep its terms: take one, look at what it asks.
+3. The stash: SELL one, KEEP one, tick one to bring.
+4. LEVEL UP: every 2 wins, for good. Choose one, confirm.
+5. ENTER HORNFALL ends the lesson.
+
+**Nothing may reach the profile.** A practice profile stands in for the real one in memory and saving is refused while it does. Closing the game in the middle leaves the real profile as it was.
+
+#### Lesson 3: versus
+
+Played on a small hand-made map with bots who do as the lesson says. No clock runs out and nothing counts: not the record, the rewards, the streak or any achievement.
+
+**As an adventurer**
+1. Four a side. Escape for points, free your own, take theirs.
+2. A teammate is held in a cell: stand beside him for 3 seconds to free him.
+3. **Quick phrases:** open them (the round button; Q; View), send CELL HERE, then OVER HERE. The freed teammate comes to him. (In a real match bots do not answer yet. The banner does not say they do.)
+4. The key opens the door for the whole team. Walk out.
+
+**As a Minotaur**
+
+5. He walks as the Classic: catch a runner by reaching him, and use CHARGE once.
+6. Send CUT HIM OFF.
+
+**The end card:** how to HOST, JOIN WITH A CODE and READY, where MUTE is, and that voice is best done over Discord. Two buttons: PLAY VERSUS, PLAY ONLINE.
+
+The phrases only open in a hosted or joined match today (`vsBoardOn`), so the lesson needs its own yes there, and nothing it does may be sent to the relay.
+
+#### Tips in real runs
+
+One line, once a device, never in a lesson, the Daily or an online match, and never two within 20 seconds.
+
+| When | Tip |
+|---|---|
+| A new Minotaur kind is met | its name and its answer (the four lines of today's end card) |
+| The first sealed exit | THIS EXIT IS SEALED. FIND THE KEY |
+| The first enemy mine in sight | STAND BESIDE IT AND HOLD TO DEFUSE |
+| The first trap room door | TRAP ROOMS ARE NEVER THE ONLY WAY. THERE IS GOLD IF YOU DARE |
+| The first shut heavy door | HOLD INTERACT TO OPEN IT. IT STAYS OPEN FOR HIM TOO |
+| Out of breath the first time | WALK UNTIL THE BAR IS A QUARTER FULL |
+| The first pressure (The Deep) | what it is and what answers it |
+
+A new kind already gets a toast with its name (`variantFirstMeet`): the tip takes its place, not both.
+
+#### How To Play
+
+A new VERSUS tab: the two sides, points, cells, the key, the sixteen phrases, MUTE, hosting and joining.
+
+#### The achievement
+
+One, for finishing all three. No gold, no tiers. Skipping a lesson does not count it as done. It is the 133rd, so `scripts/make-play-achievements.js` is run again and Alex uploads the new zip: **do slice T4 before the achievements are published on Play.**
+
+#### Slices
+
+| Slice | What | Model |
+|---|---|---|
+| T1 | The menu, the switch (lesson, pause, Settings), lesson 1 on its new map | Sonnet |
+| T2 | The tips, the VERSUS tab of How To Play | Sonnet |
+| T3 | Lesson 2 on the real Merchant with a practice profile | Fable |
+| T4 | Lesson 3, the achievement, the offers for it | Fable |
+
+#### Rules
+
+- Isolated as today (`tutorialMode`): a gate that lists `endlessMode` lists it too. Lesson 3 is versus and tutorial at once, so every place that asks `vsMode` first must be read for it.
+- `labyrinth_tutorial_seen` keeps its name and meaning: lesson 1 was offered.
+- Banner lines use touch, key or controller words, whichever is in hand.
+
+#### Tests
+
+Lesson 1 from start to exit with the real controls **by both ways**; the door says SEALED before the key and opens after it; from every tile of the loop there is a way to the key and one to the door that does not pass the Minotaur's tile; a blade costs nothing and the key is kept; lesson 2 leaves the stored profile byte for byte the same, also when closed half way; lesson 3 sends nothing and changes no record; the switch in all three places; off means no offer and no tip; the achievement only after all three; every screen at the phone sizes of the 25 Dec check.
 
 ### VARIANT_UNLOCKS
 
