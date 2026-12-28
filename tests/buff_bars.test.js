@@ -48,7 +48,7 @@ test('hold bars: defuse, camouflage, dig and the stun bar show only while their 
 });
 
 test('buffs: on a phone the chips live in the message strip under the map, small, and the strip lets them sit beside a hold box', () => {
-  assert(/for\(const id of \['tutBar','stunWrap','defuseWrap','hideWrap','digWrap','toast','powerupBar'\]\)/.test(SRC), 'moved into the strip');
+  assert(/for\(const id of \['tutBar','tipBar','stunWrap','defuseWrap','hideWrap','digWrap','toast','powerupBar'\]\)/.test(SRC), 'moved into the strip');
   assert(/html\.ph #powerupBar[^{]*\{position:static;/.test(SRC), 'static in the strip');
   assert(/html\.ph #msgStrip\{[^}]*flex-direction:row;flex-wrap:wrap;/.test(SRC), 'the strip wraps so the chips sit beside a hold box');
   assert(/html\.ph #powerupBar:empty\{display:none;\}/.test(SRC), 'no gap left when there are none');

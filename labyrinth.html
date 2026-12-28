@@ -631,7 +631,7 @@ canvas{display:block}
 :root{--chipH:calc(clamp(9px,2.4vw,11px)*1.2 + 6px);--ui:1;--uiz:1;--hbS:38px;--hbB:140px;--hbR:96px;--ctl:0px;--mbT:64px;--mapT:74px;}
 /* the title, status bar and map centre in the space ABOVE the thumb controls */
 html.pc #hdr,html.pc #statusbar,html.pc #rmRow,html.pc #weaponHUD,html.pc #powerupBar,html.pc #menuBtn,
-html.pc #tutBar,html.pc #toast,html.pc #stunWrap,html.pc #hideWrap,html.pc #defuseWrap,html.pc #digWrap,html.pc #achPopup,
+html.pc #tutBar,html.pc #toast,html.pc #tipBar,html.pc #stunWrap,html.pc #hideWrap,html.pc #defuseWrap,html.pc #digWrap,html.pc #achPopup,
 html.pc #ov,html.pc #onlinePanel,html.pc #shopOv,html.pc #achOv,html.pc #profileOv,html.pc #lbOv,html.pc #levelUpOv,html.pc #pausePanel,html.pc .tutAskPanel,html.pc #settingsPanel,html.pc #diagPanel{zoom:var(--pcz);}
 html.pc #settingsPanel{max-height:calc(94vh/var(--pcz));}
 html.pc #ov{justify-content:safe center;overflow-y:auto;}
@@ -641,11 +641,16 @@ html.uiS h1{letter-spacing:5px;}
 /* the status bar and the chips over the map stop growing at 1.25: past that they eat the map */
 html.uiS #statusbar,html.uiS #rmRow{zoom:min(var(--uiz),1.25);}
 html.uiS #hdr{min-height:calc(34px*var(--uiz) + 4px);align-items:center;margin-bottom:2px;}
-html.uiS #tutBar,html.uiS #toast,html.uiS #stunWrap,
+html.uiS #tutBar,html.uiS #toast,html.uiS #tipBar,html.uiS #stunWrap,
 html.uiS #hideWrap,html.uiS #defuseWrap,html.uiS #digWrap,html.uiS #achPopup,
 html.uiS #ov,html.uiS #onlinePanel,html.uiS #shopOv,html.uiS #achOv,html.uiS #profileOv,html.uiS #lbOv,
 html.uiS #levelUpOv,html.uiS #pausePanel,html.uiS .tutAskPanel,html.uiS #settingsPanel,html.uiS #diagPanel{zoom:var(--uiz);}
 html.uiS #settingsPanel{max-height:calc(94vh/var(--uiz));width:min(calc(94vw/var(--uiz)),440px);}
+#tipBar{display:none;position:fixed;bottom:272px;left:50%;transform:translateX(-50%);align-items:center;gap:10px;background:rgba(0,0,0,.9);border:1px solid rgba(240,190,60,.75);padding:7px 14px 7px 8px;font-size:11px;letter-spacing:1.5px;color:var(--fg);pointer-events:none;z-index:599;opacity:0;transition:opacity .25s;border-radius:3px;width:max-content;max-width:92vw;box-sizing:border-box;line-height:1.5;text-align:left;}
+#tipText::before{content:'🎓 ';}
+#tipOff{pointer-events:auto;flex:none;background:transparent;border:1px solid rgba(255,255,255,.3);color:var(--dim);font-family:'Cinzel',serif;font-size:9px;letter-spacing:2px;padding:8px 10px;border-radius:3px;cursor:pointer;}
+html.ph #msgStrip>#tipBar{max-width:96%;font-size:10px;letter-spacing:1px;} /* OFF is on the left, away from the 🔧 and 🔥 buttons, and the tip sits above the toast, clear of the stick */
+html.ls #msgStrip>#tipBar{font-size:10px;letter-spacing:.5px;gap:6px;padding:5px 8px 5px 6px;}
 html.uiS #toast{white-space:normal;max-width:84%;width:max-content;top:auto;bottom:calc((var(--hbB) + var(--hbS) + 34px)/var(--uiz));}
 /* toasts and the stun bar sit over the top of the map, not over the status bar */
 html.uiS #stunWrap{top:calc((var(--mapT) + 8px)/var(--uiz));}
@@ -783,6 +788,7 @@ html.ls #defuseWrap,html.ls #hideWrap,html.ls #digWrap{min-width:0;width:100%;bo
 <div id="msgStrip"></div>
 <div id="stunWrap">STUNNED <div id="stunBar"><div id="stunFill" style="width:100%"></div></div></div>
 <div id="toast"></div>
+<div id="tipBar"><button id="tipOff" title="No more tips">OFF</button><span id="tipText"></span></div>
 <div id="defuseWrap">
   <div id="defuseLabel">💣 DEFUSING</div>
   <div id="defuseCountdown">2.0</div>
@@ -810,6 +816,7 @@ html.ls #defuseWrap,html.ls #hideWrap,html.ls #digWrap{min-width:0;width:100%;bo
       <div class="htTab" data-tab="powerups">POWER-UPS</div>
       <div class="htTab" data-tab="levelups">LEVEL-UPS</div>
       <div class="htTab" data-tab="modes">MODES</div>
+      <div class="htTab" data-tab="versus">VERSUS</div>
       <div class="htTab" data-tab="survival">SURVIVAL</div>
     </div>
   </div>
@@ -963,6 +970,47 @@ html.ls #defuseWrap,html.ls #hideWrap,html.ls #digWrap{min-width:0;width:100%;bo
         <div class="htRow"><div class="htKey" style="color:#e89090">⚔ IRONMAN</div><div class="htDesc"><b>One continuous life</b> — keep escaping maze after maze with your full build, the difficulty climbing. <b>Every depth starts empty handed</b>: no weapon carries over, so you find a new one each time, until your <b>first death ends everything</b>. No resume, no retry. Posts to its own leaderboard. Unlocks at <b>10,000 high score</b>.</div></div>
         <div class="htRow"><div class="htKey" style="color:#9fe0c0">⏳ ENDLESS</div><div class="htDesc"><b>Endless Siege</b> — there is <b>no exit</b>. Hunters keep arriving and everything speeds up over time; supply drops of weapons and boons pull you across the maze. Camp in one spot and the siege escalates faster. Score is <b>seconds survived</b>, on its own leaderboard. Unlocks at <b>15,000 high score</b>.</div></div>
         <div class="htRow"><div class="htKey" style="color:#e8a0a0"><span class="htHead" data-head="classic"></span> HUNTER</div><div class="htDesc"><b>You ARE the Minotaur.</b> Run the prey down before it reaches the exit. Pick a class — each unlocks on a high-score ladder: <b><span class="htHead" data-head="classic"></span> Minotaur 5k · <span class="htHead" data-head="scout"></span> Scout 10k · <span class="htHead" data-head="bruiser"></span> Bruiser 15k · <span class="htHead" data-head="tactician"></span> Tactician 20k · <span class="htHead" data-head="blind"></span> Blind One 25k</b>. The prey gets smarter the higher your best score climbs. Its own leaderboard.</div></div>
+      </div>
+    </div>
+
+    <!-- VERSUS (28 Dec 2026). The phrase lists are written from VS_PINGS when the page opens, so they cannot drift. -->
+    <div class="htPane" id="htPane-versus">
+      <div class="htSection">
+        <h3>⚔ THE MATCH</h3>
+        <p style="font-size:13px;letter-spacing:0.3px;color:#a89060;margin-bottom:10px;line-height:1.85">Four adventurers against four Minotaurs. <b>VERSUS</b> on the title plays it against bots with no internet. <b>PLAY ONLINE</b> puts people in the seats, and bots fill the rest.</p>
+        <div class="htRow"><div class="htIcon">🔁</div><div class="htDesc"><b>Four rounds</b>, each on a clock, and the two teams <b>swap sides every round</b>. A merchant opens between rounds.</div></div>
+        <div class="htRow"><div class="htIcon">🏆</div><div class="htDesc">The team with the <b>most points</b> after four rounds wins. Six awards are named at the end.</div></div>
+      </div>
+      <div class="htSection">
+        <h3>🏃 AS AN ADVENTURER</h3>
+        <div class="htRow"><div class="htIcon">🚪</div><div class="htDesc"><b>Escape</b> through the exit: <b>100 points</b>, and 20 more for the first one out. Out is out: you are safe, and you watch your team.</div></div>
+        <div class="htRow"><div class="htIcon">🗝️</div><div class="htDesc"><b>The exit is sealed.</b> One key lies in the maze and glows gold. Whoever picks it up opens the door <b>for the whole team</b>.</div></div>
+        <div class="htRow"><div class="htIcon">⛓️</div><div class="htDesc"><b>Caught</b>, you are held in a cell and your team loses 15 points. A teammate who <b>stands beside the cell for 3 seconds</b> frees you and earns 15. If nobody comes before the bar under you runs out, you are lost for the round.</div></div>
+        <div class="htRow"><div class="htIcon">📏</div><div class="htDesc"><b>Not out when the clock ends?</b> You still score up to 60 for how close to the exit you got.</div></div>
+      </div>
+      <div class="htSection">
+        <h3><span class="htHead" data-head="classic"></span> AS A MINOTAUR</h3>
+        <div class="htRow"><div class="htIcon">⏳</div><div class="htDesc">The Minotaurs <b>stand for the first 10 seconds</b>. The adventurers get a head start.</div></div>
+        <div class="htRow"><div class="htIcon">✊</div><div class="htDesc"><b>Reach an adventurer to catch him</b>: 20 points, and he goes to a cell. Every point an adventurer falls short of an escape is yours as well.</div></div>
+        <div class="htRow"><div class="htIcon">⭕</div><div class="htDesc"><b>You are not shown the exit.</b> A disc on the map says roughly where it is. Guard it, and guard the cells: a freed captive runs again.</div></div>
+      </div>
+      <div class="htSection">
+        <h3>📍 QUICK PHRASES</h3>
+        <p style="font-size:13px;letter-spacing:0.3px;color:#a89060;margin-bottom:10px;line-height:1.85">In a match with people there is no typing and no voice. You speak to <b>your own team only</b>, with set phrases. Your team reads your name and the phrase, and a ring marks where you stood.</p>
+        <div class="htRow"><div class="htKey">📍 · Q · VIEW</div><div class="htDesc"><b>Open the phrases</b>: the round 📍 button on the map, <b>Q</b> on a keyboard, <b>View</b> on a controller. Then tap one, or press its number.</div></div>
+        <div class="htRow"><div class="htIcon">🏃</div><div class="htDesc"><b>Adventurers:</b> <span id="htSayAdv"></span></div></div>
+        <div class="htRow"><div class="htIcon"><span class="htHead" data-head="classic"></span></div><div class="htDesc"><b>Minotaurs:</b> <span id="htSayMino"></span></div></div>
+        <div class="htRow"><div class="htIcon">🔇</div><div class="htDesc"><b>MUTE</b> a teammate's phrases from the pause menu. He is not told. At most four phrases in ten seconds, so nobody can drum.</div></div>
+        <div class="htRow"><div class="htIcon">👍</div><div class="htDesc"><b>GOOD GAME</b> on the last screen goes to the whole room.</div></div>
+        <div class="htRow"><div class="htIcon">🎧</div><div class="htDesc">For voice, use a call of your own, such as Discord, beside the game.</div></div>
+      </div>
+      <div class="htSection">
+        <h3>🌐 PLAYING WITH PEOPLE</h3>
+        <div class="htRow"><div class="htIcon">1</div><div class="htDesc"><b>PLAY ONLINE</b> on the title. Type a name.</div></div>
+        <div class="htRow"><div class="htIcon">2</div><div class="htDesc">One of you presses <b>HOST A MATCH</b> and reads out the code (like HORN-4K7Q). The others press <b>JOIN WITH A CODE</b>.</div></div>
+        <div class="htRow"><div class="htIcon">3</div><div class="htDesc">On the seat board, <b>tap a bot's seat</b> to sit there. The host can change <b>SIDES</b>.</div></div>
+        <div class="htRow"><div class="htIcon">4</div><div class="htDesc">The host presses <b>START THE MATCH</b>. Everyone else presses <b>READY</b> within 45 seconds, or the round starts without them.</div></div>
+        <div class="htRow"><div class="htIcon">📱</div><div class="htDesc">Everyone needs the same build of the game. If the host leaves, the match ends.</div></div>
       </div>
     </div>
 
@@ -7472,7 +7520,7 @@ function variantFirstMeet(ids){
     if(!fresh.length) return;
     for(const v of fresh) p.metVariants[v]=1;
     saveProfiles();
-    const v=VARIANTS[fresh[0]]; if(v) setTimeout(()=>{ try{ showToast('NEW: THE '+v.name+' — '+v.desc,3200); }catch(e){} },900);
+    const v=VARIANTS[fresh[0]]; if(v) setTimeout(()=>{ try{ if(!tipShow('kind_'+fresh[0])) showToast('NEW: THE '+v.name+'. '+v.desc,3200); }catch(e){} },900); // the tip says its name and its answer; the toast stands in where tips are off or this device has had it
   }catch(e){}
 }
 function wardenMessage(){
@@ -10899,6 +10947,61 @@ function tutDone(id){ const d=tutState().done; return !!(d&&typeof d==='object'&
 function tutMarkDone(id){ const o=tutState(); if(!o.done||typeof o.done!=='object') o.done={}; o.done[id]=1; tutStateSave(o); }
 // Every offer and tip again, and the switch back on. What he has finished stays finished.
 function tutorialsStartOver(){ try{localStorage.removeItem(TUT_SEEN_KEY);}catch(e){} const o=tutState(); delete o.offered; delete o.tips; tutStateSave(o); tutorialsSet(true); }
+// ── Tips in real runs: one line, once a device, with an OFF button beside it. Never in a lesson, the Daily,
+// Hunter Mode or versus (so never online), and never two within TIP_GAP_MS. A tip that had to wait is not
+// marked, so it comes the next time its moment does. An id is kept for good (it is in labyrinth_tutorials).
+const TIP_GAP_MS=20000, TIP_SHOW_MS=6500, TIP_SCAN_MS=300, TIP_NEAR=6;
+const TIPS={
+  kind_scout:    ()=>'NEW: THE SCOUT. FAST, AND IT SHOOTS DOWN LONG HALLS. BREAK ITS LINE OF SIGHT.',
+  kind_bruiser:  ()=>'NEW: THE BRUISER. SLOW, BUT IT CHARGES THROUGH WALLS. STEP ASIDE.',
+  kind_tactician:()=>'NEW: THE TACTICIAN. IT LAYS MINES ON YOUR WAY TO THE EXIT. DEFUSE THEM OR GO ROUND.',
+  kind_blind:    ()=>'NEW: THE BLIND ONE. IT CANNOT SEE YOU BUT HEARS EVERY STEP. STAND STILL AND IT LOSES YOU.',
+  sealed:        ()=>'THIS EXIT IS SEALED. FIND THE KEY: IT GLOWS GOLD.',
+  mine:          ()=>'THAT MINE IS NOT YOURS. STAND BESIDE IT AND '+holdKey+' TO DEFUSE IT.',
+  trap:          ()=>'A TRAP ROOM. NEVER THE ONLY WAY: GOLD OR A SHORT CUT IF YOU DARE.',
+  door:          ()=>'A HEAVY DOOR. '+holdKey+' BESIDE IT TO OPEN IT. IT STAYS OPEN FOR A MINOTAUR TOO.',
+  breath:        ()=>'OUT OF BREATH. WALK UNTIL THE BAR IS A QUARTER FULL.'
+};
+let _tipAt=-1e9, _tipScan=0;
+function tipsAllowed(){ return tutorialsOn()&&!tutorialMode&&!dailyMode&&!hunterMode&&!vsMode&&!Net.role; }
+function tipSeen(id){ const t=tutState().tips; return !!(t&&typeof t==='object'&&t[id]); }
+function tipShow(id){
+  try{
+    const f=TIPS[id]; if(!f||!tipsAllowed()||tipSeen(id)) return false;
+    const now=performance.now(); if(now-_tipAt<TIP_GAP_MS) return false;
+    const bar=document.getElementById('tipBar'), tx=document.getElementById('tipText'); if(!bar||!tx) return false;
+    _tipAt=now;
+    const o=tutState(); if(!o.tips||typeof o.tips!=='object') o.tips={}; o.tips[id]=1; tutStateSave(o);
+    tx.textContent=f();
+    bar.style.display='flex'; bar.style.opacity='1';
+    clearTimeout(bar._t); clearTimeout(bar._h);
+    bar._t=setTimeout(tipHide,TIP_SHOW_MS);
+    return true;
+  }catch(e){ return false; }
+}
+function tipHide(){ const bar=document.getElementById('tipBar'); if(!bar) return; clearTimeout(bar._t); clearTimeout(bar._h); bar.style.opacity='0'; bar._h=setTimeout(()=>{ bar.style.display='none'; },300); }
+function tipShowing(){ const bar=document.getElementById('tipBar'); return !!bar&&bar.style.display==='flex'&&bar.style.opacity!=='0'; }
+// OFF beside a tip: the same switch as everywhere else. A toast says where to turn it back on.
+function tipOffTap(){ tutorialsSet(false); tipHide(); try{ showToast('TIPS AND OFFERS ARE OFF. SETTINGS, GAME TURNS THEM BACK ON',3200); }catch(e){} }
+// In sight and near: a tile he can see now, within TIP_NEAR tiles.
+function _tipSees(r,c){ return Math.abs(r-P.r)<=TIP_NEAR&&Math.abs(c-P.c)<=TIP_NEAR&&losSees(c*T+T/2,r*T+T/2); }
+// Every frame of a run of his own: is this the first time one of these is in front of him?
+function tipsTick(dt){
+  _tipScan+=dt; if(_tipScan<TIP_SCAN_MS) return; _tipScan=0;
+  if(phase!=='PLAY'||!P||!P.alive||!tipsAllowed()||performance.now()-_tipAt<TIP_GAP_MS) return;
+  const seen=tutState().tips||{};
+  if(!seen.breath&&P._winded){ tipShow('breath'); return; }
+  if(!seen.sealed&&!endlessMode&&exitLocked&&!P.hasExitKey&&_tipSees(EXIT.r,EXIT.c)){ tipShow('sealed'); return; }
+  if(!seen.mine&&traps.some(t=>t.owner==='enemy'&&!t.hidden&&_tipSees(t.r,t.c))){ tipShow('mine'); return; }
+  if(!seen.trap||!seen.door){
+    for(const rm of trapRooms){ if(rm.cleared) continue;
+      for(const d of rm.doors){ const cell=d.cells&&d.cells[0]; if(!cell||!_tipSees(cell[0],cell[1])) continue;
+        if(d.lock==='heavy'&&d.shut){ if(!seen.door){ tipShow('door'); return; } }
+        else if(!seen.trap&&!rm.entered){ tipShow('trap'); return; }
+      }
+    }
+  }
+}
 // The lessons (docs/HORNFALL_MASTER.md (TUTORIAL_LESSONS_DESIGN)). ready: built. An id is kept for good.
 const TUT_LESSONS=[
   {id:'basics',  name:'THE BASICS',   mins:5, ready:true},
@@ -16968,7 +17071,7 @@ let _uiFit=null;
 function phoneHome(on){
   try{
     const strip=document.getElementById('msgStrip'); if(!strip||!on) return;
-    for(const id of ['tutBar','stunWrap','defuseWrap','hideWrap','digWrap','toast','powerupBar']){
+    for(const id of ['tutBar','tipBar','stunWrap','defuseWrap','hideWrap','digWrap','toast','powerupBar']){
       const e=document.getElementById(id); if(e&&e.parentNode!==strip) strip.appendChild(e);
     }
   }catch(e){}
@@ -17217,7 +17320,7 @@ function update(dt){
   }
   // Endless Siege director: waves, quickens, supply drops, camping penalty
   if(endlessMode&&P.alive&&phase==='PLAY') endlessTick(dt);
-  if(tutorialMode) tutorialTick();
+  if(tutorialMode) tutorialTick(); else tipsTick(dt);
 
   // Per-enemy: animation, stun countdown, AI
   for(const E of enemies){
@@ -19349,8 +19452,11 @@ function openHowTo(onClose){
     const def=(typeof WEAPONS!=='undefined'&&WEAPONS[type])||(typeof POWERUPS!=='undefined'&&POWERUPS[type])||{icon:ci.textContent.trim()};
     ci.innerHTML=iconHTML(type,def,'34px');
   });
+  howToVersusFill();
   document.getElementById('howtoOv').style.display='flex';
 }
+// The VERSUS tab's phrase lists, read from the table the game itself uses
+function howToVersusFill(){ try{ for(const [id,side] of [['htSayAdv','adv'],['htSayMino','mino']]){ const e=document.getElementById(id); if(e) e.textContent=vsSayList(side).map(q=>q.icon+' '+q.say).join(' · '); } }catch(e){} }
 
 // Close handlers for new overlays
 // Wire overlay close buttons — DOM is ready since script is at end of body
@@ -20155,6 +20261,7 @@ function gpStart(){ if(GP._raf||typeof requestAnimationFrame!=='function') retur
   try{ for(const [id,what] of [['tutAskGo','go'],['tutAskSkip','skip'],['tutAskOff','off']]){ const b=document.getElementById(id); let last=0;
       const f=e=>{ try{ e.preventDefault(); e.stopPropagation(); }catch(x){} const n=Date.now(); if(n-last<350) return; last=n; tutorialAsk(what); };
       b.addEventListener('click',f); b.addEventListener('touchend',f,{passive:false}); } }catch(e){}
+  try{ const b=document.getElementById('tipOff'); let last=0; const f=e=>{ try{ e.preventDefault(); e.stopPropagation(); }catch(x){} const n=Date.now(); if(n-last<350) return; last=n; tipOffTap(); }; b.addEventListener('click',f); b.addEventListener('touchend',f,{passive:false}); }catch(e){}
   try{ const _ts=document.getElementById('tutSkip');
     _ts.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();tutorialSkipTap();});
     _ts.addEventListener('touchend',e=>{e.preventDefault();e.stopPropagation();tutorialSkipTap();},{passive:false}); }catch(e){}

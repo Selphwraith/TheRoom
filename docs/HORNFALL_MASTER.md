@@ -526,6 +526,7 @@ enemies) · Aegis rare (30%/run): +1 HP + haste ✅.
 | Removed player asking back (online, 21 Dec 2026) | `netKick`, `netAsks`, `netAskAnswer`, `NET_ASK_MS`, `Net.kickedNames`, `Net.asks` | `tests/lobby.test.js` | host must say yes; 45 s no answer is no; a new name is seated at once |
 | Check of 20 Dec 2026: arrow hit area, blade reach | `projEnemyAt`, `bodyDist`, `nearestEnemy` | ✅ tests/audit_dec20.test.js |
 | Check of 25 Dec 2026: damaged saves, sideways level up, seat board width | `profilesRescue`, `lbRead`, `perkCleanProfile` | ✅ tests/audit_dec25.test.js |
+| Tips in real runs with an OFF button; the VERSUS tab of How To Play (28 Dec 2026) | `TIPS`, `tipShow`, `tipsTick`, `tipsAllowed`, `tipOffTap`, `howToVersusFill` | ✅ tests/tutorial_tips.test.js; seen in a browser at four sizes, not yet on a phone |
 | Quick phrases, MUTE, GOOD GAME (online, 27 Dec 2026) | `VS_PINGS`, `vsPing`, `vsSayShow`, `SayUi`, `vsPingUi`, `VsMute`, `vsGGHTML`, records `ping`, `gg` | ✅ tests/quick_phrases.test.js; not yet on two real devices |
 | Tutorial lesson 1 on its loop map, the list, the switch, the SKIP box; the key's glow (28 Dec 2026) | `TUT_MAP`, `tutorialTick`, `_tutBlades`, `showTutorialMenu`, `tutorialsOn`, `tutorialAsk`, `tutDone`, `drawKeyGlow` | ✅ tests/tutorial.test.js; not yet played on a phone, nor the boxes with a controller |
 | Seats, SIDES and views (online groundwork, R2) | `vsStart({seats,names,sides})`, `vsMe`, `vsMyTeam`, `vsSeats`, `seatTake`, `seatLeave`, `vsAdvTeamOf`, `vsSidesDefault`, `vsViewFor`, `vsAdvSees`, `VS.notes`, `mem.ready` | ✅ tests/seats.test.js; the title menu's versus run in a real browser |
@@ -945,8 +946,8 @@ the Hallway of Blades, a key and one Classic Minotaur at Tier I. It is the first
 
 #### The switch
 
-`SETTINGS.tutorials` (`tutorialsOn`, `tutorialsSet`), kept with the settings on the device. OFF means no offer (and, when
-they are built, no tips). The list on the title still starts a lesson, because then he asked. It is in three places: the
+`SETTINGS.tutorials` (`tutorialsOn`, `tutorialsSet`), kept with the settings on the device. OFF means no offer and no tips
+(the tips: chapter `TUTORIAL_LESSONS_DESIGN`, "As built: slice T2"). The list on the title still starts a lesson, because then he asked. It is in four places: the OFF button beside a tip, the
 SKIP box, the pause box while a lesson runs (`pbTutorials`), and Settings, GAME (`setTutorials`). START THE TUTORIALS OVER
 there (`setTips`, `tutorialsStartOver`) turns them on and makes every offer come again; what he has finished stays
 finished. What is finished is kept in `labyrinth_tutorials` (`tutDone`, `tutMarkDone`), on the device, and goes into a backup.
@@ -996,7 +997,7 @@ has MORE TUTORIALS.
 
 #### Not built
 
-- Lessons 2 and 3, the tips in real runs, the VERSUS tab of How To Play and the achievement (slices T2 to T4).
+- Lessons 2 and 3 and the achievement (slices T3 and T4).
 - The SKIP box and the list have not been tried with a controller.
 - Sound captions for players who cannot hear the game.
 
@@ -1007,7 +1008,7 @@ The tutorial uses the line of sight like a normal run. The room 2 toast now read
 
 *Three lessons, and tips in real runs*
 
-Design of 28 Dec 2026, agreed with Alex. **Slice T1 is built** (28 Dec 2026, branch `tutorial-t1`): the list, the switch and lesson 1. What is built is described in chapter `TUTORIAL`; "As built: slice T1" below says where it differs from this design.
+Design of 28 Dec 2026, agreed with Alex. **Slices T1 and T2 are built** (28 Dec 2026): the list, the switch and lesson 1 (branch `tutorial-t1`, described in chapter `TUTORIAL`), then the tips and the VERSUS tab of How To Play (branch `tutorial-t2`). The two "As built" sections below say where they differ from this design.
 
 #### What it is and why
 
@@ -1107,7 +1108,7 @@ A new kind already gets a toast with its name (`variantFirstMeet`): the tip take
 
 #### How To Play
 
-A new VERSUS tab: the two sides, points, cells, the key, the sixteen phrases, MUTE, hosting and joining.
+A new VERSUS tab: the two sides, points, cells, the key, the fourteen phrases, MUTE, hosting and joining.
 
 #### The achievement
 
@@ -1118,7 +1119,7 @@ One, for finishing all three. No gold, no tiers. Skipping a lesson does not coun
 | Slice | What | Model |
 |---|---|---|
 | T1 | The menu, the switch (lesson, pause, Settings), lesson 1 on its new map. **Built 28 Dec 2026** | Fable, at Alex's wish |
-| T2 | The tips, the VERSUS tab of How To Play | Sonnet |
+| T2 | The tips, the VERSUS tab of How To Play. **Built 28 Dec 2026** | Fable, at Alex's wish |
 | T3 | Lesson 2 on the real Merchant with a practice profile | Fable |
 | T4 | Lesson 3, the achievement, the offers for it | Fable |
 
@@ -1133,9 +1134,36 @@ Chapter `TUTORIAL` has the whole of it. Where it differs from the design above:
 - **The pause box's switch only turns offers on and off.** It does not leave the lesson; SKIP does that.
 - **The running step** passes on breath spent, not on a button held, so it is the same for stick, keys and controller.
 - **The map is turned** from the sketch: he comes in at the top left of the loop, the door above him, the blades to the east, the long way to the south.
-- The OFF button on a tip is slice T2.
+- The OFF button on a tip came with slice T2.
 
 **Also in this branch, asked for by Alex on the day:** the exit key shines. `drawKeyGlow`: the gold of the sealed door, beating in time with it, with a ring. In every mode, wherever a key is drawn.
+
+#### As built: slice T2 (branch `tutorial-t2`, 28 Dec 2026)
+
+**Tips.** Code: `TIPS`, `tipShow`, `tipsTick`, `tipsAllowed`, `tipOffTap`, beside the tutorial switch in `labyrinth.html`. Test: `tests/tutorial_tips.test.js`.
+
+- A tip is its own gold-edged line (`#tipBar`) with an OFF button, not a toast, so a toast that comes at the same moment does not wipe it. It shows for 6.5 seconds. On a phone it sits in the strip under the map, above the toast, and **OFF is on the left**, away from the fire and interact buttons.
+- **OFF** is the one switch (`tutorialsSet(false)`), and a toast says where to turn it back on. START THE TUTORIALS OVER in Settings forgets which tips were shown.
+- Shown tips are kept in `labyrinth_tutorials` under `tips` (once a device). **A tip id is never renamed.**
+- **Not shown** with tutorials off, in a lesson, the Daily, Hunter Mode or versus (so never online). They do show in Ironman and the Endless Siege.
+- **Never two within 20 seconds** (`TIP_GAP_MS`). One that had to wait is not marked, so it comes the next time its moment does.
+
+| Id | When | Line |
+|---|---|---|
+| `kind_scout`, `kind_bruiser`, `kind_tactician`, `kind_blind` | the profile's first maze with that kind (`variantFirstMeet`) | NEW: its name and its answer, the lines of lesson 1's end card |
+| `sealed` | a sealed exit is in sight within 6 tiles and he has no key | THIS EXIT IS SEALED. FIND THE KEY: IT GLOWS GOLD. |
+| `mine` | a Minotaur's mine that is not hidden is in sight within 6 tiles | THAT MINE IS NOT YOURS. STAND BESIDE IT AND HOLD (the button) TO DEFUSE IT. |
+| `trap` | the door of a trap room he has not entered is in sight | A TRAP ROOM. NEVER THE ONLY WAY: GOLD OR A SHORT CUT IF YOU DARE. |
+| `door` | a shut heavy door is in sight | A HEAVY DOOR. HOLD (the button) BESIDE IT TO OPEN IT. IT STAYS OPEN FOR A MINOTAUR TOO. |
+| `breath` | he runs out of breath | OUT OF BREATH. WALK UNTIL THE BAR IS A QUARTER FULL. |
+
+Where it differs from the design:
+
+- **No tip for the first pressure.** A new pressure already says what it is and what answers it as the run starts (`pressureAnnounce`), in two toasts. A tip would say it a third time.
+- **A new kind:** the tip takes the toast's place. Where tips are off, or the device has had that tip under another profile, or another tip showed in the last 20 seconds, the old toast still names the kind.
+- The trap room line names the short cut as well as the gold, because half the rooms are hallways with no gold in them.
+
+**The VERSUS tab** of How To Play (`htPane-versus`): the match, the adventurer's side, the Minotaur's side, quick phrases, playing with people. The two phrase lists are written from `VS_PINGS` when the page opens (`howToVersusFill`), so they cannot drift from the game; the numbers on the page are held to the game's by the test. It says fourteen phrases' worth, not the sixteen the design guessed: eight a side, with OVER HERE and GOOD shared.
 
 #### Rules
 
@@ -1166,7 +1194,7 @@ Endless Siege spawner both follow it). The count is `totalRuns`: escapes, the sa
 - A new kind joins at a third of its normal weight, then ramps to full over 3 more escapes (`VARIANT_RAMP`).
 - The Warden's adaptation (trappers draw Tacticians and so on) only works within the open kinds.
 - A pack of more than one always keeps a Classic.
-- The first time a kind turns up for a profile a toast names it (`variantFirstMeet`, stored as `metVariants` on the profile).
+- The first time a kind turns up for a profile it is named (`variantFirstMeet`, stored as `metVariants` on the profile): by a tip with its answer (`tipShow('kind_<id>')`, once a device), or by the old toast where tips are off or the device has had that tip.
 - Daily Gauntlet and Endless Siege use all kinds. Ironman climbs from run 0, so it unlocks the same way.
   Hunter Mode lets you pick a class by score, unchanged. A veteran profile (20+ escapes) sees no change.
 - To change the pace: edit the numbers in `VARIANT_UNLOCK`. Test: `tests/variant_unlocks.test.js`.
@@ -5844,6 +5872,10 @@ winner. Storage cost is trivial; cap at one ghost per bracket per profile.
 Ship **1 + 3 together** (the PRNG seam built for the Daily makes ghost-on-same-maze work,
 and both are balance-neutral), then **2** as the following update once daily telemetry shows
 which contracts players actually pick.
+
+#### Tips in real runs, and VERSUS in How To Play (28 Dec 2026)
+- One-line tips the first time something new is in front of you: a new kind of Minotaur, a sealed exit, a Minotaur's mine, a trap room, a heavy door, running out of breath. Once a device, never two within 20 seconds, never in a lesson, the Daily, Hunter Mode or versus. Each has an OFF button that turns tutorials off. Chapter `TUTORIAL_LESSONS_DESIGN`. Test: `tests/tutorial_tips.test.js`.
+- How To Play has a VERSUS tab: the match, both sides, points, cells, the key, the quick phrases, MUTE, hosting and joining.
 
 #### Tutorial
 

@@ -49,6 +49,7 @@ const FILES = [
   'ai_smarter.test.js',
   'item_icons.test.js',
   'tutorial.test.js',
+  'tutorial_tips.test.js',
   'lazy_assets.test.js',
   'line_of_sight.test.js',
   'levelup_guard.test.js',
