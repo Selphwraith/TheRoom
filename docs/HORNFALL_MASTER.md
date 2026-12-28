@@ -20,6 +20,7 @@ The whole design, in one file. Every system has one chapter. To work on a system
   - [UI_SCALE](#ui_scale)
   - [GAME_PACE](#game_pace)
   - [TUTORIAL](#tutorial)
+  - [TUTORIAL_LESSONS_DESIGN](#tutorial_lessons_design)
   - [VARIANT_UNLOCKS](#variant_unlocks)
   - [TRAP_ROOMS_DESIGN](#trap_rooms_design)
   - [ENDLESS_CLIMB_DESIGN](#endless_climb_design)
@@ -526,6 +527,7 @@ enemies) · Aegis rare (30%/run): +1 HP + haste ✅.
 | Check of 20 Dec 2026: arrow hit area, blade reach | `projEnemyAt`, `bodyDist`, `nearestEnemy` | ✅ tests/audit_dec20.test.js |
 | Check of 25 Dec 2026: damaged saves, sideways level up, seat board width | `profilesRescue`, `lbRead`, `perkCleanProfile` | ✅ tests/audit_dec25.test.js |
 | Quick phrases, MUTE, GOOD GAME (online, 27 Dec 2026) | `VS_PINGS`, `vsPing`, `vsSayShow`, `SayUi`, `vsPingUi`, `VsMute`, `vsGGHTML`, records `ping`, `gg` | ✅ tests/quick_phrases.test.js; not yet on two real devices |
+| Tutorial lesson 1 on its loop map, the list, the switch, the SKIP box; the key's glow (28 Dec 2026) | `TUT_MAP`, `tutorialTick`, `_tutBlades`, `showTutorialMenu`, `tutorialsOn`, `tutorialAsk`, `tutDone`, `drawKeyGlow` | ✅ tests/tutorial.test.js; not yet played on a phone, nor the boxes with a controller |
 | Seats, SIDES and views (online groundwork, R2) | `vsStart({seats,names,sides})`, `vsMe`, `vsMyTeam`, `vsSeats`, `seatTake`, `seatLeave`, `vsAdvTeamOf`, `vsSidesDefault`, `vsViewFor`, `vsAdvSees`, `VS.notes`, `mem.ready` | ✅ tests/seats.test.js; the title menu's versus run in a real browser |
 | DEVOURED screen: its buttons, the fade, the music | `btnDeathAch`, `btnDeathLb`, `silenceRunSounds(cut, fadeSec)`, `DEATH_FADE_S`, `deathMusic` | ✅ tests/devoured.test.js; buttons tapped and clicked in a real browser; the sound not heard by a person yet |
 | The command door (online groundwork, R1) | `cmd`, `cmdSend`, `cmdApply`, `cmdActor`, `Cmd`, `CMD_TYPES`, `CMD_LOCAL_ONLY`, `localMove`, `advFire`, `advInteract`, `vsOwnState`, `vsSeesFor` | ✅ tests/commands.test.js (R1 and R1b: `asOther`, `otherInteract`, `otherHoldTick`, `defuseFinish`, `hideFinish`, `digFinish`, `bar`); real browser run of keys, merchant and backpack |
@@ -926,53 +928,224 @@ Alex found the little boxes darting about too fast to read and asked for the spe
 
 *Tutorial*
 
-A guided first play on a small hand-built map. Five lessons, one room each, ending with one
-Classic Minotaur at Tier I. Code: the `TUTORIAL` block above `initGame()` in `labyrinth.html`.
-Tests: `tests/tutorial.test.js` (played with the real movement, pickup, fire and defuse code).
+Lesson 1, THE BASICS: a guided first play on a small hand-built map. Seven steps, ending in a loop with a sealed door,
+the Hallway of Blades, a key and one Classic Minotaur at Tier I. It is the first of three lessons (chapter
+`TUTORIAL_LESSONS_DESIGN`; lessons 2 and 3 are not built). Code: the `TUTORIAL` block above the trap rooms in
+`labyrinth.html`. Tests: `tests/tutorial.test.js` (played with the real movement, pickup, fire, hide and defuse code).
 
 #### How a player gets in
 
-- The first time the start button is pressed on a device, `showTutorialOffer()` shows a card:
-  wear headphones, then PLAY THE TUTORIAL or SKIP, START PLAYING. Either answer sets
-  `labyrinth_tutorial_seen` in localStorage, so the card shows once.
-- The title screen always has a TUTORIAL button (`tutorialBtnHTML()`).
-- The banner has a SKIP button (two taps). Quit in the pause menu also leaves.
+- The first time the start button is pressed on a device, `showTutorialOffer()` shows a card: wear headphones, then
+  PLAY THE TUTORIAL, NOT NOW or TURN TUTORIALS OFF. The first two set `labyrinth_tutorial_seen` in localStorage, so the
+  card shows once. With tutorials off it is not shown at all.
+- The title screen always has a TUTORIALS button (`tutorialBtnHTML()`). It opens the list (`showTutorialMenu()`): the three
+  lessons with their length, a tick on each one finished, COMING SOON on one not built, and the OFFERS AND TIPS switch.
+- The banner has a SKIP button. It opens a box (`tutorialSkipTap`, `tutorialAsk`) and the world waits: KEEP GOING, SKIP
+  THIS LESSON, TURN TUTORIALS OFF. Quit in the pause menu also leaves.
 
-#### The lessons (`TUT_MAP`, `tutorialTick()`)
+#### The switch
 
-| Step | Room | The player must | Then |
+`SETTINGS.tutorials` (`tutorialsOn`, `tutorialsSet`), kept with the settings on the device. OFF means no offer (and, when
+they are built, no tips). The list on the title still starts a lesson, because then he asked. It is in three places: the
+SKIP box, the pause box while a lesson runs (`pbTutorials`), and Settings, GAME (`setTutorials`). START THE TUTORIALS OVER
+there (`setTips`, `tutorialsStartOver`) turns them on and makes every offer come again; what he has finished stays
+finished. What is finished is kept in `labyrinth_tutorials` (`tutDone`, `tutMarkDone`), on the device, and goes into a backup.
+
+#### The steps (`TUT_MAP`, `tutorialTick()`)
+
+| Step | Where | The player must | Then |
 |---|---|---|---|
-| 1 | Start | walk to the glowing ring | gate 1 opens, a bow appears |
+| 1 | Start | walk to the ring, then run to the second (a walk there does not pass: he must have spent breath) | gate 1 opens, a bow appears |
 | 2 | Bow | pick up the bow, face the target, shoot it | a miss gives the bow back; a hit opens gate 2 |
-| 3 | Mines | pick up the mine and set it, then defuse the practice mine in the one-wide passage | the key appears |
-| 4 | Key | pick up the key | gate 4 opens |
-| 5 | Minotaur | walk in (the door shuts behind), stun the Classic or slip past it, reach the exit | the end card |
+| 3 | Pickups | pick up gold, a power-up (Haste), a bow and a club, then change weapon | a weapon used up before he changed comes back; gate 3 opens |
+| 4 | Mines | set a mine (it is put in his hand once), hide it, then defuse the practice mine in the one-wide passage | gate 4 opens |
+| 5 | The door | go down into the hall (the gate shuts behind) and walk up to the exit: SEALED | the world stops for the door; only then is the key laid and the Minotaur let in |
+| 6 | The key | fetch the key, by the blades or the long way round | step 7 |
+| 7 | Out | come back to the door | the end card |
 
-In step 5 the banner follows what the Minotaur knows: not noticed, has the scent, stunned, up
-again. The first two of those lessons freeze the world (`_tutHold`, `tutorialFrozen()`): the player
-and the Minotaur stand still until he taps CONTINUE or presses Enter, once per lesson. A dotted line shows its path (yellow while it wanders, red once it has the scent). A
-bow and a mine are laid out, and come back if the player has nothing left.
+**The last part is a loop.** He comes in beside the sealed door. The key is at the far end. The HALLWAY OF BLADES
+(`_tutBlades`: the real `blades` room, 2 by 9, four blades, set by hand, slow and the same every time) is the short way to
+it. The long way is a wide passage round the outside with two pillars, where the Minotaur starts. Both meet at the key's
+room, so whichever way it comes the other is open, and it fits both. A test holds all of that (`the last part is a loop`).
 
-The end card names the four other kinds in one line each (Scout, Bruiser, Tactician, Blind One).
+The world stops (`_tutHold`, `tutorialFrozen()`) once each for: the sealed door; LISTEN (its steps are played from its
+side, `_tutStepSounds`, and the banner says where it is in words); the blades, the first time he stands at either of their
+doors; and the moment it has his scent. He taps CONTINUE, presses Enter, or A on a controller. A dotted line shows its
+path (yellow while it wanders, red once it has the scent). A bow and a mine lie by the door, and come back if he has
+nothing left.
+
+A banner that does not stop the world is kept to three lines on a phone, so it clears the bar and the buttons. Longer
+things are said in a stop or in a toast.
+
+The end card names the four other kinds in one line each (Scout, Bruiser, Tactician, Blind One), ticks the lesson, and
+has MORE TUTORIALS.
 
 #### Rules
 
 - **Isolated mode** (`tutorialMode`), like the Endless Siege: `startTutorial()` snapshots score,
   tier, runs and gold, and `_tutRestore()` puts them back. Nothing is written to the profile,
   the run cannot be suspended, achievements do not count, and there is no reward.
-- **Nobody dies.** `killPlayer()` hands over to `tutorialCaught()`: back to the start of the
-  room, the Minotaur back in its corner with no scent, the practice mine back in place.
+- **Nobody dies.** `killPlayer()` hands over to `tutorialCaught(reason)`. In the loop, cut by a blade or caught: back to
+  the hall beside the door, the Minotaur back at its place with no scent, **and a key he has is kept**. Before the
+  loop the only danger is the practice mine: back to the mine room, the mine back in place.
 - The map is carved over a normal `initGame()` world, so the grid keeps its usual size. A new
   mode gate that lists `endlessMode` should list `tutorialMode` too.
-- Banner text uses touch wording on a touch device and key names otherwise (`isTouchDevice`).
+- Banner text uses the words for what is in his hands: touch, keys, or a controller (`tutW`).
+- The hallway is a real trap room in `trapRooms`, made by hand and taken away when the lesson ends. `trapRoomDone` and
+  `trapFirstMeet` already leave the tutorial alone.
 
 #### Not built
 
-- First-time tips inside real runs (first danger label, first locked exit, first enemy mine).
+- Lessons 2 and 3, the tips in real runs, the VERSUS tab of How To Play and the achievement (slices T2 to T4).
+- The SKIP box and the list have not been tried with a controller.
 - Sound captions for players who cannot hear the game.
 
 #### Sight
 The tutorial uses the line of sight like a normal run. The room 2 toast now reads "WALLS HIDE WHAT IS BEHIND THEM. LISTEN FOR WHAT YOU CANNOT SEE." (the old line shows with the old round light).
+
+### TUTORIAL_LESSONS_DESIGN
+
+*Three lessons, and tips in real runs*
+
+Design of 28 Dec 2026, agreed with Alex. **Slice T1 is built** (28 Dec 2026, branch `tutorial-t1`): the list, the switch and lesson 1. What is built is described in chapter `TUTORIAL`; "As built: slice T1" below says where it differs from this design.
+
+#### What it is and why
+
+The tutorial teaches walking, the bow, mines, the key and one Minotaur. It says nothing of running, gold, the Merchant, level ups, versus or the quick phrases, and How To Play has no word on versus. One long lesson would lose people, so there are three short ones, each offered when it is needed, and one-line tips in real runs.
+
+**Decided by Alex (28 Dec 2026):** three lessons; an achievement for all three and no gold; all of it in the build the testers get; tutorials can be turned off and on both while one is running and in Settings; a simple trap in the first lesson; the sealed door is met before the key, and there are two ways to the key.
+
+#### The menu
+
+The TUTORIAL button on the title opens a list of the three, each with its length and a tick when done. Any can be played again.
+
+| Lesson | Offered by itself | Length |
+|---|---|---|
+| 1 The basics | the first press of start on a device (the headphones card, as today) | about 5 minutes |
+| 2 Between runs | the first visit to the Merchant | about 2 minutes |
+| 3 Versus | the first press of VERSUS or PLAY ONLINE | about 4 minutes |
+
+An offer has three answers: PLAY IT, NOT NOW, TURN TUTORIALS OFF. NOT NOW means it is not offered again, the menu still has it. A profile with 5 escapes or more is not offered lesson 2, and one that has finished a versus match is not offered lesson 3.
+
+#### On and off
+
+One switch, TUTORIALS: ON or OFF. Off means no offers and no tips. The TUTORIAL button still works, because then he asked for it.
+
+- **While a lesson runs:** the banner's SKIP opens a small box: KEEP GOING, SKIP THIS LESSON, TURN TUTORIALS OFF. The world stands still while it is open. The pause menu has the same switch.
+- **On a tip:** a small OFF button beside the line.
+- **Settings, GAME:** TUTORIALS: ON or OFF, and START THE TUTORIALS OVER (all offers and tips again). It takes the place of SHOW THE FIRST RUN TIPS AGAIN, which today only brings back the headphones card.
+- Kept with the settings on the device, not in a profile.
+
+#### Lesson 1: the basics
+
+| Step | He learns | He must |
+|---|---|---|
+| 1 | Walk, then run. The bar under his feet is breath | reach the ring, then run to the second ring |
+| 2 | The bow. The aim line. Hold and drag to aim (phone), the mouse or facing (PC) | hit the target. A miss gives the bow back |
+| 3 | Gold, a power-up, a second weapon, changing weapon, the backpack | pick all three up and change weapon once |
+| 4 | Mines | set one, hide it, defuse the practice mine |
+| 5 | **The sealed door** | walk up to it. SEALED with its lock, as in a real run |
+| 6 | **The key, two ways** | fetch the key, by the blades or the long way round |
+| 7 | The way out | come back to the door and leave |
+
+**The last part is a loop.** He comes in beside the sealed door and the banner says: THIS DOOR IS SEALED. THE KEY IS BEYOND THE MINOTAUR. THE BLADES ARE THE SHORT WAY. THE LONG WAY IS SAFER UNDERFOOT, BUT HE WALKS IT. Both ways meet at the key, so whichever way the Minotaur comes, the other is open. Nobody is ever shut in with him.
+
+- **The short way** is the HALLWAY OF BLADES of the real game (`blades`): 2 wide, a blade on every second tile, the tiles between always safe. A Minotaur may follow, and is slower in it. Slow blades here, set by hand and the same every time.
+- **The long way** is a wide passage round the outside with pillars to break his sight. The Minotaur starts halfway along it.
+- **Sound:** the world stops once for LISTEN. HE IS TO YOUR RIGHT, with his steps playing from that side, before he can be seen.
+- A bow and a mine lie at the door, and come back if he has nothing left.
+- **Hurt by a blade or caught:** nothing is lost. Back to the sealed door, the Minotaur back at his place with no scent. **The key is kept** if he had it, or the lesson could go round for ever.
+- The dotted line that shows the Minotaur's way stays, and so do the two stops (not noticed, has your scent).
+- The end card names the other four kinds as today, and offers lesson 2.
+
+#### Lesson 2: between runs
+
+The real Merchant screen with 300 practice gold and a practice stash of three. The ring moves from thing to thing and only that thing can be pressed.
+
+1. Gold buys help for one run: buy IRON SKIN.
+2. A contract pays if you keep its terms: take one, look at what it asks.
+3. The stash: SELL one, KEEP one, tick one to bring.
+4. LEVEL UP: every 2 wins, for good. Choose one, confirm.
+5. ENTER HORNFALL ends the lesson.
+
+**Nothing may reach the profile.** A practice profile stands in for the real one in memory and saving is refused while it does. Closing the game in the middle leaves the real profile as it was.
+
+#### Lesson 3: versus
+
+Played on a small hand-made map with bots who do as the lesson says. No clock runs out and nothing counts: not the record, the rewards, the streak or any achievement.
+
+**As an adventurer**
+1. Four a side. Escape for points, free your own, take theirs.
+2. A teammate is held in a cell: stand beside him for 3 seconds to free him.
+3. **Quick phrases:** open them (the round button; Q; View), send CELL HERE, then OVER HERE. The freed teammate comes to him. (In a real match bots do not answer yet. The banner does not say they do.)
+4. The key opens the door for the whole team. Walk out.
+
+**As a Minotaur**
+
+5. He walks as the Classic: catch a runner by reaching him, and use CHARGE once.
+6. Send CUT HIM OFF.
+
+**The end card:** how to HOST, JOIN WITH A CODE and READY, where MUTE is, and that voice is best done over Discord. Two buttons: PLAY VERSUS, PLAY ONLINE.
+
+The phrases only open in a hosted or joined match today (`vsBoardOn`), so the lesson needs its own yes there, and nothing it does may be sent to the relay.
+
+#### Tips in real runs
+
+One line, once a device, never in a lesson, the Daily or an online match, and never two within 20 seconds.
+
+| When | Tip |
+|---|---|
+| A new Minotaur kind is met | its name and its answer (the four lines of today's end card) |
+| The first sealed exit | THIS EXIT IS SEALED. FIND THE KEY |
+| The first enemy mine in sight | STAND BESIDE IT AND HOLD TO DEFUSE |
+| The first trap room door | TRAP ROOMS ARE NEVER THE ONLY WAY. THERE IS GOLD IF YOU DARE |
+| The first shut heavy door | HOLD INTERACT TO OPEN IT. IT STAYS OPEN FOR HIM TOO |
+| Out of breath the first time | WALK UNTIL THE BAR IS A QUARTER FULL |
+| The first pressure (The Deep) | what it is and what answers it |
+
+A new kind already gets a toast with its name (`variantFirstMeet`): the tip takes its place, not both.
+
+#### How To Play
+
+A new VERSUS tab: the two sides, points, cells, the key, the sixteen phrases, MUTE, hosting and joining.
+
+#### The achievement
+
+One, for finishing all three. No gold, no tiers. Skipping a lesson does not count it as done. It is the 133rd, so `scripts/make-play-achievements.js` is run again and Alex uploads the new zip: **do slice T4 before the achievements are published on Play.**
+
+#### Slices
+
+| Slice | What | Model |
+|---|---|---|
+| T1 | The menu, the switch (lesson, pause, Settings), lesson 1 on its new map. **Built 28 Dec 2026** | Fable, at Alex's wish |
+| T2 | The tips, the VERSUS tab of How To Play | Sonnet |
+| T3 | Lesson 2 on the real Merchant with a practice profile | Fable |
+| T4 | Lesson 3, the achievement, the offers for it | Fable |
+
+#### As built: slice T1 (branch `tutorial-t1`, 28 Dec 2026)
+
+Chapter `TUTORIAL` has the whole of it. Where it differs from the design above:
+
+- **The title button reads TUTORIALS**, and the switch in the list reads OFFERS AND TIPS: ON or OFF (in Settings and the pause box it reads TUTORIALS: ON or OFF).
+- **Lessons 2 and 3 are listed as COMING SOON** until T3 and T4. The end card of lesson 1 has MORE TUTORIALS; it does not offer lesson 2 yet.
+- **The key is not on the map until he has read the sealed door**, or he could fetch it first and walk out without meeting the Minotaur. The Minotaur comes in at the same moment.
+- **The blades are explained at whichever of their doors he reaches first**, also before the door is read.
+- **The pause box's switch only turns offers on and off.** It does not leave the lesson; SKIP does that.
+- **The running step** passes on breath spent, not on a button held, so it is the same for stick, keys and controller.
+- **The map is turned** from the sketch: he comes in at the top left of the loop, the door above him, the blades to the east, the long way to the south.
+- The OFF button on a tip is slice T2.
+
+**Also in this branch, asked for by Alex on the day:** the exit key shines. `drawKeyGlow`: the gold of the sealed door, beating in time with it, with a ring. In every mode, wherever a key is drawn.
+
+#### Rules
+
+- Isolated as today (`tutorialMode`): a gate that lists `endlessMode` lists it too. Lesson 3 is versus and tutorial at once, so every place that asks `vsMode` first must be read for it.
+- `labyrinth_tutorial_seen` keeps its name and meaning: lesson 1 was offered.
+- Banner lines use touch, key or controller words, whichever is in hand.
+
+#### Tests
+
+Lesson 1 from start to exit with the real controls **by both ways**; the door says SEALED before the key and opens after it; from every tile of the loop there is a way to the key and one to the door that does not pass the Minotaur's tile; a blade costs nothing and the key is kept; lesson 2 leaves the stored profile byte for byte the same, also when closed half way; lesson 3 sends nothing and changes no record; the switch in all three places; off means no offer and no tip; the achievement only after all three; every screen at the phone sizes of the 25 Dec check.
 
 ### VARIANT_UNLOCKS
 
@@ -4811,7 +4984,7 @@ On a PC the words, bars and menus grow with the window: `pcZoom()` is the window
   - **SOUND**: MASTER, MUSIC, EFFECTS and YOUR STEPS, each 0 to 100 in steps of 5. All start at 100, so nothing sounds different until a slider is moved. YOUR STEPS changes only what the player hears of his own footsteps; the Minotaur's steps follow EFFECTS, and what the Minotaur hears is never changed.
   - **Walking beat**: his footsteps come once per stride of ground really covered (`walkBeat`, one tile, lengthened by a speed boost so taps are never closer than 140 ms), not once per tile edge crossed. Before, diagonal walks and wobbling over a tile edge tapped in quick bunches. A step sound is a two part heel and toe recording about 0.4 s long, so a step sounds like two close taps by design.
   - **CONTROLS**: a touch list on a touch screen, then keys and controller side by side.
-  - **GAME**: UI SIZE (phones), AIM LINE (moved here from the pause menu, same ids), a DIFFICULTY line (the SIGHT switch became the difficulty choice, see chapter `DIFFICULTY`), COLOURS (the colourblind modes, chapter `COLOURBLIND_DESIGN`), FULLSCREEN (shown on the PC app and in a phone browser that has the fullscreen call, hidden in the phone app and on an iPhone browser, see chapter `EXPLOSIONS_DESIGN`), and SHOW THE FIRST RUN TIPS AGAIN, which clears `labyrinth_tutorial_seen`.
+  - **GAME**: UI SIZE (phones), AIM LINE (moved here from the pause menu, same ids), a DIFFICULTY line (the SIGHT switch became the difficulty choice, see chapter `DIFFICULTY`), COLOURS (the colourblind modes, chapter `COLOURBLIND_DESIGN`), FULLSCREEN (shown on the PC app and in a phone browser that has the fullscreen call, hidden in the phone app and on an iPhone browser, see chapter `EXPLOSIONS_DESIGN`), TUTORIALS: ON or OFF, and START THE TUTORIALS OVER (chapter `TUTORIAL`, "The switch").
   - **INFO**: the name, the version (`GAME_VERSION`, kept equal to `desktop/package.json` by a test), where saves are kept, HOW TO PLAY, and DIAGNOSTICS (moved from the pause menu).
 - Kept per machine in `labyrinth_settings`, not per profile.
 - The pause menu is now CONTINUE, HOW TO PLAY, SETTINGS, QUIT TO TITLE.
@@ -5674,9 +5847,14 @@ which contracts players actually pick.
 
 #### Tutorial
 
-A skippable guided first play: five rooms (move, bow, mines, key, one Classic Minotaur) on a small
-hand-built map, offered with a headphones card the first time the start button is pressed, and always
-on the title screen. Isolated from progression; being caught restarts the room. See chapter `TUTORIAL`.
+Lesson 1, THE BASICS (about five minutes, skippable): walk and run, the bow, pickups and changing weapon, setting, hiding
+and defusing mines, then a loop: a sealed door, the key beyond a Classic Minotaur, the Hallway of Blades as the short way
+and a long way round. Offered with a headphones card the first time the start button is pressed. TUTORIALS on the title
+lists the lessons (two more are to come) and ticks what is done. Tutorials can be turned off in the offer, in the SKIP
+box, in the pause box and in Settings. Isolated from progression; being caught or cut costs nothing. See chapter `TUTORIAL`.
+
+#### The exit key shines (28 Dec 2026)
+- The key glows and beats in the gold of the sealed door, so it stands out wherever it lies. Test: `tests/tutorial.test.js`.
 
 #### UI size on phones
 Pause menu, UI SIZE: Normal, Large (default on touch), Extra Large. Text, menus and thumb controls grow; the map and art do not. See chapter `UI_SCALE`.
@@ -5737,7 +5915,7 @@ The machinery for dungeon trap rooms is in (`registerTrapKind`, `stampTrapRooms`
 #### Messages at the bottom
 - PICKED UP and every other message box now shows low on the board, just above the hotbar, so it no longer covers the way ahead.
 #### PC polish: settings, controller, window (built, chapter PC_POLISH)
-- SETTINGS on the title menu and in the pause menu: MASTER, MUSIC and EFFECTS volume, FULLSCREEN, the controls list, and a way to see the first run tips again. Kept per machine.
+- SETTINGS on the title menu and in the pause menu: MASTER, MUSIC and EFFECTS volume, FULLSCREEN, the controls list, TUTORIALS on or off, and START THE TUTORIALS OVER. Kept per machine.
 - A controller plays the whole game: stick or d-pad to walk, A to interact, X or right trigger for the weapon, right stick to aim, LB and RB for the hotbar, Y for the pack, START to pause. In menus a gold ring moves over the buttons, A presses, B goes back.
 - The PC window opens to fit the screen and remembers where it was. F11 or Alt with Enter for fullscreen. QUIT GAME on the title menu: closes the PC app; in a browser it shows a goodbye screen (a page cannot close itself); not shown in the phone apps.
 - On a wide screen the dimmed splash art fills the sides of the square board. A PC is told to click where a phone is told to tap.
