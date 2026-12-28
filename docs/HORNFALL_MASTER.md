@@ -528,6 +528,7 @@ enemies) · Aegis rare (30%/run): +1 HP + haste ✅.
 | Check of 25 Dec 2026: damaged saves, sideways level up, seat board width | `profilesRescue`, `lbRead`, `perkCleanProfile` | ✅ tests/audit_dec25.test.js |
 | Quick phrases, MUTE, GOOD GAME (online, 27 Dec 2026) | `VS_PINGS`, `vsPing`, `vsSayShow`, `SayUi`, `vsPingUi`, `VsMute`, `vsGGHTML`, records `ping`, `gg` | ✅ tests/quick_phrases.test.js; not yet on two real devices |
 | Tutorial lesson 1 on its loop map, the list, the switch, the SKIP box; the key's glow (28 Dec 2026) | `TUT_MAP`, `tutorialTick`, `_tutBlades`, `showTutorialMenu`, `tutorialsOn`, `tutorialAsk`, `tutDone`, `drawKeyGlow` | ✅ tests/tutorial.test.js; not yet played on a phone, nor the boxes with a controller |
+| Tutorial: the pickup room's power-up is a real kind; an unknown kind is skipped when drawn (28 Dec 2026) | `tutorialTick`, `drawItems` | ✅ tests/tutorial.test.js |
 | Seats, SIDES and views (online groundwork, R2) | `vsStart({seats,names,sides})`, `vsMe`, `vsMyTeam`, `vsSeats`, `seatTake`, `seatLeave`, `vsAdvTeamOf`, `vsSidesDefault`, `vsViewFor`, `vsAdvSees`, `VS.notes`, `mem.ready` | ✅ tests/seats.test.js; the title menu's versus run in a real browser |
 | DEVOURED screen: its buttons, the fade, the music | `btnDeathAch`, `btnDeathLb`, `silenceRunSounds(cut, fadeSec)`, `DEATH_FADE_S`, `deathMusic` | ✅ tests/devoured.test.js; buttons tapped and clicked in a real browser; the sound not heard by a person yet |
 | The command door (online groundwork, R1) | `cmd`, `cmdSend`, `cmdApply`, `cmdActor`, `Cmd`, `CMD_TYPES`, `CMD_LOCAL_ONLY`, `localMove`, `advFire`, `advInteract`, `vsOwnState`, `vsSeesFor` | ✅ tests/commands.test.js (R1 and R1b: `asOther`, `otherInteract`, `otherHoldTick`, `defuseFinish`, `hideFinish`, `digFinish`, `bar`); real browser run of keys, merchant and backpack |
@@ -5852,6 +5853,9 @@ and defusing mines, then a loop: a sealed door, the key beyond a Classic Minotau
 and a long way round. Offered with a headphones card the first time the start button is pressed. TUTORIALS on the title
 lists the lessons (two more are to come) and ticks what is done. Tutorials can be turned off in the offer, in the SKIP
 box, in the pause box and in Settings. Isolated from progression; being caught or cut costs nothing. See chapter `TUTORIAL`.
+
+#### Tutorial: the pickup room no longer breaks the picture (28 Dec 2026)
+- After the target was hit, the walls and shadows came apart and nothing in the next room could be seen: its power-up was of a kind that does not exist, and drawing it stopped every frame. It is HASTE now, and the lesson's tests draw the frames they play. Test: `tests/tutorial.test.js`.
 
 #### The exit key shines (28 Dec 2026)
 - The key glows and beats in the gold of the sealed door, so it stands out wherever it lies. Test: `tests/tutorial.test.js`.
