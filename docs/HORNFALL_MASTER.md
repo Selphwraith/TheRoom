@@ -525,6 +525,7 @@ enemies) · Aegis rare (30%/run): +1 HP + haste ✅.
 | Removed player asking back (online, 21 Dec 2026) | `netKick`, `netAsks`, `netAskAnswer`, `NET_ASK_MS`, `Net.kickedNames`, `Net.asks` | `tests/lobby.test.js` | host must say yes; 45 s no answer is no; a new name is seated at once |
 | Check of 20 Dec 2026: arrow hit area, blade reach | `projEnemyAt`, `bodyDist`, `nearestEnemy` | ✅ tests/audit_dec20.test.js |
 | Check of 25 Dec 2026: damaged saves, sideways level up, seat board width | `profilesRescue`, `lbRead`, `perkCleanProfile` | ✅ tests/audit_dec25.test.js |
+| Quick phrases, MUTE, GOOD GAME (online, 27 Dec 2026) | `VS_PINGS`, `vsPing`, `vsSayShow`, `SayUi`, `vsPingUi`, `VsMute`, `vsGGHTML`, records `ping`, `gg` | ✅ tests/quick_phrases.test.js; not yet on two real devices |
 | Seats, SIDES and views (online groundwork, R2) | `vsStart({seats,names,sides})`, `vsMe`, `vsMyTeam`, `vsSeats`, `seatTake`, `seatLeave`, `vsAdvTeamOf`, `vsSidesDefault`, `vsViewFor`, `vsAdvSees`, `VS.notes`, `mem.ready` | ✅ tests/seats.test.js; the title menu's versus run in a real browser |
 | DEVOURED screen: its buttons, the fade, the music | `btnDeathAch`, `btnDeathLb`, `silenceRunSounds(cut, fadeSec)`, `DEATH_FADE_S`, `deathMusic` | ✅ tests/devoured.test.js; buttons tapped and clicked in a real browser; the sound not heard by a person yet |
 | The command door (online groundwork, R1) | `cmd`, `cmdSend`, `cmdApply`, `cmdActor`, `Cmd`, `CMD_TYPES`, `CMD_LOCAL_ONLY`, `localMove`, `advFire`, `advInteract`, `vsOwnState`, `vsSeesFor` | ✅ tests/commands.test.js (R1 and R1b: `asOther`, `otherInteract`, `otherHoldTick`, `defuseFinish`, `hideFinish`, `digFinish`, `bar`); real browser run of keys, merchant and backpack |
@@ -3635,7 +3636,7 @@ Asked for by Alex as pass 2 of the release passes: saves, the new upgrades and a
 5. **If someone drops,** a bot takes his seat at once. He can come back, or a new person can join, at the next merchant stop.
 6. **What is done and what is not.** Done and tested without any network: the records (R1, R1b), the seats, SIDES and the views (R2). Not built: sending the views and drawing from them (R3), the relay and the room codes (R4), the seat board screen (R5). The relay needs a small free cloud service in Alex's name, and the store pages and the privacy page must be updated before online play ships.
 
-#### Design: quick phrases (27 Dec 2026, design only, nothing built)
+#### Design: quick phrases (27 Dec 2026; Q1 built the same day, see "As built" below)
 
 Asked for by Alex: a way for a team to talk. Decided the same day: **set phrases only. No typed chat and no voice**; people who want to talk use Discord.
 
@@ -3684,7 +3685,18 @@ Asked for by Alex: a way for a team to talk. Decided the same day: **set phrases
 
 **Stores.** The content rating answers do not change (preset phrases, no chat, no voice). That Google's rules for content made by players do not reach set phrases is our reading, not something its page says.
 
-**Alex decides before "go":** the wording of the sixteen; whether Q1 goes in before the testers' build; whether a GOOD GAME that the whole room sees is wanted at the end of a match (not in the plan: everything here is team only).
+**Alex's answers (27 Dec 2026):** the wording stands, Q1 goes in before the testers' build, and yes to a GOOD GAME the whole room sees.
+
+#### As built: quick phrases, slice Q1 (branch `quick-phrases`, 27 Dec 2026)
+
+- **The table** `VS_PINGS` holds each phrase with its side (`adv`, `mino` or `both`). `vsPing` refuses the other side's. One every 1.5 s and 4 in 10 s (`VS_SAY_GAP_MS`, `VS_SAY_MAX`, `VS_SAY_WINDOW_MS`), by the host's clock.
+- **The words are made on the device that shows them** (`vsSayShow`): the record carries the seat, the id and the place, and anything else in it is ignored. `NET_PROTO` is 3, so an older build is told to update.
+- **The panel** (`SayUi`, `vsSayOpen`, `vsSayPick`, `vsPingUi`): button, Q or a controller's View. A message on screen is put away when it opens (on a small phone it lay over the last rows). It is see through, because on a small phone it lies over his own figure. A pause or the backpack closes it. `gpCovered` does not count it as a menu.
+- **MUTE** (`VsMute`): under the seat board and in the pause box, for people on my own team. It lasts until this device leaves the room, so also over PLAY AGAIN (the design said until the match ends).
+- **GOOD GAME** (record `gg`, `vsGGHTML`): a button on the end screen of an online match, once a match. The names of those who said it are shown to both rows. It is a mark on the seat, not a message, so it cannot be repeated.
+- **Checked** in a real browser at six sizes from 320 wide to a PC, both sides: the panel is on screen, no phrase is cut off, and it is clear of the stick, fire, use, run and menu buttons. Tests: `tests/quick_phrases.test.js` (8) and `tests/lobby.test.js`.
+- **Not closed:** other notices of a match (CAUGHT, DISCONNECTED and the like) are still finished text from the host, so a changed copy of the game used as host could still put words there. Closing it means giving every notice an id.
+- **Not built:** Q2, bots that answer. Not yet tried on two real devices.
 
 #### Next
 
@@ -5814,7 +5826,7 @@ The machinery for dungeon trap rooms is in (`registerTrapKind`, `stampTrapRooms`
 
 #### Online play: the lobby (20 Dec 2026)
 - Step R5: PLAY ONLINE (BETA) on the title (shown only once the relay's address is in the build). Type a name, host or join by code. The lobby is a seat board: tap any bot's seat, the host sets SIDES and can clear a seat, the match starts when everyone is ready, and the host can play again in the same room.
-- In a round: four quick pings to your own team (the button on the map, or Q), and when you are out you watch a teammate and FIRE moves to the next. No chat.
+- In a round: eight quick phrases for each side, to your own team only (the button on the map, Q then 1 to 8, or a controller's View), and MUTE for a teammate. GOOD GAME at the end is for the whole room. When you are out you watch a teammate and FIRE moves to the next. No chat.
 - Chapter `MULTIPLAYER_DESIGN`. Test: `tests/lobby.test.js`.
 
 #### The relay and room codes (20 Dec 2026)

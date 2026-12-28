@@ -149,7 +149,7 @@ test('lobby: one the host removed, back on a new line under his name, waits for 
   const c = R.L.game(9560); assertEq(c.eval(`onlineJoin("${code}","Cy")`), true); assert(L.until(() => c.eval('Net.c&&Net.c.seat') >= 0, 300), 'a new name is seated at once');
 });
 
-test('pings: four set phrases reach my own team with the place I stand, and nobody else; no free text, no drum roll', () => {
+test('pings: set phrases reach my own team with the place I stand, and nobody else; no free text, no drum roll', () => {
   const R = room(9540), { L, h, a, b } = R;
   b.eval('cmd("seat",{to:4})'); assert(L.until(() => b.eval('Cmd.me') === 4, 200), 'bob on the other row'); play(R);
   const spy = 'window.__say=[]; var _st=showToast; showToast=function(m,d){ window.__say.push(String(m)); return _st(m,d); };';
@@ -161,7 +161,7 @@ test('pings: four set phrases reach my own team with the place I stand, and nobo
   assert(a.eval('window.__say.some(m=>/ANN: OVER HERE/.test(m))&&VS.says.length===1'), 'she sees her own ping go out');
   assert(b.eval('!window.__say.some(m=>/OVER HERE/.test(m))&&!(VS.says&&VS.says.length)'), 'the other team hears nothing');
   h.eval('drawFog()'); a.eval('drawFog()'); // the mark is drawn without an error
-  // not twice in a breath, and nothing that is not one of the four
+  // not twice in a breath, and nothing that is not one of the set
   h.eval('window.__say.length=0'); a.eval('cmd("ping",{kind:"help"})'); L.run(30); assert(h.eval('!window.__say.some(m=>/HELP/.test(m))'), 'too soon after the last');
   h.eval('VS.t+=2000'); a.eval('cmd("ping",{kind:"you are all fools"})'); a.eval('cmd("ping",{kind:"help",m:"my own words"})'); L.run(40);
   assert(h.eval('window.__say.some(m=>/ANN: HELP ME/.test(m))&&!window.__say.some(m=>/fools|own words/i.test(m))'), 'only the set phrase is ever shown');

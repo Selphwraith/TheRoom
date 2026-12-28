@@ -203,8 +203,11 @@ canvas{display:block}
 #onlinePanel input{user-select:text;-webkit-user-select:text;text-transform:uppercase;}
 #onStatus{min-height:14px;font-size:10px;letter-spacing:1px;line-height:1.5;color:#e8dcc0;text-align:center;}
 #pingBtn{position:absolute;top:6px;right:6px;z-index:30;width:36px;height:36px;border-radius:50%;background:rgba(8,6,3,.72);border:1px solid rgba(201,168,76,.6);color:#e8dcc0;font-size:15px;line-height:1;display:none;padding:0;cursor:pointer;}
-#pingMenu{position:absolute;top:46px;right:6px;z-index:30;display:none;flex-direction:column;gap:4px;align-items:flex-end;}
-#pingMenu button{padding:7px 10px;background:rgba(8,6,3,.85);border:1px solid rgba(201,168,76,.6);color:#e8dcc0;font-family:'Cinzel',serif;font-size:9px;letter-spacing:1px;border-radius:3px;cursor:pointer;white-space:nowrap;}
+#pingMenu{position:absolute;top:46px;right:6px;z-index:30;display:none;}
+.sayGrid{display:grid;grid-template-columns:1fr 1fr;gap:4px;}
+#pingMenu button{padding:0 8px;min-height:34px;text-align:left;background:rgba(8,6,3,.62);text-shadow:0 1px 2px #000;border:1px solid rgba(201,168,76,.6);color:#e8dcc0;font-family:'Cinzel',serif;font-size:9px;letter-spacing:.5px;border-radius:3px;cursor:pointer;white-space:nowrap;}
+#pingMenu button b{color:var(--gold);}
+#pingMenu button.on{border-color:#fff;box-shadow:0 0 0 2px var(--gold);}
 #bkStatus{min-height:14px;font-size:10px;letter-spacing:1px;line-height:1.5;color:#e8dcc0;text-align:center;}
 #bkConfirm{display:none;flex-direction:column;gap:8px;border:1px solid #c0503c;border-radius:6px;padding:10px;}
 #bkConfirm div{font-size:10px;letter-spacing:1px;line-height:1.6;color:#e8dcc0;}
@@ -767,7 +770,7 @@ html.ls #defuseWrap,html.ls #hideWrap,html.ls #digWrap{min-width:0;width:100%;bo
 <div id="wrap">
   <canvas id="cv"></canvas>
   <canvas id="fogCv"></canvas>
-  <button id="pingBtn" aria-label="Ping your team">📍</button><div id="pingMenu"></div>
+  <button id="pingBtn" aria-label="Quick phrases to your team">📍</button><div id="pingMenu"></div>
   <div id="tutBar"><span id="tutStep"></span><span id="tutText"></span><button id="tutSkip">SKIP</button><button id="tutGo">TAP HERE TO CONTINUE</button></div>
 </div>
 <div id="msgStrip"></div>
@@ -1060,6 +1063,7 @@ html.ls #defuseWrap,html.ls #hideWrap,html.ls #digWrap{min-width:0;width:100%;bo
     <button class="pauseBtn" id="pbHowTo">HOW TO PLAY</button>
     <button class="pauseBtn" id="pbSettings">SETTINGS</button>
     <button class="pauseBtn" id="pbQuit">QUIT TO TITLE</button>
+    <div id="pauseMute" style="text-align:center;"></div>
     <div id="pauseNote">YOUR RUN IS SAVED AUTOMATICALLY</div>
   </div>
 </div>
@@ -1100,6 +1104,7 @@ html.ls #defuseWrap,html.ls #hideWrap,html.ls #digWrap{min-width:0;width:100%;bo
         <tr><td>HOTBAR</td><td>1 to 5</td><td>LB and RB</td></tr>
         <tr><td>PACK</td><td>I</td><td>Y</td></tr>
         <tr><td>PAUSE</td><td>Esc</td><td>Start</td></tr>
+        <tr><td>QUICK PHRASES (online)</td><td>Q, then 1 to 8</td><td>View, then d-pad and A</td></tr>
         <tr><td>MENUS</td><td>Mouse</td><td>D-pad, A to choose, B to go back</td></tr>
         <tr><td>FULLSCREEN</td><td>Alt and Enter</td><td>GAME tab</td></tr>
       </table>
@@ -3952,7 +3957,7 @@ function viewActor(){
 // Seats: in versus, team * 4 + place (this device is seat 0). Outside versus there is one seat, 0.
 // Types: move {x,y,run} · fire {ang?} · interact · interactUp {quiet?} · cancel · weapon {i} · slot {id} · mineAt {r,c}
 //        · bar {i,w} · buy {id} · pickKind {kind} · ready
-const CMD_TYPES=['move','fire','interact','interactUp','cancel','weapon','bar','slot','mineAt','buy','pickKind','ready','seat','ping','watch'];
+const CMD_TYPES=['move','fire','interact','interactUp','cancel','weapon','bar','slot','mineAt','buy','pickKind','ready','seat','ping','watch','gg'];
 // What cannot yet be done for a seat that is not this device's: nothing since step R1b (an adventurer's fire, interact,
 // interactUp and cancel were the last). The list stays so a test can hold it empty.
 const CMD_LOCAL_ONLY=[];
@@ -4040,6 +4045,9 @@ function cmdDo(a,c){
       if(phase==='VS') try{ vsStop(); }catch(e){}
       return true;
     case 'ping': return vsPing(a.seat,c.kind);
+    case 'gg': // the match is over: GOOD GAME, for the whole room to see, once
+      if(!(vsBoardOn()&&vsEnded()&&a.mem&&!a.mem.bot)||a.mem.gg) return false;
+      a.mem.gg=true; vsGGRefresh(); return true;
     case 'watch': { // out of the round: look over the next teammate's shoulder
       if(!(vsMode&&VS&&phase==='PLAY'&&a.pl&&!playerIn(a.pl))) return false;
       const mates=players.filter(q=>q!==a.pl&&q.vs&&!q.ghost&&playerIn(q)); if(!mates.length) return false;
@@ -4321,7 +4329,7 @@ function vsAdvTeamOf(round){ return (VS&&VS.sides==='stay')?0:((round%2===1)?0:1
 function vsSidesDefault(spec){ const row=t=>spec.slice(t*4,t*4+4).some(c=>c&&c!=='bot'); return (row(0)&&row(1))?'swap':'stay'; }
 function vsSeats(){ // the seat board, as plain data (the lobby and the snapshots read this)
   if(!(vsMode&&VS)) return [];
-  const out=[]; VS.teams.forEach((t,ti)=>t.m.forEach((m,i)=>out.push({seat:ti*4+i,team:ti,place:i,name:m.name,bot:!!m.bot,ctl:m.ctl||null,me:ti*4+i===Cmd.me,ready:!!m.ready,side:vsNextSide(ti),kind:m.kind,streak:m.bot?0:(m.streak|0),look:m.bot?null:(m.look||null)})));
+  const out=[]; VS.teams.forEach((t,ti)=>t.m.forEach((m,i)=>out.push({seat:ti*4+i,team:ti,place:i,name:m.name,bot:!!m.bot,ctl:m.ctl||null,me:ti*4+i===Cmd.me,ready:!!m.ready,gg:!!m.gg,side:vsNextSide(ti),kind:m.kind,streak:m.bot?0:(m.streak|0),look:m.bot?null:(m.look||null)})));
   return out;
 }
 // A person sits down in a bot's seat. Only at a merchant stop: a round is never changed under the ones playing it.
@@ -4399,23 +4407,51 @@ function vsRematch(){
   const spec=vsSeatSpec(), names=[], streaks=[], looks=[], sides=VS.sides, set=VS.sidesSet, online=VS.online; for(let i=0;i<8;i++){ const m=cmdMember(i); names.push(m&&!m.bot?m.name:null); streaks.push(m&&!m.bot?(m.streak|0):0); looks.push(m&&!m.bot?(m.look||null):null); }
   vsRestore(true); vsStart({seats:spec,names:names,sides:sides,online:online,streaks:streaks,looks:looks}); VS.sidesSet=set; carry();
 }
-// ── quick pings: four set phrases to my own team, with the place I stand (no free text anywhere) ──
+// ── quick phrases: set phrases to my own team, with the place I stand (no free text anywhere) ──
+// Eight for each side (docs/HORNFALL_MASTER.md (MULTIPLAYER_DESIGN), "quick phrases"). Only the id is sent: the words are
+// put together on the device that shows them. An id is never renamed.
 const VS_READY_MS=45000, VS_STOP_ONLINE_MS=60000, VS_SAY_GAP_MS=1500, VS_SAY_MS=4000;
-const VS_PINGS=[{id:'here',icon:'📍',say:'OVER HERE'},{id:'help',icon:'🆘',say:'HELP ME'},{id:'danger',icon:'⚠️',say:'DANGER HERE'},{id:'good',icon:'👍',say:'GOOD'}];
+const VS_SAY_MAX=4, VS_SAY_WINDOW_MS=10000, VS_SAY_OPEN_MS=5000;
+const VS_PINGS=[
+  {id:'here',icon:'📍',say:'OVER HERE',side:'both'},
+  {id:'help',icon:'🆘',say:'HELP ME',side:'adv',hot:1}, {id:'danger',icon:'⚠️',say:'MINOTAUR HERE',side:'adv',hot:1},
+  {id:'exit',icon:'🚪',say:'TO THE EXIT',side:'adv'}, {id:'cell',icon:'⛓️',say:'CELL HERE',side:'adv'},
+  {id:'rescue',icon:'🔓',say:'I WILL RESCUE',side:'adv'}, {id:'wait',icon:'✋',say:'WAIT',side:'adv'},
+  {id:'prey',icon:'👁️',say:'HE IS HERE',side:'mino',hot:1}, {id:'cutoff',icon:'🏃',say:'CUT HIM OFF',side:'mino'},
+  {id:'spread',icon:'🧭',say:'SPREAD OUT',side:'mino'}, {id:'guard',icon:'🔒',say:'GUARD THE CELLS',side:'mino'},
+  {id:'ambush',icon:'🤫',say:'WAIT IN AMBUSH',side:'mino'}, {id:'mine',icon:'✊',say:'I HAVE THIS ONE',side:'mino'},
+  {id:'good',icon:'👍',say:'GOOD',side:'both'}];
+function vsSayDef(kind){ return VS_PINGS.find(q=>q.id===kind)||null; }
+function vsSayList(side){ return VS_PINGS.filter(q=>q.side==='both'||q.side===side); } // in the order of the panel
+function vsSaySide(){ return vsMyTeam()===VS.advTeam?'adv':'mino'; }
 function vsPing(seat,kind){
   if(!(vsMode&&VS&&phase==='PLAY')||VS.client) return false;
-  const def=VS_PINGS.find(q=>q.id===kind), a=cmdActor(seat|0); if(!def||!a||!a.mem) return false;
-  if(a.mem._pingRound===VS.round&&VS.t-(a.mem._pingAt||0)<VS_SAY_GAP_MS) return false; // not a drum roll
-  a.mem._pingAt=VS.t; a.mem._pingRound=VS.round;
-  const o=a.E||a.pl, there=!!o&&(a.E?true:playerIn(a.pl)), team=(seat>>2)&1; // a captive's cell is not told: his team must find him
-  const e={k:'p',team:team,seat:seat|0,m:a.mem.name+': '+def.say,kind:kind,r:there?o.r:-1,c:there?o.c:-1};
+  const def=vsSayDef(kind), a=cmdActor(seat|0); if(!def||!a||!a.mem) return false;
+  const team=(seat>>2)&1; if(def.side!=='both'&&def.side!==(team===VS.advTeam?'adv':'mino')) return false; // the other side's phrase
+  if(a.mem._pingRound!==VS.round){ a.mem._pingRound=VS.round; a.mem._pings=[]; }
+  const log=a.mem._pings=(a.mem._pings||[]).filter(t=>VS.t-t<VS_SAY_WINDOW_MS);
+  if(log.length>=VS_SAY_MAX||(log.length&&VS.t-log[log.length-1]<VS_SAY_GAP_MS)) return false; // not a drum roll
+  log.push(VS.t);
+  const o=a.E||a.pl, there=!!o&&(a.E?true:playerIn(a.pl)); // a captive's cell is not told: his team must find him
+  const e={k:'p',team:team,seat:seat|0,kind:kind,r:there?o.r:-1,c:there?o.c:-1};
   if(team===vsMyTeam()) vsSayShow(e);
   netEvent(Object.assign({},e));
   return true;
 }
+// Teammates this device does not want to hear from, until it leaves the room. Nobody is told.
+const VsMute={room:null,who:{}};
+function vsMuted(ctl){ if(VsMute.room!==Sock.code){ VsMute.room=Sock.code; VsMute.who={}; } return !!(ctl&&VsMute.who[ctl]); }
+function vsMuteList(){ return vsBoardOn()?vsSeats().filter(q=>!q.bot&&!q.me&&q.ctl&&q.team===vsMyTeam()):[]; }
+function vsMuteHTML(pre){
+  const l=vsMuteList(); if(!l.length) return '';
+  return '<div style="font-size:8px;letter-spacing:1px;color:#9d9070;margin-top:5px;">PHRASES: '+l.map(q=>'<button id="'+pre+q.seat+'" style="'+VS_MINI+'margin:2px;">'+(vsMuted(q.ctl)?'🔇 '+vsEsc(q.name)+' MUTED':'MUTE '+vsEsc(q.name))+'</button>').join('')+'</div>';
+}
+function vsMuteWire(pre,redraw){ for(const q of vsMuteList()) vsWire(pre+q.seat,()=>{ VsMute.who[q.ctl]=!vsMuted(q.ctl); redraw(); }); }
+function vsMutePause(){ const d=document.getElementById('pauseMute'); if(!d) return; d.innerHTML=vsMuteHTML('pmMute_'); vsMuteWire('pmMute_',vsMutePause); }
 function vsSayShow(e){
-  const def=VS_PINGS.find(q=>q.id===e.kind)||VS_PINGS[0], q=Cmd.quiet; Cmd.quiet=false;
-  try{ showToast(def.icon+' '+e.m,2200); }catch(x){} Cmd.quiet=q;
+  const def=vsSayDef(e.kind), mem=cmdMember(e.seat|0); if(!def||!mem||vsMuted(mem.ctl)) return; // (whatever else stands in the record is not shown)
+  const q=Cmd.quiet; Cmd.quiet=false;
+  try{ showToast(def.icon+' '+netNameClean(mem.name)+': '+def.say,2200); }catch(x){} Cmd.quiet=q;
   if(VS&&typeof e.r==='number'&&e.r>=0){ (VS.says||(VS.says=[])).push({r:e.r,c:e.c,kind:e.kind,seat:e.seat,at:performance.now()}); if(VS.says.length>8) VS.says.shift(); }
 }
 // A ping's mark: a ring where he stood, or at the edge of the screen toward it
@@ -4426,24 +4462,41 @@ function vsDrawSays(){
   for(const o of VS.says){
     let x=tx(o.c)-camX, y=ty(o.r)-camY;
     if(x<m||y<m||x>vw-m||y>vh-m){ const ang=Math.atan2(ty(o.r)-va.ry,tx(o.c)-va.rx); x=vw/2+Math.cos(ang)*(vw/2-m); y=vh/2+Math.sin(ang)*(vh/2-m); }
-    const def=VS_PINGS.find(q=>q.id===o.kind)||VS_PINGS[0], rad=Math.max(6,T*0.34)*(1+0.2*Math.sin(now/140));
+    const def=vsSayDef(o.kind)||VS_PINGS[0], rad=Math.max(6,T*0.34)*(1+0.2*Math.sin(now/140));
     fogCtx.save(); fogCtx.globalCompositeOperation='source-over'; fogCtx.globalAlpha=Math.min(1,(1-(now-o.at)/VS_SAY_MS)*1.6);
-    fogCtx.strokeStyle=(o.kind==='danger'||o.kind==='help')?cbc('danger',230,80,60,1):'rgba(240,216,96,1)'; fogCtx.lineWidth=Math.max(2,T*0.07);
+    fogCtx.strokeStyle=def.hot?cbc('danger',230,80,60,1):'rgba(240,216,96,1)'; fogCtx.lineWidth=Math.max(2,T*0.07);
     fogCtx.beginPath(); fogCtx.arc(x+bleed,y+bleed,rad,0,Math.PI*2); fogCtx.stroke();
     fogCtx.fillStyle='#fff'; fogCtx.font=Math.round(T*0.4)+'px serif'; fogCtx.textAlign='center'; fogCtx.textBaseline='middle'; fogCtx.fillText(def.icon,x+bleed,y+bleed);
     fogCtx.restore();
   }
 }
-// The ping button on the map (only in a hosted or joined match, only in a round)
+// The phrase button and its panel on the map (only in a hosted or joined match, only in a round). Opened by the button,
+// Q or a controller's View; the walk and the fire go on while it is open, and it closes by itself.
+const SayUi={open:false,until:0,at:0,side:''};
+function vsSayOpen(){
+  if(!(vsBoardOn()&&phase==='PLAY')||pauseOpen||backpackOpen) return false;
+  const mn=document.getElementById('pingMenu'); if(!mn) return false;
+  SayUi.open=true; SayUi.until=performance.now()+VS_SAY_OPEN_MS; SayUi.at=0; SayUi.side=vsSaySide();
+  for(const sd of ['adv','mino']){ const g=document.getElementById('say_'+sd); if(g) g.style.display=sd===SayUi.side?'grid':'none'; }
+  try{ const t=document.getElementById('toast'); clearTimeout(t._t); clearTimeout(t._h); t.style.display='none'; }catch(e){} // (on a small phone a message lay over the last rows)
+  mn.style.display='block'; vsSayMark(); return true;
+}
+function vsSayClose(){ SayUi.open=false; const mn=document.getElementById('pingMenu'); if(mn) mn.style.display='none'; }
+function vsSayPick(i){ const q=vsSayList(SayUi.side)[i]; vsSayClose(); return q?cmd('ping',{kind:q.id}):false; }
+function vsSayMark(){ // the one a controller stands on
+  for(let i=0;i<8;i++){ const b=document.getElementById('say_'+SayUi.side+'_'+i); if(b&&b.classList) b.classList.toggle('on',GP.used&&i===SayUi.at); }
+}
+function vsSayStep(dx,dy){ const n=SayUi.at+dx+dy*2; if(n<0||n>7||(dx&&(n>>1)!==(SayUi.at>>1))) return; SayUi.at=n; SayUi.until=performance.now()+VS_SAY_OPEN_MS; vsSayMark(); }
 function vsPingUi(){
   const b=document.getElementById('pingBtn'), mn=document.getElementById('pingMenu'); if(!b||!mn) return;
   const on=vsBoardOn()&&phase==='PLAY';
+  if(SayUi.open&&(!on||performance.now()>SayUi.until||SayUi.side!==vsSaySide())) vsSayClose();
   if(vsPingUi._on===on) return; vsPingUi._on=on;
-  b.style.display=on?'block':'none'; mn.style.display='none';
+  b.style.display=on?'block':'none'; vsSayClose();
   if(!vsPingUi._wired){ vsPingUi._wired=true;
-    mn.innerHTML=VS_PINGS.map(q=>'<button id="ping_'+q.id+'">'+q.icon+' '+q.say+'</button>').join('');
-    vsWire('pingBtn',()=>{ mn.style.display=mn.style.display==='flex'?'none':'flex'; });
-    for(const q of VS_PINGS) vsWire('ping_'+q.id,()=>{ mn.style.display='none'; cmd('ping',{kind:q.id}); });
+    mn.innerHTML=['adv','mino'].map(sd=>'<div id="say_'+sd+'" class="sayGrid">'+vsSayList(sd).map((q,i)=>'<button id="say_'+sd+'_'+i+'">'+(isTouchDevice?'':'<b>'+(i+1)+'</b> ')+q.icon+' '+q.say+'</button>').join('')+'</div>').join('');
+    vsWire('pingBtn',()=>{ if(SayUi.open) vsSayClose(); else vsSayOpen(); });
+    for(const sd of ['adv','mino']) vsSayList(sd).forEach((q,i)=>vsWire('say_'+sd+'_'+i,()=>{ vsSayPick(i); }));
   }
 }
 // Whose eyes a seat looks through: his own adventurer, or while he is out the teammate he watches
@@ -4509,7 +4562,7 @@ function vsViewFor(seat){
 // a phone hosting and a PC joined, his own figure was pulled back to where the phone's pixels said he stood)
 function netHosting(){ return Net.role==='host'&&Object.keys(Net.conns).length>0; } // someone else is in my match
 function netU(px){ return Math.round(px/T*1000)/1000; }
-const NET_PROTO=2, NET_SNAP_MS=66, NET_RESEND_MS=250, NET_HB_MS=250, NET_LOST_MS=8000, NET_HIDDEN_MS=60000, NET_ASK_MS=45000, NET_STICK_MS=50, NET_BURST=20;
+const NET_PROTO=3, NET_SNAP_MS=66, NET_RESEND_MS=250, NET_HB_MS=250, NET_LOST_MS=8000, NET_HIDDEN_MS=60000, NET_ASK_MS=45000, NET_STICK_MS=50, NET_BURST=20;
 const Net={role:null,out:[],conns:{},c:null,gridVer:1,cutsAt:0,cuts:[],ev:[],evId:0};
 function netReset(){ if(Net.role==='client'){ digging=false; defusing=false; hidingMine=false; } Net.role=null; Net.out=[]; Net.conns={}; Net.c=null; Net.ev=[]; Net.evId=0; Net.banned={}; }
 // Something to be heard or read on joined devices: kept a short while, sent until each says it has it
@@ -4777,7 +4830,7 @@ function netClientApply(v){
   if(!vsMode){ _vsSnap={score,tier,totalRuns,runs,gold,highScore}; vsMode=true; }
   if(!VS||!VS.client){ VS={client:true,auto:false,history:[],teams:[{name:'',m:[]},{name:'',m:[]}]}; vsOwnState(VS); }
   for(const st of v.seats){ const t=VS.teams[st.team], old=t.m[st.place]||{gold:0,perks:{},abil:{},caps:0,escapes:0,rescues:0};
-    t.m[st.place]=Object.assign(old,{name:st.name,bot:st.bot,ctl:st.ctl,ready:st.ready,kind:st.kind,streak:st.streak|0,look:lookClean(st.look)}); }
+    t.m[st.place]=Object.assign(old,{name:st.name,bot:st.bot,ctl:st.ctl,ready:st.ready,gg:!!st.gg,kind:st.kind,streak:st.streak|0,look:lookClean(st.look)}); }
   VS.goLocal=v.go>0?performance.now()+v.go:0;
   const mt=v.team; VS.teams[mt].name='YOUR TEAM'; VS.teams[1-mt].name='THE RIVALS';
   const me=vsMe(); if(v.mine){ me.gold=v.mine.gold; me.perks=v.mine.perks; me.abil=v.mine.abil; me.kind=v.mine.kind; gold=v.mine.gold; }
@@ -4788,6 +4841,7 @@ function netClientApply(v){
   if(v.phase!=='PLAY'){
     const sig=v.round+'|'+v.sides+'|'+v.seat+'|'+JSON.stringify(v.mine)+'|'+v.seats.map(x=>x.name+(x.ready?1:0)+(x.bot?'b':'p')).join();
     if(phase!=='VS'||C.stop!==sig){ C.stop=sig; phase='VS'; C.deal=null; try{ silenceRunSounds(true); }catch(e){} try{ if(v.round>=v.rounds&&v.hist&&v.hist.length>=v.rounds) vsFinal(); else vsStop(); }catch(e){} }
+    vsGGRefresh();
     return;
   }
   C.stop='';
@@ -6205,7 +6259,7 @@ function vsBoardHTML(){
   }
   if(host) netAsks().forEach(([id,a],i)=>{ h+='<div style="font-size:9px;letter-spacing:1px;color:var(--gold);margin:6px 0 2px;">'+vsEsc(a.name)+' ASKS TO COME BACK<button id="vsYes_'+i+'" style="'+VS_MINI+'">LET IN</button><button id="vsNo_'+i+'" style="'+VS_MINI+'">REFUSE</button></div>'; });
   const sd='SIDES: '+(VS.sides==='stay'?'STAY':'SWAP EACH ROUND');
-  h+='<div style="font-size:8px;letter-spacing:1px;color:#9d9070;margin-top:5px;">'+((row(0)&&row(1))?'VERSUS':row(1)?'PACK':'CO-OP')+' · '+((host&&lobby)?'<button id="vsSides" style="'+VS_MINI+'margin-left:0;">'+sd+'</button>':sd)+'</div>';
+  h+='<div style="font-size:8px;letter-spacing:1px;color:#9d9070;margin-top:5px;">'+((row(0)&&row(1))?'VERSUS':row(1)?'PACK':'CO-OP')+' · '+((host&&lobby)?'<button id="vsSides" style="'+VS_MINI+'margin-left:0;">'+sd+'</button>':sd)+'</div>'+vsMuteHTML('vsMute_');
   return h+'</div>';
 }
 function vsBoardWire(){
@@ -6214,6 +6268,7 @@ function vsBoardWire(){
   const lobby=VS.round===0, host=Net.role==='host';
   vsWire('vsCopy',()=>{ const done=()=>{ try{ showToast('CODE COPIED',1200); }catch(e){} }; try{ if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(Sock.code).then(done,()=>{}); }catch(e){} });
   vsWire('vsSides',()=>{ if(vsSetSides(VS.sides==='stay'?'swap':'stay')) vsBoardRefresh(); });
+  vsMuteWire('vsMute_',vsBoardRefresh);
   if(host) netAsks().forEach(([id],i)=>{ vsWire('vsYes_'+i,()=>netAskAnswer(id,true)); vsWire('vsNo_'+i,()=>netAskAnswer(id,false)); });
   for(const s of vsSeats()){
     if(s.bot&&lobby) vsWire('vsSeat_'+s.seat,()=>{ cmd('seat',{to:s.seat}); });
@@ -6418,15 +6473,27 @@ function vsFinalHTML(e){
   }
   h+='</div>';
   if(!F.done) return h+'<div style="font-size:8px;letter-spacing:2px;color:#9d9070;margin-top:8px;">TAP TO SKIP</div>';
-  return h+(VS.client?'<div style="font-size:9px;letter-spacing:1px;color:#cdb978;margin-top:8px;">THE HOST CAN START ANOTHER MATCH. STAY TO PLAY AGAIN</div>':'<button id="vsAgain" style="margin-top:8px;">PLAY AGAIN</button>')+
+  return h+'<div id="vsGG">'+vsGGHTML()+'</div>'+(VS.client?'<div style="font-size:9px;letter-spacing:1px;color:#cdb978;margin-top:8px;">THE HOST CAN START ANOTHER MATCH. STAY TO PLAY AGAIN</div>':'<button id="vsAgain" style="margin-top:8px;">PLAY AGAIN</button>')+
      '<button id="vsQuit" style="margin-top:4px;padding:6px 16px;background:transparent;border:1px solid var(--dim);color:var(--dim);font-family:\'Cinzel\',serif;font-size:9px;letter-spacing:2px;cursor:pointer;border-radius:3px;">MAIN MENU</button>';
+}
+// GOOD GAME: a button for the people of a hosted or joined match, and the names of those who have said it (both rows see it)
+function vsEnded(){ return !!(vsMode&&VS&&phase==='VS'&&VS.round>=VS.rounds&&VS.history.length>=VS.rounds); }
+function vsGGSig(){ return vsSeats().filter(q=>q.gg&&!q.bot).map(q=>q.seat).join(); }
+function vsGGHTML(){
+  if(!vsBoardOn()) return ''; const l=vsSeats().filter(q=>!q.bot), said=l.filter(q=>q.gg), me=l.find(q=>q.me);
+  return (said.length?'<div style="font-size:9px;letter-spacing:1px;color:var(--gold);margin-top:8px;">🤝 GOOD GAME: '+said.map(q=>vsEsc(netNameClean(q.name))).join(', ')+'</div>':'')+
+    ((me&&!me.gg)?'<button id="vsGGBtn" style="'+VS_MINI+'margin:8px 0 0;padding:7px 14px;font-size:9px;">🤝 GOOD GAME</button>':'');
+}
+function vsGGWire(){ VS._gg=vsGGSig(); vsWire('vsGGBtn',()=>{ if(!VS||!VS.fin||Date.now()-VS.fin.skipAt>400) cmd('gg'); }); }
+function vsGGRefresh(){ // only its own corner is drawn again: the list he is scrolling is left alone
+  try{ if(!vsEnded()||!VS.fin||!VS.fin.done||VS._gg===vsGGSig()) return; const d=document.getElementById('vsGG'); if(!d) return; d.innerHTML=vsGGHTML(); vsGGWire(); }catch(e){}
 }
 function vsFinalDraw(){
   const ov=document.getElementById('ov'), F=VS&&VS.fin; if(!ov||!F) return;
   const e=performance.now()-F.t0; if(e>=vsFinalPlan().total) F.done=true;
   ov.innerHTML=vsFinalHTML(e); ov.style.display='flex'; F.drawn=true;
   if(F.done){ const ok=()=>Date.now()-F.skipAt>400; // (the tap that skipped is not a tap on the button that appears under it)
-    vsWire('vsAgain',()=>{ if(ok()) vsRematch(); }); vsWire('vsQuit',()=>{ if(ok()) vsLeave(); }); }
+    vsWire('vsAgain',()=>{ if(ok()) vsRematch(); }); vsWire('vsQuit',()=>{ if(ok()) vsLeave(); }); vsGGWire(); }
 }
 function vsLeave(){
   vsLeftEarly(); clearInterval(vsFinal._iv);
@@ -14236,6 +14303,7 @@ function togglePause(force){
   pauseOpen=(force!==undefined)?force:!pauseOpen;
   document.getElementById('pauseOv').style.display=pauseOpen?'flex':'none';
   if(pauseOpen){
+    vsSayClose(); vsMutePause();
     cancelDefuse();cancelHide();saveRunState(true);
     // The autosave promise only holds for normal runs — isolated modes can't resume
     try{
@@ -16583,10 +16651,15 @@ document.addEventListener('keydown',e=>{
   if(phase!=='PLAY') return;
   const k=e.key.toLowerCase();
   if(['arrowup','arrowdown','arrowleft','arrowright','w','a','s','d',' '].includes(k)) e.preventDefault();
+  if(SayUi.open){ // the phrases: 1 to 8 pick one, Q again is OVER HERE, ESC puts them away
+    if(k==='q'){ if(!e.repeat) vsSayPick(0); return; }
+    if(k==='escape'){ vsSayClose(); return; }
+    if(/^[1-8]$/.test(k)){ if(!e.repeat) vsSayPick(+k-1); return; }
+  }
   if((k==='f'||k===' ')&&!e.repeat) playerFire();
   else if(k==='e'&&!e.repeat) playerInteract();
   else if(k==='i'&&!e.repeat&&phase==='PLAY') toggleBackpack();
-  else if(k==='q'&&!e.repeat&&vsBoardOn()) cmd('ping',{kind:'here'});
+  else if(k==='q'&&!e.repeat&&vsBoardOn()) vsSayOpen();
   else if(k==='escape'){
     if(backpackOpen){toggleBackpack(false);}
     else if(phase==='PLAY'){togglePause();}
@@ -19689,6 +19762,7 @@ function gpCovered(){
   try{
     const r=cv.getBoundingClientRect(); let el=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
     if(!el||el===cv||el===fogCv) return false;
+    if(SayUi.open&&document.getElementById('pingMenu').contains(el)) return false; // the quick phrases are no menu: he walks on
     for(;el&&el!==document.body&&el!==wrap;el=el.parentElement){
       for(const b of el.querySelectorAll('button')){ const q=b.getBoundingClientRect(); if(q.width>2&&q.height>2) return true; }
     }
@@ -19715,7 +19789,8 @@ function gpStep(pad,now){
   const B=i=>{ const b=pad.buttons[i]; return !!(b&&(b.pressed||b.value>0.5)); };
   const hit=i=>B(i)&&!GP.prev[i];
   let lx=pad.axes[0]||0, ly=pad.axes[1]||0; const rx=pad.axes[2]||0, ry=pad.axes[3]||0;
-  if(B(14)) lx=-1; if(B(15)) lx=1; if(B(12)) ly=-1; if(B(13)) ly=1;
+  const say=SayUi.open&&!gpMenuMode(); // the phrases are up: the D-pad and A are theirs, the stick still walks
+  if(!say){ if(B(14)) lx=-1; if(B(15)) lx=1; if(B(12)) ly=-1; if(B(13)) ly=1; }
   const lm=Math.hypot(lx,ly), rm=Math.hypot(rx,ry);
   let any=lm>0.5||rm>0.5; for(let i=0;i<pad.buttons.length&&!any;i++) if(B(i)) any=true;
   if(any&&!GP.used){ GP.used=true; inputPrompts(); }
@@ -19732,7 +19807,11 @@ function gpStep(pad,now){
     if(rm>0.5&&fireAims()){ AIM.ptr=Math.atan2(ry,rx); GP.aim=true; }
     else if(GP.aim){ GP.aim=false; AIM.ptr=null; }
     // A: the interact button. Held, it lifts, digs, opens and defuses just as E does.
-    if(hit(0)){ GP.holdA=true; interactButtonHeld=true; playerInteract(); }
+    if(say){
+      if(hit(12)) vsSayStep(0,-1); if(hit(13)) vsSayStep(0,1); if(hit(14)) vsSayStep(-1,0); if(hit(15)) vsSayStep(1,0);
+      if(hit(0)) vsSayPick(SayUi.at); else if(hit(1)||hit(8)) vsSayClose();
+    } else if(hit(8)) vsSayOpen(); // View: the quick phrases
+    if(hit(0)&&!say){ GP.holdA=true; interactButtonHeld=true; playerInteract(); }
     else if(GP.holdA&&!B(0)){
       GP.holdA=false; interactButtonHeld=false;
       cmd('interactUp');
@@ -19741,7 +19820,7 @@ function gpStep(pad,now){
     if(hit(4)) gpHotbarStep(-1);
     if(hit(5)) gpHotbarStep(1);
     if(hit(3)) toggleBackpack();
-    if(hit(1)) cmd('cancel');
+    if(hit(1)&&!say) cmd('cancel');
     if(hit(9)) togglePause();
   }
   for(let i=0;i<pad.buttons.length;i++) GP.prev[i]=B(i);
