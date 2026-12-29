@@ -9367,11 +9367,28 @@ const PLAYER_WEAPON_SPRITES={
   stunxbow:  {file:'sprites/player_stunxbow.png',   frameW:64,frameH:64,cols:4,rows:4,img:null,loaded:false},
 };
 
+// Which weapon's sheets a weapon is drawn with. The Slayer has none of its own: it is carried as the crossbow, and
+// told apart by the red glow at his hands (heldGlow). Before 29 Dec 2026 it fell back to a crossed swords emoji beside him.
+function wpnSheet(type){ return type==='slayer'?'xbow':type; }
+// The glow at the hands of whoever holds one of the three relic weapons: red for the Slayer, blue for the stun bows.
+const HELD_GLOW={slayer:[232,60,56], stunbow:[90,170,255], stunxbow:[90,170,255]};
+function drawHeldGlow(c2,x,y,drawSize,dir8,type){ // c2: the canvas it is drawn on (the map's, or the fog's for the copy of him drawn above the dark)
+  const col=HELD_GLOW[type]; if(!col||!c2) return;
+  const off={'right':[.30,.06],'left':[-.30,.06],'down':[.10,.16],'up':[-.10,-.08],'down-right':[.26,.14],'down-left':[-.26,.14],'up-right':[.24,-.04],'up-left':[-.24,-.04]}[dir8]||[.30,.06];
+  const cx=x+off[0]*drawSize, cy=y+off[1]*drawSize+T*PX_PLAYER_BODY_DY, pulse=0.5+0.5*Math.sin(Date.now()/260), rad=T*(0.34+0.07*pulse);
+  const g=c2.createRadialGradient(cx,cy,0,cx,cy,rad);
+  g.addColorStop(0,'rgba('+col[0]+','+col[1]+','+col[2]+','+(0.62+0.25*pulse).toFixed(3)+')');
+  g.addColorStop(0.45,'rgba('+col[0]+','+col[1]+','+col[2]+','+(0.26+0.12*pulse).toFixed(3)+')');
+  g.addColorStop(1,'rgba('+col[0]+','+col[1]+','+col[2]+',0)');
+  c2.save(); c2.globalCompositeOperation='lighter'; c2.fillStyle=g; c2.beginPath(); c2.arc(cx,cy,rad,0,Math.PI*2); c2.fill(); c2.restore();
+}
+// Does he hold one of them in plain sight (not while he digs or crouches over a mine)?
+function heldGlowType(){ const w=P&&P.activeWeapon; return (w&&HELD_GLOW[w.type]&&!pxPlayerHold())?w.type:null; }
 // Returns the best available sprite for the player's current weapon
 function getPlayerSprite(){
   if(P.activeWeapon){
-    const ws=PLAYER_WEAPON_SPRITES[P.activeWeapon.type];
-    askOldSheet(ws,'player_'+P.activeWeapon.type);
+    const ws=PLAYER_WEAPON_SPRITES[wpnSheet(P.activeWeapon.type)];
+    askOldSheet(ws,'player_'+wpnSheet(P.activeWeapon.type));
     if(ws&&ws.loaded) return ws;
   }
   askOldSheet(SPRITE.player,'player');
@@ -9690,7 +9707,7 @@ function pxPlayerId(){
     if(a&&PX.ready(P.pxOver)&&(a.hold||a.t<PX.duration(P.pxOver,a.name,getDir8Player()))) return P.pxOver;
     P.pxOver=null; P.pxOverDir=null; anim.player.px=null; // finished: back to the weapon's sheet
   } else if(anim.player.px&&anim.player.px.hold) anim.player.px=null; // a new run: the last one's death is over
-  if(P.activeWeapon){const id='player_'+P.activeWeapon.type; if(PX.ready(id)) return id;}
+  if(P.activeWeapon){const id='player_'+wpnSheet(P.activeWeapon.type); if(PX.ready(id)) return id;}
   return PX.ready('player')?'player':null;
 }
 // Held actions: the sheet loops for as long as the game state lasts.
@@ -9741,7 +9758,7 @@ const PX_ATTACK_RATE=2, PX_PICKUP_RATE=1.6;
 function pxAttack(ang){
   if(!P.activeWeapon) return false;
   const dir=(ang==null)?P.dir:DIR8_NAMES[((Math.round(ang/(Math.PI/4))%8)+8)%8];
-  return pxAct('player_'+P.activeWeapon.type,'attack',{rate:PX_ATTACK_RATE,keep:true,dir});
+  return pxAct('player_'+wpnSheet(P.activeWeapon.type),'attack',{rate:PX_ATTACK_RATE,keep:true,dir});
 }
 // Grabbing an item off the floor: the unarmed sheet's 'pickup' row
 // He dies: the unarmed sheet's 'death' row, once, and he stays down. The main loop keeps
@@ -9890,7 +9907,7 @@ function pxPlayerFoot(moving){
   const a=anim.player;
   let id=null;
   if(moving&&!a.px&&!P.pxOver&&!pxPlayerHold()){
-    const w=P.activeWeapon&&'player_'+P.activeWeapon.type;
+    const w=P.activeWeapon&&'player_'+wpnSheet(P.activeWeapon.type);
     id=(w&&PX.ready(w))?w:(PX.ready('player')?'player':null);
     if(id&&!PX_FOOT[id]) id=null;
   }
@@ -9991,7 +10008,7 @@ const PX_ENEMY_EXTRA={bruiser:['bruiser_charge'],tactician:['tactician_bomb']};
 const PX_WEAPON_EXTRA={mine:['player_mine_set'],noisemaker:['player_noisemaker_set'],dynamite:['player_dynamite_set'],pickaxe:['player_dig']};
 function pxWantWeapon(type){
   if(!type) return;
-  PX.want('player_'+type);
+  PX.want('player_'+wpnSheet(type));
   for(const x of (PX_WEAPON_EXTRA[type]||[])) PX.want(x);
 }
 // Called about once a second while a run is live (new run, restored run,
@@ -18798,7 +18815,8 @@ function drawPlayer(){
   }
 
   // Weapon emoji overlay — only shown when the sheet being drawn doesn't already show the weapon
-  const weaponShown=P.activeWeapon&&(pxId?(pxId==='player_'+P.activeWeapon.type||pxId===P.pxOver||pxId===pxPlayerHold()):!!PLAYER_WEAPON_SPRITES[P.activeWeapon.type]?.loaded);
+  const weaponShown=P.activeWeapon&&(pxId?(pxId==='player_'+wpnSheet(P.activeWeapon.type)||pxId===P.pxOver||pxId===pxPlayerHold()):!!PLAYER_WEAPON_SPRITES[wpnSheet(P.activeWeapon.type)]?.loaded);
+  if(weaponShown&&heldGlowType()){ try{ drawHeldGlow(ctx,x,y,drawSize,dir8,heldGlowType()); }catch(e){} } // red at the hands for the Slayer, blue for the stun bows
   if(P.activeWeapon&&!weaponShown){
     const d=dir8;
     const fs=T*.48;
@@ -19857,7 +19875,7 @@ function drawPlayerOnFogAt(x,y){
   const frame=anim.player.frame;
 
   if(pxId){
-    if(PX.draw(fogCtx,pxId,pose.name,dir8,pose.t,x,y+T*PX_PLAYER_FOOT,T*PX_PLAYER_H,{alpha,once:pose.once,look:lookOf(P)})) return;
+    if(PX.draw(fogCtx,pxId,pose.name,dir8,pose.t,x,y+T*PX_PLAYER_FOOT,T*PX_PLAYER_H,{alpha,once:pose.once,look:lookOf(P)})){ if(heldGlowType()) try{ drawHeldGlow(fogCtx,x,y,drawSize,dir8,heldGlowType()); }catch(e){} return; }
   }
   if(SPRITE.player.loaded&&SPRITE.player.img){
     const sp=getPlayerSprite();
