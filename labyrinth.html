@@ -961,7 +961,7 @@ html.ls #defuseWrap,html.ls #hideWrap,html.ls #digWrap{min-width:0;width:100%;bo
           <div class="htCard"><div class="ci">🎯</div><div class="cn">PRECISION</div><div class="cd">+11% projectile range per stack. Makes bow and crossbow reach further. Stacks with Iron Grip.</div><div class="cs">Max 4 · up to +44%</div></div>
           <div class="htCard"><div class="ci">🤲</div><div class="cn">NIMBLE FINGERS</div><div class="cd">-11% time to defuse and camouflage mines per stack. Stacks with Steady Hands shop item. Floor is 30% of base time.</div><div class="cs">Max 6 · up to -66%</div></div>
           <div class="htCard"><div class="ci">🧲</div><div class="cn">GOLD MAGNET</div><div class="cd">+7.5% gold from each pile you pick up, per stack.</div><div class="cs">Max 6 · up to +45%</div></div>
-          <div class="htCard"><div class="ci">🫁</div><div class="cn">ENDURANCE</div><div class="cd">You can run 3/4 of a second longer per stack.</div><div class="cs">Max 6 · up to +4.5 seconds</div></div>
+          <div class="htCard"><div class="ci">🫁</div><div class="cn">ENDURANCE</div><div class="cd">Per stack: you can run 3/4 of a second longer, and your breath comes back 6% faster.</div><div class="cs">Max 6 · up to +4.5 seconds</div></div>
           <div class="htCard"><div class="ci">🧳</div><div class="cn">QUARTERMASTER</div><div class="cd">Bring 1 more weapon from your stash into each run, per stack.</div><div class="cs">Max 2 · bring up to 4</div></div>
         </div>
       </div>
@@ -7753,7 +7753,7 @@ const PERM_PERKS=[
   {id:'precision', icon:'🎯', name:'PRECISION',      effect:'+11% projectile range',       maxStacks:4, color:'#80d060'},
   {id:'nimble',    icon:'🤲', name:'NIMBLE FINGERS', effect:'-11% defuse & hide time',     maxStacks:6, color:'#40d0a0'},
   {id:'goldMagnet',icon:'🧲', name:'GOLD MAGNET',    effect:'+7.5% gold from piles',       maxStacks:6, color:'#e8c84a'},
-  {id:'endurance', icon:'🫁', name:'ENDURANCE',      effect:'Run 3/4 of a second longer',   maxStacks:6, color:'#70c8a0'},
+  {id:'endurance', icon:'🫁', name:'ENDURANCE',      effect:'Run 3/4 of a second longer, breath back 6% faster',   maxStacks:6, color:'#70c8a0'},
   {id:'quartermaster',icon:'🧳',name:'QUARTERMASTER',effect:'Bring 1 more stash weapon',    maxStacks:2, color:'#c89060'},
 ];
 // A level up comes every LEVEL_EVERY escapes (docs/HORNFALL_MASTER.md (LEVEL_UP_DESIGN))
@@ -15991,9 +15991,13 @@ function walkBeat(movedPx,tilesPerSec){
 // ── RUN AND CHARGE (docs/HORNFALL_MASTER.md (RUN_AND_CHARGE_DESIGN)) ──
 // An adventurer runs (SHIFT, the left trigger, or the stick pushed to its edge) while his stamina lasts. A Minotaur
 // that is not a Bruiser charges down the lane it faces. Every number is here.
-const RUN={SPEED:1.45, SECS:3, UP_S:0.75, REFILL_S:5, WAIT_MS:1000, BACK:0.25, STICK:0.85, NOISE:1.5,
+const RUN={SPEED:1.45, SECS:3, UP_S:0.75, UP_REFILL:0.06, REFILL_S:5, WAIT_MS:1000, BACK:0.25, STICK:0.85, NOISE:1.5,
   CHARGE_TILES:6, CHARGE_SPEED:2.5, CHARGE_STUN:3000, CHARGE_CD:10000, CHARGE_WIND:500, SHAKE_R:8, BOT_EXIT:8};
-function stamMax(pl){ return (RUN.SECS+((pl===ME&&!dailyMode&&!vsMode&&!hunterMode)?getPermStack('endurance'):0)*RUN.UP_S)*1000; }
+function stamEndurance(pl){ return (pl===ME&&!dailyMode&&!vsMode&&!hunterMode)?getPermStack('endurance'):0; } // the upgrade counts for this device's own adventurer, in runs of his own
+function stamMax(pl){ return (RUN.SECS+stamEndurance(pl)*RUN.UP_S)*1000; }
+// How long an empty bar takes to fill. ENDURANCE makes it quicker as well as longer (29 Dec 2026): each stack fills it
+// UP_REFILL faster, so 5 s at none and about 3.7 s at all six. The wait before it starts (WAIT_MS) is the same for all.
+function stamRefillMs(pl){ return RUN.REFILL_S*1000/(1+stamEndurance(pl)*RUN.UP_REFILL); }
 // Does the adventurer being moved want to run this frame? (ME: the key, the trigger, the stick's edge. A bot: its own mind.)
 function runWanted(){
   if(hunterMode||P.bot||!isMe()) return !!P._wantRun;
@@ -16009,7 +16013,7 @@ function stamTick(pl,dt){
   const moved=pl._sx!==undefined&&(Math.abs(pl.rx-pl._sx)+Math.abs(pl.ry-pl._sy))>0.01;
   pl._sx=pl.rx; pl._sy=pl.ry;
   if(pl._running&&moved){ pl.stam=Math.max(0,pl.stam-dt); pl._restMs=0; if(pl.stam<=0){ pl._winded=true; if(pl===ME&&RUNBTN.on) runBtnSet(false); } }
-  else { pl._restMs=(pl._restMs||0)+dt; if(pl._restMs>=RUN.WAIT_MS&&pl.stam<max) pl.stam=Math.min(max,pl.stam+dt*max/(RUN.REFILL_S*1000)); }
+  else { pl._restMs=(pl._restMs||0)+dt; if(pl._restMs>=RUN.WAIT_MS&&pl.stam<max) pl.stam=Math.min(max,pl.stam+dt*max/stamRefillMs(pl)); }
   if(pl._winded&&pl.stam>=max*RUN.BACK) pl._winded=false;
   pl._running=false;
 }

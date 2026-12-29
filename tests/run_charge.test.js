@@ -105,3 +105,22 @@ test('run: on a phone the RUN button is a toggle (not the edge of the stick), an
   const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'labyrinth.html'), 'utf8');
   assert(/<button id="runBtn"/.test(src) && /#runBtn\{display:flex\}/.test(src), 'the button is in the page, shown on touch screens');
 });
+
+test('run: ENDURANCE also brings the breath back faster, 6 percent a stack (29 Dec 2026)', () => {
+  const g = run(815);
+  const near = (a, b, m) => assert(Math.abs(a - b) < 1, m + ': expected ' + b + ', got ' + a);
+  near(g.eval('stamRefillMs(P)'), 5000, 'no stacks: five seconds, as before');
+  g.eval('permPerks.endurance=1'); near(g.eval('stamRefillMs(P)'), 5000 / 1.06, 'one stack');
+  g.eval('permPerks.endurance=6'); near(g.eval('stamRefillMs(P)'), 5000 / 1.36, 'six stacks: about 3.7 s');
+  // an empty bar at six stacks: back in the shorter time, and the wait before it starts is unchanged
+  g.eval('P.stam=0; P._winded=true; P._restMs=0;'); g.setKeys({});
+  step(g, g.eval('RUN.WAIT_MS') - 40); assertEq(g.eval('P.stam'), 0, 'nothing comes back during the wait');
+  step(g, 40 + 3500); const part = g.eval('P.stam/stamMax(P)'); assert(part > 0.9 && part < 1, 'nearly full at 3.5 s: ' + part.toFixed(2));
+  step(g, 300); assertEq(g.eval('P.stam'), g.eval('stamMax(P)'), 'full by 3.8 s (it took 5)');
+  // the same bar with no stacks is only about 70 percent there after 3.5 s
+  g.eval('permPerks.endurance=0; P.stam=0; P._winded=true; P._restMs=0;');
+  step(g, g.eval('RUN.WAIT_MS') + 3500); const slow = g.eval('P.stam/stamMax(P)'); assert(slow > 0.66 && slow < 0.74, 'without it: ' + slow.toFixed(2));
+  // not in the modes where the upgrades do not count
+  g.eval('permPerks.endurance=6; dailyMode=true'); near(g.eval('stamRefillMs(P)'), 5000, 'the Daily'); g.eval('dailyMode=false');
+  assert(/breath back 6% faster/.test(g.eval(`PERM_PERKS.find(p=>p.id==='endurance').effect`)), 'the level up card says so');
+});
