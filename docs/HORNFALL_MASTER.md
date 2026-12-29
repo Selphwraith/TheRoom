@@ -526,6 +526,7 @@ enemies) · Aegis rare (30%/run): +1 HP + haste ✅.
 | Removed player asking back (online, 21 Dec 2026) | `netKick`, `netAsks`, `netAskAnswer`, `NET_ASK_MS`, `Net.kickedNames`, `Net.asks` | `tests/lobby.test.js` | host must say yes; 45 s no answer is no; a new name is seated at once |
 | Check of 20 Dec 2026: arrow hit area, blade reach | `projEnemyAt`, `bodyDist`, `nearestEnemy` | ✅ tests/audit_dec20.test.js |
 | Check of 25 Dec 2026: damaged saves, sideways level up, seat board width | `profilesRescue`, `lbRead`, `perkCleanProfile` | ✅ tests/audit_dec25.test.js |
+| Stuns and timed power-ups stack, with ceilings (29 Dec 2026) | `STACK`, `stunEnemy`, `buffAdd`, `applyPowerup`, `applyPowerupOther` | ✅ tests/stacking.test.js |
 | Tips in real runs with an OFF button; the VERSUS tab of How To Play (28 Dec 2026) | `TIPS`, `tipShow`, `tipsTick`, `tipsAllowed`, `tipOffTap`, `howToVersusFill` | ✅ tests/tutorial_tips.test.js; seen in a browser at four sizes, not yet on a phone |
 | Quick phrases, MUTE, GOOD GAME (online, 27 Dec 2026) | `VS_PINGS`, `vsPing`, `vsSayShow`, `SayUi`, `vsPingUi`, `VsMute`, `vsGGHTML`, records `ping`, `gg` | ✅ tests/quick_phrases.test.js; not yet on two real devices |
 | Tutorial lesson 1 on its loop map, the list, the switch, the SKIP box; the key's glow (28 Dec 2026) | `TUT_MAP`, `tutorialTick`, `_tutBlades`, `showTutorialMenu`, `tutorialsOn`, `tutorialAsk`, `tutDone`, `drawKeyGlow` | ✅ tests/tutorial.test.js; not yet played on a phone, nor the boxes with a controller |
@@ -5873,6 +5874,14 @@ winner. Storage cost is trivial; cap at one ghost per bracket per profile.
 Ship **1 + 3 together** (the PRNG seam built for the Daily makes ghost-on-same-maze work,
 and both are balance-neutral), then **2** as the following update once daily telemetry shows
 which contracts players actually pick.
+
+#### Stuns and timed power-ups stack (29 Dec 2026)
+- Asked for by Alex: a bow after a mine was cutting the mine's long stun down to the bow's short one, and a second HASTE wiped what was left of the first.
+- **A stun is added to what is left of the last** (`stunEnemy`): mine then bow with 4 seconds left is 7.2 seconds, not 3.2. Perks lengthen each stun as it is added. Ceiling `STACK.STUN_MAX` 20 seconds; `STACK.STUN_MAX_HUMAN` 10 seconds for a Minotaur a person is playing in versus, so a team cannot hold him for a whole round. A stun is never made shorter. One that has run out leaves nothing behind.
+- **HASTE and SHADOW are added to what is left** (`buffAdd`, also the haste of the AEGIS), for the player and for any other adventurer. One bar, which shows full again. Ceiling `STACK.BUFF_MAX` 30 seconds. WARD already stacked (a hit point each); BLINK has no time.
+- The toasts say the whole time now (STUNNED! 8s). How To Play says both rules, under WEAPONS and POWER-UPS.
+- Not changed: the short stun a Bruiser gives itself when its charge ends (`RUN.CHARGE_STUN`) still sets its own time; a hit while it recovers adds to that.
+- Test: `tests/stacking.test.js`.
 
 #### Tips in real runs, and VERSUS in How To Play (28 Dec 2026)
 - One-line tips the first time something new is in front of you: a new kind of Minotaur, a sealed exit, a Minotaur's mine, a trap room, a heavy door, running out of breath. Once a device, never two within 20 seconds, never in a lesson, the Daily, Hunter Mode or versus. Each has an OFF button that turns tutorials off. Chapter `TUTORIAL_LESSONS_DESIGN`. Test: `tests/tutorial_tips.test.js`.

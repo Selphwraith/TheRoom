@@ -852,6 +852,7 @@ html.ls #defuseWrap,html.ls #hideWrap,html.ls #digWrap{min-width:0;width:100%;bo
       <div class="htSection">
         <h3>WEAPONS — SINGLE USE FOR BOTH SIDES</h3>
         <p style="font-size:13px;letter-spacing:0.3px;color:#a89060;margin-bottom:12px;line-height:1.85">Player weapons <b>stun</b> the Minotaur temporarily — only the Slayer relic kills. Minotaur weapons kill the player instantly. Most weapons are single-use; the stun bows and Slayer carry several charges and reload. Stun duration is increased by the Breaker perm perk and Iron Grip shop item.</p>
+        <p style="font-size:13px;letter-spacing:0.3px;color:#a89060;margin-bottom:12px;line-height:1.85"><b>Stuns stack.</b> Hit a stunned Minotaur again and the new stun is added to what is left, up to 20 seconds.</p>
         <div class="htGrid">
           <div class="htCard" data-icon="knife"><div class="ci">🗡️</div><div class="cn">KNIFE</div><div class="cd">Melee · 1.5 tile range · press F facing the Minotaur</div><div class="cs">Stuns 1.4s</div></div>
           <div class="htCard" data-icon="club"><div class="ci">🪓</div><div class="cn">CLUB</div><div class="cd">Melee · 1.5 tile range · found in the maze, you start with nothing</div><div class="cs">Stuns 2.0s</div></div>
@@ -884,6 +885,7 @@ html.ls #defuseWrap,html.ls #hideWrap,html.ls #digWrap{min-width:0;width:100%;bo
       <div class="htSection">
         <h3>POWER-UPS — SINGLE RUN · FOUND IN THE MAZE</h3>
         <p style="font-size:13px;letter-spacing:0.3px;color:#a89060;margin-bottom:12px;line-height:1.85">Power-ups spawn randomly each run. Walk over one to collect it instantly. Effects last for the current run only and do not carry over.</p>
+        <p style="font-size:13px;letter-spacing:0.3px;color:#a89060;margin-bottom:12px;line-height:1.85"><b>Timed power-ups stack.</b> A second HASTE or SHADOW is added to what is left of the first, up to 30 seconds.</p>
         <div class="htGrid">
           <div class="htCard" data-icon="speed"><div class="ci">⚡</div><div class="cn">HASTE</div><div class="cd">2× movement speed for 5 seconds</div><div class="cs">Common</div></div>
           <div class="htCard" data-icon="shield"><div class="ci">🛡️</div><div class="cn">WARD</div><div class="cd">+1 hit point (stacks with Iron Skin &amp; Vitality)</div><div class="cs">Common</div></div>
@@ -14439,10 +14441,8 @@ function applyPowerup(type){
   }
   switch(type){
     case 'speed':
-      // Remove existing speed buff then add fresh one
-      activePowerups=activePowerups.filter(a=>a.type!=='speed');
-      activePowerups.push({type:'speed',timeLeft:def.duration,totalTime:def.duration});
-      showToast('⚡ HASTE — SPEED BOOSTED 5s',1400);
+      // added to what is left of the last one (buffAdd)
+      showToast('⚡ HASTE: SPEED BOOSTED '+Math.ceil(buffAdd('speed',def.duration)/1000)+'s',1400);
       break;
     case 'shield':
       P.hp+=1;
@@ -14450,11 +14450,10 @@ function applyPowerup(type){
       updateHealthHUD();
       break;
     case 'shadow':
-      activePowerups=activePowerups.filter(a=>a.type!=='shadow');
-      activePowerups.push({type:'shadow',timeLeft:def.duration,totalTime:def.duration});
+      { const _sh=buffAdd('shadow',def.duration);
       // Clear scent on all enemies — they lose the trail immediately
       for(const e of enemies){e.scentR=-1;e.scentC=-1;e._wanderTarget=null;e.cachedPath=[];}
-      showToast('👁️ SHADOW — MINOTAUR BLINDED 7s',1400);
+      showToast('👁️ SHADOW: MINOTAUR BLINDED '+Math.ceil(_sh/1000)+'s',1400); }
       // Immediately clear all cached paths and freeze last-known position
       // so enemies wander to where you WERE, not where you ARE
       for(const e of enemies){
@@ -14483,9 +14482,8 @@ function applyPowerup(type){
     }
     case 'aegis':
       P.hp+=1;
-      activePowerups=activePowerups.filter(a=>a.type!=='speed');
-      activePowerups.push({type:'speed',timeLeft:5000,totalTime:5000});
-      showToast('💠 AEGIS — +1 HP + HASTE',2000);
+      buffAdd('speed',5000);
+      showToast('💠 AEGIS: +1 HP + HASTE',2000);
       shk=Math.max(shk,6);
       updateHealthHUD();
       break;
@@ -14496,10 +14494,10 @@ function applyPowerup(type){
 // The same effects for an adventurer who is not the one on this screen
 function applyPowerupOther(type,def){
   switch(type){
-    case 'speed': activePowerups=activePowerups.filter(a=>a.type!=='speed'); activePowerups.push({type:'speed',timeLeft:def.duration,totalTime:def.duration}); break;
+    case 'speed': buffAdd('speed',def.duration); break;
     case 'shield': P.hp+=1; break;
     case 'shadow':
-      activePowerups=activePowerups.filter(a=>a.type!=='shadow'); activePowerups.push({type:'shadow',timeLeft:def.duration,totalTime:def.duration});
+      buffAdd('shadow',def.duration);
       for(const e of enemies){ if(e._human) continue; if(players.length>1&&e._prey&&e._prey!==P) continue; e.scentR=-1;e.scentC=-1;e._wanderTarget=null;e.cachedPath=[];e.pathStale=false;e.pathAge=0; }
       break;
     case 'blink':{
@@ -14507,7 +14505,7 @@ function applyPowerupOther(type,def){
       const safe=[...reach].map(k=>[Math.floor(k/COLS),k%COLS]).filter(([r,c])=>grid[r][c]===FLOOR&&!blinkBarred(r,c)&&!(r===EXIT.r&&c===EXIT.c)&&!enemies.some(e=>e.alive&&md(r,c,e.r,e.c)<=6));
       if(safe.length){ const[nr,nc]=safe[ri(0,safe.length-1)]; P.r=nr;P.c=nc;P.rx=tx(nc);P.ry=ty(nr); _preyPath=[]; _preyPathIdx=0; _preyPlanAt=0; for(const e of enemies) e.pathStale=true; try{ playSoundAt('blink_whoosh',0.7,0,nr,nc); }catch(e){} }
       break; }
-    case 'aegis': P.hp+=1; activePowerups=activePowerups.filter(a=>a.type!=='speed'); activePowerups.push({type:'speed',timeLeft:5000,totalTime:5000}); break;
+    case 'aegis': P.hp+=1; buffAdd('speed',5000); break;
   }
 }
 
@@ -16207,6 +16205,16 @@ function loudNoise(r,c,range){
     E.lastKnownR=r;E.lastKnownC=c;E.cachedPath=[];E._wanderTarget=null;E._noiseAt=performance.now();
   }
 }
+// Stuns and timed power-ups STACK (29 Dec 2026): a new one is added to what is left of the last, it does not
+// replace it. So a bow after a mine makes the mine's stun longer, never shorter, and two HASTE run one after
+// the other. Each has a ceiling, so nothing can be held or kept for ever.
+const STACK={STUN_MAX:20000, STUN_MAX_HUMAN:10000, BUFF_MAX:30000}; // ms. HUMAN: a Minotaur a person is playing in versus
+function buffAdd(type,ms){
+  let a=activePowerups.find(x=>x.type===type);
+  if(!a){ a={type,timeLeft:0,totalTime:0}; activePowerups.push(a); }
+  a.timeLeft=Math.min(STACK.BUFF_MAX,Math.max(0,a.timeLeft||0)+ms); a.totalTime=a.timeLeft;
+  return a.timeLeft;
+}
 function stunEnemy(E,ms,reason,by,wtype){
   if(!E||!E.alive) return; // guard FIRST — dead/null targets must not count (B8)
   const bot=!!by&&(hunterMode||by.bot||by!==ME); // struck by a bot or the prey of a hunt: none of my perks, feats or toasts
@@ -16220,15 +16228,17 @@ function stunEnemy(E,ms,reason,by,wtype){
   if(E._savedMoveDur!=null){ E.moveDur=E._savedMoveDur; E._savedMoveDur=null; }
   const stunMult=bot?((E._human?WITS.HUMAN_STUN:1)*(houndIs(E)?HOUND_STUN_MULT:1)):(P.perks&&P.perks.longStun?1.5:1.0)*permStunMult()*(houndIs(E)?HOUND_STUN_MULT:1); // pressure THE HOUND: held twice as long
   if(E._lane) laneEnd(E); // a blow stops a charge
+  const left=E.stunned?Math.max(0,E.stunTimer||0):0; // what is left of the stun it is already in
+  const total=Math.max(left,Math.min(E._human?STACK.STUN_MAX_HUMAN:STACK.STUN_MAX,left+ms*stunMult)); // never shorter than it was
   E.stunned=true; E._pauseMs=0;
   // Use per-enemy stun timers stored on E itself
-  E.stunTimer=ms*stunMult;E.stunMax=ms*stunMult;
+  E.stunTimer=total;E.stunMax=total;
   E.cachedPath=[];E.pathStale=true;
   // (the update loop's stun HUD pass shows/hides the bar from per-enemy timers)
   playSoundAt('hit_minotaur',0.85,0.06,E.r,E.c);
   playSoundAt('stun_hit',0.9,0.05,E.r,E.c);
-  if(!bot) showToast('STUNNED! '+Math.ceil(ms*stunMult/1000)+'s. RUN',1400);
-  else if(Wits.mine(E)) showToast('YOU ARE STUNNED '+Math.ceil(ms*stunMult/1000)+'s',1400);
+  if(!bot) showToast('STUNNED! '+Math.ceil(total/1000)+'s. RUN',1400);
+  else if(Wits.mine(E)) showToast('YOU ARE STUNNED '+Math.ceil(total/1000)+'s',1400);
   if(!bot||Wits.mine(E)) shk=Math.max(shk,5);
 }
 
