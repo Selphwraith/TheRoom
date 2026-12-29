@@ -491,7 +491,8 @@ enemies) · Aegis rare (30%/run): +1 HP + haste ✅.
 | Keyed exits | ~30% of runs after 2 wins; key far from spawn+exit or inside the vault (40% when one exists); "THIS DOOR IS SEALED AND REQUIRES A KEY"; SEALED 🔒 render; FIND THE KEY status; lock+key survive suspend/restore | ✅ |
 | Run stats + share | win/death overlays show ⏱ time, ⭐ stuns, 🗺 tiles-from-exit (death); `_shareText` + 📋 COPY RUN via clipboard with graceful fallback | ✅ |
 | Daily Gauntlet | date-seeded generation (identical maze for everyone), tier locked III, perm/shop perks neutralized, loaner bow, gold stays in the gauntlet, one attempt burned at start, no suspends, zero progression impact, result + share on finish | ✅ |
-| Pace ghost | per-bracket best clear time on profile (`ghosts`), 👻 ±s split in status bar, NEW BEST PACE toast, neutral on restore and in dailies | ✅ |
+| Pace ghost | per-bracket best clear time on profile (`ghosts`), shown beside the run clock in the status bar (`⏱ 0:47 👻 1:12`, since 29 Dec 2026; before that a ±s split), NEW BEST PACE toast, no ghost in dailies | ✅ |
+| Run clock and SPRINTER's count (29 Dec 2026) | `clockMS`, `paceDisplay`, `SPRINT_SECS`, `runModsList`, `contractWhy` | ✅ tests/run_clock.test.js |
 | Blind One sonar screen (part B) | `blindSightOn`, `blindPlan`, `drawBlindSight`, `blindHear`, `blindWallSegs`, `BLIND`, `E._deafLeft`; sound `blind_heartbeat` | ✅ tests/blind_sight.test.js; seen in a browser, not yet played by a person |
 | Noisemaker calls every Minotaur (part A) | `bellRing`, `bellCall`, `bellWalk`, `bellTick`, `bellBusy`, `drawBellMark`, `E._bell`, `pl._bellHold`, `NOISE_MAX_ACTIVE`, `NOISE_COOLDOWN_MS`, `NOISE_HEAR`, `NOISE_STAND_MS` | ✅ tests/bell_lure.test.js; not yet played by a person |
 | Bots play as a team (step E) | `VS_TEAM`, `TEAM`, `teamOn`, `teamSweepStart`, `teamWanderPick`, `teamCutOff`, `teamTick`, `E._sweep`, `E._flank`, the cover rule in `Wits.lure` | ✅ tests/bot_team.test.js; bot sim before and after; not yet played by a person |
@@ -6019,6 +6020,12 @@ which contracts players actually pick.
 #### Tutorial lesson 2: BETWEEN RUNS (29 Dec 2026)
 - The second lesson in the TUTORIALS list, about two minutes: the real Merchant and the real level up with 300 practice gold and a practice stash. Buy one thing, take a contract, sell, keep and bring a weapon, choose an upgrade, ENTER HORNFALL. A gold ring marks the one thing to press; nothing else answers. SKIP on the bar, as in lesson 1.
 - Nothing of it reaches the save: a practice profile stands in for the player's own in memory, and saving is refused while it does. Chapter `TUTORIAL_LESSONS_DESIGN`, "As built: slice T3". Test: `tests/tutorial_merchant.test.js`.
+
+#### The run clock, and SPRINTER counts on its chip (29 Dec 2026)
+- Asked by Alex: the 👻 number at the top "changes up or down and makes the challenge Sprinter difficult to manage". It was a guess at how far ahead of or behind his best clear he was, worked out from how near the exit he stood, so walking away from the exit (for the key, round a Minotaur) made it jump. It was also not what SPRINTER is judged by.
+- **The pill is a plain clock now:** `⏱ 0:47`, the time since the run began, and beside it the best clear of this tier when there is one (`👻 1:12`). Green until the best has passed, red after. Nothing but time moves it.
+- **SPRINTER is judged by seconds spent moving** (`_runMoveTime`, under `SPRINT_SECS` 90; standing still costs nothing), and that count was shown nowhere. Its chip above the map now reads `SPRINTER 34/90S`, amber for the last 15, red when it is lost, and the win screen says YOU MOVED FOR 93S, THE LIMIT IS 90.
+- Test: `tests/run_clock.test.js`.
 
 #### The pickaxe: each dig has its own rest (29 Dec 2026)
 - Two digs, and each comes back 60 seconds after it was used, by itself (it used to be: nothing back until both were spent, then both together). The chip shows the digs in hand and the seconds until the next. Chapter `PICKAXE_DESIGN`. Test: `tests/pickaxe_limit.test.js`.

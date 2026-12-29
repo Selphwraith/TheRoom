@@ -103,6 +103,8 @@ canvas{display:block}
 .rmChip{height:var(--chipH);box-sizing:border-box;line-height:1.2;display:inline-flex;align-items:center;gap:4px;background:rgba(0,0,0,.62);border:1px solid rgba(255,255,255,.18);border-radius:4px;padding:1px 6px;font-size:clamp(9px,2.4vw,11px);letter-spacing:1px;color:var(--fg);white-space:nowrap;}
 .rmChip.ch{border-color:rgba(201,168,76,.65);color:#e8d9a8;}
 .rmChip.bf{border-color:rgba(96,144,208,.65);color:#c8dcf4;}
+.rmChip.ch.warn{border-color:rgba(240,170,60,.9);color:#f4c880;}
+.rmChip.ch.bad{border-color:rgb(var(--c-bad));color:rgb(var(--c-bad));}
 #weaponHUD{
   display:flex;gap:4px;align-items:center;justify-content:center;
   position:fixed;
@@ -7753,7 +7755,7 @@ function contractActive(id){return runContracts.some(c=>c.id===id);}
 // accepting it changes the run (Darkness cuts fog) and pays on any win.
 const CONTRACTS=[
   {id:'pacifist',  icon:'☮️',  name:'PACIFIST',      desc:'Escape without stunning a single Minotaur',   mult:1.6, check:()=>_runWarden.stuns===0},
-  {id:'sprinter',  icon:'⏱️',  name:'SPRINTER',      desc:'Escape with under 90s of movement',           mult:1.4, check:()=>_runMoveTime<90},
+  {id:'sprinter',  icon:'⏱️',  name:'SPRINTER',      desc:'Escape with under 90s of movement',           mult:1.4, check:()=>_runMoveTime<SPRINT_SECS},
   {id:'darkness',  icon:'🌑',  name:'DARKNESS',      desc:'Your sight is cut by 2 tiles the whole run',   mult:1.5, modifier:true, check:()=>true},
   {id:'bombsquad', icon:'🧰',  name:'BOMB DISPOSAL', desc:'Defuse 2 enemy mines before you escape',       flat:60, check:()=>_runWarden.defuses>=2},
   {id:'tombraider',icon:'⚰️',  name:'TOMB RAIDER',   desc:'Enter the treasure vault, then escape alive',  flat:80, check:()=>_runEnteredVault},
@@ -7761,6 +7763,8 @@ const CONTRACTS=[
   // the trap room contract is only offered once a trap room can appear (needs:'traps', docs/HORNFALL_MASTER.md (TRAP_ROOMS_DESIGN) section 28)
   {id:'untouched', icon:'🕊️',  name:'UNTOUCHED',     desc:'Clear a trap room without one mistake', flat:90, needs:'traps', check:()=>_runTrapClean>0},
 ];
+const SPRINT_SECS=90; // SPRINTER: seconds of movement allowed (the chip counts them)
+function clockMS(sec){ sec=Math.max(0,Math.floor(sec)); return Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0'); }
 function contractById(id){return CONTRACTS.find(c=>c.id===id)||null;}
 // Why a contract failed, in a few words, for the win screen (empty when it paid). Only reads what the run already tracked.
 function contractWhy(c){
@@ -7769,6 +7773,7 @@ function contractWhy(c){
       if(_runCarriedNoisemaker) return 'YOU CARRIED A NOISEMAKER';
       return 'STOOD STILL '+(_runMaxStillMs/1000).toFixed(1)+'S, THE LIMIT IS 3';
     }
+    if(c.id==='sprinter') return 'YOU MOVED FOR '+Math.floor(_runMoveTime)+'S, THE LIMIT IS '+SPRINT_SECS;
     if(c.id==='untouched'){
       if(!_runTrapLog.length) return 'NO TRAP ROOM WAS CLEARED';
       const L=_runTrapLog[_runTrapLog.length-1];
@@ -15119,7 +15124,10 @@ function renderBackpack(){
 var _runModsKey='';
 function runModsList(){
   const out=[];
-  (runContracts||[]).forEach(c=>out.push({k:'c:'+c.id,cls:'ch',icon:c.icon,name:c.name}));
+  (runContracts||[]).forEach(c=>{
+    if(c.id==='sprinter'){ const n=Math.floor(_runMoveTime), over=n>=SPRINT_SECS; out.push({k:'c:'+c.id+':'+n,cls:'ch'+(over?' bad':n>=SPRINT_SECS-15?' warn':''),icon:c.icon,name:c.name+' '+Math.min(n,999)+'/'+SPRINT_SECS+'S'}); return; } // the clock the contract is judged by: seconds spent moving, standing still costs nothing
+    out.push({k:'c:'+c.id,cls:'ch',icon:c.icon,name:c.name});
+  });
   if(P&&P.perks) SHOP_ITEMS.forEach(it=>{ if(P.perks[it.id]){ const pk=it.id==='pickaxe'; out.push({k:'p:'+it.id+(pk?':'+pickPips():''),cls:'bf',icon:it.icon,name:it.name+(pk?' '+pickPips():'')}); } });
   return out;
 }
@@ -18213,17 +18221,18 @@ function update(dt){
   const _statItem=document.getElementById('sbStatusItem');
   if(_statItem) _statItem.classList.toggle('danger',_danger); // red-tint the pill when the hunter is close
 
-  // Pace ghost split — negative (green) means ahead of your best clear
+  // The run clock, and beside it the best clear of this tier (the ghost). A plain clock that only counts up (29 Dec 2026).
+  // It used to show a guess of how far ahead or behind the best he was, worked out from how near the exit he stood, so it
+  // jumped up and down whenever he walked away from the exit (for the key, round a Minotaur) and told him nothing he could use.
   const paceEl=document.getElementById('paceDisplay');
   if(paceEl){
-    if(_paceBest&&P.alive&&!dailyMode){
-      const prog=clamp(1-_paceCurDist/_paceInitialDist,0,1);
+    if(phase==='PLAY'&&P.alive){
       const elapsed=(performance.now()-_runStartTs)/1000;
-      const delta=Math.round(elapsed-prog*_paceBest);
-      paceEl.textContent='👻 '+(delta<=0?'−':'+')+Math.abs(delta)+'s';
-      paceEl.style.color=delta<=0?'rgb(var(--c-good))':'rgb(var(--c-bad))';
-    } else { paceEl.textContent='👻 —'; paceEl.style.color='var(--dim)'; } // placeholder keeps the pill present
+      if(_paceBest&&!dailyMode){ paceEl.textContent='⏱ '+clockMS(elapsed)+' 👻 '+clockMS(_paceBest); paceEl.style.color=elapsed<=_paceBest?'rgb(var(--c-good))':'rgb(var(--c-bad))'; } // green until the best time has passed
+      else { paceEl.textContent='⏱ '+clockMS(elapsed); paceEl.style.color='var(--dim)'; }
+    } else { paceEl.textContent='⏱ 0:00'; paceEl.style.color='var(--dim)'; } // placeholder keeps the pill present
   }
+  if(runContracts&&runContracts.length&&contractActive('sprinter')) try{ renderRunMods(); }catch(e){} // its chip counts the seconds he has moved
 }
 
 // ═══════════════════════════════════════
