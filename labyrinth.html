@@ -1425,6 +1425,11 @@ function stashType(s){return typeof s==='string'?s:(s&&s.t);}
 function stashShots(s){return (s&&typeof s==='object'&&typeof s.sl==='number')?s.sl:null;}
 function stashKept(s){return !!(s&&typeof s==='object'&&s.k);}
 // What goes into the stash for a weapon carried out: its shots, and whether he had it KEPT
+// The stash holds STASH_MAX. When more is carried out than fits, the KEPT go in first and then the most valuable
+// (29 Dec 2026: it used to be the order they were picked up, so a stun bow found late was the one left behind, unsaid).
+const STASH_MAX=10;
+function stashBankOrder(ws){ return ws.map((w,i)=>({w,i})).sort((a,b)=>((b.w._kept?1:0)-(a.w._kept?1:0))||((SELL_VALUES[b.w.type]||0)-(SELL_VALUES[a.w.type]||0))||(a.i-b.i)).map(x=>x.w); }
+function stashFullHTML(n){ return n>0?`<br><span style="color:#e0a060;font-size:9px;letter-spacing:2px">STASH FULL (${STASH_MAX}): ${n} LEFT BEHIND. SELL SOME AT THE MERCHANT</span>`:''; }
 function stashEntry(w){
   const sl=(typeof w._shotsLeft==='number'&&isFinite(w._shotsLeft))?w._shotsLeft:null;
   if(sl===null&&!w._kept) return w.type;
@@ -16990,12 +16995,12 @@ function showOverlay(type,reason=''){
     // Bank carried items into the persistent stash (a club is banked like any weapon)
     const _sp=getActiveProfile();
     _sp.stash=_sp.stash||[];
-    var stashedN=0;
-    for(const w of [...P.weapons].sort((a,b)=>(b._kept?1:0)-(a._kept?1:0))){ // a KEPT one is never the one a full stash leaves behind
-      if(_sp.stash.length<10){
+    var stashedN=0, stashLeft=0;
+    for(const w of stashBankOrder(P.weapons)){ // a KEPT one is never the one a full stash leaves behind, then the most valuable
+      if(_sp.stash.length<STASH_MAX){
         _sp.stash.push(stashEntry(w));
         stashedN++;
-      }
+      } else stashLeft++;
     }
     syncProfileFromGame();
     saveProfiles();
@@ -17048,6 +17053,7 @@ function showOverlay(type,reason=''){
       +(_mile?`<br><br><span style="color:var(--gold);font-size:12px;letter-spacing:3px">🏅 ESCAPE ${_mile.at}: ${_mile.title}</span><br><span style="color:#e8d9a8;font-size:9px;letter-spacing:2px">TITLE EARNED · +${_mile.gold}💰</span>`+(_mile.at===PRESSURE_FROM?`<br><span style="color:#c9a0a0;font-size:9px;letter-spacing:2px">THE DEEP BEGINS: A NEW PRESSURE EVERY 5 ESCAPES</span>`:''):'')
       +(_escFee>0?`<br><br><span style="color:var(--gold);font-size:10px;letter-spacing:3px">🚪 ESCAPE +${_escFee}💰</span>`:'')
       +(stashedN?`<br><span style="color:#9fd0ff;font-size:9px;letter-spacing:2px">🎒 ${stashedN} ITEM${stashedN>1?'S':''} STASHED</span>`:'')
+      +stashFullHTML(stashLeft)
       +(offerLevelUp?`<br><span style="color:var(--gold);font-size:9px;letter-spacing:2px">✨ LEVEL UP AVAILABLE</span>`:'')
       +(_contractReport.length?('<br><br>'+_contractReport.map(r=>
           `<span style="font-size:9px;letter-spacing:2px;color:${r.ok?'rgb(var(--c-good))':'rgb(var(--c-bad))'}">${r.ok?'✅':'❌'} ${r.icon} ${r.name}${r.ok&&r.pay?(' +'+r.pay+'💰'):''}</span>`+(r.why?`<br><span style="font-size:8px;letter-spacing:1px;color:#b08070">${r.why}</span>`:'')
@@ -17083,7 +17089,7 @@ function showOverlay(type,reason=''){
       `<span style="color:var(--gold)">${score} total</span>`+
       (highScore>0?`<br><span style="font-size:9px;color:rgba(201,168,76,.6);letter-spacing:2px">BEST: ${highScore} PTS</span>`:'')
       +`<br><span style="font-size:9px;color:#9fd0ff;letter-spacing:2px">⏱ ${survived}s · 🗺 ${tilesLeft} TILES FROM THE EXIT · ⭐ ${_runWarden.stuns} STUN${_runWarden.stuns===1?'':'S'}</span>`
-      +(_rt?`<br><span style="font-size:9px;color:var(--dim);letter-spacing:2px">YOU KEEP YOUR PERKS, STASH AND CHALLENGES`+(_rt.banked?`<br>🎒 ${_rt.banked} FOUND ITEM${_rt.banked>1?'S':''} STASHED`:'')+`<br>A NEW MAZE HOLDS ONLY WHAT YOU LEFT BEHIND</span>`
+      +(_rt?`<br><span style="font-size:9px;color:var(--dim);letter-spacing:2px">YOU KEEP YOUR PERKS, STASH AND CHALLENGES`+(_rt.banked?`<br>🎒 ${_rt.banked} FOUND ITEM${_rt.banked>1?'S':''} STASHED`:'')+(_rt.full?`<br>STASH FULL (${STASH_MAX}): ${_rt.full} LEFT BEHIND`:'')+`<br>A NEW MAZE HOLDS ONLY WHAT YOU LEFT BEHIND</span>`
             :`<br><span style="font-size:9px;color:var(--dim);letter-spacing:2px">SAME RUN: NO PROGRESS LOST</span>`)+
       `</p>`+
       `<button id="btnStart">TRY AGAIN${_rt?(_fee>0?` (-${_fee} 💰)`:' (FREE)'):''}</button>`+
@@ -19506,9 +19512,10 @@ function retryOnDeath(){
   p.stash=p.stash||[];
   pendingLoadout=[];
   for(const e of kit.picks){ p.stash.push(e); if(pendingLoadout.length<stashBring()) pendingLoadout.push(p.stash.length-1); }
-  let banked=0;
-  for(const w of P.weapons){
-    if(w._kit||p.stash.length>=10) continue;
+  let banked=0, left0=0;
+  for(const w of stashBankOrder(P.weapons)){
+    if(w._kit) continue;
+    if(p.stash.length>=STASH_MAX){ left0++; continue; }
     p.stash.push(stashEntry(w)); banked++;
   }
   pendingPerks=Object.assign({},kit.perks);
@@ -19525,7 +19532,7 @@ function retryOnDeath(){
   p.atMerchant=true;
   shopPendingStore();
   _runKit=null;
-  return {kept:Object.keys(pendingPerks).length+kit.picks.length+pendingContracts.length,banked:banked};
+  return {kept:Object.keys(pendingPerks).length+kit.picks.length+pendingContracts.length,banked:banked,full:left0};
 }
 // The retry's new maze: its own loot is taken away and the old map's leftovers are laid in its places.
 function retryDeal(left,reach,spawn){

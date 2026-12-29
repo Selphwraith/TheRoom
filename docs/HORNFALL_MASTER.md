@@ -522,6 +522,7 @@ enemies) · Aegis rare (30%/run): +1 HP + haste ✅.
 | Joined phone at a low frame rate (online, 21 Dec 2026) | `_rawDt`, `netClientFrame` (`odt`), `C.hr`, `C.hrN` | `tests/net.test.js`, `tests/netloop.js` `L.slow` | own figure walks in real time at the host's world speed; the host's own frame clamp is unchanged |
 | Versus rewards: finish, awards, record (22 Dec 2026) | `vsFinal`, `vsFinalHTML`, `vsTurning`, `vsAwards`, `vsFinalMake`, `vsRecAdd`, `vsBook`, `vsLeftEarly`, `vsRecordScreen`, `VS.series`, `VS.crown` | `tests/versus_rewards.test.js` + a look in Chromium | not yet played on a phone or between two real devices |
 | Looks: cloaks and horn colours (23 Dec 2026) | `Looks` (`frame`, `player`, `mino`, `decode`), `LOOK_LIST`, `lookOpen`, `lookMine`, `lookSet`, `lookOf`, `lookClean`, `looksHTML`, `scripts/make_horn_masks.py`, `sprites/px/horns/` | `tests/looks.test.js` + contact sheets in Chromium | not yet seen on a phone; no armour colours, no Bruiser or Blind One |
+| A full stash keeps the most valuable and says what was left (29 Dec 2026) | `STASH_MAX`, `stashBankOrder`, `stashFullHTML`, `retryOnDeath` | ✅ tests/stash_full.test.js |
 | Hunter Mode balance (22 Dec 2026) | `preySkill`, `PREY_START_SKILL`, `PREY_DEPTH_SKILL`, `HUNTER_START_MULT`, `HUNTER_DEPTH_MULT`, `HUNTER_FLOOR_MULT`, `HUNTER_FLOOR_MS` | `tests/hunter_balance.test.js` | the first hunt is the easiest; versus bots keep `VS_BOT_SKILL` |
 | Leaver, ready clock, ENTER to join, PC sound (online, 21 Dec 2026) | `seatLeave`, `vsGoArm`, `vsGoSecs`, `vsNextLabel`, `VS_READY_MS`, event kind `a`, `soundFileNotice`, `scripts/serve.js`, `scripts/play-on-pc.bat` | ✅ tests/lobby.test.js, tests/pc_play.test.js. Checked in Chromium that sounds load from `http://localhost` and not from `file://` |
 | Removed player asking back (online, 21 Dec 2026) | `netKick`, `netAsks`, `netAskAnswer`, `NET_ASK_MS`, `Net.kickedNames`, `Net.asks` | `tests/lobby.test.js` | host must say yes; 45 s no answer is no; a new name is seated at once |
@@ -710,7 +711,7 @@ The game is not out, so only test saves are touched. On the first start after th
 
 #### The KEPT box
 - Each stash item gets a small **KEEP** button beside SELL. A kept item moves to a KEPT row above the others and has no SELL button, so it cannot be sold by a slip of the thumb. **UNKEEP** puts it back.
-- A kept item is still tapped to bring it into a run, and still counts toward the 10 the stash holds.
+- A kept item is still tapped to bring it into a run, and still counts toward the 10 the stash holds (`STASH_MAX`). When more is carried out than fits, the kept go in first, then the most valuable, and the screen says how many were left behind.
 - Saved on the item (`k:1`), so it stays kept after a restart and in a backup.
 
 #### Slices
@@ -5927,6 +5928,10 @@ box, in the pause box and in Settings. Isolated from progression; being caught o
 
 #### Tutorial: the pickup room no longer breaks the picture (28 Dec 2026)
 - After the target was hit, the walls and shadows came apart and nothing in the next room could be seen: its power-up was of a kind that does not exist, and drawing it stopped every frame. It is HASTE now, and the lesson's tests draw the frames they play. Test: `tests/tutorial.test.js`.
+
+#### A full stash says so, and keeps the best (29 Dec 2026)
+- Reported by Alex: stun bows carried out of a run were not at the Merchant. The stash holds 10 (`STASH_MAX`), and what did not fit was left behind in the order it was picked up, with nothing said.
+- Now the KEPT go in first, then the most valuable by what the Merchant pays (`stashBankOrder`), on an escape and on a death with a retry. The screen says STASH FULL (10): N LEFT BEHIND. Test: `tests/stash_full.test.js`.
 
 #### The exit key shines (28 Dec 2026)
 - The key glows and beats in the gold of the sealed door, so it stands out wherever it lies. Test: `tests/tutorial.test.js`.
