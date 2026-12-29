@@ -52,60 +52,96 @@ test('intro: the cycle button goes ALWAYS, FIRST TIME ONLY, OFF and is kept', ()
   assert(/"intro":"always"/.test(g.eval('JSON.stringify(SETTINGS)')));
 });
 
-test('intro: the file is asked for only when it plays, at the master volume, and it ends by itself', () => {
+test('intro: the studio sting plays first, then the opening video; each file is asked for only when its turn comes', () => {
   const g = rig(3);
+  assertEq(g.eval('JSON.stringify(INTRO_CLIPS)'), '["video/wraithbound_sting.mp4","video/hornfall_intro.mp4"]');
   g.eval('SETTINGS.intro="always"; SETTINGS.introSeen=false; SETTINGS.master=0.4; playIntro(()=>{window.__done++;});');
-  assertEq(g.eval('window.__v.src'), 'video/hornfall_intro.mp4');
-  assert(g.eval('window.__log[0]').startsWith('play:video/hornfall_intro.mp4'), 'src was set before play');
+  assertEq(g.eval('window.__v.src'), 'video/wraithbound_sting.mp4', 'the sting first');
+  assertEq(g.eval('window.__log.find(x=>x.startsWith("play:"))'), 'play:video/wraithbound_sting.mp4', 'src was set before play');
+  assertEq(g.eval('window.__log.filter(x=>x.startsWith("play:")).length'), 1, 'the film is not asked for yet');
   assertEq(g.eval('window.__v.volume'), 0.4);
   assertEq(g.eval('window.__v.muted'), false);
   assertEq(g.eval('_introRunning'), true);
+  assertEq(g.eval('window.__v.style.visibility'), 'hidden', 'not shown until it is really playing');
+  g.eval('window.__v.onplaying();'); assertEq(g.eval('window.__v.style.visibility'), 'visible');
+  g.eval('window.__v.onended();'); g.tick(100);
+  assertEq(g.eval('window.__v.src'), 'video/hornfall_intro.mp4', 'then the opening video, in the same box');
+  assertEq(g.eval('window.__v.style.visibility'), 'hidden', 'hidden again until the film is playing');
+  assertEq(g.eval('window.__done'), 0); assertEq(g.eval('_introRunning'), true);
+  assertEq(g.eval('window.__ov.style.display'), 'flex', 'the box stays up between the two');
   g.eval('window.__v.onended();');
   g.tick(600);
   assertEq(g.eval('window.__done'), 1, 'continues to the profile screen');
   assertEq(g.eval('_introRunning'), false);
   assertEq(g.eval('SETTINGS.introSeen'), true);
   assert(g.eval('window.__log').includes('rm:src'), 'the file is let go');
+  assertEq(g.eval('window.__log.filter(x=>x.startsWith("play:")).join()'), 'play:video/wraithbound_sting.mp4,play:video/hornfall_intro.mp4');
 });
 
-test('intro: a tap in the first 600 ms is ignored, then a tap or a key skips; modifiers and F11 do not', () => {
+test('intro: a tap in the first 600 ms is ignored; one tap or key skips one clip; modifiers and F11 do not', () => {
   const g = rig(4);
   g.eval('playIntro(()=>{window.__done++;});');
   g.eval('window.__ov.onclick();'); g.tick(700);
-  assertEq(g.eval('window.__done'), 0, 'the tap that began it does not skip it');
+  assertEq(g.eval('window.__v.src'), 'video/wraithbound_sting.mp4', 'the tap that began it does not skip it');
   g.tick(100);
   key(g, 'Shift'); key(g, 'F11'); key(g, 'Enter', { altKey: true }); g.tick(700);
-  assertEq(g.eval('window.__done'), 0, 'modifiers, F keys and Alt+Enter are left to the window');
-  key(g, ' '); g.tick(700);
-  assertEq(g.eval('window.__done'), 1, 'space skips');
+  assertEq(g.eval('window.__v.src'), 'video/wraithbound_sting.mp4', 'modifiers, F keys and Alt+Enter are left to the window');
+  key(g, ' '); g.tick(50);
+  assertEq(g.eval('window.__v.src'), 'video/hornfall_intro.mp4', 'space skips the sting and the film begins');
+  assertEq(g.eval('window.__done'), 0);
+  key(g, ' '); g.eval('window.__ov.onclick();'); g.tick(400);
+  assertEq(g.eval('window.__v.src'), 'video/hornfall_intro.mp4', 'a second press straight after does not take the film with it');
+  assertEq(g.eval('window.__done'), 0);
+  g.tick(300); key(g, ' '); g.tick(700);
+  assertEq(g.eval('window.__done'), 1, 'and a press after that skips the film');
   const g2 = rig(5);
   g2.eval('playIntro(()=>{window.__done++;});'); g2.tick(700);
+  g2.eval('window.__ov.onclick();'); g2.tick(700); assertEq(g2.eval('window.__done'), 0, 'one tap: the film');
   g2.eval('window.__ov.onclick();'); g2.tick(700);
-  assertEq(g2.eval('window.__done'), 1, 'a tap skips');
+  assertEq(g2.eval('window.__done'), 1, 'two taps: through');
   const g3 = rig(6);
   g3.eval('playIntro(()=>{window.__done++;});'); g3.tick(700);
-  key(g3, 'Escape'); g3.tick(700);
-  assertEq(g3.eval('window.__done'), 1, 'Esc skips');
+  key(g3, 'Escape'); g3.tick(700); key(g3, 'Escape'); g3.tick(700);
+  assertEq(g3.eval('window.__done'), 1, 'Esc twice');
   g3.eval('window.__v.onended();'); g3.tick(700);
   assertEq(g3.eval('window.__done'), 1, 'finishing twice calls done once');
 });
 
-test('intro: a video that cannot play, errors, or never starts lets him through', () => {
+test('intro: a clip that errors or never starts is passed over, and nothing traps him', () => {
+  // the sting is missing: straight to the film
+  const g = rig(8);
+  g.eval('playIntro(()=>{window.__done++;}); window.__v.onerror();'); g.tick(100);
+  assertEq(g.eval('window.__v.src'), 'video/hornfall_intro.mp4', 'no sting: the film'); assertEq(g.eval('window.__done'), 0);
+  g.eval('window.__v.onerror();'); g.tick(700);
+  assertEq(g.eval('window.__done'), 1, 'no film either: through');
+  // the sting never starts: six seconds, then the film; the film never starts: fifteen, then through
+  const g3 = rig(9);
+  g3.eval('playIntro(()=>{window.__done++;});'); g3.tick(5900);
+  assertEq(g3.eval('window.__v.src'), 'video/wraithbound_sting.mp4', 'still waiting at 5.9 s');
+  g3.tick(200); assertEq(g3.eval('window.__v.src'), 'video/hornfall_intro.mp4', 'given up on the sting at 6 s');
+  g3.tick(14800); assertEq(g3.eval('window.__done'), 0); g3.tick(300); g3.tick(700);
+  assertEq(g3.eval('window.__done'), 1, 'and on the film 15 s after that');
+  // a clip that is playing is not cut off
+  const g4 = rig(10);
+  g4.eval('playIntro(()=>{window.__done++;}); window.__v.currentTime=3;'); g4.tick(16000);
+  assertEq(g4.eval('window.__v.src'), 'video/wraithbound_sting.mp4', 'the watchdog leaves a clip that is playing alone');
+  assertEq(g4.eval('window.__done'), 0);
+});
+
+test('intro: when the page may not play video at all, both are refused and he is let through', () => {
   const g = rig(7, 'Promise.reject(new Error("blocked"))');
   g.eval('playIntro(()=>{window.__done++;});');
-  g.tick(100);
-  return Promise.resolve().then(() => { g.tick(700); assertEq(g.eval('window.__done'), 1, 'play refused'); })
-    .then(() => {
-      const g2 = rig(8);
-      g2.eval('playIntro(()=>{window.__done++;}); window.__v.onerror();'); g2.tick(700);
-      assertEq(g2.eval('window.__done'), 1, 'error event');
-      const g3 = rig(9);
-      g3.eval('playIntro(()=>{window.__done++;});'); g3.tick(15100); g3.tick(700);
-      assertEq(g3.eval('window.__done'), 1, 'never started within 15 s');
-      const g4 = rig(10);
-      g4.eval('playIntro(()=>{window.__done++;}); window.__v.currentTime=3;'); g4.tick(16000);
-      assertEq(g4.eval('window.__done'), 0, 'a video that is playing is not cut off by the watchdog');
-    });
+  return new Promise(r => setTimeout(r, 20)).then(() => { g.tick(700); assertEq(g.eval('window.__done'), 1, 'play refused twice: through'); assertEq(g.eval('window.__log.filter(x=>x.startsWith("play:")).length'), 2); });
+});
+
+test('intro: the sting is there, small, and not fetched by the page', () => {
+  const f = path.join(ROOT, 'video', 'wraithbound_sting.mp4');
+  assert(fs.existsSync(f), 'video/wraithbound_sting.mp4');
+  const size = fs.statSync(f).size; assert(size > 200 * 1024 && size < 1.5 * 1024 * 1024, 'between 200 KB and 1.5 MB: ' + size);
+  const head = fs.readFileSync(f).subarray(0, 4096).toString('latin1'); assert(head.indexOf('moov') > 0 && (head.indexOf('mdat') < 0 || head.indexOf('moov') < head.indexOf('mdat')), 'header first, so it starts at once');
+  assert(/STING_SRC='video\/wraithbound_sting\.mp4'/.test(HTML));
+  assert(!/<video[^>]*src=/.test(HTML), 'no video tag names a file: nothing is fetched until it plays');
+  assert(!/wraithbound_sting\.mp4/.test(HTML.replace(/STING_SRC='video\/wraithbound_sting\.mp4'/, '')), 'the file is named in one place only');
 });
 
 test('intro: the video file is there, small enough to ship, and not fetched by the page', () => {
