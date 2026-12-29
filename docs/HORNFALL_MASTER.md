@@ -526,6 +526,7 @@ enemies) · Aegis rare (30%/run): +1 HP + haste ✅.
 | Joined phone at a low frame rate (online, 21 Dec 2026) | `_rawDt`, `netClientFrame` (`odt`), `C.hr`, `C.hrN` | `tests/net.test.js`, `tests/netloop.js` `L.slow` | own figure walks in real time at the host's world speed; the host's own frame clamp is unchanged |
 | Versus rewards: finish, awards, record (22 Dec 2026) | `vsFinal`, `vsFinalHTML`, `vsTurning`, `vsAwards`, `vsFinalMake`, `vsRecAdd`, `vsBook`, `vsLeftEarly`, `vsRecordScreen`, `VS.series`, `VS.crown` | `tests/versus_rewards.test.js` + a look in Chromium | not yet played on a phone or between two real devices |
 | Looks: cloaks and horn colours (23 Dec 2026) | `Looks` (`frame`, `player`, `mino`, `decode`), `LOOK_LIST`, `lookOpen`, `lookMine`, `lookSet`, `lookOf`, `lookClean`, `looksHTML`, `scripts/make_horn_masks.py`, `sprites/px/horns/` | `tests/looks.test.js` + contact sheets in Chromium | not yet seen on a phone; no armour colours, no Bruiser or Blind One |
+| Endurance also refills the bar faster (29 Dec 2026) | `RUN.UP_REFILL`, `stamRefillMs`, `stamEndurance`, `stamTick` | ✅ tests/run_charge.test.js |
 | The stash line in the pack and SORT at the Merchant (29 Dec 2026) | `stashLine`, `stashMove`, `stashOrderReset`, `stashPickupNote`, `stashOn`, `renderStashLine`, `stashSort` | ✅ tests/stash_order.test.js; seen in a browser at four sizes |
 | A full stash keeps the most valuable and says what was left (29 Dec 2026) | `STASH_MAX`, `stashBankOrder`, `stashFullHTML`, `retryOnDeath` | ✅ tests/stash_full.test.js |
 | Hunter Mode balance (22 Dec 2026) | `preySkill`, `PREY_START_SKILL`, `PREY_DEPTH_SKILL`, `HUNTER_START_MULT`, `HUNTER_DEPTH_MULT`, `HUNTER_FLOOR_MULT`, `HUNTER_FLOOR_MS` | `tests/hunter_balance.test.js` | the first hunt is the easiest; versus bots keep `VS_BOT_SKILL` |
@@ -6037,6 +6038,10 @@ which contracts players actually pick.
 #### Tutorial lesson 2: BETWEEN RUNS (29 Dec 2026)
 - The second lesson in the TUTORIALS list, about two minutes: the real Merchant and the real level up with 300 practice gold and a practice stash. Buy one thing, take a contract, sell, keep and bring a weapon, choose an upgrade, ENTER HORNFALL. A gold ring marks the one thing to press; nothing else answers. SKIP on the bar, as in lesson 1.
 - Nothing of it reaches the save: a practice profile stands in for the player's own in memory, and saving is refused while it does. Chapter `TUTORIAL_LESSONS_DESIGN`, "As built: slice T3". Test: `tests/tutorial_merchant.test.js`.
+
+#### Endurance brings the breath back faster too (29 Dec 2026)
+- Asked for by Alex, to make the upgrade worth taking: each stack of ENDURANCE now also fills the bar 6 percent faster (`RUN.UP_REFILL`, `stamRefillMs`), as well as adding three quarters of a second of running. An empty bar is back in 5 s with none and about 3.7 s with all six. The one second wait before it starts is unchanged, and so are the modes where upgrades do not count (the Daily, versus, Hunter).
+- The level up card and How To Play say so. Test: `tests/run_charge.test.js`.
 
 #### The run clock, and SPRINTER counts on its chip (29 Dec 2026)
 - Asked by Alex: the 👻 number at the top "changes up or down and makes the challenge Sprinter difficult to manage". It was a guess at how far ahead of or behind his best clear he was, worked out from how near the exit he stood, so walking away from the exit (for the key, round a Minotaur) made it jump. It was also not what SPRINTER is judged by.
