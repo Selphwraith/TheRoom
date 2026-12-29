@@ -1,5 +1,5 @@
 'use strict';
-// pickaxe_limit.test.js: a dig needs a full stamina bar and empties it; two digs, then the pickaxe rests 60 s. Chapter PICKAXE_DESIGN.
+// pickaxe_limit.test.js: a dig needs a full stamina bar and empties it; two digs, and each is back 60 s after it was spent (29 Dec 2026). Chapter PICKAXE_DESIGN.
 const { createGame, makeStorage } = require('./env');
 const { test, assert, assertEq } = require('./t');
 
@@ -40,19 +40,39 @@ test('pickaxe: the bar does not refill during the dig, and is back in about 6 s 
   assert(g.eval('P.stam') >= g.eval('stamMax(P)') - 1, 'full again');
 });
 
-test('pickaxe: two digs, then it rests 60 s, then both come back', () => {
+test('pickaxe: each dig has its own 60 s: one now and one 30 s later are back at 60 s and at 90 s', () => {
+  // (until 29 Dec 2026 nothing came back before both were spent, and then both together)
   const g = rig(803);
-  full(g); assert(dig(g), 'first dig'); assertEq(g.eval('P.pk.uses'), 1); assertEq(g.eval('P.pk.cool'), 0);
+  const wait = ms => { for (let t = 0; t < ms; t += 50) g.tick(50); };
+  const left = () => g.eval('pickState().left');
+  full(g); assert(dig(g), 'first dig'); assertEq(left(), 1);
+  const a0 = g.eval('P.pk.cds[0]'); assert(a0 > 56000 && a0 <= 60000, 'its own rest started when the wall gave (' + a0 + ')');
+  g.eval('P.pk.cds[0]=60000'); assertEq(g.eval('P.pk.cool'), 0, 'one dig is still in hand, so nothing is refused');
+  wait(30000); assertEq(left(), 1);
+  // the second dig, laid down exactly 30 s after the first (the test below digs it for real)
+  g.eval('pickBox(P).cds.push(DIG_REST_MS); pickSync(P.pk);');
+  assertEq(left(), 0); assertEq(g.eval('JSON.stringify(P.pk.cds.map(x=>Math.round(x/1000)))'), '[30,60]');
+  assertEq(g.eval('P.pk.uses'), 2); assertEq(Math.round(g.eval('P.pk.cool') / 1000), 30, 'the wait is for the first one');
+  g.eval('grid[10][11]=FLOOR; grid[10][12]=FLOOR; P.r=10;P.c=12;P.rx=tx(12);P.ry=ty(12); grid[10][13]=WALL;'); full(g);
+  assertEq(dig(g, 100), false, 'a third dig is refused'); assertEq(g.eval('document.getElementById("toast").textContent'), 'PICKAXE RESTING 30S');
+  wait(29000); full(g); assertEq(dig(g, 100), false, 'still none at 59 s'); g.eval('cancelDig(); KEYS["e"]=false;');
+  wait(1200); assertEq(left(), 1, 'the first is back at 60 s, alone');
+  assertEq(g.eval('document.getElementById("toast").textContent'), '⛏️ PICKAXE READY');
+  assertEq(g.eval('P.pk.cds.length'), 1); assert(Math.abs(g.eval('P.pk.cds[0]') - 29800) < 400, 'the second still has its 30 s: ' + g.eval('P.pk.cds[0]'));
+  wait(29000); assertEq(left(), 1); wait(1200); assertEq(left(), 2, 'and the second at 90 s');
+  assertEq(g.eval('document.getElementById("toast").textContent'), '⛏️ A DIG IS BACK');
+  assertEq(g.eval('P.pk.uses+":"+P.pk.cool'), '0:0');
+  full(g); assert(dig(g, 100), 'digs again');
+});
+
+test('pickaxe: two real digs one after the other: the second rest runs behind the first by the time between them', () => {
+  const g = rig(813);
+  full(g); assert(dig(g), 'first dig');
   g.eval('grid[10][11]=FLOOR; grid[10][12]=WALL; P.r=10;P.c=11;P.rx=tx(11);P.ry=ty(11);'); full(g);
   assert(dig(g), 'second dig'); assertEq(g.eval('grid[10][12]'), g.eval('FLOOR'));
-  const c0 = g.eval('P.pk.cool'); assert(c0 > 59000 && c0 <= 60000, 'the rest starts with the second dig (' + c0 + ')'); g.eval('P.pk.cool=60000');
-  g.eval('P.r=10;P.c=12;P.rx=tx(12);P.ry=ty(12); grid[10][13]=WALL;'); full(g);
-  assertEq(dig(g, 100), false, 'a third dig is refused'); assert(/^PICKAXE RESTING \d+S$/.test(g.eval('document.getElementById("toast").textContent')));
-  for (let t = 0; t < 59000; t += 50) g.tick(50);
-  full(g); assertEq(dig(g, 100), false, 'still resting at 59 s'); g.eval('cancelDig(); KEYS["e"]=false;');
-  for (let t = 0; t < 1200; t += 50) g.tick(50);
-  assertEq(g.eval('P.pk.cool'), 0); assertEq(g.eval('P.pk.uses'), 0, 'both charges are back');
-  full(g); assert(dig(g, 100), 'digs again');
+  const [a, b] = g.eval('[P.pk.cds[0],P.pk.cds[1]]');
+  assert(b > 56000 && b <= 60000, 'the second has all but its own swing left: ' + b); assert(b - a > 2000 && b - a < 3500, 'the first is about one dig ahead: ' + (b - a));
+  assert(/NO DIGS LEFT/.test(g.eval('document.getElementById("toast").textContent')));
 });
 
 test('pickaxe: letting go early costs the stamina spent but not a charge', () => {
@@ -63,17 +83,22 @@ test('pickaxe: letting go early costs the stamina spent but not a charge', () =>
 
 test('pickaxe: the chip shows the charges and the rest', () => {
   const g = rig(805);
-  assertEq(g.eval('pickPips()'), '●●'); g.eval('P.pk.uses=1'); assertEq(g.eval('pickPips()'), '●○');
-  g.eval('P.pk.uses=2; P.pk.cool=42500;'); assertEq(g.eval('pickPips()'), '○○ 43S');
+  assertEq(g.eval('pickPips()'), '●●'); g.eval('P.pk.cds=[42500]'); assertEq(g.eval('pickPips()'), '●○ 43S', 'one spent: the seconds until it is back');
+  g.eval('P.pk.cds=[42500,58000];'); assertEq(g.eval('pickPips()'), '○○ 43S', 'both spent: the seconds until the next');
   assert(/PICKAXE ○○ 43S/.test(g.eval('runModsList().map(m=>m.name).join()')), 'the run chip carries it');
 });
 
 test('pickaxe: a saved run keeps the charges and the rest, and a new run starts fresh', () => {
   const storage = makeStorage(); const g1 = rig(806, storage);
-  g1.eval('P.pk.uses=2; P.pk.cool=33000; saveRunState(true)');
+  g1.eval('P.pk.cds=[33000,51000]; saveRunState(true)');
   const g2 = createGame({ seed: 999, storage }); g2.eval('restoreRun()');
-  assertEq(g2.eval('P.pk.uses'), 2); assertEq(g2.eval('P.pk.cool'), 33000);
-  assertEq(g2.eval('initGame(); P.pk.uses+":"+P.pk.cool'), '0:0', 'a new maze: a fresh pickaxe');
+  assertEq(g2.eval('JSON.stringify(P.pk.cds)'), '[33000,51000]', 'each rest as it stood'); assertEq(g2.eval('P.pk.uses'), 2); assertEq(g2.eval('P.pk.cool'), 33000);
+  assertEq(g2.eval('initGame(); P.pk.uses+":"+P.pk.cool+":"+P.pk.cds.length'), '0:0:0', 'a new maze: a fresh pickaxe');
+  // a save from before each dig had its own rest
+  assertEq(g2.eval('JSON.stringify(pickLoaded({uses:2,cool:33000}).cds)'), '[33000,33000]', 'a rest under way goes on');
+  assertEq(g2.eval('JSON.stringify(pickLoaded({uses:1,cool:0}).cds)'), '[60000]', 'a dig spent with no rest starts its own');
+  assertEq(g2.eval('JSON.stringify(pickLoaded({cds:[5,"x",-3,9e9,7,8]}).cds)'), '[5,60000]', 'a damaged list is cleaned: at most two, none over 60 s');
+  assertEq(g2.eval('JSON.stringify(pickLoaded(null))'), '{"uses":0,"cool":0,"cds":[]}');
 });
 
 test('pickaxe: rubble cleared by hand needs no pickaxe, no bar and no charge', () => {
