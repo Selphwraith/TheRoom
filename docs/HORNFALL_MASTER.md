@@ -517,6 +517,7 @@ enemies) · Aegis rare (30%/run): +1 HP + haste ✅.
 | Snapshots and the net (online groundwork, R3) | `Net`, `netHost`, `netJoin`, `netLeave`, `netIn`, `netTick`, `netSnapshot`, `netClientApply`, `netClientFrame`, `netClientCmd`, `netDrop`, `NET_PROTO`, `VS.deal`, `VS.grid0`, `mem.shopGold` | ✅ tests/net.test.js over tests/netloop.js (R3 and R3b: `netEvent`, `netRoomPack`, `netAct`, `netSay`, `Cmd.seat`, `NET_SNAP_TILES`, `NET_LEAD_TILES`); three linked browser pages looked at |
 | The relay and room codes (online groundwork, R4) | `relay/room.js`, `relay/worker.js`, `relay/local.js`, `ONLINE`, `NET_RELAY`, `Sock`, `onlineHost`, `onlineJoin`, `onlineCode`, `sockTick`, `sockShut`, `onlineOver`, `netNameClean`, `shuf` | ✅ tests/relay.test.js over tests/relayhub.js; `node scripts/relay-check.js` passed over the PC relay and the Worker under `wrangler dev`. Not yet on the real internet |
 | The lobby, ready check, pings, watching (online, R5) | `onlineMenu`, `onlineGoHost`, `onlineGoJoin`, `vsBoardOn`, `vsBoardHTML`, `vsBoardRefresh`, `seatMove`, `vsSetSides`, `vsSidesAuto`, `netKick`, `vsRematch`, `vsNextLabel`, `vsPing`, `VS_PINGS`, `vsDrawSays`, `vsPingUi`, `vsEyeOf`, records `seat`, `ping`, `watch` | ✅ tests/lobby.test.js; a PC page and a phone sized page walked through host, join, seats, ready, pings, play again and being removed. Not yet on the real internet |
+| Tutorial lesson 2 on the real Merchant with a practice profile (29 Dec 2026) | `startMerchantLesson`, `_tut2Restore`, `tut2Allows`, `tut2Dress`, `tut2Check`, `tut2Next`, `tut2Enter` | ✅ tests/tutorial_merchant.test.js; played with real taps in a browser at four sizes; not on a phone, not with a controller |
 | Thumb stick on a joined device (online, 22 Dec 2026) | `netClientFrame`, `netClientTick`, `NET_STICK_MS`, `NET_BURST` | `tests/net.test.js` | under 40 messages a second with a thumb that never holds still; the relay's limit is 60 |
 | Joined phone at a low frame rate (online, 21 Dec 2026) | `_rawDt`, `netClientFrame` (`odt`), `C.hr`, `C.hrN` | `tests/net.test.js`, `tests/netloop.js` `L.slow` | own figure walks in real time at the host's world speed; the host's own frame clamp is unchanged |
 | Versus rewards: finish, awards, record (22 Dec 2026) | `vsFinal`, `vsFinalHTML`, `vsTurning`, `vsAwards`, `vsFinalMake`, `vsRecAdd`, `vsBook`, `vsLeftEarly`, `vsRecordScreen`, `VS.series`, `VS.crown` | `tests/versus_rewards.test.js` + a look in Chromium | not yet played on a phone or between two real devices |
@@ -998,7 +999,7 @@ has MORE TUTORIALS.
 
 #### Not built
 
-- Lessons 2 and 3 and the achievement (slices T3 and T4).
+- Lesson 3, the achievement and the offers of lessons 2 and 3 (slice T4). Lesson 2 is built: chapter `TUTORIAL_LESSONS_DESIGN`, "As built: slice T3".
 - The SKIP box and the list have not been tried with a controller.
 - Sound captions for players who cannot hear the game.
 
@@ -1009,7 +1010,7 @@ The tutorial uses the line of sight like a normal run. The room 2 toast now read
 
 *Three lessons, and tips in real runs*
 
-Design of 28 Dec 2026, agreed with Alex. **Slices T1 and T2 are built** (28 Dec 2026): the list, the switch and lesson 1 (branch `tutorial-t1`, described in chapter `TUTORIAL`), then the tips and the VERSUS tab of How To Play (branch `tutorial-t2`). The two "As built" sections below say where they differ from this design.
+Design of 28 Dec 2026, agreed with Alex. **Slices T1 to T3 are built**: the list, the switch and lesson 1 (28 Dec 2026, branch `tutorial-t1`, described in chapter `TUTORIAL`), the tips and the VERSUS tab of How To Play (28 Dec, `tutorial-t2`), and lesson 2 on the real Merchant (29 Dec, `tutorial-t3`). The "As built" sections below say where they differ from this design.
 
 #### What it is and why
 
@@ -1121,7 +1122,7 @@ One, for finishing all three. No gold, no tiers. Skipping a lesson does not coun
 |---|---|---|
 | T1 | The menu, the switch (lesson, pause, Settings), lesson 1 on its new map. **Built 28 Dec 2026** | Fable, at Alex's wish |
 | T2 | The tips, the VERSUS tab of How To Play. **Built 28 Dec 2026** | Fable, at Alex's wish |
-| T3 | Lesson 2 on the real Merchant with a practice profile | Fable |
+| T3 | Lesson 2 on the real Merchant with a practice profile. **Built 29 Dec 2026** | Fable |
 | T4 | Lesson 3, the achievement, the offers for it | Fable |
 
 #### As built: slice T1 (branch `tutorial-t1`, 28 Dec 2026)
@@ -1165,6 +1166,31 @@ Where it differs from the design:
 - The trap room line names the short cut as well as the gold, because half the rooms are hallways with no gold in them.
 
 **The VERSUS tab** of How To Play (`htPane-versus`): the match, the adventurer's side, the Minotaur's side, quick phrases, playing with people. The two phrase lists are written from `VS_PINGS` when the page opens (`howToVersusFill`), so they cannot drift from the game; the numbers on the page are held to the game's by the test. It says fourteen phrases' worth, not the sixteen the design guessed: eight a side, with OVER HERE and GOOD shared.
+
+#### As built: slice T3, lesson 2 BETWEEN RUNS (branch `tutorial-t3`, 29 Dec 2026)
+
+Code: the `LESSON 2` block above the trap rooms in `labyrinth.html` (`startMerchantLesson`, `_tut2Restore`, `tut2Allows`, `tut2Dress`, `tut2Check`, `tut2Next`, `tut2Enter`). Test: `tests/tutorial_merchant.test.js`.
+
+It is the real Merchant (`openShop`) and the real level up (`openLevelUp`), not copies, so a change to either shows in the lesson by itself. A bar across the top (`#tut2Bar`, above both screens) carries the step, the line, SKIP and, at a reading stop, NEXT.
+
+| Step | The bar says | He presses | Then |
+|---|---|---|---|
+| 1 | Gold buys help for one run. 300 practice gold. Buy IRON SKIN. | the IRON SKIN card | 2 |
+| 2 | A contract is a dare for the next run, free to take. Take one. | either of two contracts (always SPRINTER and BOMB DISPOSAL: one that multiplies, one that pays a sum) | a reading stop: what he took, what it asks, what it pays, that failing pays nothing. NEXT |
+| 3 | The stash: SELL one, then KEEP one, then tap one to bring. | a SELL button, then a KEEP button, then a weapon | each in its turn; the practice stash is a bow, a club and a mine |
+| 4 | Every 2 escapes you level up. NEXT opens the real level up: choose one, confirm. | a card, then CONFIRM | 5 |
+| 5 | ENTER HORNFALL starts the run with what you bought and brought. | ENTER HORNFALL | the end card. No run is started |
+
+**Rules to remember**
+
+- **Nothing may reach the profile.** `startMerchantLesson` keeps the real `profiles` list and everything the Merchant touches (purse, tier, runs, upgrades, the picks waiting for a retry, the contract offer) in `_tut2.snap`, and puts one practice profile (`practice_lesson`) in its place **in memory only**. `tutorialMode` is on, so `saveProfiles()` and `syncProfileFromGame()` refuse as they always have in a lesson, and achievements do not count. The active profile's key in storage is never written (`setActiveProfile` is not called). Closing the game in the middle leaves the save as it was: the test starts a second game on the same storage at seven points of the lesson and reads the player's own profile whole.
+- **Every way out goes through `_tut2Restore()`**: ENTER HORNFALL at the end, the SKIP box, and QUIT TO TITLE should it ever be reached (`quitToTitleFromMerchant`). `_tutRestore()` hands over to it, so anything that abandons a tutorial abandons this one. It does not clear the run save: the lesson has no maze, and a suspended run of his own must still be there after.
+- **One thing may be pressed at a time, and the handlers themselves ask** (`tut2Allows(kind,key)` in `buyPerk`, the contract card, SELL, KEEP, the stash tile, the level up card and CONFIRM, `closeShop`, `shopSkipNow`). So it holds for touch, mouse and controller alike, and a new button on the Merchant is live in the lesson unless it asks too: **a new way to spend, sell or leave on the Merchant must call `tut2Allows`.** A wrong press gets the denied sound and one toast.
+- The ring (`.tut2Go`) and the dimming (`.tut2Dim`) are put on as each card is made (`tut2Dress`). The thing to press is scrolled under the bar once a step (`tut2After`).
+- In the lesson SKIP SHOP, QUIT TO TITLE, the saved note, the replay, the pressure lines and the mirror are hidden (`html.tut2`).
+- The lesson ids `basics`, `merchant`, `versus` are kept for good (they are in `labyrinth_tutorials`).
+
+Where it differs from the design: the stash step is three presses in a fixed order, the contract step has a reading stop, and the level up is opened by NEXT, not by a button of the Merchant's (the real one comes by itself after a run). **Not built:** the offer of this lesson at the first Merchant visit (slice T4, with the other offers). Not tried with a controller.
 
 #### Rules
 
@@ -5877,6 +5903,10 @@ which contracts players actually pick.
 #### Tips in real runs, and VERSUS in How To Play (28 Dec 2026)
 - One-line tips the first time something new is in front of you: a new kind of Minotaur, a sealed exit, a Minotaur's mine, a trap room, a heavy door, running out of breath. Once a device, never two within 20 seconds, never in a lesson, the Daily, Hunter Mode or versus. Each has an OFF button that turns tutorials off. Chapter `TUTORIAL_LESSONS_DESIGN`. Test: `tests/tutorial_tips.test.js`.
 - How To Play has a VERSUS tab: the match, both sides, points, cells, the key, the quick phrases, MUTE, hosting and joining.
+
+#### Tutorial lesson 2: BETWEEN RUNS (29 Dec 2026)
+- The second lesson in the TUTORIALS list, about two minutes: the real Merchant and the real level up with 300 practice gold and a practice stash. Buy one thing, take a contract, sell, keep and bring a weapon, choose an upgrade, ENTER HORNFALL. A gold ring marks the one thing to press; nothing else answers. SKIP on the bar, as in lesson 1.
+- Nothing of it reaches the save: a practice profile stands in for the player's own in memory, and saving is refused while it does. Chapter `TUTORIAL_LESSONS_DESIGN`, "As built: slice T3". Test: `tests/tutorial_merchant.test.js`.
 
 #### Tutorial
 
