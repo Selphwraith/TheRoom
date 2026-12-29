@@ -16,7 +16,7 @@ test('phone layout: the chips have their own row above the map, not a place on i
 test('phone layout: the page is anchored to the top and the messages live in a strip under the map', () => {
   assert(/html\.ph body\{[^}]*justify-content:flex-start/.test(SRC), 'anchored to the top');
   assert(/html\.ph #msgStrip\{[^}]*top:calc\(var\(--mapB/.test(SRC), 'strip starts at the bottom of the map');
-  assert(/function phoneHome\(/.test(SRC) && /'tutBar','stunWrap','defuseWrap','hideWrap','digWrap','toast'/.test(SRC), 'the six boxes are moved into it');
+  assert(/function phoneHome\(/.test(SRC) && /'tutBar','tipBar','stunWrap','defuseWrap','hideWrap','digWrap','toast'/.test(SRC), 'the boxes are moved into it (the tip since 28 Dec 2026)');
   assert(/classList\.toggle\('ph',ph\)/.test(SRC), 'every touch device gets html.ph');
 });
 

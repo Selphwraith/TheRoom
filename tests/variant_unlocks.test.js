@@ -61,13 +61,17 @@ test('unlocks: the warden adapts only within the open kinds', () => {
 });
 
 test('unlocks: the first meeting with a kind is announced once per profile', () => {
+  // (since 28 Dec 2026 a tip says it, with the kind's answer; the old toast stands in where tips are off)
   const g = createGame({ seed: 6 });
+  const tip = () => g.eval(`tipShowing()?document.getElementById('tipText').textContent:''`);
   g.eval(`globalThis._t=[]; showToast=function(m){ _t.push(m); }; totalRuns=7; variantFirstMeet(['classic','tactician']);`);
   g.clock.advance(1000);
-  assertEq(g.eval('_t.length'), 1);
-  assert(g.eval('_t[0]').startsWith('NEW: THE TACTICIAN'));
-  g.eval(`variantFirstMeet(['tactician']);`); g.clock.advance(1000);
-  assertEq(g.eval('_t.length'), 1, 'not again');
+  assert(tip().startsWith('NEW: THE TACTICIAN'), tip());
+  assertEq(g.eval('_t.length'), 0, 'the tip, not the toast as well');
+  g.eval(`tipHide(); _tipAt=-1e9; variantFirstMeet(['tactician']);`); g.clock.advance(1000);
+  assertEq(tip(), '', 'not again'); assertEq(g.eval('_t.length'), 0);
   g.eval(`variantFirstMeet(['classic']);`); g.clock.advance(1000);
-  assertEq(g.eval('_t.length'), 1, 'the Classic needs no introduction');
+  assertEq(tip(), '', 'the Classic needs no introduction'); assertEq(g.eval('_t.length'), 0);
+  g.eval(`tutorialsSet(false); variantFirstMeet(['scout']);`); g.clock.advance(1000);
+  assertEq(g.eval('_t.length'), 1, 'tips off: the toast names it'); assert(g.eval('_t[0]').startsWith('NEW: THE SCOUT'));
 });
