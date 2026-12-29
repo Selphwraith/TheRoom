@@ -527,6 +527,7 @@ enemies) · Aegis rare (30%/run): +1 HP + haste ✅.
 | Joined phone at a low frame rate (online, 21 Dec 2026) | `_rawDt`, `netClientFrame` (`odt`), `C.hr`, `C.hrN` | `tests/net.test.js`, `tests/netloop.js` `L.slow` | own figure walks in real time at the host's world speed; the host's own frame clamp is unchanged |
 | Versus rewards: finish, awards, record (22 Dec 2026) | `vsFinal`, `vsFinalHTML`, `vsTurning`, `vsAwards`, `vsFinalMake`, `vsRecAdd`, `vsBook`, `vsLeftEarly`, `vsRecordScreen`, `VS.series`, `VS.crown` | `tests/versus_rewards.test.js` + a look in Chromium | not yet played on a phone or between two real devices |
 | Looks: cloaks and horn colours (23 Dec 2026) | `Looks` (`frame`, `player`, `mino`, `decode`), `LOOK_LIST`, `lookOpen`, `lookMine`, `lookSet`, `lookOf`, `lookClean`, `looksHTML`, `scripts/make_horn_masks.py`, `sprites/px/horns/` | `tests/looks.test.js` + contact sheets in Chromium | not yet seen on a phone; no armour colours, no Bruiser or Blind One |
+| The Slayer carried as the crossbow; red and blue glow at the hands (29 Dec 2026) | `wpnSheet`, `HELD_GLOW`, `drawHeldGlow`, `heldGlowType` | ✅ tests/held_glow.test.js; seen in a browser in four directions |
 | The stash line in the pack and SORT at the Merchant (29 Dec 2026) | `stashLine`, `stashMove`, `stashOrderReset`, `stashPickupNote`, `stashOn`, `renderStashLine`, `stashSort` | ✅ tests/stash_order.test.js; seen in a browser at four sizes |
 | A full stash keeps the most valuable and says what was left (29 Dec 2026) | `STASH_MAX`, `stashBankOrder`, `stashFullHTML`, `retryOnDeath` | ✅ tests/stash_full.test.js |
 | Hunter Mode balance (22 Dec 2026) | `preySkill`, `PREY_START_SKILL`, `PREY_DEPTH_SKILL`, `HUNTER_START_MULT`, `HUNTER_DEPTH_MULT`, `HUNTER_FLOOR_MULT`, `HUNTER_FLOOR_MS` | `tests/hunter_balance.test.js` | the first hunt is the easiest; versus bots keep `VS_BOT_SKILL` |
@@ -6067,6 +6068,12 @@ box, in the pause box and in Settings. Isolated from progression; being caught o
 
 #### Tutorial: the pickup room no longer breaks the picture (28 Dec 2026)
 - After the target was hit, the walls and shadows came apart and nothing in the next room could be seen: its power-up was of a kind that does not exist, and drawing it stopped every frame. It is HASTE now, and the lesson's tests draw the frames they play. Test: `tests/tutorial.test.js`.
+
+#### The Slayer is a crossbow in his hands, and the relic weapons glow (29 Dec 2026)
+- Reported by Alex: the Slayer "still has a weird crossed swords icon". It had no sheet of its own, so the adventurer was drawn empty handed with the ⚔️ emoji beside him.
+- **The Slayer is carried as the crossbow** (`wpnSheet('slayer')` is `xbow`: the walk, the idle and the shot), and **his hands glow red** (`drawHeldGlow`, `HELD_GLOW`). **The stun bow and the stun crossbow glow blue** the same way. The glow is light added at the hands on the side he faces, beating slowly, on both canvases he is drawn on (the map and the copy above the dark), for other adventurers too. Not while he digs or crouches over a mine.
+- No new art and no new file: nothing for CREDITS. The Slayer's icon in the bar was already a red crossbow (`sprites/icons/slayer.png`); the emoji stays only as the fallback before the icons load and in two toasts.
+- Test: `tests/held_glow.test.js`.
 
 #### You choose what reaches the stash (29 Dec 2026)
 - In the pack, a list shows every weapon you carry in the order it goes into the stash, how many fit, and LEFT BEHIND in red on the rest. ▲ and ▼ move one; BEST FIRST puts back the rule (kept, then most valuable). The bar on the map is red on a weapon that will be left, and picking one up that does not fit says which is pushed out.
