@@ -15,6 +15,7 @@ The whole design, in one file. Every system has one chapter. To work on a system
   - [DIFFICULTY](#difficulty)
   - [GOLD](#gold)
   - [LEVEL_UP_DESIGN](#level_up_design)
+  - [STASH_ORDER_DESIGN](#stash_order_design)
   - [AIMING](#aiming)
   - [LINE_OF_SIGHT](#line_of_sight)
   - [UI_SCALE](#ui_scale)
@@ -745,6 +746,58 @@ Alex, 24 Dec 2026: 1. every 2 escapes. 2. a stronger maxed player is fine, Swift
 - A bigger hotbar (Alex: "would be nice too eventually"): the five slots are tied to the keys 1 to 5, the pad's shoulder buttons and the phone layout, so it is its own design.
 - Whether the Minotaurs need to be looked at again once players are maxed at the new strength is for play to tell.
 
+
+### STASH_ORDER_DESIGN
+
+*Which weapons come out with you, and in what order (design, 29 Dec 2026). **Not built.***
+
+#### What it is and why
+
+Alex, 29 Dec 2026: "I would also like a way for players in game to sort their stash in a map and in merchant if they want. A way for them to know which item is in the first 10 slots and which ones will be left behind perhaps. Maybe red border for ones left behind?"
+
+The stash holds 10 (`STASH_MAX`). Since 29 Dec the kept weapons go in first, then the most valuable, and the win screen says how many were left. But the player still cannot see, while he is in the maze, which of the weapons he carries will fit, and cannot say "this one, not that one". A knife he loves is left for a bow he does not want.
+
+#### In the maze: the backpack
+
+The backpack screen already shows everything he carries (the bar and the pack). It gains:
+
+- **One line at the top:** STASH 7 OF 10. ROOM FOR 3 OF YOUR 5.
+- **A number on every weapon he carries:** its place in the line for the stash (1 is first in). It is on the bar's tiles as well as the pack's.
+- **A red border and the words LEFT BEHIND** on each one that will not fit, if he walked out now. The ones that fit keep their gold border.
+- **Two buttons when a weapon is chosen:** FIRST IN (to the front of the line) and LAST IN (to the back). So the order is his, a tap at a time, with no dragging on a phone.
+- **A third button, BEST FIRST,** puts the line back to the rule: kept, then by what the Merchant pays.
+
+Until he touches it the line is BEST FIRST, as today. Once he has moved one, a weapon picked up later joins at the back of the line and a toast says so if it will be left behind (STASH FULL: THE BOW WILL BE LEFT BEHIND. OPEN YOUR PACK TO CHOOSE).
+
+A weapon bought for this run or brought from the stash and marked KEPT still goes in ahead of the rest; among the kept he can order as well.
+
+#### At the Merchant
+
+The stash there never holds more than 10, so nothing is left behind. It gains:
+
+- **A slot number on each tile,** 1 to 10, and the count in the heading: YOUR STASH 7 OF 10.
+- **A SORT button** that steps through three orders: BY VALUE, BY KIND, OLDEST FIRST. The order is kept on the profile. The picks to bring stay on the weapons they were on.
+- **A red count when it is full:** YOUR STASH 10 OF 10. FULL: WHAT YOU CARRY OUT NEXT WILL BE LEFT BEHIND UNLESS YOU SELL. It is the only warning he gets before the run.
+
+#### Rules
+
+- The order a player sets lives on the weapon for the run (`w._rank`), and is in the run save. It does not change what the weapon does.
+- The win screen and the retry screen keep their line (STASH FULL (10): N LEFT BEHIND).
+- The Daily, Ironman and versus have no stash: nothing is shown there.
+- An id that saves use is not renamed; `stash` entries keep their shape.
+
+#### Questions for Alex
+
+1. **FIRST IN and LAST IN on a chosen weapon, or drag to reorder?** Buttons are recommended: dragging inside a scrolling pack on a phone goes wrong.
+2. **Should a weapon that will be left behind show it on the map too** (a small red mark on its bar slot), or only inside the pack? Recommended: on the bar too, since that is where he looks.
+3. **Is 10 still the right size?** A bigger stash is a one-number change, and can be done with this or left.
+
+#### Slices
+
+| Slice | What | Model |
+|---|---|---|
+| S1 | The backpack: the line, the numbers, the red border, FIRST IN, LAST IN, BEST FIRST, the toast | Sonnet |
+| S2 | The Merchant: slot numbers, the count, SORT, the full warning | Sonnet |
 
 ### AIMING
 
