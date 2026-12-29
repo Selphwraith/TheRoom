@@ -525,6 +525,7 @@ enemies) · Aegis rare (30%/run): +1 HP + haste ✅.
 | Joined phone at a low frame rate (online, 21 Dec 2026) | `_rawDt`, `netClientFrame` (`odt`), `C.hr`, `C.hrN` | `tests/net.test.js`, `tests/netloop.js` `L.slow` | own figure walks in real time at the host's world speed; the host's own frame clamp is unchanged |
 | Versus rewards: finish, awards, record (22 Dec 2026) | `vsFinal`, `vsFinalHTML`, `vsTurning`, `vsAwards`, `vsFinalMake`, `vsRecAdd`, `vsBook`, `vsLeftEarly`, `vsRecordScreen`, `VS.series`, `VS.crown` | `tests/versus_rewards.test.js` + a look in Chromium | not yet played on a phone or between two real devices |
 | Looks: cloaks and horn colours (23 Dec 2026) | `Looks` (`frame`, `player`, `mino`, `decode`), `LOOK_LIST`, `lookOpen`, `lookMine`, `lookSet`, `lookOf`, `lookClean`, `looksHTML`, `scripts/make_horn_masks.py`, `sprites/px/horns/` | `tests/looks.test.js` + contact sheets in Chromium | not yet seen on a phone; no armour colours, no Bruiser or Blind One |
+| The stash line in the pack and SORT at the Merchant (29 Dec 2026) | `stashLine`, `stashMove`, `stashOrderReset`, `stashPickupNote`, `stashOn`, `renderStashLine`, `stashSort` | ✅ tests/stash_order.test.js; seen in a browser at four sizes |
 | A full stash keeps the most valuable and says what was left (29 Dec 2026) | `STASH_MAX`, `stashBankOrder`, `stashFullHTML`, `retryOnDeath` | ✅ tests/stash_full.test.js |
 | Hunter Mode balance (22 Dec 2026) | `preySkill`, `PREY_START_SKILL`, `PREY_DEPTH_SKILL`, `HUNTER_START_MULT`, `HUNTER_DEPTH_MULT`, `HUNTER_FLOOR_MULT`, `HUNTER_FLOOR_MS` | `tests/hunter_balance.test.js` | the first hunt is the easiest; versus bots keep `VS_BOT_SKILL` |
 | Leaver, ready clock, ENTER to join, PC sound (online, 21 Dec 2026) | `seatLeave`, `vsGoArm`, `vsGoSecs`, `vsNextLabel`, `VS_READY_MS`, event kind `a`, `soundFileNotice`, `scripts/serve.js`, `scripts/play-on-pc.bat` | ✅ tests/lobby.test.js, tests/pc_play.test.js. Checked in Chromium that sounds load from `http://localhost` and not from `file://` |
@@ -749,7 +750,7 @@ Alex, 24 Dec 2026: 1. every 2 escapes. 2. a stronger maxed player is fine, Swift
 
 ### STASH_ORDER_DESIGN
 
-*Which weapons come out with you, and in what order (design, 29 Dec 2026). **Not built.***
+*Which weapons come out with you, and in what order (design and build, 29 Dec 2026: branch `stash-order`, `tests/stash_order.test.js`. Alex said go without answering the three questions, so the recommended answers were taken: buttons, red on the bar too, 10 stays).*
 
 #### What it is and why
 
@@ -786,18 +787,34 @@ The stash there never holds more than 10, so nothing is left behind. It gains:
 - The Daily, Ironman and versus have no stash: nothing is shown there.
 - An id that saves use is not renamed; `stash` entries keep their shape.
 
-#### Questions for Alex
+#### As built (29 Dec 2026)
 
-1. **FIRST IN and LAST IN on a chosen weapon, or drag to reorder?** Buttons are recommended: dragging inside a scrolling pack on a phone goes wrong.
-2. **Should a weapon that will be left behind show it on the map too** (a small red mark on its bar slot), or only inside the pack? Recommended: on the bar too, since that is where he looks.
-3. **Is 10 still the right size?** A bigger stash is a one-number change, and can be done with this or left.
+Code: `stashBankOrder`, `stashOrderMine`, `stashLine`, `stashMove`, `stashOrderReset`, `stashPickupNote`, `stashOn`, `renderStashLine`, `stashSort` in `labyrinth.html`.
 
-#### Slices
+**In the pack.** Under the bar's row there is a list, WHAT REACHES THE STASH: a heading (STASH 8 OF 10. ROOM FOR 2 OF YOUR 7), then every weapon he carries in the order it goes in, each with its number, LEFT BEHIND in red on those that will not fit, and ▲ ▼ to move it one place. The tiles above (pack and bar) carry the same number and the same red. BEST FIRST appears once he has moved one, and puts the rule back.
 
-| Slice | What | Model |
-|---|---|---|
-| S1 | The backpack: the line, the numbers, the red border, FIRST IN, LAST IN, BEST FIRST, the toast | Sonnet |
-| S2 | The Merchant: slot numbers, the count, SORT, the full warning | Sonnet |
+Where it differs from the design:
+
+- **▲ and ▼ on every row of a list, not FIRST IN and LAST IN on a chosen tile.** A tap on a tile already means "put this on the bar", and a weapon on the bar cannot be chosen at all, so the order has its own list where every weapon has its own two buttons.
+- **The Merchant sorts two ways, not three:** SORT BY VALUE and SORT BY KIND. OLDEST FIRST was dropped: once the stash has been sorted the first order is gone, and keeping it would mean a new field on every stash entry.
+- **SORT changes the stash itself** (it stays sorted, and is saved); it is not a view. The picks to bring are moved with their weapons.
+
+**Rules to remember**
+
+- `w._rank` is the place a weapon holds once the player has made the line his own (any weapon with a rank means "his order"). It is in the run save (`rk`). A weapon with no rank goes after those that have one, in the order picked up.
+- The kept go in ahead of the rest in both orders; `stashMove` refuses a swap across that line and says why.
+- `stashOn()` says whether this kind of run has a stash to walk out to (not the Daily, Ironman, the Siege, Hunter, versus or a lesson). Where it is false nothing of this is drawn.
+- The bar on the map is red (`.wslot.leftB`) on a weapon that will be left behind, and a pickup that pushes one out of the line says which (`stashPickupNote`).
+- In lesson 2 SORT is hidden and `stashSort` asks `tut2Allows`, as every button on the Merchant must.
+- A slot number at the Merchant is the entry's place in `profile.stash`, so the KEPT row shows the numbers of the entries it holds.
+
+**Not built:** a bigger stash (question 3: 10 was kept). Not tried on a phone or with a controller.
+
+#### Questions for Alex (not answered: the recommended answers were built)
+
+1. FIRST IN and LAST IN on a chosen weapon, or drag to reorder? Built: ▲ and ▼ per row (see above).
+2. Should a weapon that will be left behind show it on the map too? Built: yes, red on its bar slot.
+3. Is 10 still the right size? Left at 10 (`STASH_MAX`).
 
 ### AIMING
 
@@ -6038,6 +6055,10 @@ box, in the pause box and in Settings. Isolated from progression; being caught o
 
 #### Tutorial: the pickup room no longer breaks the picture (28 Dec 2026)
 - After the target was hit, the walls and shadows came apart and nothing in the next room could be seen: its power-up was of a kind that does not exist, and drawing it stopped every frame. It is HASTE now, and the lesson's tests draw the frames they play. Test: `tests/tutorial.test.js`.
+
+#### You choose what reaches the stash (29 Dec 2026)
+- In the pack, a list shows every weapon you carry in the order it goes into the stash, how many fit, and LEFT BEHIND in red on the rest. ▲ and ▼ move one; BEST FIRST puts back the rule (kept, then most valuable). The bar on the map is red on a weapon that will be left, and picking one up that does not fit says which is pushed out.
+- At the Merchant: a slot number on every tile, YOUR STASH 7 OF 10, a red warning at 10, and SORT BY VALUE or BY KIND. Chapter `STASH_ORDER_DESIGN`. Test: `tests/stash_order.test.js`.
 
 #### A full stash says so, and keeps the best (29 Dec 2026)
 - Reported by Alex: stun bows carried out of a run were not at the Merchant. The stash holds 10 (`STASH_MAX`), and what did not fit was left behind in the order it was picked up, with nothing said.

@@ -178,6 +178,24 @@ canvas{display:block}
 #bpGrid .wslot.selected{border-color:#6fd06f;box-shadow:0 0 12px rgba(80,200,80,.5);background:rgba(80,200,80,.1);}
 #bpEmpty{color:var(--dim);font-size:10px;letter-spacing:2px;align-self:center;}
 #bpHotbarRow{display:flex;gap:6px;justify-content:center;border-top:1px solid rgba(201,168,76,.25);padding-top:10px;}
+/* The line for the stash (STASH_ORDER_DESIGN): a number on each weapon, red on what will be left behind, and its own list to reorder */
+.wslot .wrank{position:absolute;right:2px;top:1px;font-size:8px;line-height:1;color:#e8dcc0;background:rgba(0,0,0,.7);border-radius:2px;padding:1px 2px;pointer-events:none;letter-spacing:0;}
+.wslot.leftB{border-color:rgb(var(--c-bad)) !important;box-shadow:inset 0 0 0 1px rgb(var(--c-bad));}
+.wslot.leftB .wrank{background:rgb(var(--c-bad));color:#fff;}
+#stashSortRow{display:none;gap:6px;justify-content:center;margin:0 0 8px;}
+#stashFull{display:none;font-size:9px;letter-spacing:1px;line-height:1.6;color:rgb(var(--c-bad));margin:0 auto 6px;max-width:320px;}
+#stashSection .wslot{position:relative;}
+#bpStash{display:none;border-top:1px solid rgba(201,168,76,.25);margin-top:12px;padding-top:9px;}
+#bpStashHead{font-size:10px;letter-spacing:2px;color:var(--gold);text-align:center;}
+#bpStashSub{font-size:8px;letter-spacing:1px;color:var(--dim);text-align:center;margin:3px 0 7px;line-height:1.6;}
+.bpRow{display:flex;align-items:center;gap:6px;border:1px solid rgba(201,168,76,.3);border-radius:4px;padding:3px 4px 3px 7px;margin:3px 0;font-size:10px;letter-spacing:1px;color:#e8dcc0;}
+.bpRow.leftB{border-color:rgb(var(--c-bad));color:rgb(var(--c-bad));}
+.bpRow .bpN{flex:none;width:16px;text-align:right;color:var(--dim);}
+.bpRow .bpName{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left;}
+.bpRow .bpTag{flex:none;font-size:7px;letter-spacing:1px;}
+.bpRow button,#bpBest{flex:none;background:transparent;border:1px solid rgba(201,168,76,.5);color:var(--gold);font-family:'Cinzel',serif;font-size:11px;border-radius:3px;cursor:pointer;min-width:34px;min-height:30px;padding:0 6px;}
+.bpRow button:disabled{opacity:.25;}
+#bpBest{display:block;margin:7px auto 0;font-size:9px;letter-spacing:2px;padding:0 12px;}
 #bpClose{
   display:block;margin:12px auto 0;background:none;color:var(--dim);
   border:1px solid var(--dim);border-radius:4px;
@@ -202,7 +220,7 @@ canvas{display:block}
 .tut2Go{animation:tut2Pulse 1.2s ease-in-out infinite;border-color:rgba(240,190,60,.95) !important;opacity:1 !important;}
 .tut2Dim{opacity:.32 !important;}
 html.tut2 #shopOv,html.tut2 #levelUpOv{padding-top:calc(var(--tut2h,92px) + 14px);justify-content:flex-start;}
-html.tut2 #shopSkip,html.tut2 #shopQuit,html.tut2 #shopSaved,html.tut2 #replaySection,html.tut2 #shopPressure,html.tut2 #shopMirror,html.tut2 #levelUpQuit,html.tut2 #levelUpOv .savedNote{display:none !important;}
+html.tut2 #stashSortRow,html.tut2 #stashFull,html.tut2 #shopSkip,html.tut2 #shopQuit,html.tut2 #shopSaved,html.tut2 #replaySection,html.tut2 #shopPressure,html.tut2 #shopMirror,html.tut2 #levelUpQuit,html.tut2 #levelUpOv .savedNote{display:none !important;}
 html.tut2 #tutAskOv{z-index:1004;}
 .tutAskNote{font-size:8px;letter-spacing:1px;line-height:1.7;color:var(--dim);text-align:center;}
 #pausePanel{background:#14100a;border:2px solid var(--gold);border-radius:8px;padding:18px 26px 14px;display:flex;flex-direction:column;gap:9px;min-width:230px;box-shadow:0 0 40px rgba(201,168,76,.25);}
@@ -1112,8 +1130,10 @@ html.ls #defuseWrap,html.ls #hideWrap,html.ls #digWrap{min-width:0;width:100%;bo
   </div>
   <div id="shopGrid"></div>
   <div id="stashSection">
-    <h3>🎒 YOUR STASH</h3>
+    <h3 id="stashHead">🎒 YOUR STASH</h3>
+    <div id="stashFull"></div>
     <div id="stashHint"></div>
+    <div id="stashSortRow"><button id="stashSortValue" class="stashBtn">SORT BY VALUE</button><button id="stashSortKind" class="stashBtn">SORT BY KIND</button></div>
     <div id="keptHead">KEPT</div>
     <div id="keptGrid"></div>
     <div id="stashGrid"></div>
@@ -1283,6 +1303,7 @@ html.ls #defuseWrap,html.ls #hideWrap,html.ls #digWrap{min-width:0;width:100%;bo
     <div id="bpHint">TAP AN ITEM, THEN TAP A HOTBAR SLOT</div>
     <div id="bpGrid"></div>
     <div id="bpHotbarRow"></div>
+    <div id="bpStash"></div>
     <button id="bpClose">CLOSE</button>
   </div>
 </div>
@@ -1439,7 +1460,41 @@ function stashKept(s){return !!(s&&typeof s==='object'&&s.k);}
 // The stash holds STASH_MAX. When more is carried out than fits, the KEPT go in first and then the most valuable
 // (29 Dec 2026: it used to be the order they were picked up, so a stun bow found late was the one left behind, unsaid).
 const STASH_MAX=10;
-function stashBankOrder(ws){ return ws.map((w,i)=>({w,i})).sort((a,b)=>((b.w._kept?1:0)-(a.w._kept?1:0))||((SELL_VALUES[b.w.type]||0)-(SELL_VALUES[a.w.type]||0))||(a.i-b.i)).map(x=>x.w); }
+// (STASH_ORDER_DESIGN, 29 Dec 2026) Once the player has moved one in his pack the line is HIS: each weapon carries its
+// place (w._rank), and one picked up later joins at the back. The KEPT still go in ahead of the rest either way.
+function stashOrderMine(ws){ return ws.some(w=>typeof w._rank==='number'); }
+function stashBankOrder(ws){
+  const mine=stashOrderMine(ws), rk=w=>typeof w._rank==='number'?w._rank:1e6;
+  return ws.map((w,i)=>({w,i})).sort((a,b)=>((b.w._kept?1:0)-(a.w._kept?1:0))||(mine?(rk(a.w)-rk(b.w)):((SELL_VALUES[b.w.type]||0)-(SELL_VALUES[a.w.type]||0)))||(a.i-b.i)).map(x=>x.w);
+}
+// Is there a stash to carry out to, in this kind of run?
+function stashOn(){ return !(dailyMode||ironmanMode||endlessMode||tutorialMode||hunterMode||vsMode); }
+// The line as it stands for the adventurer on this screen: every weapon he carries, in order, and how many fit.
+function stashLine(){
+  const p=getActiveProfile(), have=(p&&Array.isArray(p.stash))?p.stash.length:0, room=Math.max(0,STASH_MAX-have);
+  const order=stashBankOrder((P&&P.weapons)||[]);
+  return {have:have,room:room,order:order,left:order.slice(room)};
+}
+function stashWillLeave(w){ return stashOn()&&stashLine().left.indexOf(w)>=0; }
+// Up or down one place in the line (dir -1 or 1). The kept stay ahead of the rest.
+function stashMove(w,dir){
+  const order=stashBankOrder(P.weapons), i=order.indexOf(w), j=i+dir;
+  if(i<0||j<0||j>=order.length) return false;
+  if(!!order[i]._kept!==!!order[j]._kept){ try{ showToast('KEPT WEAPONS GO IN FIRST',1200); }catch(e){} return false; }
+  const t=order[i]; order[i]=order[j]; order[j]=t;
+  order.forEach((x,n)=>{ x._rank=n; });
+  return true;
+}
+function stashOrderReset(){ for(const w of P.weapons) delete w._rank; }
+// A weapon was just picked up: say so when the stash cannot take everything he now carries
+function stashPickupNote(w){
+  try{
+    if(!stashOn()||!isMe()) return;
+    const L=stashLine(); if(!L.left.length) return;
+    const before=stashBankOrder(P.weapons.filter(x=>x!==w)).slice(L.room), out=L.left.find(x=>before.indexOf(x)<0)||w; // the one this pickup pushed out of the line
+    showToast('STASH FULL: THE '+out.def.name+' WILL BE LEFT BEHIND. OPEN YOUR PACK TO CHOOSE',3000);
+  }catch(e){}
+}
 function stashFullHTML(n){ return n>0?`<br><span style="color:#e0a060;font-size:9px;letter-spacing:2px">STASH FULL (${STASH_MAX}): ${n} LEFT BEHIND. SELL SOME AT THE MERCHANT</span>`:''; }
 function stashEntry(w){
   const sl=(typeof w._shotsLeft==='number'&&isFinite(w._shotsLeft))?w._shotsLeft:null;
@@ -7307,7 +7362,7 @@ function saveRunState(force){
       trooms:trapRoomsSave(),
       lock:{on:exitLocked,has:!!(P&&P.hasExitKey)},
       p:{r:P.r,c:P.c,hp:P.hp,hpf:P.hpFrac||0,dir:P.dir,
-         weapons:P.weapons.map(w=>({type:w.type,sl:(w._shotsLeft===Infinity?'inf':(w._shotsLeft??null)),rt:w._reloadTimer||0,k:w._kit?1:0,kp:w._kept?1:0})),
+         weapons:P.weapons.map(w=>({type:w.type,sl:(w._shotsLeft===Infinity?'inf':(w._shotsLeft??null)),rt:w._reloadTimer||0,k:w._kit?1:0,kp:w._kept?1:0,rk:(typeof w._rank==='number'?w._rank:null)})),
          hotbar:P.hotbar.map(w=>w?wIdx(w):-1),
          active:P.activeWeapon?wIdx(P.activeWeapon):-1,
          perks:{...P.perks}, pk:pickSaved(P)},
@@ -7422,6 +7477,7 @@ function restoreRun(){
       if(w.sl!==null&&w.sl!==undefined){o._shotsLeft=(w.sl==='inf'?Infinity:w.sl);o._reloadTimer=w.rt||0;}
       if(w.k) o._kit=true;
       if(w.kp) o._kept=true;
+      if(typeof w.rk==='number'&&isFinite(w.rk)) o._rank=w.rk;
       return o;
     }).filter(Boolean);
     P.hotbar=(data.p.hotbar||[]).map(i=>i>=0?(P.weapons[i]||null):null);
@@ -15079,8 +15135,11 @@ function renderBackpack(){
   if(!bag.length){
     grid.innerHTML='<div id="bpEmpty">EMPTY</div>';
   }
+  const _line=stashOn()?stashLine():null, _mark=(el,w)=>{ if(!_line||!w) return; const n=_line.order.indexOf(w); if(n<0) return;
+    const b=document.createElement('span'); b.className='wrank'; b.textContent=String(n+1); el.appendChild(b); if(n>=_line.room) el.classList.add('leftB'); };
   for(const w of bag){
     const el=makeSlotEl(w,'',false);
+    _mark(el,w);
     if(_bpSelected===w) el.classList.add('selected');
     function selectThis(e){
       e.preventDefault();e.stopPropagation();
@@ -15095,6 +15154,7 @@ function renderBackpack(){
   // Hotbar row inside the overlay — tap a slot to place the selected item
   P.hotbar.forEach((w,i)=>{
     const el=makeSlotEl(w,i+1,P.activeWeapon===w&&!!w);
+    _mark(el,w);
     function placeHere(e){
       e.preventDefault();e.stopPropagation();
       if(_bpSelected||w) playSound('equip_click',0.5,0.05);
@@ -15112,6 +15172,33 @@ function renderBackpack(){
     el.addEventListener('touchend',placeHere,{passive:false});
     row.appendChild(el);
   });
+  renderStashLine(_line);
+}
+// Under the pack: what reaches the stash if he walks out now, in order, with a way to change the order
+function renderStashLine(L){
+  const box=document.getElementById('bpStash'); if(!box) return;
+  if(!L||!L.order.length){ box.style.display='none'; box.innerHTML=''; return; }
+  box.style.display='block'; box.innerHTML='';
+  const fit=Math.min(L.room,L.order.length), mine=stashOrderMine(P.weapons);
+  const head=document.createElement('div'); head.id='bpStashHead'; head.textContent='STASH '+L.have+' OF '+STASH_MAX+'. ROOM FOR '+fit+' OF YOUR '+L.order.length; box.appendChild(head);
+  const sub=document.createElement('div'); sub.id='bpStashSub';
+  sub.textContent=(L.left.length?'RED IS LEFT BEHIND IF YOU ESCAPE NOW. ':'ALL OF IT COMES OUT WITH YOU. ')+(mine?'YOUR ORDER.':'BEST FIRST.')+' ▲ ▼ MOVE ONE.'; box.appendChild(sub);
+  L.order.forEach((w,n)=>{
+    const out=n>=L.room, r=document.createElement('div'); r.className='bpRow'+(out?' leftB':'');
+    const a=document.createElement('span'); a.className='bpN'; a.textContent=String(n+1);
+    const nm=document.createElement('span'); nm.className='bpName'; nm.textContent=w.def.icon+' '+w.def.name+(typeof w._shotsLeft==='number'&&isFinite(w._shotsLeft)?' ('+w._shotsLeft+')':'');
+    const tg=document.createElement('span'); tg.className='bpTag'; tg.textContent=out?'LEFT BEHIND':(w._kept?'KEPT':'');
+    r.appendChild(a); r.appendChild(nm); r.appendChild(tg);
+    for(const [txt,dir] of [['▲',-1],['▼',1]]){
+      const b=document.createElement('button'); b.textContent=txt; b.className=dir<0?'bpUp':'bpDown';
+      const j=n+dir, can=j>=0&&j<L.order.length; if(!can) b.disabled=true;
+      onTap(b,e=>{ try{ e.preventDefault(); e.stopPropagation(); }catch(x){} if(stashMove(w,dir)){ try{ playSound('equip_click',0.5,0.05); }catch(x){} renderBackpack(); updateHUD(); } });
+      r.appendChild(b);
+    }
+    box.appendChild(r);
+  });
+  if(mine){ const b=document.createElement('button'); b.id='bpBest'; b.textContent='BEST FIRST';
+    onTap(b,e=>{ try{ e.preventDefault(); e.stopPropagation(); }catch(x){} stashOrderReset(); renderBackpack(); updateHUD(); }); box.appendChild(b); }
 }
 
 // The challenges (contracts) and buffs (shop perks) accepted for this map, as small chips
@@ -15153,9 +15240,11 @@ function updateHUD(){
   if(minoSideE()){ vsRenderSlots(); updateHealthHUD(); return; } // steering a Minotaur (versus or Hunter Mode): its own slots, not an adventurer's weapons
   const hud=document.getElementById('weaponHUD');
   hud.innerHTML='';
+  let _hudLeft=null; try{ if(stashOn()&&isMe()) _hudLeft=stashLine().left; }catch(e){}
   // Exactly 5 fixed slots — overflow lives in the backpack, never on the canvas
   P.hotbar.forEach((w,i)=>{
     const el=makeSlotEl(w,i+1,P.activeWeapon===w&&!!w,true);
+    if(w&&_hudLeft&&_hudLeft.indexOf(w)>=0) el.classList.add('leftB'); // the stash cannot take it: red on the bar too
     if(w){
       function equipThis(e){
         e.preventDefault();e.stopPropagation();
@@ -16095,6 +16184,7 @@ function movePlayer(dt){
       }
       const nw={...it};
       P.weapons.push(nw);
+      stashPickupNote(nw);
       const slotted=hotbarAssign(nw);
       if(!P.activeWeapon) P.activeWeapon=nw;
       items.splice(idx,1);
@@ -16969,6 +17059,10 @@ function openShop(preserveScroll){
   } else {
     sWrap.style.display='block';
     document.getElementById('stashHint').textContent=(isTouchDevice?'TAP':'CLICK')+' TO BRING (MAX '+stashBring()+') · SELL FOR GOLD · KEEP SO IT IS NOT SOLD';
+    { const n=_stp.stash.length, full=n>=STASH_MAX, hd=document.getElementById('stashHead'), fl=document.getElementById('stashFull'); // (STASH_ORDER_DESIGN) the count, and the one warning before the run
+      if(hd){ hd.textContent='🎒 YOUR STASH '+n+' OF '+STASH_MAX; hd.style.color=full?'rgb(var(--c-bad))':''; }
+      if(fl){ fl.textContent=full?'FULL. WHAT YOU CARRY OUT NEXT IS LEFT BEHIND UNLESS YOU SELL OR BRING SOMETHING':''; fl.style.display=full?'block':'none'; }
+      const sr=document.getElementById('stashSortRow'); if(sr) sr.style.display=n>1?'flex':'none'; }
     _stp.stash.forEach((entry,si)=>{
       const t=stashType(entry);
       const def=WEAPONS[t]; if(!def) return;
@@ -16977,7 +17071,7 @@ function openShop(preserveScroll){
       wrap.style.cssText='display:flex;flex-direction:column;align-items:center;gap:3px;';
       const el=document.createElement('div');
       el.className='wslot'+(pendingLoadout.includes(si)?' selected':'');
-      el.innerHTML=`${iconHTML(t,def)}<span class="wlabel" style="--lf:${Math.min(1,8.5/(def.name+(shots!==null?' ('+shots+')':'')).length).toFixed(2)}">${def.name}${shots!==null?' ('+shots+')':''}</span>`;
+      el.innerHTML=`<span class="wrank">${si+1}</span>${iconHTML(t,def)}<span class="wlabel" style="--lf:${Math.min(1,8.5/(def.name+(shots!==null?' ('+shots+')':'')).length).toFixed(2)}">${def.name}${shots!==null?' ('+shots+')':''}</span>`; // its slot, 1 to 10
       if(_tut2) tut2Dress(el,'bring');
       function tapStash(e){
         e.preventDefault();e.stopPropagation();
@@ -17034,6 +17128,20 @@ function openShop(preserveScroll){
   if(_tut2) tut2After('shopOv');
 }
 
+// SORT at the Merchant: the stash itself is put in order (it stays so), and the picks to bring stay on their weapons.
+// by: 'value' (what the Merchant pays, dearest first) or 'kind' (as the weapons are listed in the game, like with like).
+function stashSort(by){
+  if(_tut2&&!tut2Allows('sort')) return false; // a lesson: not this button
+  const p=getActiveProfile(); if(!p||!Array.isArray(p.stash)||p.stash.length<2) return false;
+  const kinds=Object.keys(WEAPONS), rows=p.stash.map((e,i)=>({e:e,i:i,pick:pendingLoadout.indexOf(i)}));
+  const val=r=>SELL_VALUES[stashType(r.e)]||0, kind=r=>{ const k=kinds.indexOf(stashType(r.e)); return k<0?999:k; };
+  rows.sort((a,b)=>(by==='kind'?(kind(a)-kind(b))||(val(b)-val(a)):(val(b)-val(a))||(kind(a)-kind(b)))||(a.i-b.i));
+  p.stash=rows.map(r=>r.e);
+  const picks=[]; rows.forEach((r,n)=>{ if(r.pick>=0) picks[r.pick]=n; }); pendingLoadout=picks.filter(n=>typeof n==='number');
+  try{ playSound('equip_click',0.5,0.05); showToast(by==='kind'?'SORTED BY KIND':'SORTED BY VALUE',900); }catch(e){}
+  openShop(true);
+  return true;
+}
 // ── Merchant Contracts (shop UI) ───────────────────────────────────────
 function setupContractsUI(preserveScroll){
   const sec=document.getElementById('contractSection');
@@ -20763,6 +20871,7 @@ function gpStart(){ if(GP._raf||typeof requestAnimationFrame!=='function') retur
       const f=e=>{ try{ e.preventDefault(); e.stopPropagation(); }catch(x){} const n=Date.now(); if(n-last<350) return; last=n; tutorialAsk(what); };
       b.addEventListener('click',f); b.addEventListener('touchend',f,{passive:false}); } }catch(e){}
   try{ const b=document.getElementById('tipOff'); let last=0; const f=e=>{ try{ e.preventDefault(); e.stopPropagation(); }catch(x){} const n=Date.now(); if(n-last<350) return; last=n; tipOffTap(); }; b.addEventListener('click',f); b.addEventListener('touchend',f,{passive:false}); }catch(e){}
+  try{ onTap(document.getElementById('stashSortValue'),e=>{ try{ e.preventDefault(); e.stopPropagation(); }catch(x){} stashSort('value'); }); onTap(document.getElementById('stashSortKind'),e=>{ try{ e.preventDefault(); e.stopPropagation(); }catch(x){} stashSort('kind'); }); }catch(e){}
   try{ for(const [id,fn] of [['tut2Skip',()=>tutorialSkipTap()],['tut2Next',()=>tut2Next()],['tutOfferYes',()=>tutOfferAnswer('yes')],['tutOfferNo',()=>tutOfferAnswer('no')],['tutOfferOff',()=>tutOfferAnswer('off')]]){ const b=document.getElementById(id); let last=0;
       const f=e=>{ try{ e.preventDefault(); e.stopPropagation(); }catch(x){} const n=Date.now(); if(n-last<350) return; last=n; fn(); };
       b.addEventListener('click',f); b.addEventListener('touchend',f,{passive:false}); } }catch(e){}
