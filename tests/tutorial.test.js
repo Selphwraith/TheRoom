@@ -344,13 +344,13 @@ test('tutorial: the offer has three answers, and OFF means no offer; the switch 
   assertEq(g2.eval(`document.getElementById('pbTutorials').style.display`), 'none', 'not in a real run');
 });
 
-test('tutorial: the list shows the three lessons, ticks what is done, and only starts what is built', () => {
+test('tutorial: the list shows the three lessons, ticks what is done, and starts each (all three are built since 29 Dec 2026)', () => {
   const g = createGame({ seed: 808, storage: makeStorage() });
   g.eval('showTutorialMenu()');
   let html = g.eval(`document.getElementById('ov').innerHTML`);
-  for (const n of ['THE BASICS', 'BETWEEN RUNS', 'VERSUS', 'ABOUT 5 MINUTES', 'COMING SOON', 'OFFERS AND TIPS: ON']) assert(html.includes(n), n);
-  assert(!html.includes('✅'));
-  assertEq(g.eval(`tutorialMenuTap('btnTutL_versus')`), true); assertEq(g.eval('tutorialMode'), false, 'a lesson not built yet does nothing');
+  for (const n of ['THE BASICS', 'BETWEEN RUNS', 'VERSUS', 'ABOUT 5 MINUTES', 'ABOUT 2 MINUTES', 'ABOUT 4 MINUTES', 'OFFERS AND TIPS: ON']) assert(html.includes(n), n);
+  assert(!html.includes('✅') && !html.includes('COMING SOON'));
+  assertEq(g.eval(`tutorialMenuTap('btnTutL_versus')`), true); assertEq(g.eval('tutorialMode&&vsMode&&!!_tut3'), true, 'lesson 3 starts'); g.eval('tutorialLeave()'); assertEq(g.eval('tutorialMode||vsMode'), false);
   g.eval(`tutorialMenuTap('btnTutSwitch')`); assertEq(g.eval('tutorialsOn()'), false);
   assert(g.eval(`document.getElementById('ov').innerHTML`).includes('OFFERS AND TIPS: OFF'));
   g.eval(`tutMarkDone('basics'); showTutorialMenu()`);

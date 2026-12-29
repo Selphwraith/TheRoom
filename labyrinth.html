@@ -188,6 +188,7 @@ canvas{display:block}
 /* ── Pause menu ── */
 #pauseOv{position:fixed;inset:0;z-index:720;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.78);}
 #tutAskOv{position:fixed;inset:0;z-index:721;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.78);}
+#tutOfferOv{position:fixed;inset:0;z-index:1005;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.82);}
 .tutAskPanel{background:#14100a;border:2px solid var(--gold);border-radius:8px;padding:18px 22px 14px;display:flex;flex-direction:column;gap:9px;width:270px;max-width:calc(86vw / var(--uiz,1));box-sizing:border-box;box-shadow:0 0 40px rgba(201,168,76,.25);}
 .tutAskPanel h3{margin:0 0 6px;color:var(--gold);font-size:14px;letter-spacing:3px;text-align:center;font-family:'Cinzel',serif;}
 /* Lesson 2 (BETWEEN RUNS): a bar across the top of the Merchant and the level up, and a gold ring on the one thing to press */
@@ -1006,7 +1007,7 @@ html.ls #defuseWrap,html.ls #hideWrap,html.ls #digWrap{min-width:0;width:100%;bo
       <div class="htSection">
         <h3><span class="htHead" data-head="classic"></span> AS A MINOTAUR</h3>
         <div class="htRow"><div class="htIcon">⏳</div><div class="htDesc">The Minotaurs <b>stand for the first 10 seconds</b>. The adventurers get a head start.</div></div>
-        <div class="htRow"><div class="htIcon">✊</div><div class="htDesc"><b>Reach an adventurer to catch him</b>: 20 points, and he goes to a cell. Every point an adventurer falls short of an escape is yours as well.</div></div>
+        <div class="htRow"><div class="htIcon">✊</div><div class="htDesc"><b>Strike an adventurer to catch him</b> (the fire button, beside him: a touch is not enough): 20 points, and he goes to a cell. <b>CHARGE</b> on your bar runs down a straight hall. Every point an adventurer falls short of an escape is yours as well.</div></div>
         <div class="htRow"><div class="htIcon">⭕</div><div class="htDesc"><b>You are not shown the exit.</b> A disc on the map says roughly where it is. Guard it, and guard the cells: a freed captive runs again.</div></div>
       </div>
       <div class="htSection">
@@ -1127,6 +1128,16 @@ html.ls #defuseWrap,html.ls #hideWrap,html.ls #digWrap{min-width:0;width:100%;bo
 <div id="powerupBar"></div>
 <div id="weaponHUD"></div>
 <div id="tut2Bar"><div id="tut2Top"><div id="tut2Step"></div><button id="tut2Skip">SKIP</button></div><div id="tut2Text"></div><button id="tut2Next">NEXT</button></div>
+<div id="tutOfferOv">
+  <div class="tutAskPanel">
+    <h3 id="tutOfferH">🎓 A SHORT LESSON</h3>
+    <div class="tutAskNote" id="tutOfferP" style="font-size:9px;color:var(--fg);"></div>
+    <button class="pauseBtn" id="tutOfferYes">PLAY IT</button>
+    <button class="pauseBtn" id="tutOfferNo">NOT NOW</button>
+    <button class="pauseBtn" id="tutOfferOff">TURN TUTORIALS OFF</button>
+    <div class="tutAskNote">NOT NOW: IT IS NOT OFFERED AGAIN, AND THE TUTORIALS BUTTON ON THE TITLE STILL HAS IT.</div>
+  </div>
+</div>
 <div id="tutAskOv">
   <div class="tutAskPanel">
     <h3>🎓 THE LESSON WAITS</h3>
@@ -4450,6 +4461,7 @@ function seatLeave(seat){
 // The first merchant stop of a hosted match is the lobby: the seat board is on the stop screen, a person moves to any
 // seat a bot holds, the host sets SIDES and can clear a seat, and the round starts when every person has said READY.
 function vsBoardOn(){ return !!(vsMode&&VS&&(VS.client||Net.role==='host')); }
+function vsSayOn(){ return vsBoardOn()||!!(vsMode&&VS&&VS.lesson&&VS.lesson.say); } // the quick phrases: a hosted or joined match, or lesson 3 once it has reached them (nothing a lesson says is sent anywhere: it has no room)
 function vsSeatSpec(){ const out=[]; for(let i=0;i<8;i++){ const m=cmdMember(i); out.push(!m||m.bot?null:(i===Cmd.me?'me':m.ctl)); } return out; }
 function vsSidesAuto(){ if(vsMode&&VS&&!VS.client&&VS.round===0&&!VS.sidesSet&&VS.seated) VS.sides=vsSidesDefault(vsSeatSpec()); }
 function vsSetSides(s){ if(!(vsMode&&VS)||VS.client||VS.round!==0||phase!=='VS'||(s!=='swap'&&s!=='stay')) return false; VS.sides=s; VS.sidesSet=true; return true; }
@@ -4523,6 +4535,7 @@ function vsPing(seat,kind){
   const e={k:'p',team:team,seat:seat|0,kind:kind,r:there?o.r:-1,c:there?o.c:-1};
   if(team===vsMyTeam()) vsSayShow(e);
   netEvent(Object.assign({},e));
+  if(VS.lesson) try{ tut3Said(seat|0,kind); }catch(x){}
   return true;
 }
 // Teammates this device does not want to hear from, until it leaves the room. Nobody is told.
@@ -4561,7 +4574,7 @@ function vsDrawSays(){
 // Q or a controller's View; the walk and the fire go on while it is open, and it closes by itself.
 const SayUi={open:false,until:0,at:0,side:''};
 function vsSayOpen(){
-  if(!(vsBoardOn()&&phase==='PLAY')||pauseOpen||backpackOpen) return false;
+  if(!(vsSayOn()&&phase==='PLAY')||pauseOpen||backpackOpen) return false;
   const mn=document.getElementById('pingMenu'); if(!mn) return false;
   SayUi.open=true; SayUi.until=performance.now()+VS_SAY_OPEN_MS; SayUi.at=0; SayUi.side=vsSaySide();
   for(const sd of ['adv','mino']){ const g=document.getElementById('say_'+sd); if(g) g.style.display=sd===SayUi.side?'grid':'none'; }
@@ -4576,7 +4589,7 @@ function vsSayMark(){ // the one a controller stands on
 function vsSayStep(dx,dy){ const n=SayUi.at+dx+dy*2; if(n<0||n>7||(dx&&(n>>1)!==(SayUi.at>>1))) return; SayUi.at=n; SayUi.until=performance.now()+VS_SAY_OPEN_MS; vsSayMark(); }
 function vsPingUi(){
   const b=document.getElementById('pingBtn'), mn=document.getElementById('pingMenu'); if(!b||!mn) return;
-  const on=vsBoardOn()&&phase==='PLAY';
+  const on=vsSayOn()&&phase==='PLAY';
   if(SayUi.open&&(!on||performance.now()>SayUi.until||SayUi.side!==vsSaySide())) vsSayClose();
   if(vsPingUi._on===on) return; vsPingUi._on=on;
   b.style.display=on?'block':'none'; vsSayClose();
@@ -5551,6 +5564,7 @@ function vsTick(dt){
   }
   // ── who I watch when my adventurer is out ──
   if(!myE&&ME&&!playerIn(ME)&&!(VS.watch&&playerIn(VS.watch))) VS.watch=players.find(q=>q!==ME&&playerIn(q))||null;
+  if(VS.lesson) return; // lesson 3: no clock runs out and the round does not end by itself
   // ── the end of the round ──
   const inMaze=players.filter(playerIn).length;
   if(VS.t>=VS_CLOCK_MS||inMaze===0) vsEndRound(VS.t>=VS_CLOCK_MS?'TIME':'ALL OUT');
@@ -6842,6 +6856,7 @@ function endEndless(reason){
 // One row on the screen for each family. shape: 'ladder' (tiers of one count), 'set' (one of each),
 // 'feat' (one hard thing), 'group' (several of a kind shown together).
 const ACH_FAMS=[
+  {id:'schooled',      cat:'runs',     shape:'feat',   label:'THE LESSONS',      icon:'🎓'},
   {id:'runs',          cat:'runs',     shape:'ladder', label:'ESCAPES',          icon:'🏃'},
   {id:'deep',          cat:'deep',     shape:'ladder', label:'THE DEEP',         icon:'🕯️'},
   {id:'survival',      cat:'survival', shape:'ladder', label:'SURVIVAL',         icon:'⏱️'},
@@ -7042,6 +7057,8 @@ const ACH_DEFS=[
   {id:'daily_1', cat:'modes', fam:'daily', icon:'📅', desc:'Clear the Daily Gauntlet', req:1, type:'dailyWins'},
   {id:'daily_7', cat:'modes', fam:'daily', icon:'📅', desc:'Clear the Daily Gauntlet 7 times', req:7, type:'dailyWins'},
   {id:'daily_30', cat:'modes', fam:'daily', icon:'📅', desc:'Clear the Daily Gauntlet 30 times', req:30, type:'dailyWins'},
+  // ── The three tutorials (TUTORIAL_LESSONS_DESIGN): finished, not skipped. No gold, no tiers ──
+  {id:'tutorials_all', cat:'runs', fam:'schooled', icon:'🎓', name:'WELL TAUGHT', desc:'Finish all three tutorials', req:1, type:'tutorialsAll'},
 ];
 // A ladder tier without a name of its own is called by its family and number: STUNS III.
 function achFam(id){ return ACH_FAMS.find(f=>f.id===id); }
@@ -10968,7 +10985,9 @@ function tutorialsLabel(){ const s='TUTORIALS: '+(tutorialsOn()?'ON':'OFF'); for
 function tutState(){ try{ const o=JSON.parse(localStorage.getItem(TUT_KEY)||'{}'); return (o&&typeof o==='object'&&!Array.isArray(o))?o:{}; }catch(e){ return {}; } }
 function tutStateSave(o){ try{ localStorage.setItem(TUT_KEY,JSON.stringify(o)); }catch(e){} }
 function tutDone(id){ const d=tutState().done; return !!(d&&typeof d==='object'&&d[id]); }
-function tutMarkDone(id){ const o=tutState(); if(!o.done||typeof o.done!=='object') o.done={}; o.done[id]=1; tutStateSave(o); }
+function tutMarkDone(id){ const o=tutState(); if(!o.done||typeof o.done!=='object') o.done={}; o.done[id]=1; tutStateSave(o); tutAchCheck(); }
+// All three finished (never skipped): the one achievement. Called when a lesson is done, after the lesson's own isolation is off.
+function tutAchCheck(){ try{ if(!tutorialMode&&TUT_LESSONS.every(l=>tutDone(l.id))) achSet('tutorialsAll',1); }catch(e){} }
 // Every offer and tip again, and the switch back on. What he has finished stays finished.
 function tutorialsStartOver(){ try{localStorage.removeItem(TUT_SEEN_KEY);}catch(e){} const o=tutState(); delete o.offered; delete o.tips; tutStateSave(o); tutorialsSet(true); }
 // ── Tips in real runs: one line, once a device, with an OFF button beside it. Never in a lesson, the Daily,
@@ -11026,11 +11045,45 @@ function tipsTick(dt){
     }
   }
 }
+// ── Offers of lessons 2 and 3 (slice T4): a small box, once a device each. Lesson 2 at the first visit to the Merchant
+// (a profile with 5 escapes or more is not asked), lesson 3 at the first press of VERSUS or PLAY ONLINE (a profile that has
+// finished a versus match is not asked). Three answers: PLAY IT, NOT NOW (never offered again, the list still has it),
+// TURN TUTORIALS OFF. Whatever he answers, what he pressed still happens when the lesson is not taken.
+const TUT_OFFERS={
+  merchant:{h:'🏺 NEW HERE?',p:'THIS IS THE MERCHANT, BETWEEN RUNS. A TWO MINUTE LESSON SHOWS WHAT HE IS FOR, WITH PRACTICE GOLD. NOTHING IN IT TOUCHES YOUR SAVE, AND HE WILL BE HERE WHEN IT IS DONE.'},
+  versus:{h:'⚔ FIRST TIME IN VERSUS?',p:'A FOUR MINUTE LESSON PLAYS BOTH SIDES ONCE: FREEING A TEAMMATE, THE KEY, THE QUICK PHRASES, AND HUNTING AS A MINOTAUR. NOTHING IN IT COUNTS.'}};
+let _tutOffer=null;
+function tutOfferDue(id){
+  if(!TUT_OFFERS[id]||!tutorialsOn()||tutDone(id)||tutorialMode||_tutOffer) return false;
+  const o=tutState().offered; if(o&&typeof o==='object'&&o[id]) return false;
+  if(dailyMode||ironmanMode||hunterMode||vsMode||endlessMode||Net.role||Sock.role) return false;
+  try{
+    if(id==='merchant'){ const p=getActiveProfile(); return !!p&&(p.totalRuns|0)<5; }
+    if(id==='versus') return !vsRecHas();
+  }catch(e){}
+  return false;
+}
+function tutOfferOpen(){ return !!_tutOffer; }
+// yes: start the lesson. no: go on with what he pressed (also after OFF).
+function tutOfferShow(id,yes,no){
+  const d=TUT_OFFERS[id]; if(!d) return false;
+  const o=tutState(); if(!o.offered||typeof o.offered!=='object') o.offered={}; o.offered[id]=1; tutStateSave(o); // asked once, whatever the answer
+  _tutOffer={id,yes,no};
+  try{ document.getElementById('tutOfferH').textContent=d.h; document.getElementById('tutOfferP').textContent=d.p; document.getElementById('tutOfferOv').style.display='flex'; }catch(e){}
+  return true;
+}
+function tutOfferAnswer(what){
+  const f=_tutOffer; if(!f) return;
+  _tutOffer=null; try{ document.getElementById('tutOfferOv').style.display='none'; }catch(e){}
+  if(what==='yes'){ try{ f.yes&&f.yes(); }catch(e){ try{ crashLog('offer',e&&e.message,e&&e.stack); }catch(x){} } return; }
+  if(what==='off'){ tutorialsSet(false); try{ showToast('TUTORIALS ARE OFF. SETTINGS, GAME TURNS THEM BACK ON',2600); }catch(e){} }
+  try{ f.no&&f.no(); }catch(e){}
+}
 // The lessons (docs/HORNFALL_MASTER.md (TUTORIAL_LESSONS_DESIGN)). ready: built. An id is kept for good.
 const TUT_LESSONS=[
   {id:'basics',  name:'THE BASICS',   mins:5, ready:true},
   {id:'merchant',name:'BETWEEN RUNS', mins:2, ready:true},
-  {id:'versus',  name:'VERSUS',       mins:4, ready:false}];
+  {id:'versus',  name:'VERSUS',       mins:4, ready:true}];
 function tutorialBtnHTML(){
   return `<button id="btnTutorial" style="margin-top:4px;padding:7px 20px;background:transparent;border:1px solid rgba(201,168,76,.5);color:#c9a84c;font-family:'Cinzel',serif;font-size:10px;letter-spacing:3px;cursor:pointer;border-radius:3px;">🎓 TUTORIALS</button>`;
 }
@@ -11069,7 +11122,7 @@ function showTutorialMenu(){
 function tutorialMenuTap(id){
   if(id==='btnTutSwitch'){ tutorialsSet(!tutorialsOn()); showTutorialMenu(); return true; }
   if(id==='btnTutBack'){ buildTitleScreen(); document.getElementById('ov').style.display='flex'; return true; }
-  if(id.indexOf('btnTutL_')===0){ const l=TUT_LESSONS.find(x=>'btnTutL_'+x.id===id); if(l&&l.ready){ if(l.id==='basics') startTutorial(); else if(l.id==='merchant') startMerchantLesson(); } return true; }
+  if(id.indexOf('btnTutL_')===0){ const l=TUT_LESSONS.find(x=>'btnTutL_'+x.id===id); if(l&&l.ready){ if(l.id==='basics') startTutorial(); else if(l.id==='merchant') startMerchantLesson(); else if(l.id==='versus') startVersusLesson(); } return true; }
   return false;
 }
 // What the title screen's start button does once the offer is out of the way
@@ -11122,17 +11175,20 @@ function _tutSay(step,text){
 // A lesson worth stopping for: the world (player and Minotaur) stands still until the
 // player says he has read it. Each one stops the game once, however often it shows.
 // The world also stands still while the SKIP box is open.
-function tutAskOpen(){ return !!(tutorialMode&&((_tut&&_tut.ask)||(_tut2&&_tut2.ask))); }
-function tutorialFrozen(){ return !!(tutorialMode&&_tut&&(_tut.frozen||_tut.ask)); }
+function _tutCur(){ return _tut||_tut2||_tut3||null; } // the lesson that is running
+function tutAskOpen(){ const t=_tutCur(); return !!(tutorialMode&&t&&t.ask); }
+function tutorialFrozen(){ const t=_tut||_tut3; return !!(tutorialMode&&t&&(t.frozen||t.ask)); }
 function _tutHold(key){
-  if(_tut.held[key]) return;
-  _tut.held[key]=true; _tut.frozen=true;
+  const _t=_tut||_tut3;
+  if(_t.held[key]) return;
+  _t.held[key]=true; _t.frozen=true;
   for(const k of Object.keys(KEYS)) KEYS[k]=false;
   const b=document.getElementById('tutGo'); if(b){ b.style.display='block'; b.textContent=tutW('TAP HERE TO CONTINUE','PRESS ENTER TO CONTINUE','PRESS Ⓐ TO CONTINUE'); }
 }
 function tutorialContinue(){
-  if(!tutorialFrozen()||tutAskOpen()||!_tut.frozen) return;
-  _tut.frozen=false;
+  const _t=_tut||_tut3;
+  if(!tutorialFrozen()||tutAskOpen()||!_t.frozen) return;
+  _t.frozen=false;
   const b=document.getElementById('tutGo'); if(b) b.style.display='none';
 }
 function _tutAskShow(on){ const o=document.getElementById('tutAskOv'); if(o) o.style.display=on?'flex':'none'; }
@@ -11182,6 +11238,7 @@ function _tutRestore(){
   if(_tutSnap){ score=_tutSnap.score;tier=_tutSnap.tier;totalRuns=_tutSnap.totalRuns;
                 runs=_tutSnap.runs;gold=_tutSnap.gold;highScore=_tutSnap.highScore; _tutSnap=null; }
   if(_tut2){ _tut2Restore(); return; } // lesson 2 never left the Merchant: there is no maze to clear and no run save of its own
+  if(_tut3){ _tut3Restore(); return; }
   tutorialMode=false; _tut=null; exitLocked=false;
   trapRooms=[]; _trapCell=null; _trapPlayerRoom=null;
   _tutHideBar();
@@ -11190,18 +11247,19 @@ function _tutRestore(){
 function abandonTutorial(){ if(tutorialMode) _tutRestore(); }
 // SKIP on the banner opens a small box: keep going, skip this lesson, or turn tutorials off. The world waits.
 function tutorialSkipTap(){
-  const t=_tut||_tut2; if(!tutorialMode||!t) return;
+  const t=_tutCur(); if(!tutorialMode||!t) return;
   t.ask=true; for(const k of Object.keys(KEYS)) KEYS[k]=false;
   _tutAskShow(true);
 }
 function tutorialAsk(what){
   if(!tutAskOpen()) return;
-  (_tut||_tut2).ask=false; _tutAskShow(false);
+  _tutCur().ask=false; _tutAskShow(false);
   if(what==='off'){ tutorialsSet(false); tutorialLeave(); try{ showToast('TUTORIALS ARE OFF. SETTINGS, GAME TURNS THEM BACK ON',2600); }catch(e){} }
   else if(what==='skip') tutorialLeave();
 }
 function tutorialLeave(){
   if(!tutorialMode) return;
+  if(_tut2&&_tut2.back){ _tutRestore(); _tut2Back(); return; } // lesson 2, taken at the real Merchant: back to him, not to the title
   _tutRestore();
   activePowerups=[];try{updatePowerupBar();}catch(e){}
   try{setGameControlsActive(false);}catch(e){}
@@ -11441,12 +11499,12 @@ function tutorialFinish(){
 const TUT2_STEPS=5, TUT2_GOLD=300, TUT2_STASH=['bow','club','mine'], TUT2_OFFER=['sprinter','bombsquad'], TUT2_BUY='extraHP';
 var _tut2=null; // var: the Merchant's own code, higher up the file, asks for it
 function merchantLessonOn(){ return !!_tut2; }
-function startMerchantLesson(){
+function startMerchantLesson(back){ // back: started from the offer at the real Merchant, so that is where it ends
   if(tutorialMode||_tut2) return false;
   const snap={profiles,activeProfileId,score,tier,totalRuns,runs,gold,highScore,perms:Object.assign({},permPerks),
     pendingPerks,pendingLoadout,pendingContracts,runContracts,offers:_offeredContracts,resume:_resumeOffers};
   const pr=defaultProfile('YOU','PRACTICE'); pr.id='practice_lesson'; pr.gold=TUT2_GOLD; pr.totalRuns=2; pr.stash=TUT2_STASH.slice();
-  _tut2={snap,step:1,sub:'',ask:false,shown:''};
+  _tut2={snap,step:1,sub:'',ask:false,shown:'',back:!!back};
   tutorialMode=true; // saveProfiles and syncProfileFromGame refuse from here on
   profiles=[pr]; activeProfileId=pr.id; // in memory only: setActiveProfile() would write the key, so it is not called
   applyProfileToGame();
@@ -11572,11 +11630,15 @@ function tut2Next(){
     tut2After('levelUpOv');
   }
 }
+// The lesson was offered at the real Merchant: he is put back in front of it, with the offer of contracts he had.
+function _tut2Back(){ if(_offeredContracts.length===2) _resumeOffers=true; phase='SHOP'; openShop(); }
 // ENTER HORNFALL in the lesson: it ends here, and nothing he did is kept.
 function tut2Enter(){
   if(!_tut2||!tut2Allows('enter')) return;
+  const back=_tut2.back;
   _tutRestore();
   tutMarkDone('merchant');
+  if(back){ _tut2Back(); try{ showToast('THAT WAS PRACTICE. THIS IS THE REAL MERCHANT: YOUR OWN GOLD AND STASH',3200); }catch(e){} return; }
   phase='MENU'; try{startMusicTrack('menu');}catch(e){}
   const row=(n,d)=>`<div style="margin:5px 0;text-align:left"><span style="color:var(--gold);letter-spacing:2px">${n}</span><br><span style="color:var(--dim)">${d}</span></div>`;
   const ov=document.getElementById('ov'); ov.style.display='flex';
@@ -11592,6 +11654,211 @@ function tut2Enter(){
       row('LEVEL UP','Every '+LEVEL_EVERY+' escapes: one upgrade for good.')+
     `</div>`+
     `<button id="btnTutDone">TO HORNFALL</button>`+
+    `<button id="btnTutorial" style="${TUT_BTN2}">🎓 MORE TUTORIALS</button>`;
+  wireOvButtons();
+}
+// ═══════════════════════════════════════
+// LESSON 3: VERSUS (docs/HORNFALL_MASTER.md (TUTORIAL_LESSONS_DESIGN), slice T4)
+// A real versus round (vsMode, the real rules for cells, rescue, the key, the exit, the strike, the charge and the quick
+// phrases) on a small hand-made map, with figures that do as the lesson says. First he is an adventurer, then a Minotaur.
+// No clock runs out and nothing counts: tutorialMode is on (no achievements, no save), the round never ends by itself
+// (VS.lesson, vsTick), so the record, the rewards and the streak are never reached. It has no room: nothing is sent.
+// The others are not bots: they are adventurers steered by pl.input, the hook a joined player uses, and the lesson
+// writes that input. Every way out goes through _tut3Restore().
+// ═══════════════════════════════════════
+const TUT3_STEPS=6;
+const TUT3_MAP={rooms:[[4,4,9,10],[6,11,7,13],[4,14,9,19],[10,16,14,17],[15,13,20,20],[21,16,23,17]],
+  start:[6,6], cell:[5,18], key:[18,14], exit:[23,16],
+  minoStart:[7,7], briar:[6,17], corin:[15,16], lane:[9,17], cells:[[5,5],[19,19]]};
+var _tut3=null;
+function _tut3Name(){ try{ const p=getActiveProfile(), n=netNameClean(p&&p.playerName,''); return (n&&n!=='PLAYER')?n:'YOU'; }catch(e){ return 'YOU'; } }
+function _tut3Say(step,text){
+  const t=_tut3; if(!t||(t.step===step&&t.text===text)) return;
+  t.step=step; t.text=text;
+  const bar=document.getElementById('tutBar'); if(!bar) return;
+  bar.style.display='flex';
+  document.getElementById('tutStep').textContent='VERSUS '+step+'/'+TUT3_STEPS;
+  document.getElementById('tutText').textContent=text;
+}
+function startVersusLesson(){
+  if(tutorialMode||vsMode||hunterMode||_tut3) return false;
+  _vsSnap={score,tier,totalRuns,runs,gold,highScore};
+  tutorialMode=true; vsMode=true; Cmd.me=0;
+  const mem=(n,bot)=>{ const m=vsMember(n,bot); m.ctl=null; m.botName=n; m.ready=false; m.look=null; return m; };
+  VS={round:0,rounds:1,total:[0,0],history:[],auto:false,sides:'swap',online:false,seated:false,sidesSet:false,lesson:{say:false},
+    teams:[{name:'YOUR TEAM',m:[mem(_tut3Name(),false),mem('ASH',true),mem('HOLT',true),mem('FENN',true)]},
+           {name:'THE RIVALS',m:[mem('BRIAR',true),mem('CORIN',true),mem('ELKE',true),mem('GARR',true)]}]};
+  try{ VS.teams[0].m[0].look=lookMine(); }catch(e){}
+  vsOwnState(VS);
+  _tut3={held:{},frozen:false,ask:false,step:0,text:'',part:'',s:'',said:{},ring:null,wait:0,charged:false};
+  try{ document.getElementById('ov').style.display='none'; }catch(e){}
+  try{ if(typeof afId==='undefined'||!afId){ lastT=performance.now(); afId=requestAnimationFrame(loop); } }catch(e){}
+  _tut3Round('adv');
+  return true;
+}
+// One side of the lesson: the map, the figures, the round's own books (what vsStartRound does for a dealt maze).
+function _tut3Round(part){
+  const t=_tut3, M=TUT3_MAP, iAmAdv=part==='adv';
+  t.part=part; t.s=iAmAdv?'intro':'strike'; t.ring=null; t.wait=0; t.said={};
+  VS.round=iAmAdv?1:2; VS.advTeam=iAmAdv?0:1; VS.lesson.say=false;
+  score=0; tier=1; totalRuns=0; runs=0; gold=0;
+  pendingPerks={}; pendingLoadout=[]; pendingContracts=[]; runContracts=[];
+  initGame();
+  for(let r=0;r<ROWS;r++) for(let c=0;c<COLS;c++) grid[r][c]=WALL;
+  for(const rm of M.rooms) _tutCarve(rm,FLOOR);
+  items=[];traps=[];powerupItems=[];enemies=[];projectiles=[];booms=[];
+  secretDoors=[];_secretDoorCells=new Set();vaultRect=null;trapRooms=[];_trapCell=null;_trapPlayerRoom=null;_trapLockMs=0;
+  try{ trapIndex(); }catch(e){}
+  EXIT.r=M.exit[0]; EXIT.c=M.exit[1]; exitLocked=true;
+  items.push({r:M.key[0],c:M.key[1],type:'exitkey',def:EXIT_KEY_DEF});
+  P.weapons=[];P.hotbar=[null,null,null,null,null];P.activeWeapon=null;P.hasExitKey=false;P.perks={};
+  const advT=VS.teams[VS.advTeam], put=(pl,rc)=>{ pl.r=rc[0];pl.c=rc[1];pl.rx=tx(rc[1]);pl.ry=ty(rc[0]);pl.spawnR=rc[0];pl.spawnC=rc[1]; };
+  VS.myMino=null;
+  if(iAmAdv){
+    put(P,M.start); P.vs=advT.m[0]; P.name='YOU'; P.seat=0; P.bot=false;
+    const ash=addPlayer(M.cell[0],M.cell[1],{bot:false,name:'ASH',hp:1,perks:{}}); ash.vs=advT.m[1];
+    ash.alive=false; ash.out=true; ash.outWhy='captive'; ash.captive=true; ash.cell={r:M.cell[0],c:M.cell[1]}; ash.capT=0; ash.resT=0;
+    t.ash=ash; VS.cells=[ash.cell];
+  } else {
+    put(P,M.briar); P.vs=advT.m[0]; P.name='BRIAR'; P.seat=0; P.bot=false; P.input={x:0,y:0}; P.hp=1; t.briar=P;
+    const co=addPlayer(M.corin[0],M.corin[1],{bot:false,name:'CORIN',hp:1,perks:{}}); co.vs=advT.m[1]; t.corin=co;
+    const g=newPlayer(M.minoStart[0],M.minoStart[1],1,{}); g.ghost=true; g.name=''; ME=g; usePlayer(g); // the stand-in while this device steers a Minotaur
+    const E=makeEnemy(M.minoStart[0],M.minoStart[1],'classic'); E.vs=VS.teams[0].m[0]; E.seat=0; E.abil={}; E._human=true;
+    enemies.push(E); VS.myMino=E; t.E=E;
+    VS.cells=M.cells.map(k=>({r:k[0],c:k[1]}));
+  }
+  invalidateFloorCache();
+  VS.exitDist=vsDistMap(EXIT.r,EXIT.c);
+  for(const pl of players){ const dd=VS.exitDist[pl.r]?VS.exitDist[pl.r][pl.c]:-1; pl.startD=dd>0?dd:1; pl.minD=pl.startD; pl.pts=0; pl.trail=[]; pl.hasExitKey=false; }
+  VS.minoD=0; VS.advD=players[0].startD; VS.fairStart=true; VS.deal=null; VS.grid0=null; VS.keyRoom=null; VS.keyBot=null; VS.keyAt=M.key.slice(); VS.keyBy='';
+  VS.t=VS_HEAD_MS+1; VS._headSaid=0; VS.over=false; VS.firstOut=false; VS.caps=0; VS.rescues=0; VS.exitFound=false; VS.minoKnows=false;
+  VS.watch=null; VS.mineAim=false; VS.shrinks=2; VS.stoneUsed=false; VS.stoneUntil=0; VS.pings=[]; VS.notes=[]; VS.cryAt=0; VS.dots=[]; VS.says=[];
+  VS.disc=vsDiscAround(EXIT.r,EXIT.c,6,null);
+  mpHooks={down:vsCapture,escape:vsEscaped};
+  _paceBest=0;
+  try{ updateRosterDisplay(); updateHUD(); updateCamera(); camX=camTX; camY=camTY; }catch(e){}
+}
+// Everything back as it was. The only way the lesson ends.
+function _tut3Restore(){
+  _tut3=null; tutorialMode=false;
+  try{ vsSayClose(); }catch(e){}
+  if(vsMode||VS) vsRestore(); // the purse and the numbers back, one adventurer again, no room was ever opened
+  exitLocked=false; trapRooms=[]; _trapCell=null; _trapPlayerRoom=null;
+  _tutHideBar();
+}
+// A phrase went out (vsPing): the lesson only listens for his own
+function tut3Said(seat,kind){ const t=_tut3; if(t&&seat===Cmd.me) t.said[kind]=true; }
+// The next step for a figure the lesson walks: toward (r,c) along the floor, as pl.input
+function _tut3Walk(pl,r,c){
+  if(!pl||!playerIn(pl)){ return; }
+  if(md(pl.r,pl.c,r,c)<=1){ pl.input={x:0,y:0}; return; }
+  const D=vsDistMap(r,c); let best=null, bd=D[pl.r]?D[pl.r][pl.c]:-1;
+  if(bd<0){ pl.input={x:0,y:0}; return; }
+  for(const v of [[0,1],[0,-1],[1,0],[-1,0]]){ const nr=pl.r+v[0], nc=pl.c+v[1], dd=(D[nr]&&D[nr][nc]>=0)?D[nr][nc]:-1; if(dd>=0&&dd<bd){ bd=dd; best=[nr,nc]; } }
+  if(!best){ pl.input={x:0,y:0}; return; }
+  const dx=tx(best[1])-pl.rx, dy=ty(best[0])-pl.ry, n=Math.hypot(dx,dy)||1;
+  pl.input={x:dx/n,y:dy/n};
+}
+function tut3Tick(dt){
+  const t=_tut3; if(!t||!tutorialMode||!vsMode||!VS||phase!=='PLAY') return;
+  const M=TUT3_MAP;
+  for(const pl of players) if(pl.captive) pl.capT=0; // nobody is lost for the round in a lesson
+  if(t.wait>0){ t.wait-=dt; return; }
+  if(t.part==='adv'){
+    const ash=t.ash, me=ME;
+    if(t.s==='intro'){
+      _tut3Say(1,'VERSUS IS FOUR AGAINST FOUR. THIS ROUND YOU ARE AN ADVENTURER: GET OUT FOR POINTS. THE OTHER TEAM ARE THE MINOTAURS.');
+      if(!t.held.intro){ _tutHold('intro'); return; }
+      t.s='rescue';
+    }
+    if(t.s==='rescue'){
+      t.ring=M.cell;
+      _tut3Say(1,'ASH WAS CAUGHT AND IS HELD IN A CELL TO THE EAST. STAND BESIDE HIM FOR 3 SECONDS TO FREE HIM.');
+      if(!ash.captive){ t.s='cell'; VS.lesson.say=true; }
+    }
+    if(t.s==='cell'){
+      t.ring=null;
+      _tut3Say(2,tutW('YOUR TEAM TALKS IN SET PHRASES. TAP THE 📍 BUTTON ON THE MAP AND SEND CELL HERE.','YOUR TEAM TALKS IN SET PHRASES. PRESS Q, THEN SEND CELL HERE.','YOUR TEAM TALKS IN SET PHRASES. PRESS VIEW, THEN SEND CELL HERE.'));
+      if(t.said.cell){ t.s='key'; }
+    }
+    if(t.s==='key'){
+      t.ring=M.key;
+      _tut3Say(3,'YOUR TEAM SAW A RING WHERE YOU STOOD. NOW THE KEY: IT LIES TO THE SOUTH, AND IT GLOWS.');
+      if(doorOpen()){ t.s='call'; t.said.here=false; }
+    }
+    if(t.s==='call'){
+      t.ring=null;
+      _tut3Say(3,'THE KEY OPENS THE EXIT FOR YOUR WHOLE TEAM. ASH IS STILL BACK THERE: SEND OVER HERE.');
+      if(t.said.here) t.s='out';
+    }
+    if(t.s==='out'){
+      t.ring=M.exit;
+      _tut3Say(3,'ASH IS ON HIS WAY. THE EXIT IS SOUTH OF YOU. WALK OUT.');
+      if(playerIn(me)) _tut3Walk(ash,me.r,me.c); else ash.input={x:0,y:0};
+      if(me.out&&me.outWhy==='escaped'){ t.s='swap'; t.ring=null; t.wait=1100; return; }
+    }
+    if(t.s==='swap'){
+      _tut3Say(4,'YOU ARE OUT: 100 POINTS, AND 20 MORE FOR BEING FIRST. EVERY ROUND THE TEAMS SWAP SIDES. NOW YOU ARE A MINOTAUR.');
+      if(!t.held.swap){ _tutHold('swap'); return; }
+      _tut3Round('mino');
+    }
+    return;
+  }
+  // ── as a Minotaur ──
+  const E=t.E; if(!E) return;
+  E._wT=0; E._weary=false; E._stoneUntil=VS.t+4000; // never weary in a lesson, and the two he hunts are always shown
+  for(const pl of players) pl.input={x:0,y:0};
+  if(E.state==='LANE') t.charged=true;
+  if(t.s==='strike'){
+    t.ring=playerIn(t.briar)?[t.briar.r,t.briar.c]:null;
+    _tut3Say(4,tutW('A MINOTAUR DOES NOT CATCH BY TOUCH. WALK UP TO BRIAR, TO THE EAST, AND STRIKE WITH 🔥.','A MINOTAUR DOES NOT CATCH BY TOUCH. WALK UP TO BRIAR, TO THE EAST, AND STRIKE WITH F, SPACE OR A CLICK.','A MINOTAUR DOES NOT CATCH BY TOUCH. WALK UP TO BRIAR, TO THE EAST, AND STRIKE WITH Ⓧ.'));
+    if(t.briar.captive){ t.s='charge'; try{ showToast('BRIAR IS IN A CELL. HIS TEAM MAY FREE HIM',2800); }catch(e){} }
+  }
+  if(t.s==='charge'){
+    const got=!!t.corin.captive;
+    t.ring=(got||t.charged)?(playerIn(t.corin)?[t.corin.r,t.corin.c]:null):M.lane;
+    // (kept to two lines on a phone: the banner lies over the bar that holds 💥 CHARGE, so the 🔧 button is named, which uses it)
+    if(!got) _tut3Say(5,(t.charged?'MISSED. ':'NOW CORIN. ')+tutW('STAND IN THE RING FACING SOUTH AND TAP 🔧 TO CHARGE.','STAND IN THE RING FACING SOUTH AND PRESS E TO CHARGE.','STAND IN THE RING FACING SOUTH AND PRESS INTERACT TO CHARGE.'));
+    else if(!t.charged) _tut3Say(5,tutW('CAUGHT. TRY THE CHARGE ALL THE SAME: FACE ALONG A HALL AND TAP 🔧.','CAUGHT. TRY THE CHARGE ALL THE SAME: FACE ALONG A HALL AND PRESS E.','CAUGHT. TRY THE CHARGE ALL THE SAME: FACE ALONG A HALL AND PRESS INTERACT.'));
+    if(got&&t.charged){ t.s='say'; VS.lesson.say=true; t.said.cutoff=false; }
+  }
+  if(t.s==='say'){
+    t.ring=null;
+    _tut3Say(6,tutW('BOTH CAUGHT. MINOTAURS TALK TOO: TAP THE 📍 BUTTON AND SEND CUT HIM OFF.','BOTH CAUGHT. MINOTAURS TALK TOO: PRESS Q, THEN SEND CUT HIM OFF.','BOTH CAUGHT. MINOTAURS TALK TOO: PRESS VIEW, THEN SEND CUT HIM OFF.'));
+    if(t.said.cutoff){ t.s='done'; t.wait=900; return; }
+  }
+  if(t.s==='done') tut3Finish();
+}
+function drawTut3(){
+  const t=_tut3; if(!t||!t.ring) return;
+  const now=performance.now(), x=tx(t.ring[1]), y=ty(t.ring[0]), pulse=0.5+0.5*Math.sin(now/260);
+  ctx.save(); ctx.strokeStyle='rgba(240,216,96,'+(0.45+0.4*pulse)+')'; ctx.lineWidth=Math.max(2,T*0.08);
+  ctx.beginPath(); ctx.arc(x,y,T*(0.5+0.12*pulse),0,Math.PI*2); ctx.stroke(); ctx.restore();
+}
+function tut3Finish(){
+  if(!_tut3) return;
+  _tutRestore();
+  tutMarkDone('versus');
+  activePowerups=[];try{updatePowerupBar();}catch(e){}
+  try{setGameControlsActive(false);}catch(e){}
+  phase='MENU'; try{startMusicTrack('menu');}catch(e){}
+  const row=(n,d)=>`<div style="margin:5px 0;text-align:left"><span style="color:var(--gold);letter-spacing:2px">${n}</span><br><span style="color:var(--dim)">${d}</span></div>`;
+  const VB=`margin-top:4px;padding:7px 20px;background:transparent;border:1px solid rgba(120,170,230,.6);color:#a8c8f0;font-family:'Cinzel',serif;font-size:10px;letter-spacing:3px;cursor:pointer;border-radius:3px;`;
+  const ov=document.getElementById('ov'); ov.style.display='flex';
+  ov.innerHTML=
+    `<div class="rune">⚔</div>`+
+    `<h2 style="text-align:center">THAT IS VERSUS</h2>`+
+    `<p style="font-size:10px;letter-spacing:1px;color:var(--fg);text-align:center;max-width:290px;line-height:1.7">`+
+      `A real match is four rounds, and the most points wins. Bots fill every seat a person does not take.</p>`+
+    `<div style="font-size:9px;letter-spacing:1px;max-width:290px;line-height:1.6">`+
+      row('TO PLAY WITH PEOPLE','PLAY ONLINE. One of you presses HOST A MATCH and reads out the code. The others press JOIN WITH A CODE.')+
+      row('READY','The host starts each round. Everyone else presses READY.')+
+      row('MUTE','A teammate\'s phrases can be muted from the pause menu.')+
+      row('VOICE','There is no voice or typing in the game. Use a call of your own, such as Discord.')+
+    `</div>`+
+    `<button id="btnVersus" style="${VB}">⚔ PLAY VERSUS (BOTS)</button>`+
+    (onlineReady()?`<button id="btnOnline" style="${VB}">🌐 PLAY ONLINE</button>`:'')+
+    `<button id="btnTutDone" style="${TUT_BTN2}">TO HORNFALL</button>`+
     `<button id="btnTutorial" style="${TUT_BTN2}">🎓 MORE TUTORIALS</button>`;
   wireOvButtons();
 }
@@ -16525,7 +16792,7 @@ function killPlayer(reason,dmg=1){
     pl.invincible=true; setTimeout(()=>{ pl.invincible=false; },1100);
     return;
   }
-  if(tutorialMode){ if(!P.invincible) tutorialCaught(reason); return; } // nobody dies in the tutorial
+  if(tutorialMode&&!_tut3){ if(!P.invincible) tutorialCaught(reason); return; } // nobody dies in the tutorial (lesson 3 is a versus round: its own rules catch and free)
   if(dmg<1){
     // Glancing damage (Scout): accrue fractions, deduct a full HP only when
     // they sum to one. Two glancing hits = one full HP — never more.
@@ -16617,6 +16884,7 @@ function addScore(delta){
 // ═══════════════════════════════════════
 function openShop(preserveScroll){
   if(_tut2) tut2Check(); // lesson 2: has he done what the step asked?
+  else if(!preserveScroll&&tutOfferDue('merchant')) tutOfferShow('merchant',()=>startMerchantLesson(true),null); // the first visit: the box lies over the Merchant, which is drawn beneath it as always
   phase='SHOP';
   startMusicTrack('menu');
   const ov=document.getElementById('shopOv');
@@ -17132,7 +17400,7 @@ document.addEventListener('keydown',e=>{
   if((k==='f'||k===' ')&&!e.repeat) playerFire();
   else if(k==='e'&&!e.repeat) playerInteract();
   else if(k==='i'&&!e.repeat&&phase==='PLAY') toggleBackpack();
-  else if(k==='q'&&!e.repeat&&vsBoardOn()) vsSayOpen();
+  else if(k==='q'&&!e.repeat&&vsSayOn()) vsSayOpen();
   else if(k==='escape'){
     if(backpackOpen){toggleBackpack(false);}
     else if(phase==='PLAY'){togglePause();}
@@ -17532,7 +17800,7 @@ function update(dt){
   }
   // Endless Siege director: waves, quickens, supply drops, camping penalty
   if(endlessMode&&P.alive&&phase==='PLAY') endlessTick(dt);
-  if(tutorialMode) tutorialTick(); else tipsTick(dt);
+  if(tutorialMode){ tutorialTick(); if(_tut3) tut3Tick(dt); } else tipsTick(dt);
 
   // Per-enemy: animation, stun countdown, AI
   for(const E of enemies){
@@ -17919,7 +18187,7 @@ function update(dt){
     nearTiles<=CLOSE_TILES?'⚠ IT IS CLOSE':
     nearTiles<=DANGER_TILES?'DANGER NEARBY':
     hasMineOnPath?'⚠ PATH MINED':
-    (tutorialMode&&_tut&&_tut.room<6)?'🎓 TUTORIAL':
+    (tutorialMode&&((_tut&&_tut.room<6)||_tut3))?'🎓 TUTORIAL':
     (exitLocked&&!(vsMode?doorOpen():P.hasExitKey))?'FIND THE KEY 🗝️':
     endlessMode?('⏳ SURVIVE — '+Math.max(0,Math.round((performance.now()-_runStartTs)/1000))+'s'):
     'FIND THE EXIT';
@@ -17984,7 +18252,7 @@ function drawAll(){
     if(camY+vh>H) ctx.fillRect(camX-T,H,vw+2*T,camY+vh-H+T);
   }
   drawMaze();rubbleDraw();drawTrapRooms();pressureDrawWorld();drawTraps();drawItems();drawProjectiles();drawExit();vsDrawWorld();hunterDrawDisc();trickDrawFx();
-  if(tutorialMode) drawTutorial();
+  if(tutorialMode){ drawTutorial(); if(_tut3) drawTut3(); }
   // A Minotaur is drawn only while part of the floor it stands on is in sight (never in Hunter Mode: he IS one)
   const _seeE=E=>hunterMode||vsMinoSide()||losSeesBody(E.rx,E.ry,T*0.85);
   for(const E of enemies) if(E.alive===false&&onScreen(E.rx,E.ry,T*4)&&_seeE(E)) drawMinotaur(E); // bodies first, under the living
@@ -19965,8 +20233,8 @@ function wireOvButtons(){
     if(id.indexOf('btnTut')===0&&tutorialMenuTap(id)) return;
     if(id==='btnTutDone'){buildTitleScreen();document.getElementById('ov').style.display='flex';return;}
     if(id==='btnHunter'){openHunterSelect();return;}
-    if(id==='btnVersus'){vsStart();return;}
-    if(id==='btnOnline'){onlineMenu();return;}
+    if(id==='btnVersus'){ if(tutOfferDue('versus')) tutOfferShow('versus',()=>startVersusLesson(),()=>vsStart()); else vsStart(); return; }
+    if(id==='btnOnline'){ if(tutOfferDue('versus')) tutOfferShow('versus',()=>startVersusLesson(),()=>onlineMenu()); else onlineMenu(); return; }
     if(id==='btnVsRecord'){vsRecordScreen();return;}
     if(id.indexOf('lk_')===0){ lookTap(id); return; }
     if(id==='btnDailyBack'){buildTitleScreen();document.getElementById('ov').style.display='flex';return;}
@@ -20477,7 +20745,7 @@ function gpStart(){ if(GP._raf||typeof requestAnimationFrame!=='function') retur
       const f=e=>{ try{ e.preventDefault(); e.stopPropagation(); }catch(x){} const n=Date.now(); if(n-last<350) return; last=n; tutorialAsk(what); };
       b.addEventListener('click',f); b.addEventListener('touchend',f,{passive:false}); } }catch(e){}
   try{ const b=document.getElementById('tipOff'); let last=0; const f=e=>{ try{ e.preventDefault(); e.stopPropagation(); }catch(x){} const n=Date.now(); if(n-last<350) return; last=n; tipOffTap(); }; b.addEventListener('click',f); b.addEventListener('touchend',f,{passive:false}); }catch(e){}
-  try{ for(const [id,fn] of [['tut2Skip',()=>tutorialSkipTap()],['tut2Next',()=>tut2Next()]]){ const b=document.getElementById(id); let last=0;
+  try{ for(const [id,fn] of [['tut2Skip',()=>tutorialSkipTap()],['tut2Next',()=>tut2Next()],['tutOfferYes',()=>tutOfferAnswer('yes')],['tutOfferNo',()=>tutOfferAnswer('no')],['tutOfferOff',()=>tutOfferAnswer('off')]]){ const b=document.getElementById(id); let last=0;
       const f=e=>{ try{ e.preventDefault(); e.stopPropagation(); }catch(x){} const n=Date.now(); if(n-last<350) return; last=n; fn(); };
       b.addEventListener('click',f); b.addEventListener('touchend',f,{passive:false}); } }catch(e){}
   try{ const _ts=document.getElementById('tutSkip');

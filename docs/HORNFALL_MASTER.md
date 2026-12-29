@@ -518,6 +518,7 @@ enemies) · Aegis rare (30%/run): +1 HP + haste ✅.
 | The relay and room codes (online groundwork, R4) | `relay/room.js`, `relay/worker.js`, `relay/local.js`, `ONLINE`, `NET_RELAY`, `Sock`, `onlineHost`, `onlineJoin`, `onlineCode`, `sockTick`, `sockShut`, `onlineOver`, `netNameClean`, `shuf` | ✅ tests/relay.test.js over tests/relayhub.js; `node scripts/relay-check.js` passed over the PC relay and the Worker under `wrangler dev`. Not yet on the real internet |
 | The lobby, ready check, pings, watching (online, R5) | `onlineMenu`, `onlineGoHost`, `onlineGoJoin`, `vsBoardOn`, `vsBoardHTML`, `vsBoardRefresh`, `seatMove`, `vsSetSides`, `vsSidesAuto`, `netKick`, `vsRematch`, `vsNextLabel`, `vsPing`, `VS_PINGS`, `vsDrawSays`, `vsPingUi`, `vsEyeOf`, records `seat`, `ping`, `watch` | ✅ tests/lobby.test.js; a PC page and a phone sized page walked through host, join, seats, ready, pings, play again and being removed. Not yet on the real internet |
 | Tutorial lesson 2 on the real Merchant with a practice profile (29 Dec 2026) | `startMerchantLesson`, `_tut2Restore`, `tut2Allows`, `tut2Dress`, `tut2Check`, `tut2Next`, `tut2Enter` | ✅ tests/tutorial_merchant.test.js; played with real taps in a browser at four sizes; not on a phone, not with a controller |
+| Tutorial lesson 3 (a real versus round), the offers of lessons 2 and 3, the achievement for all three (29 Dec 2026) | `startVersusLesson`, `_tut3Round`, `tut3Tick`, `_tut3Restore`, `vsSayOn`, `tutOfferDue`, `tutOfferShow`, `tutOfferAnswer`, `_tut2Back`, `tutAchCheck` | ✅ tests/tutorial_versus.test.js; not on a phone, not with a controller |
 | Thumb stick on a joined device (online, 22 Dec 2026) | `netClientFrame`, `netClientTick`, `NET_STICK_MS`, `NET_BURST` | `tests/net.test.js` | under 40 messages a second with a thumb that never holds still; the relay's limit is 60 |
 | Joined phone at a low frame rate (online, 21 Dec 2026) | `_rawDt`, `netClientFrame` (`odt`), `C.hr`, `C.hrN` | `tests/net.test.js`, `tests/netloop.js` `L.slow` | own figure walks in real time at the host's world speed; the host's own frame clamp is unchanged |
 | Versus rewards: finish, awards, record (22 Dec 2026) | `vsFinal`, `vsFinalHTML`, `vsTurning`, `vsAwards`, `vsFinalMake`, `vsRecAdd`, `vsBook`, `vsLeftEarly`, `vsRecordScreen`, `VS.series`, `VS.crown` | `tests/versus_rewards.test.js` + a look in Chromium | not yet played on a phone or between two real devices |
@@ -608,6 +609,7 @@ round-robin, map-wide smash falloff, ✅ B11 fixed (file renamed; every referenc
 ✅ 2026-12-24: achievements slice A3 (Hunter Mode, versus, Daily) and the banner on top of the overlay. Not played on a phone.
 
 ✅ 2026-12-24: versus achievements count people only; the Play import file (132 achievements, 985 points). Not tried in the console.
+✅ 2026-12-29: a 133rd, WELL TAUGHT, for the three tutorials; the Play import file made again (133 achievements, 990 points).
 
 ✅ 2026-12-24: Play achievements slice P2 (`PlayAch`, the plugin, `scripts/android-play.js`, `scripts/play-ids.js`). Not built with Gradle, not run on a phone, not tried against Play.
 
@@ -1001,7 +1003,7 @@ has MORE TUTORIALS.
 
 #### Not built
 
-- Lesson 3, the achievement and the offers of lessons 2 and 3 (slice T4). Lesson 2 is built: chapter `TUTORIAL_LESSONS_DESIGN`, "As built: slice T3".
+- Lessons 2 and 3, the offers and the achievement are built: chapter `TUTORIAL_LESSONS_DESIGN`, "As built: slice T3" and "As built: slice T4".
 - The SKIP box and the list have not been tried with a controller.
 - Sound captions for players who cannot hear the game.
 
@@ -1012,7 +1014,7 @@ The tutorial uses the line of sight like a normal run. The room 2 toast now read
 
 *Three lessons, and tips in real runs*
 
-Design of 28 Dec 2026, agreed with Alex. **Slices T1 to T3 are built**: the list, the switch and lesson 1 (28 Dec 2026, branch `tutorial-t1`, described in chapter `TUTORIAL`), the tips and the VERSUS tab of How To Play (28 Dec, `tutorial-t2`), and lesson 2 on the real Merchant (29 Dec, `tutorial-t3`). The "As built" sections below say where they differ from this design.
+Design of 28 Dec 2026, agreed with Alex. **All four slices are built**: the list, the switch and lesson 1 (28 Dec 2026, branch `tutorial-t1`, described in chapter `TUTORIAL`), the tips and the VERSUS tab of How To Play (28 Dec, `tutorial-t2`), lesson 2 on the real Merchant (29 Dec, `tutorial-t3`), and lesson 3, the offers and the achievement (29 Dec, `tutorial-t4`). The "As built" sections below say where they differ from this design.
 
 #### What it is and why
 
@@ -1125,7 +1127,7 @@ One, for finishing all three. No gold, no tiers. Skipping a lesson does not coun
 | T1 | The menu, the switch (lesson, pause, Settings), lesson 1 on its new map. **Built 28 Dec 2026** | Fable, at Alex's wish |
 | T2 | The tips, the VERSUS tab of How To Play. **Built 28 Dec 2026** | Fable, at Alex's wish |
 | T3 | Lesson 2 on the real Merchant with a practice profile. **Built 29 Dec 2026** | Fable |
-| T4 | Lesson 3, the achievement, the offers for it | Fable |
+| T4 | Lesson 3, the achievement, the offers for it. **Built 29 Dec 2026** | Fable |
 
 #### As built: slice T1 (branch `tutorial-t1`, 28 Dec 2026)
 
@@ -1192,7 +1194,7 @@ It is the real Merchant (`openShop`) and the real level up (`openLevelUp`), not 
 - In the lesson SKIP SHOP, QUIT TO TITLE, the saved note, the replay, the pressure lines and the mirror are hidden (`html.tut2`).
 - The lesson ids `basics`, `merchant`, `versus` are kept for good (they are in `labyrinth_tutorials`).
 
-Where it differs from the design: the stash step is three presses in a fixed order, the contract step has a reading stop, and the level up is opened by NEXT, not by a button of the Merchant's (the real one comes by itself after a run). **Not built:** the offer of this lesson at the first Merchant visit (slice T4, with the other offers). Not tried with a controller.
+Where it differs from the design: the stash step is three presses in a fixed order, the contract step has a reading stop, and the level up is opened by NEXT, not by a button of the Merchant's (the real one comes by itself after a run). The offer of this lesson at the first Merchant visit came with slice T4. Not tried with a controller.
 
 #### Rules
 
@@ -1203,6 +1205,52 @@ Where it differs from the design: the stash step is three presses in a fixed ord
 #### Tests
 
 Lesson 1 from start to exit with the real controls **by both ways**; the door says SEALED before the key and opens after it; from every tile of the loop there is a way to the key and one to the door that does not pass the Minotaur's tile; a blade costs nothing and the key is kept; lesson 2 leaves the stored profile byte for byte the same, also when closed half way; lesson 3 sends nothing and changes no record; the switch in all three places; off means no offer and no tip; the achievement only after all three; every screen at the phone sizes of the 25 Dec check.
+
+#### As built: slice T4, lesson 3 VERSUS, the offers and the achievement (branch `tutorial-t4`, 29 Dec 2026)
+
+Code: the `LESSON 3` block above the trap rooms in `labyrinth.html` (`startVersusLesson`, `_tut3Round`, `tut3Tick`, `tut3Said`, `_tut3Walk`, `tut3Finish`, `_tut3Restore`), the offers beside the tips (`TUT_OFFERS`, `tutOfferDue`, `tutOfferShow`, `tutOfferAnswer`), `tutAchCheck`. Test: `tests/tutorial_versus.test.js`.
+
+**Lesson 3 is a real versus round**, not a copy of one: `vsMode` is on and the real rules do the work (a cell and the 3 seconds beside it, the key for the whole team, the sealed exit, the strike, the lane charge, the quick phrases and their limit). The map is small and made by hand (`TUT3_MAP`): a start room, a cell room to the east, a hall south, a key room, the exit below it.
+
+| Step | Side | The banner asks | Done when |
+|---|---|---|---|
+| 1 | adventurer | four against four (a stop), then: ASH is held in a cell, stand beside him for 3 seconds | the real rescue frees him |
+| 2 | adventurer | open the phrases (the 📍 button, Q, View) and send CELL HERE | his own CELL HERE went out |
+| 3 | adventurer | fetch the key; send OVER HERE (ASH walks to him); walk out | he is out. 100 points and 20 for first are named in a stop |
+| 4 | Minotaur | a Minotaur does not catch by touch: walk up to BRIAR and strike | BRIAR is in a cell |
+| 5 | Minotaur | stand in the ring facing south and charge at CORIN (the interact button uses the first thing on his bar, which is CHARGE; the banner names it because on a phone the banner lies over the bar) | CORIN is caught and a charge was used |
+| 6 | Minotaur | send CUT HIM OFF | it went out. The end card |
+
+**Rules to remember**
+
+- **Nothing counts.** `tutorialMode` is on as well as `vsMode`: no achievement counter moves, nothing is saved. The round never ends by itself (`if(VS.lesson) return;` in `vsTick`, before the clock and ALL OUT), so the result screens, the record, the rewards and the streak are never reached. The time a captive has been held is set back every frame: nobody is lost.
+- **Nothing is sent.** The lesson opens no room (`Sock` and `Net.role` stay empty). The phrases open through `vsSayOn()`, which is `vsBoardOn()` or the lesson once it has reached its phrase step (`VS.lesson.say`). The seat board, MUTE and GOOD GAME still ask `vsBoardOn()` and stay shut.
+- **The other figures are not bots.** ASH, BRIAR and CORIN are adventurers steered by `pl.input`, the hook a joined player uses, and the lesson writes that input (`_tut3Walk`). They never think for themselves, so the lesson is the same every time.
+- **Lesson 1's own branches ask for `_tut`**, not only `tutorialMode`: `killPlayer` (`tutorialMode&&!_tut3`), the holds and the SKIP box (`_tutCur()`). A new lesson branch must say which lesson it means.
+- **Every way out goes through `_tut3Restore()`** (which calls `vsRestore`): the end, the SKIP box, QUIT in the pause menu. `_tutRestore()` hands over to it.
+- As a Minotaur he is never weary and the two he hunts are always shown (as with the Tracker's Stone), and the head start is skipped.
+
+Where it differs from the design:
+
+- **A Minotaur a person steers catches by striking, not by reaching** (that is the game's rule, `minoSwing`). The lesson says so, and the VERSUS tab of How To Play, which said "reach", was corrected.
+- **The key comes before OVER HERE**, so that ASH has somewhere to walk to. CELL HERE is sent at the cell.
+- **No Minotaur walks in the adventurer half.** The banner names the other team; meeting one is lesson 1.
+- If CORIN is caught without the charge he is asked to try the charge all the same.
+- The end card has PLAY VERSUS, PLAY ONLINE (where there is a relay), TO HORNFALL and MORE TUTORIALS.
+
+**The offers** (`tutState().offered`, once a device each, forgotten by START THE TUTORIALS OVER). A small box above everything (`#tutOfferOv`): PLAY IT, NOT NOW, TURN TUTORIALS OFF.
+
+| Lesson | When | Not asked |
+|---|---|---|
+| 2 | the Merchant opens fresh in a run of his own (`openShop`). The box lies over the Merchant | tutorials off, lesson done, already asked, 5 escapes or more on the profile, the Daily, Ironman, Hunter, versus, the Siege |
+| 3 | the first press of VERSUS or PLAY ONLINE on the title | tutorials off, lesson done, already asked, a profile with a finished versus match (`vsRecHas`) |
+
+- NOT NOW and OFF go on with what he pressed (the Merchant stays, the versus match or the online menu opens).
+- **Lesson 2 taken at the real Merchant ends in front of him** (`_tut2.back`, `_tut2Back`): finished or skipped, the real Merchant opens again with his own gold and the contracts he had been offered, and a toast says that was practice.
+
+**The achievement:** WELL TAUGHT (`tutorials_all`, family `schooled`, on the RUNS tab), for all three finished. A lesson skipped or left is not finished. No gold, no tiers. It is the 133rd: `scripts/make-play-achievements.js` was run (133 achievements, 990 points, a new cap icon) and **the new `store/play-achievements.zip` is the one to upload**.
+
+**Not built:** bots answering a phrase in a real match (Q2). Not tried on a phone or with a controller.
 
 ### VARIANT_UNLOCKS
 
@@ -5323,7 +5371,7 @@ The zip matches `ACH_DEFS` (kinds, steps, unique names, points sum); `PlayAch` w
 
 #### As built: slice P1 (24 Dec 2026)
 - `node scripts/make-play-achievements.js` writes `store/play-achievements.zip` (upload this), `store/play-achievements.md` (the table) and `store/play-achievements.png` (all the icons on one sheet). No packages. Run it again whenever `ACH_DEFS` changes; a test fails until it is.
-- **132 rows.** Ladders and sets of 2 or more are incremental; feats and first tiers of 1 are standard. **Gold is sent in hundreds** (10, 100, 1,000 steps): P2 sends gold divided by 100.
+- **133 rows** (132 until 29 Dec 2026, when WELL TAUGHT was added for the three tutorials). Ladders and sets of 2 or more are incremental; feats and first tiers of 1 are standard. **Gold is sent in hundreds** (10, 100, 1,000 steps): P2 sends gold divided by 100.
 - **Google's limits, read again on the day:** 2,000 points (one translated page still says 1,000), 400 achievements in a game's life, 2 to 10,000 steps, no commas in a name or description. **985 points used**, so it fits either figure and later ones have room.
 - Store descriptions are the game's, without the thousands commas; two that listed things with commas are reworded in the script (`DESC`).
 - **Icons:** the popup's gold ring on dark stone, the game's own weapon and Minotaur art where there is some and a 16 by 16 drawing where there is not, a pip for each tier of a ladder, a star over a weapon mastery. No two are the same. Not yet looked over by Alex.
@@ -5917,6 +5965,11 @@ which contracts players actually pick.
 #### Tutorial lesson 2: BETWEEN RUNS (29 Dec 2026)
 - The second lesson in the TUTORIALS list, about two minutes: the real Merchant and the real level up with 300 practice gold and a practice stash. Buy one thing, take a contract, sell, keep and bring a weapon, choose an upgrade, ENTER HORNFALL. A gold ring marks the one thing to press; nothing else answers. SKIP on the bar, as in lesson 1.
 - Nothing of it reaches the save: a practice profile stands in for the player's own in memory, and saving is refused while it does. Chapter `TUTORIAL_LESSONS_DESIGN`, "As built: slice T3". Test: `tests/tutorial_merchant.test.js`.
+
+#### Tutorial lesson 3: VERSUS, the offers, and WELL TAUGHT (29 Dec 2026)
+- The third lesson, about four minutes: a real versus round on a small map. As an adventurer: free a held teammate, send CELL HERE, fetch the key, call a teammate with OVER HERE, walk out. Then as a Minotaur: strike to catch, CHARGE down a hall, send CUT HIM OFF. No clock, nothing counts, nothing is sent.
+- Lesson 2 is offered at the first visit to the Merchant and lesson 3 at the first press of VERSUS or PLAY ONLINE: PLAY IT, NOT NOW, TURN TUTORIALS OFF. Lesson 2 taken there ends back at the real Merchant.
+- A 133rd achievement, WELL TAUGHT, for finishing all three. Chapter `TUTORIAL_LESSONS_DESIGN`, "As built: slice T4". Test: `tests/tutorial_versus.test.js`.
 
 #### Tutorial
 
