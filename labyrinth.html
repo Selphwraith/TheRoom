@@ -1925,7 +1925,7 @@ function newPlayer(r,c,hp,perks){
     vr:0,vc:0,
     lastVr:0,lastVc:0,momentum:0,
     perks:perks,
-    pk:{uses:0,cool:0}, // the pickaxe's rest (chapter PICKAXE_DESIGN): digs done since it last rested, and ms of rest left
+    pk:{uses:0,cool:0,cds:[]}, // the pickaxe's rest (chapter PICKAXE_DESIGN). cds: for each dig spent, the ms until it is back (each has its own 60 s since 29 Dec 2026). uses and cool are kept in step with it for the save and the chip
     spawnR:r, spawnC:c,
   };
 }
@@ -4241,8 +4241,8 @@ function digFinish(wr,wc,hand){
   showToast(hand?'🪨 RUBBLE CLEARED':'⛏️ WALL BROKEN',900);
   if(!hand){
     P.stam=0; P._winded=true; // out of breath: no running until a quarter of the bar is back
-    const k=P.pk||(P.pk={uses:0,cool:0}); k.uses++;
-    if(k.uses>=DIG_USES){ k.cool=DIG_REST_MS; showToast('⛏️ PICKAXE NEEDS A REST: '+(DIG_REST_MS/1000)+'S',1600); }
+    const k=pickBox(P); k.cds.push(DIG_REST_MS); pickSync(k); // this dig's own rest starts now
+    if(k.cds.length>=DIG_USES) showToast('⛏️ NO DIGS LEFT. THE NEXT IS BACK IN '+Math.ceil(k.cool/1000)+'S',1600);
     if(isMe()){ try{renderRunMods();}catch(e){} }
   }
   for(const e of enemies){e.pathStale=true;}
@@ -7310,7 +7310,7 @@ function saveRunState(force){
          weapons:P.weapons.map(w=>({type:w.type,sl:(w._shotsLeft===Infinity?'inf':(w._shotsLeft??null)),rt:w._reloadTimer||0,k:w._kit?1:0,kp:w._kept?1:0})),
          hotbar:P.hotbar.map(w=>w?wIdx(w):-1),
          active:P.activeWeapon?wIdx(P.activeWeapon):-1,
-         perks:{...P.perks}, pk:{...(P.pk||{uses:0,cool:0})}},
+         perks:{...P.perks}, pk:pickSaved(P)},
       en:enemies.map(E=>({v:E.variant||'classic',r:E.r,c:E.c,alive:E.alive!==false,st:!!E.stunned,stt:E.stunTimer||0,
                           sh:E._slayerHits||0,
                           tk:(E.trickLv&&trickList(E).length)?Object.fromEntries(trickList(E).map(id=>[id,[trickLv(E,id),trickBox(E,id).used]])):undefined,
@@ -7415,7 +7415,7 @@ function restoreRun(){
     {const _pr=astar(P.r,P.c,EXIT.r,EXIT.c);
      _paceCurDist=_paceInitialDist=Math.max(1,_pr?_pr.length:md(P.r,P.c,EXIT.r,EXIT.c));}
     P.perks={...data.p.perks};
-    P.pk=(data.p.pk&&typeof data.p.pk==='object')?{uses:data.p.pk.uses|0,cool:Math.max(0,+data.p.pk.cool||0)}:{uses:0,cool:0};
+    P.pk=pickLoaded(data.p.pk);
     P.weapons=data.p.weapons.map(w=>{
       const def=WEAPONS[w.type];if(!def)return null;
       const o={r:-1,c:-1,type:w.type,def:def};
@@ -7679,7 +7679,7 @@ const SHOP_ITEMS=[
   {id:'horn',       name:'LISTENING HORN',icon:'📯', cost:200, desc:'Hear Minotaurs walking far beyond your normal range, so you know when to hide', color:'#c9a070'},
   {id:'mirror',     name:'MAGIC MIRROR', icon:'🪞', cost:60,  desc:'See which Minotaurs will hunt you next run, so you can plan what to buy', color:'#9fc4e0', special:true},
   {id:'quickDefuse',name:'STEADY HANDS', icon:'🧤', cost:100, desc:'Defuse & hide time halved (1s each)', color:'#40a060'},
-  {id:'pickaxe',    name:'PICKAXE',      icon:'⛏️', cost:200, desc:'Hold interact at a wall to dig through it. Needs a full stamina bar. Two digs, then it rests 60 s. Breaks after this run', color:'#b08040'},
+  {id:'pickaxe',    name:'PICKAXE',      icon:'⛏️', cost:200, desc:'Hold interact at a wall to dig through it. Needs a full stamina bar. Two digs, and each comes back 60 s after you use it. Breaks after this run', color:'#b08040'},
   {id:'stunbow',    name:'STUN BOW',     icon:'🌟', cost:250,  desc:'3 shots — stuns as long as a mine, reloads every 3s', color:'#e0d020'},
   {id:'stunxbow',   name:'STUN XBOW',    icon:'💫', cost:1000, desc:'10 shots — stuns as long as a mine, reloads every 2.5s. Premium item.', color:'#c0e0ff'},
 ];
@@ -16535,21 +16535,39 @@ function advInteract(){
   }
 }
 
-// The state of the pickaxe's two charges, for the chip and the dig: {left, cool(ms)}
-function pickState(){ const k=(P&&P.pk)||{uses:0,cool:0}; return {left:k.cool>0?0:Math.max(0,DIG_USES-k.uses), cool:k.cool>0?k.cool:0}; }
-function pickPips(){ const q=pickState(); let o=''; for(let i=0;i<DIG_USES;i++) o+=(i<q.left?'●':'○'); return q.cool>0?(o+' '+Math.ceil(q.cool/1000)+'S'):o; }
+// ── The pickaxe's digs (29 Dec 2026): DIG_USES of them, and EACH comes back DIG_REST_MS after it was spent, by itself.
+// One dig now and one 30 s later: the first is back at 60 s, the second at 90 s. (Before, nothing came back until both
+// were spent, and then both together.) k.cds holds the ms left for each spent dig; uses and cool mirror it.
+function pickSync(k){ k.cds.sort((a,b)=>a-b); k.uses=k.cds.length; k.cool=k.cds.length>=DIG_USES?k.cds[0]:0; return k; } // cool: only when none is left, the wait for the next
+function pickBox(pl){
+  let k=pl&&pl.pk; if(!k||typeof k!=='object'){ k={uses:0,cool:0,cds:[]}; if(pl) pl.pk=k; }
+  if(!Array.isArray(k.cds)){ // set by hand or by an old save: uses and cool as they were then
+    const n=clamp(k.uses|0,0,DIG_USES), c=Math.max(0,+k.cool||0); k.cds=[]; for(let i=0;i<n;i++) k.cds.push(c>0?c:DIG_REST_MS);
+  }
+  return k;
+}
+function pickSaved(pl){ const k=pickSync(pickBox(pl)); return {uses:k.uses,cool:k.cool,cds:k.cds.map(x=>Math.round(x))}; }
+function pickLoaded(o){
+  const k={uses:0,cool:0,cds:[]}; if(!o||typeof o!=='object') return k;
+  if(Array.isArray(o.cds)) k.cds=o.cds.map(x=>+x).filter(x=>isFinite(x)&&x>0).map(x=>Math.min(x,DIG_REST_MS)).slice(0,DIG_USES);
+  else { const n=clamp(o.uses|0,0,DIG_USES), c=Math.min(DIG_REST_MS,Math.max(0,+o.cool||0)); for(let i=0;i<n;i++) k.cds.push(c>0?c:DIG_REST_MS); } // a save from before: a rest under way goes on, a dig spent with no rest starts its own
+  return pickSync(k);
+}
+// For the chip and the dig: {left, cool (ms until the next dig is back, 0 when none is spent)}
+function pickState(){ const k=(P&&P.pk)?pickBox(P):{cds:[]}; return {left:Math.max(0,DIG_USES-k.cds.length), cool:k.cds.length?Math.min.apply(null,k.cds):0}; }
+function pickPips(){ const q=pickState(); let o=''; for(let i=0;i<DIG_USES;i++) o+=(i<q.left?'●':'○'); return q.cool>0?(o+' '+Math.ceil(q.cool/1000)+'S'):o; } // the seconds: until the next one is back
 // Why a dig cannot start now ('' when it can): resting, or the bar is not full
 function pickWhyNot(){
-  const q=pickState(); if(q.cool>0) return 'PICKAXE RESTING '+Math.ceil(q.cool/1000)+'S';
+  const q=pickState(); if(q.left<=0) return 'PICKAXE RESTING '+Math.ceil(q.cool/1000)+'S';
   const mx=stamMax(P); if(P.stam!==undefined&&P.stam<mx-1) return 'TOO WINDED TO DIG';
   return '';
 }
 function pickTick(dt){
-  const k=P&&P.pk; if(!k||!(k.cool>0)) return;
-  const before=Math.ceil(k.cool/1000);
-  k.cool=Math.max(0,k.cool-dt);
-  if(k.cool<=0){ k.uses=0; showToast('⛏️ PICKAXE READY',1200); try{renderRunMods();}catch(e){} }
-  else if(Math.ceil(k.cool/1000)!==before){ try{renderRunMods();}catch(e){} }
+  if(!P||!P.pk) return; const k=pickBox(P); if(!k.cds.length) return;
+  const before=Math.ceil(Math.min.apply(null,k.cds)/1000), n0=k.cds.length;
+  k.cds=k.cds.map(x=>x-dt).filter(x=>x>0); pickSync(k);
+  if(k.cds.length<n0){ showToast(n0>=DIG_USES?'⛏️ PICKAXE READY':'⛏️ A DIG IS BACK',1200); try{renderRunMods();}catch(e){} }
+  else if(Math.ceil(Math.min.apply(null,k.cds)/1000)!==before){ try{renderRunMods();}catch(e){} }
 }
 function hasPickaxe(){
   return !!(P.perks&&P.perks.pickaxe); // pickaxe always breaks after the run
