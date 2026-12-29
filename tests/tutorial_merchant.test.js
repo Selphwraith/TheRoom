@@ -181,7 +181,7 @@ test('lesson 2: the SKIP box, its three answers', () => {
 
 test('lesson 2: it is in the list, starts from it, and does not count for achievements', () => {
   const { g } = game(17);
-  assertEq(g.eval(`JSON.stringify(TUT_LESSONS.map(l=>[l.id,l.ready]))`), '[["basics",true],["merchant",true],["versus",false]]');
+  assertEq(g.eval(`JSON.stringify(TUT_LESSONS.map(l=>[l.id,l.ready]))`), '[["basics",true],["merchant",true],["versus",true]]');
   g.eval(`showTutorialMenu()`);
   assert(/BETWEEN RUNS/.test(g.eval(`document.getElementById('ov').innerHTML`)) && /ABOUT 2 MINUTES/.test(g.eval(`document.getElementById('ov').innerHTML`)));
   const ach = g.eval(`JSON.stringify(achCounters)`);

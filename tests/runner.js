@@ -18,7 +18,7 @@ const FILES = [
   'save_restore.test.js',
   'profile_legacy_import.test.js',
   'music_pools.test.js',
-  'achievements.test.js', 'achievements_counting.test.js', 'level_up.test.js', 'tutorial_merchant.test.js', 'achievements_modes.test.js', 'play_list.test.js', 'play_ach.test.js', 'android_play.test.js',
+  'achievements.test.js', 'achievements_counting.test.js', 'level_up.test.js', 'tutorial_merchant.test.js', 'tutorial_versus.test.js', 'achievements_modes.test.js', 'play_list.test.js', 'play_ach.test.js', 'android_play.test.js',
   'ai_tactician_reacts.test.js',
   'contracts_test.js',
   'ironman_test.js',

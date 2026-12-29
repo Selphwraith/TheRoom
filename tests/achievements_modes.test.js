@@ -9,8 +9,8 @@ const c = (g, k) => g.eval(`achCounters['${k}']||0`);
 test('19 achievements on their own tab, in 8 families', () => {
   const g = createGame({ seed: 900 });
   assertEq(g.eval(`ACH_DEFS.filter(a=>a.cat==='modes').length`), 19);
-  assertEq(g.eval('ACH_DEFS.length'), 132);
-  assertEq(g.eval('new Set(ACH_DEFS.map(a=>a.id)).size'), 132);
+  assertEq(g.eval('ACH_DEFS.length'), 133);
+  assertEq(g.eval('new Set(ACH_DEFS.map(a=>a.id)).size'), 133);
   assertEq(g.eval(`ACH_FAMS.filter(f=>f.cat==='modes').length`), 8);
   assert(!/[\u2014\u2013]/.test(g.eval(`JSON.stringify(ACH_DEFS.filter(a=>a.cat==='modes'))`)), 'no dashes');
 });

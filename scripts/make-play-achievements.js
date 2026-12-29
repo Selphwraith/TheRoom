@@ -156,6 +156,7 @@ const ART = {
   trophy: ['', '...##########', '###oooooooooo###', '#.#oooooooooo#.#', '#.#oooooooooo#.#', '.###oooooooo###', '....#oooooo#', '.....#oooo#', '......#oo#', '......#oo#', '.....######', '....#oooooo#', '....########'],
   unlock: ['', '.........####', '........#....#', '........#....#', '........#....#', '.............#', '..##########', '..#oooooooo#', '..#ooo##ooo#', '..#oooo#ooo#', '..#oooo#ooo#', '..#oooooooo#', '..##########'],
   cage: ['.......##', '....########', '..############', '..#.#..##..#.#', '..#.#..##..#.#', '..#.#..##..#.#', '..#.#..##..#.#', '..#.#..##..#.#', '..#.#..##..#.#', '..#.#..##..#.#', '..############', '.dddddddddddddd'],
+  cap: ['', '', '.......##', '.....##oo##', '...##oooooo##', '.##oooooooooo##', '...##oooooo##.#', '....###oo###..#', '....#######...#', '....#######...o', '.....#####...ooo', '.............o'],
   calendar: ['', '....w......w', '..##w######w##', '..#rwrrrrrrwr#', '..############', '..#wwwwwwwwww#', '..#w##w##w##w#', '..#wwwwwwwwww#', '..#w##w##wrrw#', '..#wwwwwwwrrw#', '..#w##wwwwwww#', '..############'],
 };
 const SPRITE = f => path.join('sprites', 'icons', f + '.png');
@@ -169,6 +170,7 @@ const FAMILY_ART = {
   shadow: 'hood', haste: 'bolt', ward: 'shield', blink: 'sparkle', aegis: 'gem', bless: 'sun', gold: 'coins', contracts: 'scroll',
   contract_set: 'seal', unscathed: 'feather', unseen: 'fog', pacifist: 'peace', flawless: 'diamond', hunt_catch: 'paw',
   hunt_depth: 'stairs', hunt_kinds: 'mask', vs_wins: 'flag', vs_mvp: 'trophy', vs_free: 'unlock', vs_cap: 'cage', daily: 'calendar',
+  schooled: 'cap', // the three tutorials
 };
 // The families shown together: a drawing for each of their achievements.
 const OWN_ART = {
