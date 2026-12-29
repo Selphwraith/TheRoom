@@ -84,7 +84,7 @@ It ships as a web page (selphwraith.github.io/TheRoom/labyrinth.html), a PC app 
 | `fonts/` | The two display fonts (Cinzel, Cinzel Decorative) as woff2 files, and `OFL.txt`. Loaded by the `@font-face` rules at the top of `labyrinth.html`. |
 | `sprites/` | **Drop art here** (png and webp). Pixellab imports write to `sprites/px/`. |
 | `pixellab/` | **Drop Pixellab spritesheet zips here**, then run the importer. |
-| `video/` | **Drop the opening video here** (`hornfall_intro.mp4`). |
+| `video/` | **Drop the opening video here** (`hornfall_intro.mp4`). The studio's sting is here too (`wraithbound_sting.mp4`). |
 | `store/` | **Drop store pictures here** (icon, feature graphic). |
 | `docs/` | This file, and the privacy policy page. |
 | `tests/` | The headless test suite (`node tests/runner.js`). |
@@ -527,6 +527,7 @@ enemies) · Aegis rare (30%/run): +1 HP + haste ✅.
 | Joined phone at a low frame rate (online, 21 Dec 2026) | `_rawDt`, `netClientFrame` (`odt`), `C.hr`, `C.hrN` | `tests/net.test.js`, `tests/netloop.js` `L.slow` | own figure walks in real time at the host's world speed; the host's own frame clamp is unchanged |
 | Versus rewards: finish, awards, record (22 Dec 2026) | `vsFinal`, `vsFinalHTML`, `vsTurning`, `vsAwards`, `vsFinalMake`, `vsRecAdd`, `vsBook`, `vsLeftEarly`, `vsRecordScreen`, `VS.series`, `VS.crown` | `tests/versus_rewards.test.js` + a look in Chromium | not yet played on a phone or between two real devices |
 | Looks: cloaks and horn colours (23 Dec 2026) | `Looks` (`frame`, `player`, `mino`, `decode`), `LOOK_LIST`, `lookOpen`, `lookMine`, `lookSet`, `lookOf`, `lookClean`, `looksHTML`, `scripts/make_horn_masks.py`, `sprites/px/horns/` | `tests/looks.test.js` + contact sheets in Chromium | not yet seen on a phone; no armour colours, no Bruiser or Blind One |
+| The studio's sting before the opening video, each skippable (29 Dec 2026) | `STING_SRC`, `INTRO_CLIPS`, `playIntro` | ✅ tests/opening_video.test.js; played in a real browser at three sizes, not on a phone |
 | The Slayer carried as the crossbow; red and blue glow at the hands (29 Dec 2026) | `wpnSheet`, `HELD_GLOW`, `drawHeldGlow`, `heldGlowType` | ✅ tests/held_glow.test.js; seen in a browser in four directions |
 | The stash line in the pack and SORT at the Merchant (29 Dec 2026) | `stashLine`, `stashMove`, `stashOrderReset`, `stashPickupNote`, `stashOn`, `renderStashLine`, `stashSort` | ✅ tests/stash_order.test.js; seen in a browser at four sizes |
 | A full stash keeps the most valuable and says what was left (29 Dec 2026) | `STASH_MAX`, `stashBankOrder`, `stashFullHTML`, `retryOnDeath` | ✅ tests/stash_full.test.js |
@@ -4906,6 +4907,8 @@ Built. The 90 second Hornfall cinematic plays before the profile screen and can 
 
 #### The file
 - `video/hornfall_intro.mp4`: 1280 by 720, H.264 and AAC, 24 fps, 15.7 MB, header first (`faststart`) so it starts before it has all arrived. The original export was 64 MB and is not in the repo. Re-encode with: `ffmpeg -i ORIGINAL.mp4 -c:v libx264 -preset medium -crf 27 -maxrate 2200k -bufsize 4400k -profile:v high -pix_fmt yuv420p -c:a aac -b:a 96k -ac 2 -movflags +faststart video/hornfall_intro.mp4`.
+- **The studio's sting (29 Dec 2026):** `video/wraithbound_sting.mp4`, WRAITHBOUND STUDIOS, 7 seconds: a Minotaur breaks a wall and strikes the screen, which cracks around the name. 720 by 720 (square, so it has black above and below on a phone held upright and at the sides on a wide screen), H.264 Main and AAC, 0.9 MB, header first. Alex's export was 960 by 960 and 8.6 MB and is not in the repo.
+- **It plays first, then the opening video**, one after the other in the same box (`INTRO_CLIPS`, `playIntro`). The first tap on the splash still comes before both, because a page may not play sound until it has been touched. One tap, key or controller press skips the clip that is playing and the next begins; a press within 600 ms of a clip starting is ignored, so one press cannot take both. **The one setting covers both** (OPENING VIDEO: ALWAYS, FIRST TIME ONLY, OFF). Each file is asked for only when its turn comes. A clip that errors, is refused or does not start (6 s for the sting, 15 s for the film) is passed over: no sting means the film, no film means the profile screen.
 - The page names no source for it and does not preload it (`preload="none"`, `src` set only when it plays), so the splash and menu load exactly as before. `scripts/build-www.js` copies `video/` into both app bundles (PC and phone); the phone package grows by the file's size.
 - Each new version of the file stays in git history, so replace it sparingly.
 
@@ -4961,6 +4964,7 @@ None left (19 Dec 2026). Twelve were replaced or traced by Alex (rows above), an
 #### Alex's own work made with AI tools (19 Dec 2026)
 
 - The opening video (`video/hornfall_intro.mp4`): made on OpenArt with the Seedance 2.5 model, Pro licence.
+- The studio's sting (`video/wraithbound_sting.mp4`): made by Alex on OpenArt with the Seedance 2.5 model, Pro licence (29 Dec 2026). His own work, so it is not in the game's `CREDITS` list, which is for other people's.
 - Every sprite: Pixellab, Pro licence.
 - The music: made with AI on Suno, Pro licence; credited to Selphwraith (artist) and Wraithbound Sounds (producer).
 - The splash picture (`splash.jpg`): OpenArt with Gemini, the subtitle added with Seedance.
@@ -6068,6 +6072,9 @@ box, in the pause box and in Settings. Isolated from progression; being caught o
 
 #### Tutorial: the pickup room no longer breaks the picture (28 Dec 2026)
 - After the target was hit, the walls and shadows came apart and nothing in the next room could be seen: its power-up was of a kind that does not exist, and drawing it stopped every frame. It is HASTE now, and the lesson's tests draw the frames they play. Test: `tests/tutorial.test.js`.
+
+#### The Wraithbound Studios sting (29 Dec 2026)
+- A 7 second studio logo plays after the first tap, before the opening video: a Minotaur through a wall, a fist to the screen, WRAITHBOUND STUDIOS in the cracks. One tap skips it and the film begins; a second skips the film. The OPENING VIDEO setting covers both. Chapter `OPENING_VIDEO`. Test: `tests/opening_video.test.js`.
 
 #### The Slayer is a crossbow in his hands, and the relic weapons glow (29 Dec 2026)
 - Reported by Alex: the Slayer "still has a weird crossed swords icon". It had no sheet of its own, so the adventurer was drawn empty handed with the ⚔️ emoji beside him.

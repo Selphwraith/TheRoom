@@ -20173,6 +20173,11 @@ document.getElementById('howtoClose').addEventListener('touchend',e=>{e.preventD
 // SETTINGS.intro: 'always' (default), 'first' (once on this machine) or 'off'.
 // ═══════════════════════════════════════
 const INTRO_SRC='video/hornfall_intro.mp4';
+// The studio's sting (WRAITHBOUND STUDIOS, 7 s, 29 Dec 2026) plays first, then the opening video: one after the other in
+// the same box, under the same setting. A tap or key skips the one that is playing and goes on to the next; a clip
+// that is missing or will not start is passed over the same way, so the sting can never keep him from the game.
+const STING_SRC='video/wraithbound_sting.mp4';
+const INTRO_CLIPS=[STING_SRC,INTRO_SRC];
 var _introRunning=false, _introPlayed=false;
 function introShouldPlay(){
   if(_introPlayed||_introRunning) return false;
@@ -20196,9 +20201,9 @@ function playIntro(done){
   const skipBox=document.getElementById('introSkip'), ld=document.getElementById('introLoad');
   if(!ov||!v||typeof v.play!=='function'){ done(); return; }
   _introRunning=true;
-  let over=false, wd=0, raf=0, base=null;
-  const t0=performance.now();
-  const skipOK=()=>performance.now()-t0>600; // the tap that began it cannot also skip it
+  let over=false, wd=0, raf=0, base=null, at=-1;
+  let t0=performance.now();
+  const skipOK=()=>performance.now()-t0>600; // the tap that began a clip cannot also skip it
   function finish(){
     if(over) return; over=true;
     SETTINGS.introSeen=true; settingsSave();
@@ -20213,7 +20218,21 @@ function playIntro(done){
       done();
     },480);
   }
-  function skip(){ if(skipOK()) finish(); }
+  // The next clip in the list, or the end. Called when one ends, is skipped, fails or never starts.
+  function next(){
+    if(over) return;
+    clearTimeout(wd);
+    at++;
+    if(at>=INTRO_CLIPS.length){ finish(); return; }
+    const mine=at;
+    t0=performance.now();
+    v.style.visibility='hidden'; if(ld) ld.style.opacity='1'; // hidden until it is really playing, as before
+    try{ v.pause(); }catch(e){}
+    v.currentTime=0; v.src=INTRO_CLIPS[at];
+    try{ const p=v.play(); if(p&&p.catch) p.catch(()=>{ if(at===mine) next(); }); }catch(e){ next(); return; }
+    wd=setTimeout(()=>{ if(at===mine&&!(v.currentTime>0)) next(); },at<INTRO_CLIPS.length-1?6000:15000); // a file that never starts (no network) must not trap him; the sting gets less patience than the film
+  }
+  function skip(){ if(skipOK()) next(); }
   function onKey(e){
     if(e.ctrlKey||e.altKey||e.metaKey||/^(F\d+|Shift|Control|Alt|Meta|CapsLock)$/.test(e.key)) return; // F11 and Alt+Enter keep working
     e.preventDefault(); e.stopPropagation(); skip();
@@ -20224,7 +20243,7 @@ function playIntro(done){
     try{
       const ps=navigator.getGamepads?navigator.getGamepads():[]; let down=false;
       for(const p of ps) if(p&&p.buttons) for(const b of p.buttons) if(b.pressed) down=true;
-      if(base===null) base=down; else if(!down) base=false; else if(!base) skip(); // a new press, not one already held
+      if(base===null) base=down; else if(!down) base=false; else if(!base){ base=true; skip(); } // a new press, not one already held (and one press skips one clip)
     }catch(e){}
     raf=requestAnimationFrame(padPoll);
   }
@@ -20233,14 +20252,12 @@ function playIntro(done){
   if(skipBox) skipBox.textContent=isTouchDevice?'TAP TO SKIP':'SKIP · CLICK OR ANY KEY';
   document.addEventListener('keydown',onKey,true);
   document.addEventListener('visibilitychange',onVis);
-  v.onended=finish; v.onerror=finish;
+  v.onended=()=>next(); v.onerror=()=>next();
   v.onplaying=()=>{ v.style.visibility='visible'; if(ld) ld.style.opacity='0'; };
   v.volume=Math.max(0,Math.min(1,SETTINGS.master)); v.muted=false; v.style.visibility='hidden';
   if(ld) ld.style.opacity='1';
   ov.style.display='flex'; void ov.offsetWidth; ov.style.opacity='1';
-  v.src=INTRO_SRC;
-  try{ const p=v.play(); if(p&&p.catch) p.catch(()=>finish()); }catch(e){ finish(); return; }
-  wd=setTimeout(()=>{ if(!(v.currentTime>0)) finish(); },15000); // a file that never starts (no network) must not trap him
+  next();
   raf=requestAnimationFrame(padPoll);
 }
 
