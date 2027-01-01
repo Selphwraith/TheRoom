@@ -527,6 +527,7 @@ enemies) · Aegis rare (30%/run): +1 HP + haste ✅.
 | Joined phone at a low frame rate (online, 21 Dec 2026) | `_rawDt`, `netClientFrame` (`odt`), `C.hr`, `C.hrN` | `tests/net.test.js`, `tests/netloop.js` `L.slow` | own figure walks in real time at the host's world speed; the host's own frame clamp is unchanged |
 | Versus rewards: finish, awards, record (22 Dec 2026) | `vsFinal`, `vsFinalHTML`, `vsTurning`, `vsAwards`, `vsFinalMake`, `vsRecAdd`, `vsBook`, `vsLeftEarly`, `vsRecordScreen`, `VS.series`, `VS.crown` | `tests/versus_rewards.test.js` + a look in Chromium | not yet played on a phone or between two real devices |
 | Looks: cloaks and horn colours (23 Dec 2026) | `Looks` (`frame`, `player`, `mino`, `decode`), `LOOK_LIST`, `lookOpen`, `lookMine`, `lookSet`, `lookOf`, `lookClean`, `looksHTML`, `scripts/make_horn_masks.py`, `sprites/px/horns/` | `tests/looks.test.js` + contact sheets in Chromium | not yet seen on a phone; no armour colours, no Bruiser or Blind One |
+| The build stamp in SETTINGS, INFO (1 Jan 2027) | `BUILD_STAMP`, `buildLabel`, `scripts/build-www.js` | ✅ tests/build_stamp.test.js; not yet seen on a phone |
 | The studio's sting before the opening video, each skippable (29 Dec 2026) | `STING_SRC`, `INTRO_CLIPS`, `playIntro` | ✅ tests/opening_video.test.js; played in a real browser at three sizes, not on a phone |
 | The Slayer carried as the crossbow; red and blue glow at the hands (29 Dec 2026) | `wpnSheet`, `HELD_GLOW`, `drawHeldGlow`, `heldGlowType` | ✅ tests/held_glow.test.js; seen in a browser in four directions |
 | The stash line in the pack and SORT at the Merchant (29 Dec 2026) | `stashLine`, `stashMove`, `stashOrderReset`, `stashPickupNote`, `stashOn`, `renderStashLine`, `stashSort` | ✅ tests/stash_order.test.js; seen in a browser at four sizes |
@@ -6072,6 +6073,11 @@ box, in the pause box and in Settings. Isolated from progression; being caught o
 
 #### Tutorial: the pickup room no longer breaks the picture (28 Dec 2026)
 - After the target was hit, the walls and shadows came apart and nothing in the next room could be seen: its power-up was of a kind that does not exist, and drawing it stopped every frame. It is HASTE now, and the lesson's tests draw the frames they play. Test: `tests/tutorial.test.js`.
+
+#### Which build is installed (1 Jan 2027)
+- SETTINGS, INFO shows the build beside the version: `Version 1.1.0 · build 8b2ed0e · Dec 29, 2026`. The letters are the commit on GitHub and the date is that commit's. A `+` after them means the game's files were changed on that machine after the commit. `scripts/build-www.js` writes it (`BUILD_STAMP`) into the copy that goes in the phone and PC apps; `labyrinth.html` itself stays unstamped. A machine with no git gets the day it was built.
+- The web page is not built, so there it shows the day the page was put up. The diagnostics report and each crash entry carry the stamp too.
+- `GAME_VERSION` is still raised by hand, and Play still needs a higher `versionCode` for every upload. Test: `tests/build_stamp.test.js`.
 
 #### The Wraithbound Studios sting (29 Dec 2026)
 - A 7 second studio logo plays after the first tap, before the opening video: a Minotaur through a wall, a fist to the screen, WRAITHBOUND STUDIOS in the cracks. One tap skips it and the film begins; a second skips the film. The OPENING VIDEO setting covers both. Chapter `OPENING_VIDEO`. Test: `tests/opening_video.test.js`.

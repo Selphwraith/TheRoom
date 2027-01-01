@@ -1332,6 +1332,13 @@ html.ls #defuseWrap,html.ls #hideWrap,html.ls #digWrap{min-width:0;width:100%;bo
 //                          it died in the foreground (a real crash or kill).
 // ═══════════════════════════════════════
 var CRASH_KEY='labyrinth_crashlog', HB_KEY='labyrinth_heartbeat', BUILD_ID='2026-10-14-crashrec';
+var BUILD_STAMP=''; // written into the app's copy by scripts/build-www.js: 'commit · date'. Empty here in the source (chapter SHIPPING)
+// Which build is this? The stamp in an app; on the web page, which nothing builds, the day the page was put up.
+function buildLabel(){
+  if(BUILD_STAMP) return 'build '+BUILD_STAMP;
+  try{ if(/\.github\.io$/.test(location.hostname)){ var d=new Date(document.lastModified); if(!isNaN(d)) return 'web page of '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()]+' '+d.getDate()+', '+d.getFullYear(); } }catch(e){}
+  return 'not a stamped build';
+}
 var _hbPlaying=false, _hbLast=0, _hbHidden=false, _crashSeen={};
 function _heapMB(){ try{ var m=performance.memory; return m?Math.round(m.usedJSHeapSize/1048576):null; }catch(e){ return null; } }
 function _crashCtx(){
@@ -1349,7 +1356,7 @@ function crashLog(kind,msg,stack,extra){
     var arr=[]; try{ arr=JSON.parse(localStorage.getItem(CRASH_KEY))||[]; }catch(e){}
     var ent={t:now,k:kind,m:String(msg).slice(0,300),
              s:String(stack||'').split('\n').slice(0,6).join('\n').slice(0,700),
-             c:_crashCtx(),b:BUILD_ID};
+             c:_crashCtx(),b:BUILD_STAMP||BUILD_ID};
     if(extra!==undefined) ent.x=extra;
     arr.push(ent); if(arr.length>12) arr=arr.slice(-12);
     localStorage.setItem(CRASH_KEY,JSON.stringify(arr));
@@ -1388,7 +1395,7 @@ function diagBtnHTML(){
 }
 function crashEntries(){ try{ return JSON.parse(localStorage.getItem(CRASH_KEY))||[]; }catch(e){ return []; } }
 function crashReportText(){
-  var arr=crashEntries(), out=['HORNFALL — diagnostics','build '+BUILD_ID,'entries: '+arr.length,''];
+  var arr=crashEntries(), out=['HORNFALL diagnostics',buildLabel()+' ('+BUILD_ID+')','entries: '+arr.length,''];
   for(var i=arr.length-1;i>=0;i--){
     var e=arr[i];
     out.push('['+new Date(e.t).toISOString()+'] '+e.k.toUpperCase()+' — '+e.m);
@@ -20636,7 +20643,7 @@ function closeSettings(){
   for(const b of document.querySelectorAll('.setTab')) on2(b,()=>settingsTab(b.dataset.tab));
   // HOW TO PLAY from here comes back here
   on('setHowTo',()=>{ document.getElementById('settingsOv').style.display='none'; openHowTo(()=>{ if(settingsOpen) document.getElementById('settingsOv').style.display='flex'; }); });
-  try{ const v=document.getElementById('setVersion'); if(v) v.textContent='Version '+GAME_VERSION+(DESKTOP?' · PC':''); const tt=document.getElementById('setTouch'); if(tt&&!isTouchDevice) tt.style.display='none'; }catch(e){}
+  try{ const v=document.getElementById('setVersion'); if(v) v.textContent='Version '+GAME_VERSION+(DESKTOP?' · PC':'')+' · '+buildLabel(); const tt=document.getElementById('setTouch'); if(tt&&!isTouchDevice) tt.style.display='none'; }catch(e){}
   on('setTutorials',()=>{ tutorialsSet(!tutorialsOn()); });
   on('pbTutorials',()=>{ tutorialsSet(!tutorialsOn()); });
   on('setTips',()=>{ tutorialsStartOver(); showToast('EVERY TUTORIAL WILL BE OFFERED AGAIN',1800); });
